@@ -1,6 +1,6 @@
 import {createTripSky} from './san-kai-daylight.mjs?v=moon-1';
 import {lanes as tripLanes,newService,advanceTrip,tripLabel,tripStation} from './san-kai-service.mjs?v=rail-97';
-import {landscape as tripLandscape} from './san-kai-landscape.mjs?v=trip-stream-1';
+import {landscape as tripLandscape} from './san-kai-landscape.mjs?v=trip-station-1';
 import {clockText,stations as tripStops,services as tripPlans} from './san-kai-route.mjs?v=rail-97';
 import {createLand,landAt} from './growing-land.mjs?v=rail-94';
 import {hitDecorationIndex} from './train-decoration-3d.mjs?v=rail-90';
