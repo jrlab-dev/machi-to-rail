@@ -1,4 +1,4 @@
-import {createTripSky} from './san-kai-daylight.mjs';
+import {createTripSky} from './san-kai-daylight.mjs?v=moon-1';
 import {lanes as tripLanes,newService,advanceTrip,tripLabel,tripStation} from './san-kai-service.mjs?v=rail-97';
 import {landscape as tripLandscape} from './san-kai-landscape.mjs?v=trip-stream-1';
 import {clockText,stations as tripStops,services as tripPlans} from './san-kai-route.mjs?v=rail-97';
@@ -1211,8 +1211,9 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min(.06,(now-
     setLighting(period==='夜'?'night':['夕方','薄暮','夜明け'].includes(period)?'sunset':'day');
     $('#period-label').textContent=({'夜明け':'DAWN','朝':'MORNING','昼':'DAYLIGHT','夕方':'GOLDEN HOUR','薄暮':'TWILIGHT','夜':'NIGHT'})[period]+' / '+period;
    }
-   tripSky.mesh.visible=manualTripPeriod===null;
-   if(tripSky.mesh.visible){tripSky.update(daylight,sun,ambient,renderer);scene.background=null;}
+   const manualNight=manualTripPeriod!==null&&lightingPhase==='night';
+   tripSky.mesh.visible=manualTripPeriod===null||manualNight;
+   if(tripSky.mesh.visible){tripSky.update(manualNight?tripSky.at(0):daylight,sun,ambient,renderer);scene.background=null;}
   }
   renderer.render(scene,camera);frameCount++;
   // 最初の絵が本当に描き終わるまで読み込み表示を残す（readPixels で描画の完了を待つ）。
