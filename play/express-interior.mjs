@@ -2,6 +2,9 @@ import * as T from 'three';
 
 // Interior coordinates are metres from the passenger or driver seat, +X forward.
 const cabSections={
+  'maglev': [[.85,1.19,-.60],[2.8,1.18,-.52],[6.3,.98,-.70],[9.5,.67,-.95],[12.2,.07,-1.25]],
+  'limited-panorama': [[1.22,1.18,-.82],[2.7,1.20,-.82],[3.53,1.15,-1.02],[3.96,1.03,-1.26]],
+  'limited-stream': [[.84,1.36,-.65],[2.05,1.32,-.59],[2.75,1.16,-.90],[2.98,1.02,-1.10]],
   'express-long': [[.85,1.35,-.70],[2.1,1.36,-.57],[4.8,1.22,-.69],[8.2,.92,-.96],[10.7,.53,-1.15],[11.8,.08,-1.34]],
   'express-short': [[.82,1.34,-.66],[1.8,1.30,-.48],[3.3,1.17,-.60],[5.1,.88,-.86],[6.1,.50,-1.04],[6.5,.08,-1.20]],
   'express-retro': [[.75,1.40,-.63],[1.6,1.38,-.53],[2.6,1.24,-.61],[3.6,.98,-.83],[4.15,.62,-1.08],[4.50,.08,-1.39]]
@@ -31,9 +34,11 @@ function builder(){
   }
   return {face,quad,box,finish};
 }
-function saloon(){
+function saloon(type){
   const {box,quad,face,finish}=builder();
-  const cream='#e2d9c7',trim='#aca391',rubber='#555953',cloth='#445e76';
+  const cream=type==='steam'?'#b79571':'#e2d9c7',trim='#aca391',rubber='#555953',cloth=({'limited-classic':'#925a4f','limited-stream':'#297578','limited-panorama':'#875447',maglev:'#536183',steam:'#3f655a'})[type]||'#445e76';
+  const backColor=type==='steam'?'#805f47':cloth;
+  const sideColor=type==='steam'?'#a98158':new T.Color(cloth).lerp(new T.Color('#a9adb4'),.12);
   box(0,1.13,0,13,.15,3.12,'#726f68');box(0,3.27,0,13,.12,3.15,cream);
   for(const s of [-1,1]){
     const z=s*1.51;
@@ -62,9 +67,10 @@ function saloon(){
         for(let k=0;k<rim.length;k++){
           const j=(k+1)%rim.length;
           face([[back+.03,1.94,sz],edge(k,.09),edge(j,.09)],cloth);
-          face([[back-.11,1.94,sz],edge(j,-.065),edge(k,-.065)],'#425468');
-          quad(edge(k,-.065),edge(j,-.065),edge(j,.09),edge(k,.09),'#566b7c');
+          face([[back-.11,1.94,sz],edge(j,-.065),edge(k,-.065)],backColor);
+          quad(edge(k,-.065),edge(j,-.065),edge(j,.09),edge(k,.09),sideColor);
         }
+        if(type==='steam')continue;
         box(back-.038,2.19,sz,.178,.15,.28,'#e4dfce');
         box(back-.125,1.91,sz,.026,.28,.33,'#6b7883');
         box(back-.146,2.03,sz,.015,.035,.07,'#484e52');
@@ -79,6 +85,74 @@ function saloon(){
   }
   return finish();
 }
+// Local railcars use longitudinal seating. Keep the commuter posts and rails on
+// the same axes as the automatic scenic camera's clearance checks.
+function localSaloon(type){
+  const {box,quad,finish}=builder();
+  const tram=type==='tram',suspended=type==='suspended-monorail',island=type==='monorail';
+  const wall=tram?'#ddcaad':suspended?'#d6e3e6':island?'#e0e7db':'#e1e5dc';
+  const seat=tram?'#8c5844':suspended?'#476e93':island?'#307773':'#547a6c';
+  const floor=tram?'#947f69':'#858b87',metal='#a7b2b5';
+  box(0,1.08,0,19,.1,2.8,floor);
+  box(0,3.35,0,19,.12,2.9,wall);
+  for(const side of [-1,1]){
+    const z=side*1.43;
+    box(0,1.48,z,19,.64,.075,wall);box(0,3.12,z,19,.30,.075,wall);
+    box(0,1.82,z,19,.06,.13,'#69716e');
+    box(0,3.02,side*.79,17,.055,.055,metal);
+    for(let i=-3;i<=3;i++){
+      const x=i*3;
+      box(x,2.39,z,.12,1.20,.09,wall);
+      for(const edge of [-1,1])box(x+edge*.075,2.39,z,.028,1.20,.10,'#555f60');
+      if(i===3)continue;
+      const center=x+1.5;
+      box(center,1.45,side*1.14,2.75,.19,.50,seat);
+      box(center,1.63,side*1.35,2.75,.37,.13,seat);
+      for(const seam of [-.9,-.45,0,.45,.9])
+        box(center+seam,1.552,side*1.14,.014,.014,.48,'#798781');
+      box(x+.16,1.69,side*1.12,.043,.035,.45,metal);
+      if(tram)box(x,2.26,side*.94,.04,1.54,.04,'#e5b357');
+      if(i<-2||i>1)continue;
+      for(const handle of [x,center]){
+        box(handle,2.87,side*.79,.035,.26,.035,'#ded9ca');
+        // An open eight-sided handgrip in the plane of the aisle.
+        for(let k=0;k<8;k++){
+          const vertex=(n,r)=>[handle+r*Math.cos(n*Math.PI/4),2.635+r*Math.sin(n*Math.PI/4),side*.79];
+          quad(vertex(k,.108),vertex(k+1,.108),vertex(k+1,.079),vertex(k,.079),'#ede9db');
+        }
+      }
+    }
+  }
+  for(const end of [-1,1]){
+    box(end*9.48,2.18,0,.10,2.05,2.86,wall);
+    box(end*9.40,2.17,0,.06,1.88,.77,'#879593');
+    box(end*9.35,2.45,0,.03,.63,.53,'#485b5d');
+  }
+  const mesh=finish();
+  if(tram)mesh.scale.set(.62,.92,.78);
+  else if(island||suspended)mesh.scale.set(.78,1,1);
+  return mesh;
+}
+function freightCab(){
+  const {box,finish}=builder();
+  const wall='#879b92',seal='#454f50';
+  box(0,1.55,0,2.75,.12,2.78,'#626e69');
+  box(0,3.68,0,2.75,.11,2.8,wall);
+  for(const side of [-1,1]){
+    const z=side*1.38;
+    box(0,1.99,z,2.75,.77,.08,wall);
+    box(0,3.54,z,2.75,.20,.08,wall);
+    for(const x of [-1.17,1.17]){
+      box(x,2.91,z,.26,1.09,.10,wall);
+      box(x-Math.sign(x)*.14,2.91,z,.048,1.09,.11,seal);
+    }
+    for(const y of [2.39,3.42])box(0,y,z,2.15,.055,.12,seal);
+  }
+  box(-1.34,2.62,0,.10,2.07,2.80,wall);
+  box(-1.27,2.52,0,.06,1.76,.65,'#5d706a');
+  box(1.11,2.16,0,.49,.18,2.66,'#576660');
+  return finish();
+}
 function nose(type){
   const {quad,finish}=builder(),sections=cabSections[type];
   // Crown and shoulders taper independently. The far end belongs to this driving cab.
@@ -90,14 +164,22 @@ function nose(type){
   const mesh=finish(material.clone());mesh.name='cab-bonnet';return mesh;
 }
 export function createExpressInterior(){
-  const root=new T.Group(),noses=new Map();let cabin;
+  const root=new T.Group(),noses=new Map(),rooms=new Map();
   root.visible=false;
   function update({type,mode,pose,offset,height,color}){
     const front=mode==='front',active=!!pose&&(front?Object.hasOwn(cabSections,type):mode==='left'||mode==='right');
     root.visible=active;if(!active)return;
     let part;
     if(front){part=noses.get(type);if(!part){part=nose(type);noses.set(type,part);root.add(part);}part.material.color.set(color);}
-    else{if(!cabin){cabin=saloon();root.add(cabin);}part=cabin;}
+    else{
+      const key=type.startsWith('express-')?'express':type;
+      part=rooms.get(key);
+      if(!part){
+        const local=['original','tram','monorail','suspended-monorail'].includes(type);
+        part=type==='freight'?freightCab():local?localSaloon(type):saloon(type);
+        rooms.set(key,part);root.add(part);
+      }
+    }
     for(const child of root.children)child.visible=child===part;
     root.position.set(pose[0],pose[3]||0,-pose[1]);root.rotation.set(0,pose[2],pose[4]||0,'YXZ');
     part.position.set(offset,front?height:0,0);

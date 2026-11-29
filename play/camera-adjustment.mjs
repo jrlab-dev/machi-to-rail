@@ -6,7 +6,7 @@ export const neutralAdjustment=()=>({yaw:0,pitch:0,zoom:1});
 export function dragAdjustment(state,dx,dy){return {...state,yaw:clamp(state.yaw-dx*.004,-.75,.75),pitch:clamp(state.pitch+dy*.003,-.4,.4)};}
 export function zoomAdjustment(state,factor){return {...state,zoom:clamp(state.zoom*factor,.65,1.5)};}
 export function passengerView(visual,type,mode){if(type!=='steam'||!windowMode(mode))return visual;const car=visual?.cars?.[1];return car?{...visual,...car}:visual;}
-export function hideViewedTrain(type,mode){return insideMode(mode)&&(!['steam','freight'].includes(type)||(type==='steam'&&windowMode(mode)));}
+export function hideViewedTrain(type,mode){return insideMode(mode)&&(type!=='steam'||windowMode(mode));}
 export function adjustedCamera(shot,state,mode){
  if(!adjustableMode(mode)||(state.yaw===0&&state.pitch===0&&state.zoom===1))return shot;
  const inside=insideMode(mode),anchor=inside?shot.position:shot.target,other=inside?shot.target:shot.position,d=other.map((x,i)=>x-anchor[i]),length=Math.hypot(...d),yaw=Math.atan2(d[2],d[0])+state.yaw,pitch=clamp(Math.atan2(d[1],Math.hypot(d[0],d[2]))+state.pitch,-1.45,1.45),r=length*(inside?1:state.zoom),point=[anchor[0]+Math.cos(yaw)*Math.cos(pitch)*r,anchor[1]+Math.sin(pitch)*r,anchor[2]+Math.sin(yaw)*Math.cos(pitch)*r];
