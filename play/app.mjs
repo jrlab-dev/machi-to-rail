@@ -50,7 +50,7 @@ import {initialMountainOpponent,advanceMountainPair} from './mountain-traffic.mj
 import {createMountainRenderer} from './mountain-renderer.mjs?v=rail-90';
 import {STATIONS,stationAt,platformZ,stationCamera,initialIntercityService,advanceIntercityService,reverseIntercityService} from './intercity-stations.mjs?v=rail-97';
 import {createIntercityTraffic} from './intercity-traffic.mjs?v=rail-97';
-import {createTrainPreview} from './train-preview.mjs?v=trip-door-1';
+import {createTrainPreview} from './train-preview.mjs?v=clock-depot-1';
 import {intercityTown,isIntercity,intercityZone,intercitySpeedLimit,intercityObstructs} from './intercity-data.mjs?v=rail-90';
 import {createIntercityRenderer} from './intercity-renderer.mjs?v=rail-97';
 import {isArrivalTemplateProp} from './arrival-city-layout.mjs?v=rail-93';
@@ -1415,6 +1415,7 @@ function showWorkshop(keepDraft=false){
    const type=b.dataset.trainKind;
    b.hidden=special?type!==special:!!paintDraft&&isMonorail(type);
  }
+ $('#garage-open').hidden=!!paintDraft;
  $('#train-workshop').showModal();
 }
 async function chooseTrainType(type,entry=null){
@@ -1454,6 +1455,7 @@ async function cancelWorkshop(){
  closeShapePicker();$('#train-workshop').close();const previous=paintBaseTown;const hadPreview=!!paintDraft;
  if(previous)town=previous;closePaint();if(hadPreview)await loadTrain(town.train);say('作りかけを保存せずにもどしました。');
 }
+$('#garage-open').onclick=()=>{if(paintDraft)return;$('#train-workshop').close();closePaint();openTrainChooser('train');};
 $('#paint-open').onclick=()=>showWorkshop();
 $('#paint-type-change').onclick=()=>showWorkshop(true);
 for(const b of $$('[data-train-kind]'))b.onclick=()=>chooseTrainType(b.dataset.trainKind);
@@ -1596,7 +1598,7 @@ function getTrainPreview(){
 }
 function openTrainChooser(field){
  if(townSwitchBusy||townImportBusy||sceneReading||replay||recording||loadingModel||paintBaseTown)return;
- ui();chooserField=field;$('#chooser-saved').textContent='';$('#chooser-ride').hidden=true;$('#chooser-use').hidden=false;$('#chooser-title').textContent=(field==='train'?'列車1':'列車2')+'の電車を選ぶ';
+ ui();chooserField=field;$('#chooser-saved').textContent='';$('#chooser-ride').hidden=true;$('#chooser-use').hidden=false;$('#chooser-title').textContent='時計仕掛けの車庫 · '+(field==='train'?'列車1':'列車2')+'の電車を選ぶ';
  $('#chooser-delete').disabled=!libraryWritable||!trainLibrary.length;$('#chooser-use').disabled=$('#chooser-edit').disabled=true;
  $('#chooser-list').replaceChildren(...Array.from($('#'+field).children,c=>c.cloneNode(true)));$('#chooser-list').value=$('#'+field).value;
  $('#train-chooser').showModal();
