@@ -1,8 +1,10 @@
+import {addTripScenery} from './san-kai-scenery.mjs?v=trip-tour-2';
+import {addTripTown} from './san-kai-cityscape.mjs?v=trip-tour-2';
 import * as T from 'three';
 import {stations,length} from './san-kai-route.mjs?v=rail-97';
 import {center} from './san-kai-service.mjs?v=rail-97';
 export function track(m,lane=-2.2,h=0){return new T.Vector3(center(m)+lane,h,-m)}
-const cube=new T.BoxGeometry(1,1,1),pine=new T.ConeGeometry(1,1,7),hill=new T.ConeGeometry(1,1,13);
+const cube=new T.BoxGeometry(1,1,1),pine=new T.ConeGeometry(1,1,7),crown=new T.IcosahedronGeometry(1,0),hill=new T.ConeGeometry(1,1,13);
 const stone=new T.MeshStandardMaterial({color:0xffffff,roughness:.85});
 const lit=new T.MeshBasicMaterial({color:0xffffff});
 const signCache=new Map(),colors=new Map();
@@ -57,27 +59,7 @@ function makeChunk(index){
  if(coast){
   box(center(mid)+4,-1.15,mid,40,1,100,'#c5b791');
   box(600,-3.1,mid,650,1,100,'#669eac');
-  for(let k=0;k<16;k++){
-   const x=36+rand()*255,m=start+rand()*100;
-   box(x,-2.41,m,1+rand()*5,.05,1+rand()*9,'#8ab1b6');
-  }
-  if(index%3===0)shape(hill,168+rand()*50,-1,mid,37,13+rand()*11,50,'#718d88');
-  if(mid>17200){
-   const dockX=center(mid)+46;
-   box(dockX,-.4,mid,4,.9,86,'#918878');
-   if(index%2===0)box(dockX-9,-.3,mid,20,.9,3,'#9a907e');
-   for(let k=0;k<3;k++){
-    const m=start+20+24*k,x=dockX+5;
-    box(x,-1.62,m,3.6,1.3,10,'#8c5850');box(x,-.85,m,3.35,.4,9,'#e2d4b4');
-    box(x,-.01,m+1,2,1.55,3,'#e4dbb8');box(x,.21,m-.52,1.6,.54,.06,'#425e6a');
-    box(x,2,m+3,.09,5.2,.09,'#8b8474');
-   }
-   box(dockX+2,1.4,mid+21,.2,4,.2,'#736957');box(dockX+2,3.6,mid+21,.6,.6,.6,'#ffdfa0',0,lit);
-   if(index===180){
-    shape(hill,80,0,mid,18,7,25,'#79847a');box(80,6.8,mid,3,10,3,'#eee5d8');
-    box(80,9,mid,3.06,2,3.06,'#af5145');box(80,12.5,mid,3.4,1.6,3.4,'#ffdb91',0,lit);
-   }
-  }
+
  }
  if(bridge)box(0,-.4,mid,560,.35,100,'#6398a4');
  for(let m=start;m<end;m+=10){
@@ -115,31 +97,23 @@ function makeChunk(index){
   box(center(m)+(pole-Math.sign(pole)*4)/2,8.4,m,4+mast,.18,.2,'#737c77');
   for(const lane of [-2.2,2.2])box(center(m)+lane,7.3,m+25,.04,.05,50.2,'#676c67',0,stone,-Math.atan2(center(m+50)-center(m),50));
  }
+ addTripScenery({index,box,shape,stone,lit});
+ addTripTown({T,group,index,box,stone,lit});
  if(!bridge){
-  const city=zone==='都心'||zone==='城下の街', rural=zone==='水郷の田園',mountain=zone==='山あい';
+  const rural=zone==='水郷の田園',mountain=zone==='山あい';
   for(const side of [-1,1]){
    if(side===1&&coast)continue;
-   if(rural)for(let n=0;n<3;n++)box(center(mid)+side*(44+n*49),-.37,mid,46,.34,94,['#a9af64','#819660','#bca66d'][n]);
-   if(city)box(center(mid)+side*22,-.33,mid,7,.4,100,'#787971');
-   const count=city?14:mountain?0:rural?2:5;
-   for(let i=0;i<count;i++){
-    const m=start+(i+.3)*100/count,x=center(m)+side*(city?30+rand()*75:26+rand()*62);
-    const h=city?9+rand()*(zone==='都心'?47:21):4+rand()*5,w=city?7+rand()*9:7,d=city?7:8;
-    if(nearStation&&Math.abs(m-nearStation.m)<40&&Math.abs(x-center(m))<23)continue;
-    box(x,h/2-.45,m,w,h,d,['#cdc5b6','#b0bfc2','#cab8a8','#dfd5bc'][i%4]);
-    box(x,h-.33,m,w+1,.53,d+.7,city?'#969e98':'#795f54');
-    for(let yy=2.5;yy<h-1;yy+=3.3){
-     box(x-side*(w/2+.02),yy,m,.12,.9,d*.65,'#667e85');
-     box(x,yy,m-d/2-.03,w*.65,.8,.12,rand()>.55?'#e5c389':'#71868a',0,lit);
-    }
-   }
-   if(mountain||coast||rural){
-    shape(hill,center(mid)+side*(140+rand()*85),5,mid,90+rand()*80,50+rand()*(mountain?160:65),125,'#74846d');
+   if(rural){
+    shape(crown,center(mid)+side*270,-7,mid,105,24+rand()*17,115,'#798a77');
    }
    for(let i=0;i<(mountain?42:7);i++){
     const m=start+rand()*100,x=center(m)+side*(13+rand()*110),h=4+rand()*9;
+    if(mountain&&side<0&&m>=12300&&m<13900&&Math.abs(x-center(m))<65)continue;
     if(nearStation&&Math.abs(m-nearStation.m)<38&&Math.abs(x-center(m))<22)continue;
-    box(x,h*.23,m,.65,h*.54,.65,'#73624e');shape(pine,x,h*.64,m,h*.27,h*.82,h*.27,['#536f54','#607c56','#71845d'][i%3]);
+    if(zone==='城下の街'&&side<0&&Math.abs(m-9950)<40)continue;
+    box(x,h*.23,m,.52,h*.54,.52,'#73624e');
+    if(mountain)shape(pine,x,h*.64,m,h*.27,h*.82,h*.27,['#536f54','#607c56','#71845d'][i%3]);
+    else shape(crown,x,h*.54,m,h*.29,h*.32,h*.27,['#67805c','#798b65','#596f58'][i%3]);
    }
   }
  }

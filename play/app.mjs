@@ -1,6 +1,7 @@
 import {createTripSky} from './san-kai-daylight.mjs?v=moon-1';
 import {lanes as tripLanes,newService,advanceTrip,tripLabel,tripStation} from './san-kai-service.mjs?v=rail-97';
-import {landscape as tripLandscape} from './san-kai-landscape.mjs?v=trip-station-1';
+import {tripTourShot} from './san-kai-camera.mjs?v=trip-tour-2';
+import {landscape as tripLandscape} from './san-kai-landscape.mjs?v=trip-tour-2';
 import {clockText,stations as tripStops,services as tripPlans} from './san-kai-route.mjs?v=rail-97';
 import {createLand,landAt} from './growing-land.mjs?v=rail-94';
 import {hitDecorationIndex} from './train-decoration-3d.mjs?v=rail-90';
@@ -129,8 +130,8 @@ let countryShotKey=null,countryReplayTime=null;
 const isStationLoop=t=>isIsland(t)||isTokyo(t)||isSuspended(t);
 const loopStations=t=>isSuspended(t)?suspendedStations:isIsland(t)?islandStations:tokyoStations;
 const loopName=t=>isSuspended(t)?'潮見けんすい線':isIsland(t)?'未来島モノレール':'東京地下かんじょう線';
-const tripViewDirection=new T.Vector3();
 let tripWorld=null, updateTripLand=null, lastTripPhase=null;
+const tripViewDirection=new T.Vector3();
 let tripSky=null,manualTripPeriod=null;
 const tripPanel=$('#trip-panel'),tripSelect=$('#trip-service');
 function resetTrip(){
@@ -911,11 +912,12 @@ function updateAutoCamera(){
  const workStart=performance.now();
  const v=movingView(trainView(lastVisual,viewTrain===1)),valid=!!v?.cars?.length&&v.cars.every(c=>c.body?.every(Number.isFinite)),time=replay?replayTime:simulationTime;
  if(!valid){director=stepDirector(director,{enabled:true,time,trainId:viewTrain,direction:1,routeId:townStore.active,epoch:directorEpoch,visualAvailable:false});directorPose=null;if(camMode!=='front')setCamera('front',true);return;}
- if(isIsland(town)||isTokyo(town)||isSuspended(town)){
+ if(town.trip||isIsland(town)||isTokyo(town)||isSuspended(town)){
   const island=isIsland(town),tokyo=isTokyo(town);
-  const shot=island?islandTourShot(v,camera.aspect):tokyo?tokyoTourShot(v,time):suspendedShot(v,camera.aspect);
-  if(director.shotId!==shot.id||directorCut<0){
-   director={...director,shotId:shot.id,mode:shot.mode,reason:island?'island-location':tokyo?'tokyo-location':'suspended-location',cut:director.cut+1};
+  const tripKind=viewTrain===1?(town.tripService==='local'?'express':'local'):(town.tripService||'express');
+  const shot=town.trip?tripTourShot(v,camera.aspect,tripKind):island?islandTourShot(v,camera.aspect):tokyo?tokyoTourShot(v,time):suspendedShot(v,camera.aspect);
+  if(director.shotId!==shot.id||director.mode!==shot.mode||directorCut<0){
+   director={...director,shotId:shot.id,mode:shot.mode,landmark:shot.landmark,reason:town.trip?'trip-location':island?'island-location':tokyo?'tokyo-location':'suspended-location',cut:director.cut+1};
    directorCut=director.cut;autoRenderedPose=null;setCamera(shot.mode,true);applyVisual(lastVisual);
    if(shot.label)$('#view-name').textContent=shot.label;
   }
@@ -1032,6 +1034,7 @@ function moveCamera(v){camera.far=(isIntercity(town)||isIsland(town)||isSuspende
   else if(camMode==='station-doors'&&!paintDraft){const view=stationDoorCameraPose()||(town.intercityStations===1?stationCamera(v,viewLength,camera.aspect<1,cameraType==='steam'):null);if(view){pos=new T.Vector3(...view.position);target=new T.Vector3(...view.target);camera.fov=view.fov;}}
   if(paintDraft&&tram&&camMode==='front-exterior'){const f=camera.aspect<1?1.4:1;pos=world(11*f,6*f,-12*f);target=world(0,2.6,0);camera.fov=48;}
   if(isIntercity(town)&&!paintDraft&&countryAvailable(movingView(v))&&['front-exterior','trackside'].includes(camMode)){const shot=countryCamera(movingView(v),camMode,trackside.toArray(),camera.aspect<1);pos=new T.Vector3(...shot.position);target=new T.Vector3(...shot.target);camera.fov=shot.fov;}
+  if(town.trip&&autoCamera&&director.landmark&&windowMode(camMode))target.fromArray(director.landmark);
   if(autoCamera&&directorPose){pos=new T.Vector3(...directorPose.position);target=new T.Vector3(...directorPose.target);camera.fov=directorPose.fov;}
   if(isSuspended(town)&&['front-exterior','follow'].includes(camMode)){
     const ahead=camMode==='front-exterior',factor=camera.aspect<1?1.18:1;
@@ -1198,8 +1201,10 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min(.06,(now-
   if(troubleSpots.length)for(const m of markers.children)if(m.userData.trouble)m.material.opacity=m.userData.trouble*(.72+.28*Math.sin(now/170));
   updateSpeedBar();moveCamera(lastVisual);if(tripWorld){
    tripWorld.visible=!paintDraft;
-   const body=trainView(lastVisual,viewTrain===1)?.body;
-   if(body&&!paintDraft){camera.getWorldDirection(tripViewDirection);updateTripLand(-camera.position.z,-tripViewDirection.z);}
+   if(!paintDraft){
+    camera.getWorldDirection(tripViewDirection);
+    updateTripLand(-camera.position.z,-tripViewDirection.z);
+   }
 
   }ground.visible=!town.trip&&!town.land&&!isMountain(town)&&!isStationLoop(town);if(landScene){landScene.root.visible=!paintDraft;if(!paintDraft)landScene.update(town,camera);}if(suspendedRenderer)suspendedRenderer.update(replay?replayTime:simulationTime);if(islandRenderer)islandRenderer.update(lastVisual?.islandFlightTime??simulationTime,lastVisual?.body);if(tokyoRenderer)tokyoRenderer.update(trainView(lastVisual,viewTrain===1)?.body,camMode,!!paintDraft);if(mountainRenderer){mountainRenderer.root.visible=!paintDraft;mountainRenderer.update(camMode,replay?{owner:lastVisual.mountainSignal?0:null}:mountainControl,replay?[{trip:lastVisual.mountainSignal}]:[trainState,oppositeState],lastVisual,replay?replayTime:simulationTime);}if(isIntercity(town)){const p=trainView(lastVisual,viewTrain===1)?.body||[200,0];townRoot.visible=!paintDraft&&(!intercityLocked||intercityZone(p).tunnel);distant.visible=false;ground.position.set(p[0],-.5,-p[1]);scene.fog.near=intercityLocked?200:600;scene.fog.far=intercityLocked?850:1500;sun.position.x=p[0]-140;sun.position.z=-p[1]+110;sun.target.position.set(p[0],0,-p[1]);}else{ground.position.set(0,-.5,0);scene.fog.near=isIsland(town)?1550:800;scene.fog.far=isIsland(town)?6500:2400;const dusk=lightingPhase==='sunset';sun.position.set(dusk?-100:-140,dusk?75:240,dusk?180:110);sun.target.position.set(200,0,-140);}updateTrainSound();if(now-lodTime>500){lodTime=now;for(const b of buildingBatches){b.items.forEach((p,i)=>{const near=!light&&Math.hypot(camera.position.x-p.pose[0],camera.position.z+p.pose[1])<700;dummy.position.set(p.pose[0],-.45,-p.pose[1]);dummy.rotation.set(0,p.pose[2],0);dummy.scale.set(near?1:0,near?p.scale:0,near?1:0);dummy.updateMatrix();b.mesh.setMatrixAt(i,dummy.matrix);dummy.scale.set(near?0:1,near?0:p.scale,near?0:1);dummy.updateMatrix();b.far.setMatrixAt(i,dummy.matrix)});b.mesh.instanceMatrix.needsUpdate=true;b.far.instanceMatrix.needsUpdate=true;}}
   if(isIntercity(town)&&lightingPhase==='day'&&!light)natureSky.prepare();natureSky.update(scene,night?nightSky:lightingPhase==='sunset'?sunsetSky:daySky,{intercity:isIntercity(town),day:lightingPhase==='day',light,editing:mode==='build'||!!paintDraft,body:trainView(lastVisual,viewTrain===1)?.body,camera:camera.position.toArray(),stations:town.intercityStations===1,viewKey:viewTrain+'/'+camMode});
