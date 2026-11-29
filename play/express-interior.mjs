@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {riderPortrait} from './hidden-riders.mjs?v=riding-1';
 
 // Interior coordinates are metres from the passenger or driver seat, +X forward.
 const cabSections={
@@ -166,7 +167,37 @@ function nose(type){
 export function createExpressInterior(){
   const root=new T.Group(),noses=new Map(),rooms=new Map();
   root.visible=false;
-  function update({type,mode,pose,offset,height,color}){
+  const passengers=new T.Group();root.add(passengers);
+  let occupiedCar=null,occupiedFacing;
+  function seatPassengers(car,facing,type){
+    if(car===occupiedCar&&facing===occupiedFacing)return;
+    occupiedCar=car;occupiedFacing=facing;passengers.clear();
+    const local=['original','tram','monorail','suspended-monorail'].includes(type);
+    const tram=type==='tram';
+    const rows=Array.from(car?.riderRows||[]).sort((a,b)=>Math.abs(a.row.position.x)-Math.abs(b.row.position.x));
+    const nextSeat=new Map();
+    for(const {side,cast} of rows){
+      // Choose seats of the occupied car only, using the same cast on the
+      // inward-facing representation. This also follows the other train on reversals.
+      const seatSide=side*facing;
+      for(const id of cast){
+        const slot=nextSeat.get(seatSide)||0;
+        nextSeat.set(seatSide,slot+1);
+        const person=riderPortrait(id);
+        person.scale.setScalar(tram?.68:.84);
+        if(local){
+          person.position.set((tram?.89:1.42)+(slot%2?1:-1)*Math.ceil(slot/2)*.62,tram?1.55:1.72,seatSide*(tram?.84:1.14));
+          person.rotation.y=seatSide>0?Math.PI:0;
+        }else{
+          const row=Math.floor(slot/2);
+          person.position.set(-.22+row*1.45,1.88,seatSide*(slot%2?.64:1.12));
+          person.rotation.y=Math.PI/2+seatSide*.76;
+        }
+        passengers.add(person);
+      }
+    }
+  }
+  function update({type,mode,pose,offset,height,color,cars}){
     const front=mode==='front',active=!!pose&&(front?Object.hasOwn(cabSections,type):mode==='left'||mode==='right');
     root.visible=active;if(!active)return;
     let part;
@@ -181,6 +212,16 @@ export function createExpressInterior(){
       }
     }
     for(const child of root.children)child.visible=child===part;
+    if(!front&&cars?.length){
+      let car=cars[0],nearest=Infinity;
+      for(const candidate of cars){
+        const pos=candidate.parts.body.position,dx=pos.x-pose[0],dz=pos.z+pose[1],distance=dx*dx+dz*dz;
+        if(distance<nearest){nearest=distance;car=candidate;}
+      }
+      const facing=Math.cos(car.parts.body.rotation.y-pose[2])<0?-1:1;
+      seatPassengers(car,facing,type);
+      passengers.visible=true;passengers.position.x=offset;
+    }
     root.position.set(pose[0],pose[3]||0,-pose[1]);root.rotation.set(0,pose[2],pose[4]||0,'YXZ');
     part.position.set(offset,front?height:0,0);
   }

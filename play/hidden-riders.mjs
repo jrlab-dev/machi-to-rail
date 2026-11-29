@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {openSeatWindow,seatPanes} from './rider-window.mjs';
 import {isExpress,isLimitedExpress} from './train-types.mjs?v=rail-90';
 
 const cast={
@@ -7,9 +8,10 @@ const cast={
 const portraits=new Map();
 const cushion=new T.MeshStandardMaterial({color:0x456c70,roughness:.92});
 const frame=new T.MeshStandardMaterial({color:0x525c63,roughness:.56,metalness:.35});
+const liningMaterial=new T.MeshBasicMaterial({color:0x293d43});
 const box=new T.BoxGeometry();
 let material;
-function portrait(id){
+export function riderPortrait(id){
   if(!material){
     const texture=new T.TextureLoader().load(new URL('./assets/seated-riders.webp',import.meta.url).href);
     texture.colorSpace=T.SRGBColorSpace;
@@ -30,7 +32,7 @@ function bench(cast,width,height){
   const back=new T.Mesh(box,cushion);
   back.scale.set(width,.30,.075);back.position.set(0,.16,-.10);row.add(back);
   cast.forEach((id,i)=>{
-    const mesh=portrait(id);
+    const mesh=riderPortrait(id);
     const h=Math.min(height,width/cast.length*1.55);
     mesh.scale.set(h,h,1);
     mesh.position.set(((i+.5)/cast.length-.5)*width,h*.5-h*.32,.10);
@@ -52,6 +54,9 @@ export function attachHiddenRiders(model,readTargets){
     }
     return;
   }
+  const owned=[];
+  const dispose=model.paint?.dispose;
+  if(model.paint)model.paint.dispose=()=>{owned.forEach(g=>g.dispose());dispose?.();};
   const layouts=cars.map(car=>({car,targets:car.doorTargets?.length?car.doorTargets:readTargets(car.parts.body,car.doors)}));
   for(const side of [-1,1]){
     const spots=layouts.flatMap(({car,targets})=>{
@@ -77,9 +82,43 @@ export function attachHiddenRiders(model,readTargets){
       // The entire seat sits behind the jamb. An oblique sightline through the open door reaches it.
       const offset=doorHalfWidth+rowWidth*.38+.16;
       row.rotation.y=(side<0?Math.PI:0)-along*side*.32;
-      row.position.set(d.center[0]+along*offset,d.min[1]+.43,d.center[2]-side*1.10);
-      row.visible=false;car.parts.body.add(row);
-      (car.riderRows??=[]).push({row,side});
+      row.position.set(d.center[0]+along*offset,d.min[1]+.56,d.center[2]-side*.76);
+      car.parts.body.add(row);
+      (car.riderRows??=[]).push({row,side,cast:group});
     }
   }
+  for(const {car} of layouts){
+    if(!car.riderRows?.length)continue;
+    const body=car.parts.body,meshes=[];
+    const skip=new Set([...car.doors,...car.riderRows.map(r=>r.row)]);
+    function collect(o){
+      if(skip.has(o))return;
+      if(o.isMesh&&!o.isInstancedMesh)meshes.push(o);
+      for(const child of o.children)collect(child);
+    }
+    body.updateWorldMatrix(true,true);collect(body);
+    const inverse=body.matrixWorld.clone().invert();
+    const panes=new Map();
+    for(const {row,side} of car.riderRows){
+      if(!panes.has(side))panes.set(side,seatPanes(train,meshes,inverse,side));
+      const target=row.position.x;
+      const available=panes.get(side);
+      const pane=available.sort((a,b)=>Math.abs((a.left+a.right)/2-target)-Math.abs((b.left+b.right)/2-target)).shift();
+      if(!pane)continue;
+      const x=(pane.left+pane.right)/2,y=(pane.top+pane.bottom)/2;
+      const width=pane.right-pane.left,height=pane.top-pane.bottom;
+      const z=row.position.z+side*.20;
+      row.position.x=x;row.position.y=y-.42;
+      // Keep the seal and curved corners. The occupied bay has a back wall in
+      // shadow, so its silhouette stays inside the outline of the real glazing.
+      const hw=width*.40,hh=height*.39;
+      openSeatWindow(meshes,inverse,new T.Box3(
+        new T.Vector3(x-hw,y-hh,side>0?z:-4),
+        new T.Vector3(x+hw,y+hh,side>0?4:z)),owned);
+      const lining=new T.Mesh(box,liningMaterial);
+      lining.scale.set(width+1.8,height+1.7,.06);
+      lining.position.set(x,y,row.position.z-side*.25);body.add(lining);
+    }
+  }
+
 }

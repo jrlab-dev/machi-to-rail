@@ -12,7 +12,7 @@ import {tokyoTourShot} from './tokyo-auto-camera.mjs?v=rail-92';
 import {islandTourShot} from './island-camera.mjs?v=rail-92';
 import {suspendedShot} from './suspended-camera.mjs?v=rail-92';
 import {startHorn,bindHorn,loadHornSample} from './cab-horn.mjs?v=rail-90';
-import {attachHiddenRiders} from './hidden-riders.mjs?v=rail-90';
+import {attachHiddenRiders} from './hidden-riders.mjs?v=riding-1';
 import {isSuspended,suspendedStations,startSuspended,advanceSuspended,lineFor,platformCenter as suspendedPlatform,portal as suspendedPortal} from './suspended-route.mjs?v=rail-90';
 import {createSuspendedTown} from './suspended-renderer.mjs?v=rail-93';
 import {openRailDatabase} from './rail-database.mjs?v=rail-90';
@@ -60,14 +60,14 @@ import {STATION_TEXT,planStation,chooseSide,stationGeometry,stationFootprint,tow
 import {createFreeStationRenderer} from './free-station-renderer.mjs?v=rail-97';
 import {buildElevatedRails} from './elevated-renderer.mjs?v=rail-97';
 import {elevatedTown} from './elevated-town.mjs?v=rail-97';
-import {prepareDoors,animateDoors} from './train-doors.mjs?v=trip-door-1';
+import {prepareDoors,animateDoors} from './train-doors.mjs?v=riding-1';
 import {doorOpening,trainView,movingView} from './service-presentation.mjs?v=rail-90';
 import {selectedVehicles,VEHICLE_IDS} from './traffic-selection.mjs?v=rail-90';
 import {pedestrianCrossingView,platformDoorView,landscapeCandidates,landscapePose,landscapeSafe,serviceExteriorCandidate,serviceExteriorPose,serviceExteriorSafe} from './scenic-cameras.mjs?v=rail-92';
 import {PENDING_KEY,readPending,saveUniqueTrain,planRetention,restorePending,mergeRetainedScene} from './train-retention.mjs?v=rail-90';
 import {USAGE_KEY,normalizeUsage,readUsage,markCreated,markUsed,rankTrains} from './train-ranking.mjs?v=rail-90';
 import {readLibrary,mergeSceneLibrary,saveTrain,removeTrain,commitLibrary,applySavedTrain,applyBaseTrain,selectedTrainId,LIBRARY_KEY,LEGACY_LIBRARY_KEY} from './train-library.mjs?v=rail-90';
-import {createExpressInterior} from './express-interior.mjs?v=all-cabins-2';
+import {createExpressInterior} from './express-interior.mjs?v=riding-1';
 import {createCockpit} from './cockpit.mjs?v=all-cabins-2';
 import {setupPaintControls} from './train-paint-controls.mjs?v=rail-90';
 import {designFor,designField,normalizeDesign,DESIGN_PRESETS,PAINT_PARTS,TRAM_DESIGN,TRAIN_EXAMPLES} from './train-design.mjs?v=rail-90';
@@ -1081,7 +1081,7 @@ function moveCamera(v){camera.far=(isIntercity(town)||isIsland(town)||isSuspende
   const interiorType=routeModel(town)||cameraType;
   const cabDesign=cabVisible?(town[designField(town,other)]||EXPRESS_DESIGNS[interiorType]):null;
   const localRoom=['original','tram','monorail','suspended-monorail'].includes(interiorType);
-  expressInterior.update({type:interiorType,mode:camMode,pose:!paintDraft&&mode!=='build'&&route?.length?p:null,
+  expressInterior.update({type:interiorType,mode:camMode,cars:other?oppositeParts:carParts,pose:!paintDraft&&mode!=='build'&&route?.length?p:null,
     offset:cabVisible?profile?.cabX??8.8:localRoom?0:profile?.passengerX??1.1,
     height:profile?.cabHeight??2.45,color:cabDesign?.face||cabDesign?.body||'#ced5d8'});
   cockpit.update({visible:cabVisible,speed:v?.speed||0,phase:lightingPhase,type:isSuspended(town)?'suspended-monorail':isIsland(town)?'monorail':cameraType,foreground:cameraType==='freight'});
