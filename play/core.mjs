@@ -9,7 +9,7 @@ import {railHeight,railPitch,validRailPose,CLEARANCE} from './rail-elevation.mjs
 import {normalizeLibrary,validTrainId} from './train-library.mjs?v=rail-90';
 import {normalizeSoundProfile} from './train-sound-recipe.mjs?v=rail-90';
 import {normalizeStations} from './free-station.mjs?v=rail-97';
-import {selectedVehicles} from './traffic-selection.mjs?v=family-wagon-1';
+import {selectedVehicles} from './traffic-selection.mjs?v=family-wagon-2';
 import {normalizeDesign,TRAIN_EXAMPLES} from './train-design.mjs?v=rail-90';
 import {trainType,TRAIN_TYPES,shinkansenTypes,limitedExpressTypes,designKey,expressLimit,isHighSpeed,intercityTrainSpeed,isLocomotive} from './train-types.mjs?v=rail-90';
 const legacyExample=type=>TRAIN_EXAMPLES[{keihin:0,yamanote:1,rinkai:2}[type]]?.design;

@@ -3,8 +3,8 @@ import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID} from './mountain-road.mjs?v=rail-90';
 import {carTex,vehicleRaw} from './vehicle-source.mjs?v=rail-90';
 import {loadRoadVehicle} from './road-vehicle-assets.mjs?v=rail-90';
-import {selectedVehicles} from './traffic-selection.mjs?v=family-wagon-1';
-import {TRAFFIC_VEHICLES,trafficFrame} from './traffic-route.mjs?v=family-wagon-1';
+import {selectedVehicles} from './traffic-selection.mjs?v=family-wagon-2';
+import {TRAFFIC_VEHICLES,trafficFrame} from './traffic-route.mjs?v=family-wagon-2';
 export function createTrafficRenderer(){
  const root=new T.Group();root.name='street-traffic';
  const texture=new T.CanvasTexture(carTex());texture.flipY=false;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
@@ -83,9 +83,9 @@ export function createTrafficRenderer(){
   if(item&&look!=='outside'){
    const seat=item.groups[0],side=look==='left'?1:look==='right'?-1:0;
    const wagon=f.id==='family-wagon';
-   const eye=wagon?new T.Vector3(-.424,1.34,.63):new T.Vector3(-.34,Math.min(b.max.y*.79,2.55),b.max.z*.55);
+   const eye=wagon?new T.Vector3(-.424,1.32,.46):new T.Vector3(-.34,Math.min(b.max.y*.79,2.55),b.max.z*.55);
    const position=seat.localToWorld(eye.clone());
-   const target=seat.localToWorld(eye.add(new T.Vector3(side*25,wagon&&!side?-5.8:-.4,side?2:25)));
+   const target=seat.localToWorld(eye.add(new T.Vector3(side*25,wagon&&!side?-6.4:-.4,side?2:25)));
    if(!wagon)for(const group of item.groups)group.visible=false;
    return {position,target,fov:wagon&&!side?64:52};
   }
