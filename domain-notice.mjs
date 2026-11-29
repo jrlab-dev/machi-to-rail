@@ -31,3 +31,4 @@ if(banner&&(old||trip)){
   banner.hidden=false;
 }
 import('/rail-analytics.mjs?v=20261126').catch(()=>{});
+if(location.pathname.startsWith('/play')&&new URLSearchParams(location.search).has('start'))import('/play-start.mjs?v=20261129').catch(()=>{});

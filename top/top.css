@@ -1,0 +1,40 @@
+/* トップページの最初の画面と「どれで遊ぶ？」 */
+.hero2{margin:16px 3% 0;display:grid;grid-template-columns:.8fr 1.2fr;background:#e8ece3;border-radius:25px;overflow:hidden;min-height:470px}
+.hero2-image{order:2;margin:0;position:relative;min-width:0;min-height:300px}
+.hero2-image img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:0% center}
+.hero2-image figcaption{position:absolute;left:14px;right:14px;bottom:14px;width:fit-content;max-width:calc(100% - 28px);box-sizing:border-box;background:#173f35d9;color:#fffaf0;font-size:12px;line-height:1.6;padding:6px 12px;border-radius:999px}
+.hero2-image figcaption a{color:#ffe28a;font-weight:700}
+.hero2-copy{order:1;padding:56px 7% 48px 8%;z-index:1}
+.hero2-copy h1{font-size:clamp(34px,3.6vw,54px);line-height:1.3;margin:0 0 20px}
+.hero2-copy .lead{font-size:16px;line-height:1.9;margin:0 0 20px}
+.badges{list-style:none;padding:0;margin:0 0 26px;display:flex;flex-wrap:wrap;gap:8px}
+.badges li{background:#fff;border:2px solid #173f35;color:#173f35;font-weight:800;font-size:15px;padding:5px 14px;border-radius:999px}
+.badges li:first-child{background:#ffd84a;border-color:#ffd84a;color:#2a2a10}
+.pick{margin:40px 3% 10px;padding:0 1%}
+.pick h2{font-size:clamp(26px,3vw,38px);margin:0 0 6px}
+.pick>p{margin:0 0 20px;color:#49635b}
+.pick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.pick-card{display:flex;flex-direction:column;background:#fff;border-radius:18px;overflow:hidden;text-decoration:none;color:#173c34;box-shadow:0 6px 18px #173f3514;border:3px solid transparent;transition:transform .15s,border-color .15s}
+.pick-card:hover,.pick-card:focus-visible{transform:translateY(-3px);border-color:#ffd84a;outline:none}
+.pick-card:active{transform:scale(.98)}
+.pick-card img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:#dfe6dc}
+.pick-name{font-size:21px;font-weight:800;padding:12px 16px 2px}
+.pick-name:after{content:" →";font-weight:400}
+.pick-sub{font-size:14px;color:#49635b;padding:0 16px 16px}
+@media(max-width:760px){
+ .hero2{grid-template-columns:1fr;min-height:0;margin-top:3px;border-radius:18px}
+ .hero2-image{order:0;min-height:0;display:flex;flex-direction:column}
+ .hero2-image img{position:static;height:min(56vw,300px)}
+ .hero2-image figcaption{position:static;max-width:none;width:auto;border-radius:0;font-size:11px;padding:6px 6%;background:#173f35}
+ .hero2-copy{padding:22px 6% 28px}
+ .hero2-copy h1{font-size:30px;margin-bottom:12px}
+ .hero2-copy .lead{font-size:14px;line-height:1.8;margin-bottom:14px}
+ .badges{margin-bottom:18px}
+ .badges li{font-size:13px;padding:4px 11px}
+ .hero2-copy .primary{width:100%;box-sizing:border-box}
+ .pick{margin-top:28px}
+ .pick-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .pick-card{border-radius:14px}
+ .pick-name{font-size:16px;padding:9px 11px 1px}
+ .pick-sub{font-size:12px;padding:0 11px 12px}
+}
