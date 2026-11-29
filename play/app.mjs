@@ -51,7 +51,7 @@ import {initialMountainOpponent,advanceMountainPair} from './mountain-traffic.mj
 import {createMountainRenderer} from './mountain-renderer.mjs?v=rail-90';
 import {STATIONS,stationAt,platformZ,stationCamera,initialIntercityService,advanceIntercityService,reverseIntercityService} from './intercity-stations.mjs?v=rail-97';
 import {createIntercityTraffic} from './intercity-traffic.mjs?v=rail-97';
-import {createTrainPreview} from './train-preview.mjs?v=clock-depot-1';
+import {createTrainPreview} from './train-preview.mjs?v=clock-depot-2';
 import {intercityTown,isIntercity,intercityZone,intercitySpeedLimit,intercityObstructs} from './intercity-data.mjs?v=rail-90';
 import {createIntercityRenderer} from './intercity-renderer.mjs?v=rail-97';
 import {isArrivalTemplateProp} from './arrival-city-layout.mjs?v=rail-93';
@@ -1360,12 +1360,11 @@ const shapeDescriptions={
  'limited-stream':'ななめにかたむいた前面と、側面へ回りこむ運転窓。',
  'limited-panorama':'前面の大きな展望窓の上に運転席。'
 };
-let shapeFamily=null,workshopShape=null,shapeVersion=0,restorePreviewRotation=false;
+let shapeFamily=null,workshopShape=null,shapeVersion=0;
 function closeShapePicker(){
  if(!shapeFamily)return;
  const family=shapeFamily;shapeFamily=null;workshopShape=null;shapeVersion++;
- if(trainPreview){trainPreview.stop();if(restorePreviewRotation&&trainPreview.paused)trainPreview.toggle();}
- restorePreviewRotation=false;
+ trainPreview?.stop();
  $('.chooser-detail').prepend($('#chooser-canvas'));
  $('#shape-picker').hidden=true;$('#workshop-home').hidden=false;
  $('#workshop-title').textContent='どんな電車をつくる？';
@@ -1378,7 +1377,6 @@ async function previewWorkshopShape(type){
  $('#shape-choose').disabled=true;$('#shape-info').textContent='模型を読みこみ中…';
  try{
    const viewer=getTrainPreview();
-   if(!viewer.paused){viewer.toggle();restorePreviewRotation=true;}
    viewer.start();
    const design=normalizeDesign(typeDrafts[type]||EXPRESS_DESIGNS[type]);
    const loaded=await viewer.show(type,design,CONSIST?.trains?.[type]);

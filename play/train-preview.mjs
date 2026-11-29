@@ -5,9 +5,9 @@ import {setupPreviewOrbit} from './preview-orbit.mjs?v=rail-90';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {isLimitedExpress,isMonorail,hasNamedParts} from './train-types.mjs?v=rail-90';
 
-export function createTrainPreview(canvas,loadAsset,onManual=()=>{}){
+export function createTrainPreview(canvas,loadAsset,onRotationChange=()=>{}){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=T.SRGBColorSpace;
- const scene=new T.Scene();canvas.style.background="#304651 url('./assets/clock-depot.webp') center top / cover no-repeat";
+ const scene=new T.Scene();canvas.style.background="url('./assets/depot-clock.svg') center top / cover no-repeat, #304651 url('./assets/clock-depot.webp') center top / cover no-repeat";
  scene.add(new T.HemisphereLight('#ffffff','#819782',2.5));const sun=new T.DirectionalLight('#fff4df',3);sun.position.set(15,30,20);scene.add(sun);
  const camera=new T.PerspectiveCamera(35,1,.1,500),pivot=new T.Group();scene.add(pivot);
  // The turntable shares the vehicle's rotation while the roundhouse stays still.
@@ -38,10 +38,10 @@ export function createTrainPreview(canvas,loadAsset,onManual=()=>{}){
    const rail=new T.Mesh(new T.BoxGeometry(1,.012,.014),railMaterial);
    rail.position.set(0,.009,side);rails.add(rail);
  }
- let paint=null,ticket=0,active=false,raf=0,previous=0,radius=15,centerHeight=3,modelHeight=6,viewPitch=.3,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const orbit=setupPreviewOrbit(canvas,{read:()=>({yaw:pivot.rotation.y,pitch:viewPitch}),write:p=>{pivot.rotation.y=p.yaw;viewPitch=Math.max(.08,p.pitch);},manual:()=>{paused=true;onManual();}});
- function frame(now){if(!active)return;const dt=Math.min(.05,(now-previous)/1000);previous=now;
-  if(!paused&&!document.hidden)pivot.rotation.y+=dt*.24;
+ let paint=null,ticket=0,active=false,raf=0,previous=0,radius=15,centerHeight=3,modelHeight=6,viewPitch=.3,paused=false;
+ const orbit=setupPreviewOrbit(canvas,{read:()=>({yaw:pivot.rotation.y,pitch:viewPitch}),write:p=>{pivot.rotation.y=p.yaw;viewPitch=Math.max(.08,p.pitch);},manual:()=>{paused=true;onRotationChange();}});
+ function frame(now){if(!active)return;const dt=(now-previous)/1000;previous=now;
+  if(!paused&&!document.hidden)pivot.rotation.y+=dt*Math.PI*2/15;
   const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);if(canvas.width!==Math.round(w*renderer.getPixelRatio())||canvas.height!==Math.round(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
   camera.aspect=w/h;const tangent=Math.tan(camera.fov*Math.PI/360),distance=Math.max(radius/Math.sin(Math.atan(tangent*camera.aspect)),(modelHeight*.5+radius*.3)/tangent+radius*.4)*1.22;
   camera.position.set(distance*Math.cos(viewPitch)*.251,distance*Math.sin(viewPitch),distance*Math.cos(viewPitch)*.968);camera.lookAt(0,distance*.052,0);camera.updateProjectionMatrix();renderer.render(scene,camera);
@@ -52,7 +52,7 @@ export function createTrainPreview(canvas,loadAsset,onManual=()=>{}){
   get paused(){return paused;},toggle(){paused=!paused;return paused;},
   start(){if(active)return;active=true;previous=performance.now();raf=requestAnimationFrame(frame);},
   stop(){orbit.cancel();active=false;ticket++;cancelAnimationFrame(raf);clear();renderer.render(scene,camera);},
-  async show(type,design,spec){const own=++ticket;clear();
+  async show(type,design,spec){const own=++ticket;clear();paused=false;onRotationChange();
    let root;
    if(isLimitedExpress(type)){
      const {createLimitedExpress}=await import('./limited-express-model.mjs?v=trip-door-1');
