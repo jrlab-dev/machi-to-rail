@@ -1,7 +1,7 @@
 import {createSoundPlayer} from './train-sound-player.mjs?v=rail-90';
 import {createSoundEvents} from './train-sound-events.mjs?v=rail-90';
 import {hasWorkshopSound} from './train-sound-recipe.mjs?v=rail-90';
-import {brakeLoop,runningLoop} from './train-samples.mjs?v=rail-90';
+import {brakeLoop,runningLoop} from './train-samples.mjs?v=steam-sound-1';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function trainSoundGain(distance,inside=false){
   if(inside)return .95;
@@ -72,9 +72,11 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
     function noiseHit(f,offset,duration,volume,rate=1){volume*=level;const o=context.createBufferSource(),filter=context.createBiquadFilter(),g=context.createGain();o.buffer=noise;o.playbackRate.value=rate;filter.type='bandpass';filter.frequency.value=f;filter.Q.value=.65;g.gain.setValueAtTime(0,t+offset);g.gain.linearRampToValueAtTime(volume,t+offset+.008);g.gain.exponentialRampToValueAtTime(.00001,t+offset+duration);o.connect(filter);filter.connect(g);g.connect(row.gain);o.start(t+offset);o.stop(t+offset+duration+.02);sourceEnds.set(o,t+offset+duration+.02);nodes.push(o,filter,g);sources.push(o);}
     const buffer=samples[kind];
     if(buffer){
-      const source=context.createBufferSource(),g=context.createGain(),volume={departure:1.7,air:1.35,door:1.9}[kind]??1;
-      source.buffer=buffer;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume*level,t+.012);g.gain.setValueAtTime(volume*level,t+Math.max(.013,buffer.duration-.07));g.gain.linearRampToValueAtTime(0,t+buffer.duration);
-      source.connect(g);g.connect(row.gain);source.start(t);nodes.push(source,g);sources.push(source);stats[kind]++;
+      const source=context.createBufferSource(),g=context.createGain(),volume={departure:1.7,air:1.35,door:1.9,chuff:.95}[kind]??1;
+      source.buffer=buffer;
+      if(kind==='chuff')source.playbackRate.value=clamp(1+(row.previous?.speed??0)*.085,1,2.8);
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume*level,t+.012);g.gain.setValueAtTime(volume*level,t+Math.max(.013,buffer.duration-.07));g.gain.linearRampToValueAtTime(0,t+buffer.duration);
+      source.connect(g);g.connect(row.gain);source.start(t);nodes.push(source,g);sources.push(source);stats[kind==='chuff'?'chuffs':kind]++;
     }else if(kind==='departure'){[[659,0],[784,.23],[988,.46],[784,.76]].forEach(([f,o])=>{tone(f,o,.55,.21);tone(f*2,o,.3,.04);});stats.departure++;}
     else if(kind==='doorOpenChime'||kind==='doorCloseChime'){
       for(const offset of [0,.38]){tone(880,offset,.21,.20);tone(659.25,offset+.15,.29,.18);}
@@ -99,7 +101,7 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
   }
   function clearShots(row=null,atTime=null,allKinds=false){for(const entry of shots){if(row&&(entry.row!==row||(!allKinds&&entry.kind!=='joint')))continue;if(atTime!==null){for(const s of entry.sources)if((sourceEnds.get(s)??Infinity)>atTime)try{s.stop(atTime);sourceEnds.set(s,atTime);}catch{}continue;}for(const s of entry.sources){s.onended=null;try{s.stop();}catch{}}entry.nodes.forEach(n=>n.disconnect());shots.delete(entry);}}
   function reset(t=context.currentTime){
-    clearShots();for(const r of rows){r.soundPlayer.stop();r.soundEvents.reset();r.previous=null;r.acceleration=0;r.chuffTravel=0;r.travel=0;r.jointStep=0;r.nextJoint=1+r.index*6.25;smooth(r.gain.gain,0,t,.015);for(const key of['motor','harmonic','carrier','squeal','roll','rumble','body','wind','brake','brakeSample','expressSample'])if(r[key])smooth(r[key].g.gain,0,t,.015);}
+    clearShots();for(const r of rows){r.soundPlayer.stop();r.soundEvents.reset();r.previous=null;r.acceleration=0;r.chuffTravel=0;r.travel=0;r.jointStep=0;r.nextJoint=1+r.index*6.25;smooth(r.gain.gain,0,t,.015);for(const key of['motor','harmonic','carrier','squeal','roll','rumble','body','wind','brake','brakeSample','expressSample','steamIdle'])if(r[key])smooth(r[key].g.gain,0,t,.015);}
   }
   function update(trains,{time=context.currentTime,dt=.05,audible=true,events=true}={}){
     stats.updates++;
@@ -115,13 +117,20 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
       if(workshop)for(const slot of stationEvents){const setting=state.soundProfile[slot];if(setting.mode==='off'||setting.mode==='legacy'&&slot!=='departure')continue;stats.workshop.push({row:i,slot,time,dwell:state.dwell});if(stats.workshop.length>64)stats.workshop.shift();if(slot==='departure'&&(setting.mode==='legacy'||setting.id==='usual'))shot(r,'departure',time,0,.85/1.7);else if(setting.mode!=='legacy')r.soundPlayer.play(setting,slot,time);}
       if((state.gain??1)<=0){
         r.soundPlayer.stop();clearShots(r,time,true);r.gain.gain.cancelScheduledValues(time);r.gain.gain.setValueAtTime(0,time);
-        for(const key of['motor','harmonic','carrier','squeal','roll','rumble','body','wind','brake','brakeSample','expressSample'])if(r[key]){const param=r[key].g.gain;param.cancelScheduledValues(time);param.setValueAtTime(0,time);}
+        for(const key of['motor','harmonic','carrier','squeal','roll','rumble','body','wind','brake','brakeSample','expressSample','steamIdle'])if(r[key]){const param=r[key].g.gain;param.cancelScheduledValues(time);param.setValueAtTime(0,time);}
         r.previous={speed,phase:state.phase,dwell:state.dwell,kind};r.acceleration=0;r.travel=0;r.nextJoint=1+r.index*6.25;r.jointStep=0;r.chuffTravel=0;continue;
       }
       const a=previous&&dt>0?(speed-previous.speed)/dt:0;
       r.acceleration+=(clamp(a,-3,2)-r.acceleration)*Math.min(1,dt*5);
       const p=soundParameters(speed,r.acceleration,kind,!!expressBuffer,state.quietCabin,state.limitedExpress),ripple=1+.035*Math.sin(time*2.7+r.index*2.1)+.022*Math.sin(time*7.3);
       r.jointGain=p.jointGain;
+      if(steam&&samples.steamIdle&&!r.steamIdle){
+        const source=context.createBufferSource(),g=context.createGain();
+        source.buffer=samples.steamIdle;source.loop=true;g.gain.value=0;
+        source.connect(g);g.connect(r.gain);source.start(0,(r.index*.71)%source.buffer.duration);
+        r.sources.push(source);r.nodes.push(source,g);r.steamIdle={g};
+      }
+      if(r.steamIdle)smooth(r.steamIdle.g.gain,steam?.78/(1+speed*1.3):0,time,.12);
       if(r.expressSample){smooth(r.expressSample.g.gain,p.expressGain,time,.2);smooth(r.expressSample.source.playbackRate,.85+Math.min(speed,56)/56*.2,time,.3);}
       smooth(r.gain.gain,clamp(state.gain??1,0,1),time,.09);smooth(r.pan.pan,clamp(state.pan||0,-1,1),time,.09);
       smooth(r.motor.o.frequency,p.motorHz,time);smooth(r.harmonic.o.frequency,p.motorHz*2.003,time);smooth(r.carrier.o.frequency,p.carrierHz,time);

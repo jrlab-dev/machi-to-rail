@@ -16,14 +16,17 @@ function hornTimbre(context){
 }
 
 const hornSamples=new WeakMap();
-export function loadHornSample(context){
-  if(hornSamples.has(context))return hornSamples.get(context);
+export function loadHornSample(context,type){
+  const steam=type==='steam',file=steam?'steam-whistle.mp3':'train-horn1.mp3';
+  if(!hornSamples.has(context))hornSamples.set(context,new Map());
+  const cache=hornSamples.get(context);
+  if(cache.has(file))return cache.get(file);
   const loading=(async()=>{
-    const response=await fetch(new URL('./assets/audio/train-horn1.mp3',import.meta.url));
+    const response=await fetch(new URL('./assets/audio/'+file,import.meta.url));
     if(!response.ok)throw Error('horn sample '+response.status);
     const buffer=await context.decodeAudioData(await response.arrayBuffer());
     // Blend the sustained note into itself before the native loop wraps.
-    const rate=buffer.sampleRate,loopStart=Math.round(.37*rate),loopEnd=Math.round(.76*rate);
+    const rate=buffer.sampleRate,loopStart=Math.round((steam?1.06:.37)*rate),loopEnd=Math.round((steam?2.12:.76)*rate);
     const blend=Math.round(.045*rate);
     for(let ch=0;ch<buffer.numberOfChannels;ch++){
       const pcm=buffer.getChannelData(ch);
@@ -32,9 +35,9 @@ export function loadHornSample(context){
         pcm[loopEnd-blend+i]=pcm[loopEnd-blend+i]*(1-f)+pcm[loopStart-blend+i]*f;
       }
     }
-    return {buffer,loopStart:loopStart/rate,loopEnd:loopEnd/rate};
-  })().catch(error=>{hornSamples.delete(context);throw error;});
-  hornSamples.set(context,loading);return loading;
+    return {buffer,volume:steam?1.15:1.5,tailStart:steam?2.24:.94,loopStart:loopStart/rate,loopEnd:loopEnd/rate};
+  })().catch(error=>{cache.delete(file);throw error;});
+  cache.set(file,loading);return loading;
 }
 
 function sampledHorn(context,output,sample){
@@ -44,7 +47,7 @@ function sampledHorn(context,output,sample){
     source.onended=()=>{source.disconnect();gain.disconnect();};
     return {source,gain};
   }
-  const {source,gain}=player(),start=context.currentTime,volume=1.5;
+  const {source,gain}=player(),start=context.currentTime,volume=sample.volume;
   gain.gain.value=volume;source.loop=true;source.loopStart=sample.loopStart;source.loopEnd=sample.loopEnd;
   source.start(start);
   let released=false;
@@ -55,12 +58,12 @@ function sampledHorn(context,output,sample){
     gain.gain.setValueAtTime(volume,t);gain.gain.linearRampToValueAtTime(0,t+fade);source.stop(t+fade);
     if(t-start<.10)return;
     const tail=player();tail.gain.gain.setValueAtTime(0,t);tail.gain.gain.linearRampToValueAtTime(volume,t+fade);
-    tail.source.start(t,.94);
+    tail.source.start(t,sample.tailStart);
   };
 }
 
 export function startHorn(context,output,type,sample){
-  if(sample&&type!=='steam')return sampledHorn(context,output,sample);
+  if(sample)return sampledHorn(context,output,sample);
   const steam=type==='steam',tram=type==='tram',now=context.currentTime;
   const pitches=steam?[523,658,784]:tram?[415,523]:type==='freight'?[233,294,349]:[311,391];
   const timbre=hornTimbre(context),master=context.createGain(),filter=context.createBiquadFilter();

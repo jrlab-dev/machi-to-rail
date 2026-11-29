@@ -11,7 +11,7 @@ import {getCollection,collectionStorage} from './collection-store.mjs?v=rail-90'
 import {tokyoTourShot} from './tokyo-auto-camera.mjs?v=rail-92';
 import {islandTourShot} from './island-camera.mjs?v=rail-92';
 import {suspendedShot} from './suspended-camera.mjs?v=rail-92';
-import {startHorn,bindHorn,loadHornSample} from './cab-horn.mjs?v=rail-90';
+import {startHorn,bindHorn,loadHornSample} from './cab-horn.mjs?v=steam-sound-1';
 import {attachHiddenRiders} from './hidden-riders.mjs?v=riding-1';
 import {isSuspended,suspendedStations,startSuspended,advanceSuspended,lineFor,platformCenter as suspendedPlatform,portal as suspendedPortal} from './suspended-route.mjs?v=rail-90';
 import {createSuspendedTown} from './suspended-renderer.mjs?v=rail-93';
@@ -75,9 +75,9 @@ import {preparePaint} from './train-paint.mjs?v=rail-90';
 import {createTrafficRenderer} from './traffic-renderer.mjs?v=rail-97';
 import {createRoadDrive} from './road-drive.mjs?v=rail-91';
 import {trafficFrame,hasTrafficRoads,TRAFFIC_CORNERS} from './traffic-route.mjs?v=rail-97';
-import {loadTrainSamples} from './train-samples.mjs?v=rail-90';
+import {loadTrainSamples} from './train-samples.mjs?v=steam-sound-1';
 import * as T from 'three';
-import {createTrainAudio,trainSoundGain} from './train-audio.mjs?v=joint-level-2';
+import {createTrainAudio,trainSoundGain} from './train-audio.mjs?v=steam-sound-1';
 import {observeTrainThumbnails} from './train-thumbnail.mjs?v=rail-90';
 import {largeTown} from './large-town.mjs?v=rail-97';
 import {districtTown,isDistrict,parallelRoute,initialService,advanceService,reverseService,trainPoses,STATION} from './district.mjs?v=rail-97';
@@ -779,7 +779,7 @@ setupStoragePanel({
 });
 async function enterReplay(data=journey){if(journeyCapturing){say('走行の記録を終えてから見返してください。');return;}if(townSwitchBusy||townImportBusy||sceneReading||loadingModel||paintBaseTown||recordStarting){say('準備が終わってから走行記録を開いてください。');return;}if(!data||data.frames.length<2)return;if(recording){say('録画を終えてから再生を始めてください。');return}const nextReplay=validateReplay(data,KIT);sceneReading=true;ui();try{const sceneTicket=++sceneLoadTicket;if(nextReplay.scene.land)await prepareLand();await selectTownTraffic(nextReplay.scene);if(sceneTicket!==sceneLoadTicket)return;if(!liveBackup)liveBackup={town:clone(town),trainState:clone(trainState),oppositeState:clone(oppositeState),mountainControl:clone(mountainControl),trafficTime};replay=nextReplay;town=clone(replay.scene);trainState.playing=false;trainState.speed=0;rebuildTown();rebuildRails();updateRoute();await Promise.all([loadTrain(town.train),trafficLoad]);replayTime=0;replayPlaying=true;$('#exit-replay').hidden=false;$('#replay-controls').hidden=false;setMode('memories');ui();say('走行を再生中です。視点は自由に変えられます。')}finally{sceneReading=false;ui();}}
 function exitReplay(){if(!replay)return;if(recording)stopRecord();town=liveBackup.town;trafficTime=liveBackup.trafficTime||0;const restoredPeer=liveBackup.oppositeState,restoredControl=liveBackup.mountainControl;const restored={...liveBackup.trainState,playing:false,speed:0};trainState=restored;replay=null;liveBackup=null;replayPlaying=false;$('#exit-replay').hidden=true;$('#replay-controls').hidden=true;changed('自分の街にもどりました。');if((town.trip||isTokyo(town)||isIsland(town))&&restoredPeer){trainState=restored;oppositeState={...restoredPeer,playing:false,speed:0};}if(isSuspended(town)&&restoredPeer){trainState=restored;oppositeState={...restoredPeer,playing:false,speed:0};route=lineFor(trainState);oppositeRoute=lineFor(oppositeState);}if(isMountain(town)){trainState=restored;oppositeState=restoredPeer?{...restoredPeer,playing:false,speed:0}:initialMountainOpponent(oppositeCarLength);mountainControl=restoredControl||{owner:null,turn:1};route=mountainRoute(trainState);oppositeRoute=mountainRoute(oppositeState);}return Promise.all([loadTrain(town.train),trafficLoad]);}
-async function ensureAudio(waitForSamples=true){if(!audioContext){audioContext=new (window.AudioContext||window.webkitAudioContext)();audioGain=audioContext.createGain();audioGain.gain.value=0;const limiter=audioContext.createDynamicsCompressor();limiter.threshold.value=-12;limiter.knee.value=10;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.2;audioGain.connect(limiter);limiter.connect(audioContext.destination);audioDestination=audioContext.createMediaStreamDestination();limiter.connect(audioDestination);void loadHornSample(audioContext).catch(()=>{});audioLoadPromise=loadTrainSamples(audioContext).then(({samples,failures})=>{soundscape=createTrainAudio(audioContext,audioGain,{samples,voices:4});canvas.dataset.audioSamples=String(soundscape.sampleCount);if(failures.length)say('一部の効果音を読みこめなかったため、合成音で再生します。');});}await audioContext.resume();if(waitForSamples)await audioLoadPromise;}
+async function ensureAudio(waitForSamples=true){if(!audioContext){audioContext=new (window.AudioContext||window.webkitAudioContext)();audioGain=audioContext.createGain();audioGain.gain.value=0;const limiter=audioContext.createDynamicsCompressor();limiter.threshold.value=-12;limiter.knee.value=10;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.2;audioGain.connect(limiter);limiter.connect(audioContext.destination);audioDestination=audioContext.createMediaStreamDestination();limiter.connect(audioDestination);void loadHornSample(audioContext,viewTrain===1?town.oppositeTrain:town.train).catch(()=>{});audioLoadPromise=loadTrainSamples(audioContext).then(({samples,failures})=>{soundscape=createTrainAudio(audioContext,audioGain,{samples,voices:4});canvas.dataset.audioSamples=String(soundscape.sampleCount);if(failures.length)say('一部の効果音を読みこめなかったため、合成音で再生します。');});}await audioContext.resume();if(waitForSamples)await audioLoadPromise;}
 function setGameSound(on){
   audioEnabled=on;
   $('#sound').textContent=on?'音 ON':'音 OFF';
@@ -792,7 +792,7 @@ const cabHorn=bindHorn($('#cab-horn'),async()=>{
   const ready=ensureAudio(false);
   if(!audioEnabled&&audioContext)setGameSound(true);
   const type=viewTrain===1?town.oppositeTrain:town.train;
-  const [,sample]=await Promise.all([ready,type==='steam'?null:loadHornSample(audioContext)]);
+  const [,sample]=await Promise.all([ready,loadHornSample(audioContext,type).catch(()=>null)]);
   return ()=>startHorn(audioContext,audioGain,type,sample);
 },()=>say('警笛の音声を開始できませんでした。'));
 function updateTrainSound(){

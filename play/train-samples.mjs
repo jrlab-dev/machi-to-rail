@@ -1,4 +1,4 @@
-const FILES={departure:'departure-bell.mp3',brake:'brake.mp3',door:'door-open.mp3',air:'air-release.mp3',express:'express-running.mp3'};
+const FILES={departure:'departure-bell.mp3',brake:'brake.mp3',door:'door-open.mp3',air:'air-release.mp3',express:'express-running.mp3',steamIdle:'steam-idle.wav',chuff:'steam-puff.wav'};
 export async function loadTrainSamples(context){
   const samples={},failures=[];
   await Promise.all(Object.entries(FILES).map(async([key,file])=>{
