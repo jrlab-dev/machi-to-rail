@@ -49,7 +49,7 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
   const noise=context.createBuffer(1,context.sampleRate*8,context.sampleRate),data=noise.getChannelData(0);
   let random=seed,low=0;
   for(let i=0;i<data.length;i++){random=(Math.imul(random,1664525)+1013904223)>>>0;const white=random/2147483648-1;low=.985*low+.015*white;data[i]=white*.48+low*2.8;}
-  const stats={departure:0,air:0,door:0,joints:0,chuffs:0,updates:0,workshop:[]},shots=new Set(),sourceEnds=new WeakMap();
+  const stats={departure:0,air:0,door:0,doorOpenChime:0,doorCloseChime:0,joints:0,chuffs:0,updates:0,workshop:[]},shots=new Set(),sourceEnds=new WeakMap();
   const smooth=(param,value,t,lag=.065)=>{param.cancelScheduledValues(t);param.setTargetAtTime(value,t,lag);};
   const brakeBuffer=samples.brake?brakeLoop(context,samples.brake):null;
   const expressBuffer=samples.express?runningLoop(context,samples.express):null;
@@ -75,6 +75,10 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
       source.buffer=buffer;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume*level,t+.012);g.gain.setValueAtTime(volume*level,t+Math.max(.013,buffer.duration-.07));g.gain.linearRampToValueAtTime(0,t+buffer.duration);
       source.connect(g);g.connect(row.gain);source.start(t);nodes.push(source,g);sources.push(source);stats[kind]++;
     }else if(kind==='departure'){[[659,0],[784,.23],[988,.46],[784,.76]].forEach(([f,o])=>{tone(f,o,.55,.21);tone(f*2,o,.3,.04);});stats.departure++;}
+    else if(kind==='doorOpenChime'||kind==='doorCloseChime'){
+      for(const offset of [0,.38]){tone(880,offset,.21,.20);tone(659.25,offset+.15,.29,.18);}
+      stats[kind]++;
+    }
     else if(kind==='air'){noiseHit(1800,0,.6,.7);noiseHit(650,.08,.75,.32);stats.air++;}
     else if(kind==='door'){noiseHit(950,0,.65,.35);stats.door++;}
     else if(kind==='chuff'){noiseHit(550,0,.20,.42);noiseHit(1700,.014,.11,.18);stats.chuffs++;}
@@ -127,6 +131,13 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
       if(r.brakeSample)smooth(r.brakeSample.g.gain,p.brake/0.045*1.65,time,.045);
       smooth(r.brake.g.gain,brakeBuffer?0:p.brake*3,time);smooth(r.squeal.g.gain,brakeBuffer?0:p.brake,time);smooth(r.squeal.o.frequency,p.squealHz,time);
       if(events&&previous){
+        const amount=state.doorAmount??0,prior=previous.doorAmount;
+        if(state.playing&&state.phase==='dwell'&&speed<=.01&&prior!==undefined&&
+           (!state.soundProfile?.close||state.soundProfile.close.mode==='legacy')){
+          if(prior===0&&amount>0&&state.dwell>2.5)shot(r,'doorOpenChime',time);
+          if(prior>=.999999&&amount<.999999&&state.dwell<=2.5&&
+             (!state.soundProfile?.signal||state.soundProfile.signal.mode==='legacy'))shot(r,'doorCloseChime',time);
+        }
         if(steam&&speed>.3){r.chuffTravel=(r.chuffTravel||0)+speed*dt;if(r.chuffTravel>=1.5){r.chuffTravel%=1.5;shot(r,'chuff',time);}}else r.chuffTravel=0;
         if(previous.speed>.12&&speed<=.12){clearShots(r,time);shot(r,'air',time);}
         if(!freight&&state.playing&&state.phase==='dwell'&&previous.phase!=='dwell')shot(r,'door',time+.22);
@@ -137,7 +148,7 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
           r.nextJoint+=step%2?4.15:2.1;r.jointStep=(step+1)%4;
         }
       }
-      r.previous={speed,phase:state.phase,dwell:state.dwell,kind};
+      r.previous={speed,phase:state.phase,dwell:state.dwell,kind,doorAmount:state.doorAmount??0};
     }
   }
   return{update,reset,stats,sampleCount:Object.keys(samples).length,dispose(){reset();for(const r of rows){r.sources.forEach(s=>s.stop());r.nodes.forEach(n=>n.disconnect());}},get activeShots(){return shots.size+rows.reduce((count,row)=>count+row.soundPlayer.active,0);}};
