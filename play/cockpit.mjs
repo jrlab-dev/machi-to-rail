@@ -46,6 +46,7 @@ export function createCockpit(camera){
   const canvas=document.createElement('canvas');canvas.width=640;canvas.height=240;
   const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;screen.material.map=map;
+  const overlay=[desk,arm,blade,...frame,...seals,screen];
   let oldAspect,oldFov,oldType,oldSpeed,oldNight;
   function update({visible,speed=0,phase='day',type='original',foreground=false}){
     root.visible=visible;if(!visible)return;
@@ -54,10 +55,16 @@ export function createCockpit(camera){
       finish.colorSpace=T.SRGBColorSpace;desk.material.map=finish;desk.material.needsUpdate=true;
     }
     root.scale.setScalar(foreground?.35:1);
-    if(camera.aspect!==oldAspect||camera.fov!==oldFov){
+    if(camera.aspect!==oldAspect||camera.fov!==oldFov||type!==oldType){
       oldAspect=camera.aspect;oldFov=camera.fov;
       const v=Math.tan(T.MathUtils.degToRad(camera.fov/2)),w=v*camera.aspect;
-      const height=v*.69,width=2*w,base=-v,top=base+height;
+      const rake=({'express-long':.105,'express-short':.074,'express-retro':.145})[type]||0;
+      if(type!==oldType)overlay.forEach((part,i)=>{
+        // The dashboard and windscreen trim are in front of the bonnet at every look angle.
+        part.material.depthTest=part.material.depthWrite=!rake;
+        part.renderOrder=rake?100+i:0;
+      });
+      const height=v*(rake?.54:.69),width=2*w,base=-v,top=base+height;
       desk.scale.set(width,height,1);desk.position.y=base+height/2;
       // Seat the live display inside the bezel in the desk artwork.
       const h=Math.min(height*.46,width*.55*240/640);
@@ -65,8 +72,10 @@ export function createCockpit(camera){
       screen.position.set(width*.017,(base+height*.574)*.997,-.997);
       for(let i=0;i<2;i++){
         const side=2*i-1;
-        frame[i].scale.set(w*.037,v*2,1);frame[i].position.x=side*w*.986;
-        seals[i].scale.set(w*.009,v*2,1);seals[i].position.x=side*w*.965;
+        const angle=Math.atan(rake*w/v),pillar=rake?.075:.037;
+        frame[i].rotation.z=seals[i].rotation.z=side*angle;
+        frame[i].scale.set(w*pillar,v*2.06/Math.cos(angle),1);frame[i].position.x=side*w*(.986-rake);
+        seals[i].scale.set(w*.009,v*2.06/Math.cos(angle),1);seals[i].position.x=side*w*(.986-rake-pillar/2-.003);
       }
       function wiper(part,x1,y1,x2,y2,thickness){
         const dx=x2-x1,dy=y2-y1;part.scale.set(Math.hypot(dx,dy),thickness,1);
