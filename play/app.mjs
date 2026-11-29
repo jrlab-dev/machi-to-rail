@@ -18,7 +18,8 @@ import {createSuspendedTown} from './suspended-renderer.mjs?v=rail-93';
 import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
-import {createIsland} from './island-renderer.mjs?v=rail-90';
+import {createTrafficAmbience} from './traffic-ambience.mjs?v=island-air-1';
+import {createIsland} from './island-renderer.mjs?v=island-air-1';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
@@ -158,6 +159,7 @@ const hasSecondTrain=()=>!!town.trip||isIsland(town)||isTokyo(town)||isSuspended
 let town,route,mode='watch',camMode='orbit',category='rails',railLayer='ground',tool=null,selected=null,selectedPort=null,selectedRoadPort=null,history=[],future=[],trainState={s:14,speed:0,dir:1,playing:false},orbit={x:20,y:40,yaw:-.55,pitch:.88,distance:190},light=false,model=null,carParts=[],carLength=LEGACY_CAR_LENGTH,loadingModel=false,loadTicket=0,ports=[],warnings=0,gateRows=[],buildingBatches=[],lastVisual=null,frameCount=0,fps=0,lastStats=performance.now(),dirty=false;
 let troubleSpots=[],troubleText='',orbitGoal=null,lastEditDrag=-1e9,bootFrames=-1;
 const QUICK_DWELL=3.2;
+let trafficAmbience=null;
 let recording=null,recordStart=0,recordTimer=null,videoURL=null,audioContext=null,audioGain=null,audioDestination=null,audioEnabled=false,nextBell=0,soundscape=null,lastAudioTime=0,audioLoadPromise=null;
 let journeyCapturing=false,journey=null,replay=null,replayTime=0,replayPlaying=false,liveBackup=null,captureElapsed=0,nextCapture=0;
 let soundStationPreview=null;
@@ -779,14 +781,14 @@ setupStoragePanel({
 });
 async function enterReplay(data=journey){if(journeyCapturing){say('走行の記録を終えてから見返してください。');return;}if(townSwitchBusy||townImportBusy||sceneReading||loadingModel||paintBaseTown||recordStarting){say('準備が終わってから走行記録を開いてください。');return;}if(!data||data.frames.length<2)return;if(recording){say('録画を終えてから再生を始めてください。');return}const nextReplay=validateReplay(data,KIT);sceneReading=true;ui();try{const sceneTicket=++sceneLoadTicket;if(nextReplay.scene.land)await prepareLand();await selectTownTraffic(nextReplay.scene);if(sceneTicket!==sceneLoadTicket)return;if(!liveBackup)liveBackup={town:clone(town),trainState:clone(trainState),oppositeState:clone(oppositeState),mountainControl:clone(mountainControl),trafficTime};replay=nextReplay;town=clone(replay.scene);trainState.playing=false;trainState.speed=0;rebuildTown();rebuildRails();updateRoute();await Promise.all([loadTrain(town.train),trafficLoad]);replayTime=0;replayPlaying=true;$('#exit-replay').hidden=false;$('#replay-controls').hidden=false;setMode('memories');ui();say('走行を再生中です。視点は自由に変えられます。')}finally{sceneReading=false;ui();}}
 function exitReplay(){if(!replay)return;if(recording)stopRecord();town=liveBackup.town;trafficTime=liveBackup.trafficTime||0;const restoredPeer=liveBackup.oppositeState,restoredControl=liveBackup.mountainControl;const restored={...liveBackup.trainState,playing:false,speed:0};trainState=restored;replay=null;liveBackup=null;replayPlaying=false;$('#exit-replay').hidden=true;$('#replay-controls').hidden=true;changed('自分の街にもどりました。');if((town.trip||isTokyo(town)||isIsland(town))&&restoredPeer){trainState=restored;oppositeState={...restoredPeer,playing:false,speed:0};}if(isSuspended(town)&&restoredPeer){trainState=restored;oppositeState={...restoredPeer,playing:false,speed:0};route=lineFor(trainState);oppositeRoute=lineFor(oppositeState);}if(isMountain(town)){trainState=restored;oppositeState=restoredPeer?{...restoredPeer,playing:false,speed:0}:initialMountainOpponent(oppositeCarLength);mountainControl=restoredControl||{owner:null,turn:1};route=mountainRoute(trainState);oppositeRoute=mountainRoute(oppositeState);}return Promise.all([loadTrain(town.train),trafficLoad]);}
-async function ensureAudio(waitForSamples=true){if(!audioContext){audioContext=new (window.AudioContext||window.webkitAudioContext)();audioGain=audioContext.createGain();audioGain.gain.value=0;const limiter=audioContext.createDynamicsCompressor();limiter.threshold.value=-12;limiter.knee.value=10;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.2;audioGain.connect(limiter);limiter.connect(audioContext.destination);audioDestination=audioContext.createMediaStreamDestination();limiter.connect(audioDestination);void loadHornSample(audioContext,viewTrain===1?town.oppositeTrain:town.train).catch(()=>{});audioLoadPromise=loadTrainSamples(audioContext).then(({samples,failures})=>{soundscape=createTrainAudio(audioContext,audioGain,{samples,voices:4});canvas.dataset.audioSamples=String(soundscape.sampleCount);if(failures.length)say('一部の効果音を読みこめなかったため、合成音で再生します。');});}await audioContext.resume();if(waitForSamples)await audioLoadPromise;}
+async function ensureAudio(waitForSamples=true){if(!audioContext){audioContext=new (window.AudioContext||window.webkitAudioContext)();audioGain=audioContext.createGain();audioGain.gain.value=0;const limiter=audioContext.createDynamicsCompressor();limiter.threshold.value=-12;limiter.knee.value=10;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.2;audioGain.connect(limiter);trafficAmbience=createTrafficAmbience(audioContext,audioGain);limiter.connect(audioContext.destination);audioDestination=audioContext.createMediaStreamDestination();limiter.connect(audioDestination);void loadHornSample(audioContext,viewTrain===1?town.oppositeTrain:town.train).catch(()=>{});audioLoadPromise=loadTrainSamples(audioContext).then(({samples,failures})=>{soundscape=createTrainAudio(audioContext,audioGain,{samples,voices:4});canvas.dataset.audioSamples=String(soundscape.sampleCount);if(failures.length)say('一部の効果音を読みこめなかったため、合成音で再生します。');});}await audioContext.resume();if(waitForSamples)await audioLoadPromise;}
 function setGameSound(on){
   audioEnabled=on;
   $('#sound').textContent=on?'音 ON':'音 OFF';
   $('#sound').setAttribute('aria-pressed',String(on));
   audioGain.gain.cancelScheduledValues(audioContext.currentTime);
   audioGain.gain.setTargetAtTime(on?.22:0,audioContext.currentTime,.025);
-  if(!on)cabHorn.release();
+  if(!on){cabHorn.release();trafficAmbience?.reset();}
 }
 const cabHorn=bindHorn($('#cab-horn'),async()=>{
   const ready=ensureAudio(false);
@@ -800,6 +802,11 @@ function updateTrainSound(){
   const now=audioContext.currentTime,dt=now-lastAudioTime;if(dt<.045)return;lastAudioTime=now;
   const audible=(audioEnabled||!!soundStationPreview)&&!paintDraft&&!document.hidden&&mode!=='build'&&(!replay||replayPlaying)&&!loadingModel&&!townSwitchBusy;
   camera.updateMatrixWorld();const right=camera.matrixWorld.elements;
+  if(audible&&audioEnabled&&!soundStationPreview){
+    const islandMoving=islandRenderer&&(replay?replayPlaying:trainState.playing);
+    trafficAmbience.update(camera.position,right,islandMoving?islandRenderer.emitters:null,
+      trafficEnabled?traffic.frame:null,['left','right','front','panorama'].includes(camMode));
+  }else trafficAmbience.reset();
   const guidewaySound=isIsland(town)?'monorail':isSuspended(town)?'suspended-monorail':null;
   const trains=[lastVisual,lastVisual?.opposite,...(lastVisual?.returnTrains||[])].filter(Boolean).map((v,i)=>{
     const cars=v.cars||[{body:v.body}],nearest=cars.reduce((best,c)=>{const d=Math.hypot(c.body[0]-camera.position.x,c.body[1]+camera.position.z,(c.body[3]||0)+2-camera.position.y);return !best||d<best.d?{d,p:c.body}:best;},null);
@@ -817,6 +824,7 @@ function updateTrainSound(){
 }
 const crossingSounds=new Set();
 function stopSceneAudio(){
+ trafficAmbience?.reset();
  cabHorn.release();
  soundscape?.reset();nextBell=0;
  for(const entry of crossingSounds){clearTimeout(entry.timer);for(const osc of entry.sources){osc.onended=null;try{osc.stop();}catch{}osc.disconnect();}entry.gain.disconnect();}
@@ -1200,7 +1208,7 @@ function animate(now){requestAnimationFrame(animate);const dt=Math.min(.06,(now-
     updateTripLand(-camera.position.z,-tripViewDirection.z);
    }
 
-  }ground.visible=!town.trip&&!town.land&&!isMountain(town)&&!isStationLoop(town);if(landScene){landScene.root.visible=!paintDraft;if(!paintDraft)landScene.update(town,camera);}if(suspendedRenderer)suspendedRenderer.update(replay?replayTime:simulationTime);if(islandRenderer)islandRenderer.update(lastVisual?.islandFlightTime??simulationTime,lastVisual?.body);if(tokyoRenderer)tokyoRenderer.update(trainView(lastVisual,viewTrain===1)?.body,camMode,!!paintDraft);if(mountainRenderer){mountainRenderer.root.visible=!paintDraft;mountainRenderer.update(camMode,replay?{owner:lastVisual.mountainSignal?0:null}:mountainControl,replay?[{trip:lastVisual.mountainSignal}]:[trainState,oppositeState],lastVisual,replay?replayTime:simulationTime);}if(isIntercity(town)){const p=trainView(lastVisual,viewTrain===1)?.body||[200,0];townRoot.visible=!paintDraft&&(!intercityLocked||intercityZone(p).tunnel);distant.visible=false;ground.position.set(p[0],-.5,-p[1]);scene.fog.near=intercityLocked?200:600;scene.fog.far=intercityLocked?850:1500;sun.position.x=p[0]-140;sun.position.z=-p[1]+110;sun.target.position.set(p[0],0,-p[1]);}else{ground.position.set(0,-.5,0);scene.fog.near=isIsland(town)?1550:800;scene.fog.far=isIsland(town)?6500:2400;const dusk=lightingPhase==='sunset';sun.position.set(dusk?-100:-140,dusk?75:240,dusk?180:110);sun.target.position.set(200,0,-140);}updateTrainSound();if(now-lodTime>500){lodTime=now;for(const b of buildingBatches){b.items.forEach((p,i)=>{const near=!light&&Math.hypot(camera.position.x-p.pose[0],camera.position.z+p.pose[1])<700;dummy.position.set(p.pose[0],-.45,-p.pose[1]);dummy.rotation.set(0,p.pose[2],0);dummy.scale.set(near?1:0,near?p.scale:0,near?1:0);dummy.updateMatrix();b.mesh.setMatrixAt(i,dummy.matrix);dummy.scale.set(near?0:1,near?0:p.scale,near?0:1);dummy.updateMatrix();b.far.setMatrixAt(i,dummy.matrix)});b.mesh.instanceMatrix.needsUpdate=true;b.far.instanceMatrix.needsUpdate=true;}}
+  }ground.visible=!town.trip&&!town.land&&!isMountain(town)&&!isStationLoop(town);if(landScene){landScene.root.visible=!paintDraft;if(!paintDraft)landScene.update(town,camera);}if(suspendedRenderer)suspendedRenderer.update(replay?replayTime:simulationTime);if(islandRenderer)islandRenderer.update(lastVisual?.islandFlightTime??simulationTime,lastVisual?.body,lastVisual?.opposite?.cars?.[0]?.body);if(tokyoRenderer)tokyoRenderer.update(trainView(lastVisual,viewTrain===1)?.body,camMode,!!paintDraft);if(mountainRenderer){mountainRenderer.root.visible=!paintDraft;mountainRenderer.update(camMode,replay?{owner:lastVisual.mountainSignal?0:null}:mountainControl,replay?[{trip:lastVisual.mountainSignal}]:[trainState,oppositeState],lastVisual,replay?replayTime:simulationTime);}if(isIntercity(town)){const p=trainView(lastVisual,viewTrain===1)?.body||[200,0];townRoot.visible=!paintDraft&&(!intercityLocked||intercityZone(p).tunnel);distant.visible=false;ground.position.set(p[0],-.5,-p[1]);scene.fog.near=intercityLocked?200:600;scene.fog.far=intercityLocked?850:1500;sun.position.x=p[0]-140;sun.position.z=-p[1]+110;sun.target.position.set(p[0],0,-p[1]);}else{ground.position.set(0,-.5,0);scene.fog.near=isIsland(town)?1550:800;scene.fog.far=isIsland(town)?6500:2400;const dusk=lightingPhase==='sunset';sun.position.set(dusk?-100:-140,dusk?75:240,dusk?180:110);sun.target.position.set(200,0,-140);}updateTrainSound();if(now-lodTime>500){lodTime=now;for(const b of buildingBatches){b.items.forEach((p,i)=>{const near=!light&&Math.hypot(camera.position.x-p.pose[0],camera.position.z+p.pose[1])<700;dummy.position.set(p.pose[0],-.45,-p.pose[1]);dummy.rotation.set(0,p.pose[2],0);dummy.scale.set(near?1:0,near?p.scale:0,near?1:0);dummy.updateMatrix();b.mesh.setMatrixAt(i,dummy.matrix);dummy.scale.set(near?0:1,near?0:p.scale,near?0:1);dummy.updateMatrix();b.far.setMatrixAt(i,dummy.matrix)});b.mesh.instanceMatrix.needsUpdate=true;b.far.instanceMatrix.needsUpdate=true;}}
   if(isIntercity(town)&&lightingPhase==='day'&&!light)natureSky.prepare();natureSky.update(scene,night?nightSky:lightingPhase==='sunset'?sunsetSky:daySky,{intercity:isIntercity(town),day:lightingPhase==='day',light,editing:mode==='build'||!!paintDraft,body:trainView(lastVisual,viewTrain===1)?.body,camera:camera.position.toArray(),stations:town.intercityStations===1,viewKey:viewTrain+'/'+camMode});
   if(tripWorld){
    tripSky??=createTripSky(scene,daySky,sunsetSky,nightSky);

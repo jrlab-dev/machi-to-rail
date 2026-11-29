@@ -1,4 +1,4 @@
-import {createAirport} from './island-airport.mjs?v=rail-90';
+import {createAirport} from './island-airport.mjs?v=island-air-1';
 import * as T from 'three';
 import {createSeascape} from './island-seascape.mjs?v=rail-90';
 import {islandRoute,islandStations,islandOuterRoute,islandOuterStations,islandTrackSpacing} from './island-route.mjs?v=rail-90';
@@ -149,7 +149,7 @@ export function createIsland(){
     round(x,4.05,mid,2.5,12.4,2.5,'#bbc5bc');
     box(x,9.99,mid,2.7,.75,7.2+islandTrackSpacing,'#a1aba6');
   }
-  const updateAirport=createAirport(root,box,round,labels);
+  const airport=createAirport(root,box,round,labels);
   const updateSea=createSeascape(root,box,round,put,tree,labels);
   // Segment endpoints follow the same sampler as the moving train.
   for(const route of [islandRoute,islandOuterRoute]){
@@ -221,5 +221,5 @@ export function createIsland(){
     const mesh=new T.InstancedMesh(shapes[shape],mat,rows.length);
     rows.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));});mesh.receiveShadow=true;root.add(mesh);
   }
-  return {root,update(t,body){updateSea(t);updateAirport(t,body);},dispose(){Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
+  return {root,emitters:airport.emitters,update(t,body,oppositeBody){updateSea(t);airport.update(t,body,oppositeBody);},dispose(){Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
 }

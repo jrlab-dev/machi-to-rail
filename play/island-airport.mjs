@@ -1,5 +1,5 @@
-import {airlinerPose} from './island-air-traffic.mjs?v=rail-90';
-import {createHelicopter} from './island-helicopter.mjs?v=rail-90';
+import {airlinerPose,offshoreFlight} from './island-air-traffic.mjs?v=island-air-1';
+import {createHelicopter} from './island-helicopter.mjs?v=island-air-1';
 import * as T from 'three';
 
 // Combine the airframe, swept wings, glazing and undercarriage into a shared mesh.
@@ -117,13 +117,34 @@ export function createAirport(root,box,round,resources){
   round(1034,35.65,-2,9.6,4.7,9.6,'#30596c');round(1034,38.4,-2,12,.85,12,'#dce3d5');round(1034,41,-2,.3,5,.3,'#a6b4b0');
   for(const x of [1341,1391]){box(x,7.4,-18,41,12,34,'#b4c3c3');box(x,13.9,-18,43,.8,36,'#dae1d8');box(x,6.3,-35.2,32,9.6,.35,'#71848b');}
   for(const x of [1070,1137,1190,1260]){round(x,9,-4,.32,15.5,.32,'#879394');box(x,16.9,-4,3.3,.85,.65,'#e4dfc8');}
-  const updateHelicopter=createHelicopter(root,box,round,resources);
+  const helicopters=createHelicopter(root,box,round,resources);
   const flyer=aircraft(1130,runwayZ,0);flyer.name='未来島・運航旅客機';
-  return (time,body)=>{
-    updateHelicopter(time,body);
+  const offshore=aircraft(0,0,0);offshore.name='未来島・沖合旅客便';
+  // A landside shuttle loops in front of the terminal, beneath the elevated link.
+  box(1180,1.36,43,192,.12,9,'#828889');
+  const shuttleGeo=new T.BoxGeometry(),shuttleMat=new T.MeshStandardMaterial();
+  const shuttle=new T.InstancedMesh(shuttleGeo,shuttleMat,9),part=new T.Object3D();
+  const blocks=[[0,1.25,0,7.8,1.5,2.3,'#dedecb'],[0,2.43,0,7.45,1.12,2.18,'#335766'],[0,3.05,0,7.7,.15,2.32,'#e9e6cf'],[0,1.15,0,7.86,.28,2.34,'#287c83'],[3.93,1.02,0,.05,.17,1.64,'#eee7c1']];
+  for(const x of [-2.55,2.55])for(const z of [-1.04,1.04])blocks.push([x,.49,z,.85,.82,.28,'#374149']);
+  blocks.forEach(([x,y,z,w,h,d,color],i)=>{part.position.set(x,y,z);part.scale.set(w,h,d);part.updateMatrix();shuttle.setMatrixAt(i,part.matrix);shuttle.setColorAt(i,new T.Color(color));});
+  shuttle.name='未来島・空港連絡車';root.add(shuttle);resources.push(shuttle,shuttleGeo,shuttleMat);
+  const emitters=[...helicopters.aircraft.map(c=>({kind:'heli',position:c.position})),{kind:'jet',position:flyer.position,level:0},
+    {kind:'jet',position:offshore.position},{kind:'car',position:shuttle.position}];
+  function update(time,body,oppositeBody){
+    helicopters.update(time,body,oppositeBody);
     const pose=airlinerPose(time);
     flyer.visible=pose.scale>0;
     flyer.position.set(pose.x,pose.y,pose.z);flyer.scale.setScalar(pose.scale);
     flyer.rotation.set(0,pose.yaw,pose.pitch,'YXZ');
-  };
+    emitters[3].level=pose.scale*(pose.y>1.6?1:(time%184>=108?.45:0));
+    const flight=offshoreFlight(time);offshore.position.set(flight.x,flight.y,flight.z);offshore.rotation.y=flight.yaw;
+    const lane=168,radius=2.7,arc=Math.PI*radius,d=((time*5)%(2*lane+2*arc)+2*lane+2*arc)%(2*lane+2*arc);
+    let x,z,heading;
+    if(d<lane){x=1096+d;z=43+radius;heading=0;}
+    else if(d<lane+arc){heading=(d-lane)/radius;x=1264+radius*Math.sin(heading);z=43+radius*Math.cos(heading);}
+    else if(d<2*lane+arc){x=1264-(d-lane-arc);z=43-radius;heading=Math.PI;}
+    else{heading=Math.PI+(d-2*lane-arc)/radius;x=1096+radius*Math.sin(heading);z=43+radius*Math.cos(heading);}
+    shuttle.position.set(x,1.44,z);shuttle.rotation.y=heading;
+  }
+  return {update,emitters};
 }

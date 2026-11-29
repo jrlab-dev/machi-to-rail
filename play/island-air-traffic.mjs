@@ -48,3 +48,22 @@ export function airlinerPose(time){
     pitch:arrival?-.09*Math.sin(Math.PI*descent):.13*Math.sin(Math.PI*climb),
     scale:arrival?smooth(-3950,-3050,x):1-smooth(3050,3950,x)};
 }
+
+// Two patrols cross the direction of travel at different heights. The outward
+// arc is lower over the water and the inward arc clears the station buildings.
+export function patrolPose(time,body,index){
+  const angle=2*Math.PI*time/(index?124:96)+(index?2.84:.12);
+  const heading=body?.[2]??0,s=Math.sin(heading),c=Math.cos(heading);
+  const ahead=(index?138:110)*Math.cos(angle)+24;
+  const lateral=(index?145:100)*Math.sin(angle);
+  const forwardSpeed=8-(index?138:110)*Math.sin(angle)*2*Math.PI/(index?124:96);
+  const sideSpeed=(index?145:100)*Math.cos(angle)*2*Math.PI/(index?124:96);
+  return {x:(body?.[0]??-85)+ahead*c+lateral*s,z:-(body?.[1]??-60)-ahead*s+lateral*c,
+    y:32+(index?17:0)+26*smooth(-5,95,-lateral),yaw:heading-Math.atan2(sideSpeed,forwardSpeed)};
+}
+
+export function offshoreFlight(time){
+  const a=2*Math.PI*time/215;
+  return {x:250+1540*Math.cos(a),y:134+27*Math.sin(a),z:-210+680*Math.sin(a),
+    yaw:Math.atan2(-680*Math.cos(a),-1540*Math.sin(a))};
+}

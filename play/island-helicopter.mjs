@@ -1,4 +1,4 @@
-import {helicopterPose} from './island-air-traffic.mjs?v=rail-90';
+import {helicopterPose,patrolPose} from './island-air-traffic.mjs?v=island-air-1';
 import * as T from 'three';
 
 // The cabin, main rotor and tail rotor each use a single vertex-coloured mesh.
@@ -81,10 +81,17 @@ export function createHelicopter(root,box,round,resources){
   }
   const tail=finish(aircraft);tail.position.set(-7.64,3.85,.22);
   for(const g of [cube,ball,tube,boom])g.dispose();
-  function update(time,body){
+  const patrols=['海岸巡回ヘリ','港湾巡回ヘリ'].map(name=>{
+    const craft=aircraft.clone();craft.name='未来島・'+name;root.add(craft);return craft;
+  });
+  function update(time,body,oppositeBody){
     const pose=helicopterPose(time,body,padX,padZ,deck-.06);
     aircraft.position.set(pose.x,pose.y,pose.z);aircraft.rotation.y=pose.yaw;
     rotor.rotation.y=time*25;tail.rotation.z=time*38;
+    patrols.forEach((craft,i)=>{
+      const p=patrolPose(time,i&&oppositeBody?oppositeBody:body,i);craft.position.set(p.x,p.y,p.z);craft.rotation.y=p.yaw;
+      craft.children[1].rotation.y=time*25+i;craft.children[2].rotation.z=time*38+i;
+    });
   }
-  update(0);return update;
+  update(0);return {update,aircraft:[aircraft,...patrols]};
 }
