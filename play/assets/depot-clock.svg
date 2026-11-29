@@ -17,6 +17,10 @@
     <g><animateTransform attributeName="transform" type="rotate" from="228" to="588" dur="4s" repeatCount="indefinite"/>
       <path d="M0 -88 L5 -55 L3 18 L-3 18 L-5 -55Z" fill="#fff0ae" stroke="#784b22" stroke-width="2"/>
     </g>
+    <g>
+      <animateTransform attributeName="transform" type="rotate" from="30" to="390" dur="2s" repeatCount="indefinite"/>
+      <path d="M0 -92 V20" fill="none" stroke="#ff5549" stroke-width="4" stroke-linecap="round"/>
+    </g>
     <circle r="8" fill="url(#gold)" stroke="#714d27" stroke-width="2"/>
   </g>
 </svg>
