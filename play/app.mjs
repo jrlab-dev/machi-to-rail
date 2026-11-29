@@ -63,7 +63,7 @@ import {buildElevatedRails} from './elevated-renderer.mjs?v=rail-97';
 import {elevatedTown} from './elevated-town.mjs?v=rail-97';
 import {prepareDoors,animateDoors} from './train-doors.mjs?v=riding-1';
 import {doorOpening,trainView,movingView} from './service-presentation.mjs?v=rail-90';
-import {selectedVehicles,VEHICLE_IDS} from './traffic-selection.mjs?v=rail-90';
+import {selectedVehicles,VEHICLE_IDS} from './traffic-selection.mjs?v=family-wagon-1';
 import {pedestrianCrossingView,platformDoorView,landscapeCandidates,landscapePose,landscapeSafe,serviceExteriorCandidate,serviceExteriorPose,serviceExteriorSafe} from './scenic-cameras.mjs?v=rail-92';
 import {PENDING_KEY,readPending,saveUniqueTrain,planRetention,restorePending,mergeRetainedScene} from './train-retention.mjs?v=rail-90';
 import {USAGE_KEY,normalizeUsage,readUsage,markCreated,markUsed,rankTrains} from './train-ranking.mjs?v=rail-90';
@@ -73,15 +73,15 @@ import {createCockpit} from './cockpit.mjs?v=all-cabins-2';
 import {setupPaintControls} from './train-paint-controls.mjs?v=rail-90';
 import {designFor,designField,normalizeDesign,DESIGN_PRESETS,PAINT_PARTS,TRAM_DESIGN,TRAIN_EXAMPLES} from './train-design.mjs?v=rail-90';
 import {preparePaint} from './train-paint.mjs?v=rail-90';
-import {createTrafficRenderer} from './traffic-renderer.mjs?v=rail-97';
+import {createTrafficRenderer} from './traffic-renderer.mjs?v=family-wagon-1';
 import {createRoadDrive} from './road-drive.mjs?v=rail-91';
-import {trafficFrame,hasTrafficRoads,TRAFFIC_CORNERS} from './traffic-route.mjs?v=rail-97';
+import {trafficFrame,hasTrafficRoads,TRAFFIC_CORNERS} from './traffic-route.mjs?v=family-wagon-1';
 import {loadTrainSamples} from './train-samples.mjs?v=steam-sound-1';
 import * as T from 'three';
 import {createTrainAudio,trainSoundGain} from './train-audio.mjs?v=steam-sound-1';
 import {observeTrainThumbnails} from './train-thumbnail.mjs?v=rail-90';
 import {largeTown} from './large-town.mjs?v=rail-97';
-import {districtTown,isDistrict,parallelRoute,initialService,advanceService,reverseService,trainPoses,STATION} from './district.mjs?v=rail-97';
+import {districtTown,isDistrict,parallelRoute,initialService,advanceService,reverseService,trainPoses,STATION} from './district.mjs?v=family-wagon-1';
 import {createDistrictRenderer} from './district-renderer.mjs?v=rail-97';
 import {CROSSING,crossingDistance,advanceCrossing} from './district-landscape.mjs?v=rail-97';
 import {createSky} from './sky.mjs?v=rail-90';
@@ -92,7 +92,7 @@ import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js';
 import {fullPowerLimit,tractionAcceleration,leverTarget} from './cab-power.mjs?v=rail-90';
 import {TRAIN_TYPES,shinkansenTypes,limitedExpressTypes,isMonorail,isLimitedExpress,typeName,isExpress,isHighSpeed,intercityTrainSpeed,hasNamedParts,isLocomotive,soundKind,DESIGN_KEYS,EXPRESS_DESIGNS,expressLimit} from './train-types.mjs?v=rail-90';
-import {propLimit,clone,point,transform,openPorts,makeRoute,sampleRoute,sampleItem,distanceOnRoute,advance,validateScene,defaultTown,overlapsRail,railIntersections,validateReplay,BUILDING_TYPES,ROAD_TYPES,defaultFormation,formationLength,formationFitsRoute,formationDistances,formationOccupiesDistance,formationAdvance,effectiveFormation,LEGACY_CAR_LENGTH} from './core.mjs?v=rail-97';
+import {propLimit,clone,point,transform,openPorts,makeRoute,sampleRoute,sampleItem,distanceOnRoute,advance,validateScene,defaultTown,overlapsRail,railIntersections,validateReplay,BUILDING_TYPES,ROAD_TYPES,defaultFormation,formationLength,formationFitsRoute,formationDistances,formationOccupiesDistance,formationAdvance,effectiveFormation,LEGACY_CAR_LENGTH} from './core.mjs?v=family-wagon-1';
 import {ROAD_CATALOG,roadPorts,snapRoad,validateRoadNetwork,buildExampleRoads} from './road-network.mjs?v=rail-90';
 import {createRoadRenderer} from './road-renderer.mjs?v=rail-90';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -984,7 +984,7 @@ function moveCamera(v){camera.far=(isIntercity(town)||isIsland(town)||isSuspende
   if(isMountain(town)){orbit.yaw=Math.max(.25,Math.min(1.35,orbit.yaw));orbit.pitch=Math.max(.35,orbit.pitch);}
   if(camMode==='orbit'||mode==='build'){const pitch=mode==='build'?1.55:orbit.pitch;pos=new T.Vector3(orbit.x+Math.cos(orbit.yaw)*Math.cos(pitch)*orbit.distance,Math.sin(pitch)*orbit.distance,-orbit.y+Math.sin(orbit.yaw)*Math.cos(pitch)*orbit.distance);target=new T.Vector3(orbit.x,0,-orbit.y);camera.fov=48;}
   else if(camMode==='bridge-town'&&isMountain(town)){const shot=mountainSceneryCamera(v,{carLength:viewLength,aspect:camera.aspect,height:mountainSurfaceHeight});pos=new T.Vector3(...shot.position);target=new T.Vector3(...shot.target);camera.fov=shot.fov;}
-  else if(camMode==='traffic'){const view=traffic.camera(isMountain(town)?mountainTrafficVehicle:trafficVehicle,camera.aspect<1,roadLook.value);pos=view?.position||world(30,20,10);target=view?.target||world(0,2,0);camera.fov=52;}
+  else if(camMode==='traffic'){const view=traffic.camera(isMountain(town)?mountainTrafficVehicle:trafficVehicle,camera.aspect<1,roadLook.value);pos=view?.position||world(30,20,10);target=view?.target||world(0,2,0);camera.fov=view?.fov??52;}
   else if(town.trip&&['station','station-doors'].includes(camMode)){
    const station=tripStation(p[1]);
    const rail=(other?oppositeRoute:route).sample(camMode==='station'?station.m:p[1]);
@@ -1058,7 +1058,8 @@ function moveCamera(v){camera.far=(isIntercity(town)||isIsland(town)||isSuspende
   }
   $('#reset-view').hidden=!canAdjustView();
   if(canAdjustView()){const shot=adjustedCamera({position:pos.toArray(),target:target.toArray(),fov:camera.fov},viewAdjustment,camMode);pos.fromArray(shot.position);target.fromArray(shot.target);camera.fov=shot.fov;if(isMountain(town)&&!['left','right','front','panorama'].includes(camMode)&&(viewAdjustment.yaw||viewAdjustment.pitch||viewAdjustment.zoom!==1)){for(let i=0;i<10;i++){const t=i/10;pos.y=Math.max(pos.y,(mountainSurfaceHeight(pos.x*(1-t)+target.x*t,-pos.z*(1-t)-target.z*t)+2-target.y*t)/(1-t));}}}
-  if(!paintDraft && !['left','right','front','panorama'].includes(camMode)){
+  const insideWagon=camMode==='traffic' && selectedCar()==='family-wagon' && roadLook.value!=='outside';
+  if(!paintDraft && !insideWagon && !['left','right','front','panorama'].includes(camMode)){
     let floor=0;
     if(isMountain(town))floor=mountainSurfaceHeight(pos.x,-pos.z);
     else if(isIsland(town))floor=1.5;

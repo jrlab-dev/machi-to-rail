@@ -1,6 +1,7 @@
 import {normalizeDesign} from './train-design.mjs?v=rail-90';
+import {DEFAULT_VEHICLES} from './traffic-selection.mjs?v=family-wagon-1';
 import {largeTown} from './large-town.mjs?v=rail-97';
-import {ROAD_TYPES,defaultFormation,makeRoute,transform,point,sampleRoute,formationLength} from './core.mjs?v=rail-97';
+import {ROAD_TYPES,defaultFormation,makeRoute,transform,point,sampleRoute,formationLength} from './core.mjs?v=family-wagon-1';
 export const DISTRICT='midori-central-v1';
 export const STATION={name:'みどり中央',start:90,end:330,offset:10,dwell:8};
 export function districtTown(kit){
@@ -20,7 +21,7 @@ export function districtTown(kit){
   for(const y of[-85,-45])for(let x=95;x<=315;x+=20){let type='road',a=0;if(x===95){type='corner';a=y===-85?0:-Math.PI/2;}if(x===315){type='corner';a=y===-85?Math.PI/2:Math.PI;}add(type,x,y,1,a);}
   for(const x of[95,315])add('road',x,-65,1,Math.PI/2);
   for(let i=0;i<8;i++)add('shop',128+i*22,-65,.65+i%3*.12,Math.PI/2);
-  return{format:'rail-town',version:3,rails,props,train:'original',oppositeTrain:'original',trainDesign:normalizeDesign(),oppositeTrainDesign:normalizeDesign(undefined,1),formation:defaultFormation(6),district:DISTRICT};
+  return{format:'rail-town',version:3,rails,props,train:'original',oppositeTrain:'original',trainDesign:normalizeDesign(),oppositeTrainDesign:normalizeDesign(undefined,1),formation:defaultFormation(6),district:DISTRICT,trafficVehicles:[...DEFAULT_VEHICLES,'family-wagon']};
 }
 export function isDistrict(town,kit){
   if(town?.district!==DISTRICT)return false;

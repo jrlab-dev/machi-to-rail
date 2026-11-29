@@ -3,8 +3,8 @@ import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID} from './mountain-road.mjs?v=rail-90';
 import {carTex,vehicleRaw} from './vehicle-source.mjs?v=rail-90';
 import {loadRoadVehicle} from './road-vehicle-assets.mjs?v=rail-90';
-import {selectedVehicles} from './traffic-selection.mjs?v=rail-90';
-import {TRAFFIC_VEHICLES,trafficFrame} from './traffic-route.mjs?v=rail-97';
+import {selectedVehicles} from './traffic-selection.mjs?v=family-wagon-1';
+import {TRAFFIC_VEHICLES,trafficFrame} from './traffic-route.mjs?v=family-wagon-1';
 export function createTrafficRenderer(){
  const root=new T.Group();root.name='street-traffic';
  const texture=new T.CanvasTexture(carTex());texture.flipY=false;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
@@ -17,10 +17,10 @@ export function createTrafficRenderer(){
   beam.position.set(0,height,z);target.position.set(0,-.25,z+15);beam.target=target;group.add(beam,target);
   return beam;
  }
- async function buildMountainBus(id=MOUNTAIN_BUS_ID){
+ async function buildGlbVehicle(id){
   const asset=new URL(`./assets/road-vehicles/${id}.glb.gz`,import.meta.url);
   const response=await fetch(asset);
-  if(!response.ok)throw Error('観光バスを読みこめません。');
+  if(!response.ok)throw Error('道路車両を読みこめません。');
   const bytes=await response.arrayBuffer(),magic=new Uint8Array(bytes,0,2);
   // A host may decode gzip on transfer; the GLB still reaches the loader unchanged.
   const buffer=magic[0]===0x1f&&magic[1]===0x8b
@@ -67,7 +67,7 @@ export function createTrafficRenderer(){
   const next=mountain?[MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,'nbox']:selectedVehicles(ids),ticket=++selectionTicket;
   const result=await Promise.all(next.map(id=>{
    if(!cache.has(id)){
-    const loading=[MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID].includes(id)?buildMountainBus(id):build(TRAFFIC_VEHICLES.find(v=>v.id===id));
+    const loading=[MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,'family-wagon'].includes(id)?buildGlbVehicle(id):build(TRAFFIC_VEHICLES.find(v=>v.id===id));
     cache.set(id,loading.catch(e=>{cache.delete(id);throw e;}));
    }
    return cache.get(id);
@@ -82,10 +82,12 @@ export function createTrafficRenderer(){
  function camera(index,portrait=false,look="outside"){const id=typeof index==='string'?index:TRAFFIC_VEHICLES[index]?.id,f=frame.find(v=>v.id===id)||frame[0],item=items.find(v=>v.id===f?.id);if(!f)return null;const p=f.body,a=p[2],b=item?.bounds,length=b?b.max.z-b.min.z:6,large=f.id==='scania';
   if(item&&look!=='outside'){
    const seat=item.groups[0],side=look==='left'?1:look==='right'?-1:0;
-   const position=seat.localToWorld(new T.Vector3(-.34,Math.min(b.max.y*.79,2.55),b.max.z*.55));
-   const target=seat.localToWorld(new T.Vector3(-.34+side*25,Math.min(b.max.y*.79,2.55)-.4,b.max.z*.55+(side?2:25)));
-   for(const group of item.groups)group.visible=false;
-   return {position,target};
+   const wagon=f.id==='family-wagon';
+   const eye=wagon?new T.Vector3(-.424,1.34,.63):new T.Vector3(-.34,Math.min(b.max.y*.79,2.55),b.max.z*.55);
+   const position=seat.localToWorld(eye.clone());
+   const target=seat.localToWorld(eye.add(new T.Vector3(side*25,wagon&&!side?-5.8:-.4,side?2:25)));
+   if(!wagon)for(const group of item.groups)group.visible=false;
+   return {position,target,fov:wagon&&!side?64:52};
   }
   if(f.id===MOUNTAIN_BUS_ID){
    const d=portrait?14:10,side=portrait?12:8;
