@@ -1,19 +1,15 @@
 import {oldOrigin,newOrigin,validateBundle,acceptCollection,listCollections} from '../play/collection-store.mjs';
 import {checkCollection} from './check-collection.mjs';
 import {snapshot} from './transfer.mjs';
+import {earlyOrigin,importWorkFile,describeWorks} from './work-file.mjs';
 const el=id=>document.getElementById(id),say=message=>{el('status').textContent=message;};
 const receive=location.origin===newOrigin,send=location.origin===oldOrigin;
 const channel='rail-collection-transfer-v1';
 let child=null,nonce='',pending=null,sending=false;
-const describe=bundle=>{
- const values=bundle.values,parse=key=>JSON.parse(values[key]||'null');
- const library=parse('rail-train-library-v2')||parse('rail-train-library-v1');
- return '街 '+Object.keys(parse('rail-town-slots-v1')?.slots||{}).length+'枠・保存した電車 '+(library?.items?.length??library?.length??0)+'台';
-};
 function offer(data){
  pending=null;el('review').hidden=true;
  const bundle=validateBundle(data);
- el('summary').textContent=describe(bundle);pending=bundle;el('review').hidden=false;
+ el('summary').textContent=describeWorks(bundle);pending=bundle;el('review').hidden=false;
  say('内容を確認して「この作品を受け取る」を押してください。');
 }
 async function refresh(){
@@ -47,18 +43,19 @@ if(send){
 }else if(receive){
  el('receive').hidden=false;refresh().catch(e=>say(e.message));
  const token=location.hash.slice(1),originWindow=window.opener;
+ const sourceOrigin=new URLSearchParams(location.search).get('from')==='early'?earlyOrigin:oldOrigin;
  let cameFromTab=false;
  if(originWindow&&/^[a-f0-9-]{36}$/.test(token)){
   window.addEventListener('message',event=>{
-   if(event.origin!==oldOrigin||event.source!==originWindow||event.data?.channel!==channel||event.data.nonce!==token)return;
+   if(event.origin!==sourceOrigin||event.source!==originWindow||event.data?.channel!==channel||event.data.nonce!==token)return;
    if(event.data.type==='failed'){say('旧住所で作品を読み取れませんでした。旧住所の案内を確認してください。');return;}
    if(event.data.type==='bundle')try{offer(event.data.bundle);cameFromTab=true;}catch(e){say(e.message);}
   });
-  originWindow.postMessage({channel,nonce:token,type:'ready'},oldOrigin);
+  originWindow.postMessage({channel,nonce:token,type:'ready'},sourceOrigin);
  }
  el('file').onchange=async()=>{
   pending=null;cameFromTab=false;el('review').hidden=true;
-  try{const file=el('file').files[0];if(file)offer(JSON.parse(await file.text()));}catch{say('全作品の引っ越しファイルを読み込めませんでした。');}
+  try{const file=el('file').files[0];if(file)offer(importWorkFile(JSON.parse(await file.text())));}catch{say('引っ越し・街ファイルを読み込めませんでした。旧サイトで保存したJSONファイルを選んでください。');}
  };
  el('accept').onclick=async()=>{
   if(!pending)return;el('accept').disabled=true;
@@ -66,7 +63,7 @@ if(send){
    const bundle=pending;await checkCollection(bundle);const id=await acceptCollection(bundle);pending=null;el('review').hidden=true;
    const link=el('play');link.href='/play/?collection='+id;link.hidden=false;await refresh();
    say('保存庫 '+id.slice(0,8)+' で遊べます。同じファイルを読み込んでも作品は重複しません。');
-   if(cameFromTab)originWindow.postMessage({channel,nonce:token,type:'accepted'},oldOrigin);
+   if(cameFromTab)originWindow.postMessage({channel,nonce:token,type:'accepted'},sourceOrigin);
   }catch(e){say('保存できませんでした。元の作品は残っています。'+e.message);}finally{el('accept').disabled=false;}
  };
 }else say('作品の引っ越しは、まちとレールの旧住所または新住所で開いてください。');
