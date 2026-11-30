@@ -204,6 +204,21 @@ function carTex(){
     g2.fillStyle=sky; g2.fillRect(0,0,M,M);
   });
 
+  body(0,7,'#ecb747','#f6ca68');
+  body(1,7,'#174f46','#28665b');
+  body(2,7,'#eeeae1','#fbf7ed');
+  body(3,7,'#212a34','#38434c');
+  body(4,7,'#d21c32','#ff5562');
+  function lettering(col,background,ink,word,font){
+    at(col,7,ctx=>{
+      ctx.fillStyle=background;ctx.fillRect(0,0,M,M);
+      ctx.fillStyle=ink;ctx.font=font;ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(word,M/2,M/2+2,M-18);
+    });
+  }
+  lettering(5,'#fff5da','#184d45','TAXI','bold 88px sans-serif');
+  lettering(6,'#eeeae1','#172636','警察','bold 111px sans-serif');
+  lettering(7,'#135743','#f5fae6','12-08','bold 72px sans-serif');
   return c;
 }
 
@@ -1675,10 +1690,13 @@ export function sedanEndZ(x,y,z){
   const valance=Math.max(0,(.56-y)/.25);
   return z-Math.sign(z)*end*end*(.195*corner*corner+.071*valance*valance);
 }
-function pushSedanBody(mb,c,K,P){
+function pushSedanBody(mb,kind,K,P){
   const point=([x,y,z])=>P(x,y,sedanEndZ(x,y,z));
   const solid=(col,row)=>[(col+.49)/8,(row+.49)/8,(col+.51)/8,(row+.51)/8];
-  const paint=solid(...c.col), glass=CUV(6,6), rubber=solid(4,4), dark=solid(2,1);
+  const taxi=kind==='taxi', police=kind==='police';
+  const paint=taxi?solid(0,7):police?solid(2,7):solid(5,6);
+  const lowerPaint=police?solid(3,7):paint;
+  const glass=CUV(6,6), rubber=solid(4,4), dark=solid(2,1);
   const alloy=CUV(0,4), chrome=CUV(1,4), headlamp=CUV(3,1), tail=CUV(1,2);
   // A single textured mesh shares the traffic material and its day/night lighting.
   function face(uv,normal,a,b,d,e){
@@ -1711,7 +1729,7 @@ function pushSedanBody(mb,c,K,P){
       for(let j=0;j<5;j++){
         const [x,y,z]=a[j], v=a[j+1], ex=v[0]-x, ey=v[1]-y;
         const dz=b[j][2]-z, dx=b[j][0]-x, dy=b[j][1]-y;
-        face(paint,[side*ey, -side*ex,side*(ex*dy-ey*dx)/dz],a[j],b[j],b[j+1],v);
+        face(j===0?lowerPaint:paint,[side*ey, -side*ex,side*(ex*dy-ey*dx)/dz],a[j],b[j],b[j+1],v);
       }
       face(dark,[0,-1,0],a[0],b[0],[0,b[0][1],b[0][2]],[0,a[0][1],a[0][2]]);
     }
@@ -1721,7 +1739,7 @@ function pushSedanBody(mb,c,K,P){
         const along=(r,t)=>[p[r][0]*t,p[r][1],p[r][2]];
         const t=(k+.5)/12, x=t*Math.abs(p[j][0]);
         const slope=.39*Math.max(0,x-.34)/(.53*.53);
-        face(paint,[side*slope,j===0?-.20:0,direction],along(j,k/12),along(j,(k+1)/12),along(j+1,(k+1)/12),along(j+1,k/12));
+        face(j===0?lowerPaint:paint,[side*slope,j===0?-.20:0,direction],along(j,k/12),along(j,(k+1)/12),along(j+1,(k+1)/12),along(j+1,k/12));
       }
       face(paint,[0,0,direction],p[4],p[5],[0,p[4][1],p[4][2]]);
     }
@@ -1764,6 +1782,19 @@ function pushSedanBody(mb,c,K,P){
   for(const side of [-1,1]){
     // Stamped door cut lines, pull handles and a body-coloured wing mirror.
     const panel=(uv,z0,z1,y0,y1,x)=>face(uv,[side,0,0],[side*x,y0,z0],[side*x,y0,z1],[side*x,y1,z1],[side*x,y1,z0]);
+    if(taxi){
+      // Follow the body taper and clear the top of each wheel opening.
+      for(let i=1;i<sections.length;i++){
+        const z0=sections[i-1],z1=sections[i];
+        const stripe=(z,y)=>{
+          const edge=rows(z,side),a=edge[1],b=edge[2];
+          return [mix(a[0],b[0],(y-a[1])/(b[1]-a[1]))+side*.002,y,z];
+        };
+        face(solid(1,7),[side,.05,0],stripe(z0,.704),stripe(z1,.704),stripe(z1,.761),stripe(z0,.761));
+      }
+    }else if(police){
+      panel(CUV(6,7),side>0?.02:.46,side>0?.46:.02,.607,.807,K.W+.002);
+    }
     for(const z of [-.23,.856])panel(rubber,z,z+.013,.387,.829,K.W+.001);
     for(const z of [-.88,-.14])panel(chrome,z,z+.118,.759,.789,K.W+.007);
     panel(rubber,-.97,.90,.351,.378,K.W-.026);
@@ -1803,7 +1834,47 @@ function pushSedanBody(mb,c,K,P){
     }
     fascia(tail,-1,sx(.55),sx(.72),.442,.472,.006);
   }
-  const plate=CUV(3,3);
+  if(taxi||police){
+    // Cross-sections make rounded lamp ends. The patrol bar sweeps forward at its middle.
+    function roofFixture(profile,finish){
+      const sections=profile.map(([x,bottom,top,depth,center])=>[
+        [x,bottom,center+depth],[x,top,center+depth*.78],
+        [x,top,center-depth*.78],[x,bottom,center-depth]
+      ]);
+      for(let i=1;i<sections.length;i++){
+        const a=sections[i-1],b=sections[i];
+        for(const [j,ny,nz] of [[0,.2,1],[1,1,0],[2,.2,-1],[3,-1,0]]){
+          const k=(j+1)%4;
+          face(finish,[0,ny,nz],a[j],b[j],b[k],a[k]);
+        }
+      }
+      face(finish,[-1,0,0],...sections[0]);face(finish,[1,0,0],...sections.at(-1));
+    }
+    if(taxi){
+      roofFixture([[-.33,1.421,1.476,.093,-.16],[.33,1.421,1.476,.093,-.16]],solid(1,7));
+      const lampStart=mb.i.length;
+      roofFixture([[-.36,1.471,1.534,.075,-.16],[-.29,1.471,1.668,.102,-.16],
+        [-.23,1.471,1.685,.104,-.16],[.23,1.471,1.685,.104,-.16],
+        [.29,1.471,1.668,.102,-.16],[.36,1.471,1.534,.075,-.16]],solid(2,7));
+      for(const dir of [-1,1]){
+        const x=dir*.236;
+        face(CUV(5,7),[0,.1,dir],[x,1.497,-.16+dir*.104],[-x,1.497,-.16+dir*.104],
+          [-x,1.650,-.16+dir*.089],[x,1.650,-.16+dir*.089]);
+      }
+      mb.roofLampRange=[lampStart,mb.i.length];
+    }else{
+      for(const side of [-1,1]){
+        roofFixture([[side*.27,1.423,1.491,.066,-.18],[side*.40,1.423,1.491,.066,-.18]],rubber);
+      }
+      const profile=[[-.63,.048,-.21],[-.57,.084,-.205],[-.33,.094,-.13],[0,.102,-.055],
+        [.33,.094,-.13],[.57,.084,-.205],[.63,.048,-.21]];
+      roofFixture(profile.map(([x,d,z])=>[x,1.484,1.525,d+.005,z]),rubber);
+      const lampStart=mb.i.length;
+      roofFixture(profile.map(([x,d,z])=>[x,1.520,Math.abs(x)>.60?1.596:1.645,d,z]),solid(4,7));
+      mb.roofLampRange=[lampStart,mb.i.length];
+    }
+  }
+  const plate=taxi?CUV(7,7):CUV(3,3);
   mb.grade(RETRO.plate);
   fascia([plate[2],plate[1],plate[0],plate[3]],1,-.165,.165,.494,.659,.013);
   fascia(plate,-1,-.165,.165,.506,.671,.013);
@@ -1818,7 +1889,7 @@ function pushSedanBody(mb,c,K,P){
       face(rubber,[side*.8,Math.sin(m)*.4,Math.cos(m)*.4],point(outer-.014,radius,a),point(outer-.014,radius,b),point(outer,.291,b),point(outer,.291,a));
       if(Math.sin(m)>0){
         const lip=(r,depth,angle)=>[side*depth,radius+r*Math.sin(angle),axle+r*Math.cos(angle)];
-        face(paint,[side,.18*Math.sin(m),.18*Math.cos(m)],lip(.366,.850,a),lip(.366,.850,b),lip(.401,.877,b),lip(.401,.877,a));
+        face(police&&radius+.383*Math.sin(m)<.59?lowerPaint:paint,[side,.18*Math.sin(m),.18*Math.cos(m)],lip(.366,.850,a),lip(.366,.850,b),lip(.401,.877,b),lip(.401,.877,a));
         face(dark,[side*.15,-Math.sin(m),-Math.cos(m)],lip(.366,.830,a),lip(.366,.830,b),lip(.366,.850,b),lip(.366,.850,a));
       }
       arc(rubber,outer,.291,.213,[side,0,0]);
@@ -2066,7 +2137,7 @@ export {carTex};
 export function vehicleRaw(kind){
  const mb=new Mesh(),P=(x,y,z)=>[-x,y,z];
  if(kind==='nbox')pushNBoxBody(mb,{head:0,nboxPaint:'dark-gray'},CARKIND.kei,P);
- else if(kind==='sedan')pushSedanBody(mb,{head:0,col:[5,6]},CARKIND.sedan,P);
+ else if(['sedan','taxi','police'].includes(kind))pushSedanBody(mb,kind,CARKIND.sedan,P);
  else if(kind==='aerial')buildAerialBodyRaw(mb,{kind:'aerial',head:0,col:[7,4]},CARKIND.unic,P,0);
  else if(kind==='unic')buildUnic3tBodyRaw(mb,{kind:'unic',head:0,col:[5,4]},CARKIND.unic,P,0);
  else {mb.scParts=[];const pose=()=>({P,N:P});buildScaniaBody(mb,{scaniaPaint:'dark-red',scaniaTrailer:true},{tractor:pose(),trailer:pose()},0);}
