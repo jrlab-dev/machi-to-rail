@@ -1687,7 +1687,15 @@ setupTownDeletion({snapshot:()=>({...townStore,live:liveTownText}),blocked:townB
  }finally{townSwitchBusy=false;ui();}
 }});
 try{const j=localStorage.getItem('rail-town-replay');if(j)journey=validateReplay(JSON.parse(j),KIT)}catch(e){journey=null;say('以前の走行記録を読みこめませんでした。保存した街はそのままです。')}
-async function init(){try{if(town.land)await prepareLand();await Promise.all(Object.keys(KIT.pieces).filter(k=>k!=='crossing'&&!KIT.pieces[k].procedural).map(async key=>{const gltf=await loader.loadAsync('./assets/'+key+'.glb');railTemplates.set(key,collect(gltf.scene))}));changed('街の準備ができました。発車して車窓をながめてみましょう。');await trafficLoad;fit();palette();await loadTrain(town.train);setLighting('day');if(isSuspended(town))setCamera('front');else if(isIsland(town))setCamera('follow');else if(isTokyo(town))setCamera('front');else if(activeDistrict)setCamera('station');bootFrames=0;requestAnimationFrame(animate);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
+async function init(){try{if(town.land)await prepareLand();await Promise.all(Object.keys(KIT.pieces).filter(k=>k!=='crossing'&&!KIT.pieces[k].procedural).map(async key=>{const gltf=await loader.loadAsync('./assets/'+key+'.glb');railTemplates.set(key,collect(gltf.scene))}));
+  // Classify the saved scene before selecting the two formations. The road and
+  // rail models can then download while the synchronous town rebuild runs.
+  activeDistrict=isDistrict(town,KIT);
+  const trainPreparation=loadTrain(town.train);
+  changed('街の準備ができました。発車して車窓をながめてみましょう。');
+  fit();palette();
+  await Promise.all([trainPreparation,trafficLoad]);
+  setLighting('day');if(isSuspended(town))setCamera('front');else if(isIsland(town))setCamera('follow');else if(isTokyo(town))setCamera('front');else if(activeDistrict)setCamera('station');bootFrames=0;requestAnimationFrame(animate);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
 setupColorPicker();
 init().then(async()=>{
  if(location.hash==='#san-kai'){
