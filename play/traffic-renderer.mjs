@@ -3,8 +3,15 @@ import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID} from './mountain-road.mjs?v=rail-90';
 import {carTex,sedanEndZ,vehicleRaw} from './vehicle-source.mjs?v=service-fleet-1';
 import {loadRoadVehicle} from './road-vehicle-assets.mjs?v=rail-90';
-import {selectedVehicles} from './traffic-selection.mjs?v=service-fleet-1';
-import {TRAFFIC_VEHICLES,trafficFrame} from './traffic-route.mjs?v=service-fleet-1';
+import {selectedVehicles} from './traffic-selection.mjs?v=recreation-cars-1';
+import {TRAFFIC_VEHICLES,trafficFrame} from './traffic-route.mjs?v=recreation-cars-1';
+const wagonCabin={eye:[-.424,1.32,.46],drop:6.4};
+const cabins=new Map([
+ ['family-wagon',wagonCabin],['ambulance',wagonCabin],
+ ['sports-car',{eye:[-.385,1.015,.06],drop:3.51,headlightHeight:.48}],
+ ['srv',{eye:[-.45,1.46,.08],drop:6.4,headlightHeight:.93}]
+]);
+export const hasRoadCabin=id=>cabins.has(id);
 export function createTrafficRenderer(){
  const root=new T.Group();root.name='street-traffic';
  const texture=new T.CanvasTexture(carTex());texture.flipY=false;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
@@ -35,7 +42,7 @@ export function createTrafficRenderer(){
   const body=new T.Group();
   body.name=id;body.add(scene);body.visible=false;root.add(body);
   const bounds=new T.Box3().setFromObject(body);
-  return {id,groups:[body],beam:headlight(body,bounds.max.z,.86),bounds};
+  return {id,groups:[body],beam:headlight(body,bounds.max.z,cabins.get(id)?.headlightHeight??.86),bounds};
  }
  async function build(v){
   let material=mat,raw;
@@ -91,7 +98,7 @@ export function createTrafficRenderer(){
   const next=mountain?[MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,'nbox']:selectedVehicles(ids),ticket=++selectionTicket;
   const result=await Promise.all(next.map(id=>{
    if(!cache.has(id)){
-    const loading=[MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,'family-wagon','ambulance'].includes(id)?buildGlbVehicle(id):build(TRAFFIC_VEHICLES.find(v=>v.id===id));
+    const loading=(hasRoadCabin(id)||id===MOUNTAIN_BUS_ID||id===MOUNTAIN_MINIBUS_ID)?buildGlbVehicle(id):build(TRAFFIC_VEHICLES.find(v=>v.id===id));
     cache.set(id,loading.catch(e=>{cache.delete(id);throw e;}));
    }
    return cache.get(id);
@@ -106,14 +113,14 @@ export function createTrafficRenderer(){
  function camera(index,portrait=false,look="outside"){const id=typeof index==='string'?index:TRAFFIC_VEHICLES[index]?.id,f=frame.find(v=>v.id===id)||frame[0],item=items.find(v=>v.id===f?.id);if(!f)return null;const p=f.body,a=p[2],b=item?.bounds,length=b?b.max.z-b.min.z:6,large=f.id==='scania';
   if(item&&look!=='outside'){
    const seat=item.groups[0],side=look==='left'?1:look==='right'?-1:0;
-   const wagon=f.id==='family-wagon'||f.id==='ambulance';
+   const cabin=cabins.get(f.id);
    // Roof equipment sits above the sedan cabin and does not raise the driver's seat.
    const cabinHeight=f.id==='taxi'||f.id==='police'?1.435:b.max.y;
-   const eye=wagon?new T.Vector3(-.424,1.32,.46):new T.Vector3(-.34,Math.min(cabinHeight*.79,2.55),b.max.z*.55);
+   const eye=cabin?new T.Vector3(...cabin.eye):new T.Vector3(-.34,Math.min(cabinHeight*.79,2.55),b.max.z*.55);
    const position=seat.localToWorld(eye.clone());
-   const target=seat.localToWorld(eye.add(new T.Vector3(side*25,wagon&&!side?-6.4:-.4,side?2:25)));
-   if(!wagon)for(const group of item.groups)group.visible=false;
-   return {position,target,fov:wagon&&!side?64:52};
+   const target=seat.localToWorld(eye.add(new T.Vector3(side*25,cabin&&!side?-cabin.drop:-.4,side?2:25)));
+   if(!cabin)for(const group of item.groups)group.visible=false;
+   return {position,target,fov:cabin&&!side?64:52};
   }
   if(f.id===MOUNTAIN_BUS_ID){
    const d=portrait?14:10,side=portrait?12:8;
