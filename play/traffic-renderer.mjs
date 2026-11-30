@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID} from './mountain-road.mjs?v=rail-90';
-import {carTex,vehicleRaw} from './vehicle-source.mjs?v=rail-90';
+import {carTex,sedanEndZ,vehicleRaw} from './vehicle-source.mjs?v=road-models-20261130';
 import {loadRoadVehicle} from './road-vehicle-assets.mjs?v=rail-90';
 import {selectedVehicles} from './traffic-selection.mjs?v=family-wagon-2';
 import {TRAFFIC_VEHICLES,trafficFrame} from './traffic-route.mjs?v=family-wagon-2';
@@ -19,6 +19,7 @@ export function createTrafficRenderer(){
  }
  async function buildGlbVehicle(id){
   const asset=new URL(`./assets/road-vehicles/${id}.glb.gz`,import.meta.url);
+  if(id==='family-wagon')asset.searchParams.set('v','road-models-20261130');
   const response=await fetch(asset);
   if(!response.ok)throw Error('道路車両を読みこめません。');
   const bytes=await response.arrayBuffer(),magic=new Uint8Array(bytes,0,2);
@@ -57,7 +58,21 @@ export function createTrafficRenderer(){
   }
   const bounds=new T.Box3().setFromObject(groups[0]),known={nbox:[.48,.81,1.71,-1.72],unic:[.65,.80,2.84,-2.86],scania:[1,.85,3.32,-11.59],van:[.72,.55,2.35,-2.42],work:[.72,.55,2.35,-2.394],sedan:[.60,.72,2.25,-2.25],aerial:[.65,.80,2.84,-2.86]};
   const [w,y,z,rear]=known[v.id]||[.65,.99,bounds.max.z+.012,bounds.min.z-.012];
-  for(const side of[-1,1]){
+  if(v.id==='sedan'){
+   // Follow the sweep of the lens so the thin illuminated strip stays inside its housing.
+   for(const side of [-1,1])for(const dir of [-1,1]){
+    const vertices=[],indices=[];
+    for(let i=0;i<=6;i++){
+     const t=i/6,x=side*(.398+.349*t),y=.726+.021*t;
+     for(const h of [y,y+(dir>0?.027:.037)])vertices.push(x,h,sedanEndZ(x,h,dir*2.257));
+     if(i){const n=i*2;indices.push(n-2,n,n-1,n-1,n,n+1);}
+    }
+    if(side*dir<0)indices.reverse();
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();
+    groups[0].add(new T.Mesh(geo,dir>0?lamps:tails));
+   }
+  }else for(const side of[-1,1]){
    const head=new T.Mesh(new T.BoxGeometry(v.id==='nbox'?.18:.25,.08,.025),lamps);head.position.set(side*w,y,z);groups[0].add(head);
    const tail=new T.Mesh(new T.BoxGeometry(.12,.12,.025),tails);tail.position.set(side*w,.78,rear);groups[v.id==='scania'?1:0].add(tail);
   }

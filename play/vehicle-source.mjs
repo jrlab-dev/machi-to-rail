@@ -195,6 +195,15 @@ function carTex(){
     g2.strokeRect(2, 2, M-4, M-4);
   });
 
+  // The sedan's blue-grey glazing reflects the sky above its darker beltline.
+  body(5,6,'#647780','#71848d');
+  at(6,6,g2=>{
+    const sky=g2.createLinearGradient(0,0,M*.24,M);
+    sky.addColorStop(0,'#536c7b'); sky.addColorStop(.44,'#415969');
+    sky.addColorStop(.51,'#354b59'); sky.addColorStop(1,'#20313c');
+    g2.fillStyle=sky; g2.fillRect(0,0,M,M);
+  });
+
   return c;
 }
 
@@ -1659,138 +1668,168 @@ function buildUnic3tBodyRaw(mb, c, K, P, dist){
   box(SIL,-.17,.17,.61,.76,cargoRear-.037,cargoRear-.025);
   mb.grade(0);
 }
+// Sweep the bumper around its corners and tuck the lower valance under the car.
+export function sedanEndZ(x,y,z){
+  const end=Math.max(0,Math.min(1,(Math.abs(z)-1.80)/.4475));
+  const corner=Math.max(0,(Math.abs(x)-.34)/.53);
+  const valance=Math.max(0,(.56-y)/.25);
+  return z-Math.sign(z)*end*end*(.195*corner*corner+.071*valance*valance);
+}
 function pushSedanBody(mb,c,K,P){
-  const S=Math.sin(c.head), C=Math.cos(c.head);
-  const unit=n=>{ const d=Math.hypot(n[0],n[1],n[2])||1; return [n[0]/d,n[1]/d,n[2]/d]; };
-
-  const N=c._roadNormalTransform||((x,y,z)=>[-x*C+z*S,y,x*S+z*C]);
-  const B=CUV(c.col[0],c.col[1]), GLASS=CUV(1,1), DARK=CUV(2,1), TIRE=CUV(2,1), RIM=CUV(0,4);
-  const q=(uv,n,a,b,d,e)=>{
-    const nn=N(...unit(n));
-    mb.quad(P(...a),P(...b),P(...d),P(...e),nn[0],nn[1],nn[2],uv[0],uv[3],uv[2],uv[1]);
+  const point=([x,y,z])=>P(x,y,sedanEndZ(x,y,z));
+  const solid=(col,row)=>[(col+.49)/8,(row+.49)/8,(col+.51)/8,(row+.51)/8];
+  const paint=solid(...c.col), glass=CUV(6,6), rubber=solid(4,4), dark=solid(2,1);
+  const alloy=CUV(0,4), chrome=CUV(1,4), headlamp=CUV(3,1), tail=CUV(1,2);
+  // A single textured mesh shares the traffic material and its day/night lighting.
+  function face(uv,normal,a,b,d,e){
+    const len=Math.hypot(...normal), n=[-normal[0]/len,normal[1]/len,normal[2]/len];
+    if(e)mb.quad(point(a),point(b),point(d),point(e),...n,uv[0],uv[3],uv[2],uv[1]);
+    else mb.tri(point(a),point(b),point(d),...n,uv[0],uv[3],uv[2],uv[3],uv[2],uv[1]);
+  }
+  const zFront=K.L-.935, zRear=zFront-2.64, radius=K.tireR;
+  const stations=new Set([-K.L,-2.14,-1.98,-1.80,-1.62,-.72,0,.70,1.02,1.84,2.02,2.16,K.L]);
+  for(const axle of [zRear,zFront]){
+    for(let i=0;i<=12;i++)stations.add(axle+.365*Math.cos(i*Math.PI/12));
+  }
+  const sections=[...stations].sort((a,b)=>a-b);
+  const endFactor=z=>Math.max(0,Math.abs(z)-1.84)/(.4075);
+  const shoulder=z=>.852+.03*Math.cos(z*.85)-.058*endFactor(z);
+  const width=z=>K.W-.055*endFactor(z)**1.4;
+  const bottom=z=>{
+    const dz=Math.min(Math.abs(z-zRear),Math.abs(z-zFront));
+    return radius+Math.sqrt(Math.max(0,.365**2-dz**2));
   };
-  const tri=(uv,n,a,b,d)=>{
-    const nn=N(...unit(n)), u=(uv[0]+uv[2])/2, v=(uv[1]+uv[3])/2;
-    mb.tri(P(...a),P(...b),P(...d),nn[0],nn[1],nn[2],u,v,uv[0],uv[3],uv[2],uv[3]);
+  const rows=(z,side)=>{
+    const w=width(z), h=shoulder(z), y=bottom(z);
+    return [[side*(w-.048),y,z],[side*w,Math.max(y+.015,.585),z],
+      [side*(w-.012),h-.028,z],[side*(w-.065),h+.030,z],
+      [side*(w*.76),h+.066,z],[0,h+.095,z]];
   };
-  const W=K.W, L=K.L, belt=K.belt, roof=K.yC;
-  const sill=K.sill, tireR=K.tireR;
-  const cabinFront=K.cabF, cabinBack=K.cabB;
-
-
-
-  const axleF=L-.935, axleB=axleF-2.640;
-
-
-  const wheel=(axle,halfTrack)=>{
-    for(const sg of [-1,1]){
-      const outer=sg*(halfTrack+.100), inner=sg*(halfTrack-.100), cy=tireR;
-      for(let i=0;i<8;i++){
-
-        const a0=-Math.PI/2+i*TAU/8,a1=-Math.PI/2+(i+1)*TAU/8, m=(a0+a1)/2;
-        const p0=[outer,cy+Math.sin(a0)*tireR,axle+Math.cos(a0)*tireR];
-        const p1=[outer,cy+Math.sin(a1)*tireR,axle+Math.cos(a1)*tireR];
-        tri(TIRE,[sg,0,0],[outer,cy,axle],p0,p1);
-        q(TIRE,[sg*.55,Math.sin(m),Math.cos(m)],p0,p1,
-          [inner,cy+Math.sin(a1)*tireR,axle+Math.cos(a1)*tireR],
-          [inner,cy+Math.sin(a0)*tireR,axle+Math.cos(a0)*tireR]);
+  for(const side of [-1,1]){
+    for(let i=1;i<sections.length;i++){
+      const a=rows(sections[i-1],side), b=rows(sections[i],side);
+      for(let j=0;j<5;j++){
+        const [x,y,z]=a[j], v=a[j+1], ex=v[0]-x, ey=v[1]-y;
+        const dz=b[j][2]-z, dx=b[j][0]-x, dy=b[j][1]-y;
+        face(paint,[side*ey, -side*ex,side*(ex*dy-ey*dx)/dz],a[j],b[j],b[j+1],v);
       }
-
-
-      const rimR=.1905, rimX=outer+sg*.003, nn=N(sg,0,0);
-      const rimPoint=a=>[rimX,cy+Math.sin(a)*rimR,axle+Math.cos(a)*rimR];
-      const rimUV=a=>[(RIM[0]+RIM[2])/2+Math.cos(a)*(RIM[2]-RIM[0])/2,
-        (RIM[1]+RIM[3])/2-Math.sin(a)*(RIM[3]-RIM[1])/2];
-      for(let i=0;i<8;i++){
-        const a=-Math.PI/2+i*TAU/8,b=a+TAU/8,uvA=rimUV(a),uvB=rimUV(b);
-        mb.tri(P(rimX,cy,axle),P(...rimPoint(a)),P(...rimPoint(b)),...nn,
-          (RIM[0]+RIM[2])/2,(RIM[1]+RIM[3])/2,...uvA,...uvB);
-      }
+      face(dark,[0,-1,0],a[0],b[0],[0,b[0][1],b[0][2]],[0,a[0][1],a[0][2]]);
     }
-  };
-  wheel(axleF,K.treadF); wheel(axleB,K.treadR);
-
-
-  for(const sg of [-1,1]){
-    const x=sg*W, n=[sg,0,0];
-    for(const [z0,z1] of [[-L,-1.66],[-1.00,.98],[1.64,L]])
-      q(B,n,[x,sill,z0],[x,sill,z1],[x,.64,z1],[x,.64,z0]);
-
-    q(B,n,[x,.64,cabinBack],[x,.64,cabinFront],[x,belt,cabinFront],[x,belt,cabinBack]);
-
-    q(B,n,[x,.64,cabinFront],[x,.64,.56],[x,.99,.56],[x,belt,cabinFront]);
-    q(B,n,[x,.64,.56],[x,.64,L],[x,.90,L],[x,.99,.56]);
-
-    q(B,n,[x,.64,-L],[x,.64,-1.48],[x,.96,-1.48],[x,.90,-L]);
-    q(B,n,[x,.64,-1.48],[x,.64,cabinBack],[x,belt,cabinBack],[x,.96,-1.48]);
+    for(const direction of [-1,1]){
+      const p=rows(direction*K.L,side);
+      for(let j=0;j<4;j++)for(let k=0;k<12;k++){
+        const along=(r,t)=>[p[r][0]*t,p[r][1],p[r][2]];
+        const t=(k+.5)/12, x=t*Math.abs(p[j][0]);
+        const slope=.39*Math.max(0,x-.34)/(.53*.53);
+        face(paint,[side*slope,j===0?-.20:0,direction],along(j,k/12),along(j,(k+1)/12),along(j+1,(k+1)/12),along(j+1,k/12));
+      }
+      face(paint,[0,0,direction],p[4],p[5],[0,p[4][1],p[4][2]]);
+    }
   }
-
-  q(B,[0,0,1],[-.72,sill,L],[.72,sill,L],[.72,.90,L],[-.72,.90,L]);
-  q(B,[0,0,-1],[.72,sill,-L],[-.72,sill,-L],[-.72,.90,-L],[.72,.90,-L]);
-  for(const sg of [-1,1]){
-    q(B,[sg,0,.45],[sg*.72,sill,L],[sg*W,sill,L-.18],[sg*W,.80,L-.18],[sg*.72,.90,L]);
-    q(B,[sg,0,-.45],[sg*W,sill,-L+.16],[sg*.72,sill,-L],[sg*.72,.90,-L],[sg*W,.90,-L+.16]);
+  // Glass and seals follow the same four sloping cabin faces as the pillars.
+  const baseY=.894, topY=1.397, cabFront=1.01, cabBack=-1.50, roofFront=.395, roofBack=-.827;
+  const mix=(a,b,t)=>a+(b-a)*t;
+  function cabin(side,u,t,out=0){
+    const rear=mix(cabBack,roofBack,t), front=mix(cabFront,roofFront,t);
+    return [side*(mix(.805,.659,t)+out),mix(baseY,topY,t),mix(rear,front,u)];
   }
-
-  q(B,[0,1,.12],[-.66,.99,.56],[.66,.99,.56],[.72,.90,L],[-.72,.90,L]);
-  q(B,[0,1,-.12],[.70,.96,-1.48],[-.70,.96,-1.48],[-.72,.90,-L],[.72,.90,-L]);
-
-
-  const roofW=W-.145, cabF=cabinFront, cabB=cabinBack, roofF=K.cabF2, roofB=K.cabB2;
-  q(B,[-1,.24,0],[-W,belt,cabB],[-W,belt,cabF],[-roofW,roof,roofF],[-roofW,roof,roofB]);
-  q(B,[1,.24,0],[W,belt,cabF],[W,belt,cabB],[roofW,roof,roofB],[roofW,roof,roofF]);
-  q(B,[0,.55,.84],[-W,belt,cabF],[W,belt,cabF],[roofW,roof,roofF],[-roofW,roof,roofF]);
-  q(B,[0,.55,-.84],[W,belt,cabB],[-W,belt,cabB],[-roofW,roof,roofB],[roofW,roof,roofB]);
-  q(B,[0,1,0],[-roofW,roof,roofB],[-roofW,roof,roofF],[roofW,roof,roofF],[roofW,roof,roofB]);
-
-
-  const sideX=(sg,y)=>sg*(W-(W-roofW)*(y-belt)/(roof-belt)+.006);
-  const screenX=(sg,y)=>sg*(W-(W-roofW)*(y-belt)/(roof-belt)-.040);
-  const frontZ=y=>cabF+(roofF-cabF)*(y-belt)/(roof-belt)+.006;
-  const rearZ=y=>cabB+(roofB-cabB)*(y-belt)/(roof-belt)-.006;
-  const sideGlass=(sg,z0,z1,t0,t1)=>q(GLASS,[sg,.20,0],
-    [sideX(sg,belt+.045),belt+.045,z0],[sideX(sg,belt+.045),belt+.045,z1],
-    [sideX(sg,roof-.055),roof-.055,t1],[sideX(sg,roof-.055),roof-.055,t0]);
-  for(const sg of [-1,1]){
-    sideGlass(sg,.53,-.34,.00,-.48);
-    sideGlass(sg,-.48,-1.42,-.60,-1.14);
+  function sideWindow(side,uv,u0,u1,t0,t1,out){
+    face(uv,[side,.29,0],cabin(side,u0,t0,out),cabin(side,u1,t0,out),cabin(side,u1,t1,out),cabin(side,u0,t1,out));
   }
-  const glassY0=belt+.045, glassY1=roof-.055;
-  q(GLASS,[0,.55,.84],[screenX(-1,glassY0),glassY0,frontZ(glassY0)],[screenX(1,glassY0),glassY0,frontZ(glassY0)],
-    [roofW-.04,glassY1,frontZ(glassY1)],[-roofW+.04,glassY1,frontZ(glassY1)]);
-  q(GLASS,[0,.55,-.84],[roofW-.04,glassY1,rearZ(glassY1)],[-roofW+.04,glassY1,rearZ(glassY1)],
-    [screenX(-1,glassY0),glassY0,rearZ(glassY0)],[screenX(1,glassY0),glassY0,rearZ(glassY0)]);
-
-
-
-  const [ly0,ly1]=K.lampY, [lx0,lx1]=K.lampX, LENS=CUV(3,1), TAIL=CUV(1,2);
-  for(const sg of [-1,1]){
-    const a=sg<0?-lx1:lx0, b=sg<0?-lx0:lx1;
-    q(LENS,[0,0,1],[a,ly0,L+.012],[b,ly0,L+.012],[b,ly1,L+.012],[a,ly1,L+.012]);
-    q(TAIL,[0,0,-1],[b,ly0,-L-.012],[a,ly0,-L-.012],[a,ly1,-L-.012],[b,ly1,-L-.012]);
+  for(const side of [-1,1]){
+    sideWindow(side,paint,0,1,0,1,0);
+    sideWindow(side,rubber,.036,.968,.073,.96,.0025);
+    sideWindow(side,glass,.085,.460,.11,.929,.0055);
+    sideWindow(side,glass,.503,.948,.11,.929,.0055);
+    sideWindow(side,chrome,.045,.965,.070,.089,.008);
   }
-  const mirrorY=belt+.10, mirrorZ=cabF+.05;
-  for(const sg of [-1,1]){
-    const x0=sg*(W+.02), x1=sg*(W+.19);
-    q(B,[0,1,0],[x0,mirrorY+.09,mirrorZ+.06],[x1,mirrorY+.09,mirrorZ+.06],
-      [x1,mirrorY+.09,mirrorZ-.06],[x0,mirrorY+.09,mirrorZ-.06]);
-    q(B,[sg,0,0],[x1,mirrorY,mirrorZ-.06],[x1,mirrorY,mirrorZ+.06],
-      [x1,mirrorY+.09,mirrorZ+.06],[x1,mirrorY+.09,mirrorZ-.06]);
+  function screen(direction,x,t,out=0){
+    const z=mix(direction===1?cabFront:cabBack,direction===1?roofFront:roofBack,t);
+    return [x*mix(.805,.659,t),mix(baseY,topY,t),z+direction*out];
   }
-  const PLATE=CUV(3,3), REFLEX=CUV(1,3), plateW=.165, plateH=.165;
-
-  const PLATE_FRONT=[PLATE[2],PLATE[1],PLATE[0],PLATE[3]];
+  for(const dir of [-1,1]){
+    for(const [uv,w,t0,t1,out] of [[paint,1,0,1,0],[rubber,.967,.061,.964,.003],[glass,.942,.088,.94,.006]]){
+      face(uv,[0,1.2,dir],screen(dir,-w,t0,out),screen(dir,w,t0,out),screen(dir,w,t1,out),screen(dir,-w,t1,out));
+    }
+  }
+  // A shallow crown and rounded gutters break up the roof highlight.
+  for(const side of [-1,1]){
+    const edge=x=>[side*.659,topY,x], inner=x=>[side*.53,K.yC-.010,x], center=x=>[0,K.yC,x];
+    face(paint,[side*.28,1,0],edge(roofBack),edge(roofFront),inner(roofFront-.025),inner(roofBack+.025));
+    face(paint,[side*.02,1,0],inner(roofBack+.025),inner(roofFront-.025),center(roofFront-.025),center(roofBack+.025));
+    for(const [z,dir] of [[roofFront,1],[roofBack,-1]]){
+      face(paint,[0,1,dir*.6],edge(z),[0,topY,z],center(z-dir*.025),inner(z-dir*.025));
+    }
+  }
+  for(const side of [-1,1]){
+    // Stamped door cut lines, pull handles and a body-coloured wing mirror.
+    const panel=(uv,z0,z1,y0,y1,x)=>face(uv,[side,0,0],[side*x,y0,z0],[side*x,y0,z1],[side*x,y1,z1],[side*x,y1,z0]);
+    for(const z of [-.23,.856])panel(rubber,z,z+.013,.387,.829,K.W+.001);
+    for(const z of [-.88,-.14])panel(chrome,z,z+.118,.759,.789,K.W+.007);
+    panel(rubber,-.97,.90,.351,.378,K.W-.026);
+    const x0=side*.786,x1=side*.975,y=.982,z=.743;
+    face(rubber,[0,.9,-.3],[x0,y-.025,z-.055],[x1,y,z-.045],[x1,y+.035,z+.054],[x0,y+.004,z+.065]);
+    const planes=[[.857,-.065,.04],[.993,-.048,.07],[.985,.078,.062],[.861,.092,.040]];
+    const loop=planes.map(([x,dz,h])=>[side*x,y+h,z+dz]);
+    face(paint,[0,1,0],...loop);
+    for(let i=0;i<4;i++){
+      const a=loop[i],b=loop[(i+1)%4], col=i===0?chrome:paint;
+      face(col,[side*(b[2]-a[2]),0,-side*(b[0]-a[0])],a,b,[b[0],y-.009,b[2]],[a[0],y-.009,a[2]]);
+    }
+  }
+  function fascia(uv,dir,x0,x1,y0,y1,offset){
+    const z=dir*(K.L+offset);
+    const wraps=Math.max(Math.abs(x0),Math.abs(x1))>.36;
+    const segments=wraps?Math.ceil(Math.abs(x1-x0)/.075):1;
+    for(let i=0;i<segments;i++){
+      const a=mix(x0,x1,i/segments),b=mix(x0,x1,(i+1)/segments);
+      face(uv,[0,0,dir],[a,y0,z],[b,y0,z],[b,y1,z],[a,y1,z]);
+    }
+  }
+  fascia(rubber,1,-.35,.35,.645,.802,.004);
+  for(const y of [.669,.709,.750,.791])fascia(chrome,1,-.341,.341,y,y+.008,.008);
+  fascia(dark,1,-.60,.60,.396,.491,.004);
+  fascia(alloy,-1,-.61,.61,.688,.710,.005);
+  for(const side of [-1,1]){
+    const sx=n=>side*n;
+    for(const dir of [-1,1]){
+      const z=dir*(K.L+.005), uv=dir===1?headlamp:tail;
+      const bottom=t=>[sx(mix(.352,.789,t)),mix(.675,.701,t),z];
+      const top=t=>[sx(mix(.370,.780,t)),mix(.783,.796,t),z];
+      for(let k=0;k<6;k++)face(uv,[side*k*.10,0,dir],bottom(k/6),bottom((k+1)/6),top((k+1)/6),top(k/6));
+      const b=bottom(1),d=top(1);
+      face(uv,[side,.02,dir*.22],b,[sx(width(dir*2.10)+.002),.714,dir*2.10],
+        [sx(width(dir*2.10)-.001),.783,dir*2.10],d);
+    }
+    fascia(tail,-1,sx(.55),sx(.72),.442,.472,.006);
+  }
+  const plate=CUV(3,3);
   mb.grade(RETRO.plate);
-  q(PLATE_FRONT,[0,0,1],[-plateW,.34,L+.01],[plateW,.34,L+.01],
-    [plateW,.34+plateH,L+.01],[-plateW,.34+plateH,L+.01]);
-  q(PLATE,[0,0,-1],[-plateW,.34,-L-.01],[plateW,.34,-L-.01],
-    [plateW,.34+plateH,-L-.01],[-plateW,.34+plateH,-L-.01]);
-  mb.grade(RETRO.reflex);
-  for(const sg of [-1,1]){
-    const a=sg*(W-.21), b=sg*(W-.07), x0=Math.min(a,b), x1=Math.max(a,b);
-    q(REFLEX,[0,0,-1],[x1,.42,-L-.014],[x0,.42,-L-.014],[x0,.52,-L-.014],[x1,.52,-L-.014]);
-  }
+  fascia([plate[2],plate[1],plate[0],plate[3]],1,-.165,.165,.494,.659,.013);
+  fascia(plate,-1,-.165,.165,.506,.671,.013);
   mb.grade(0);
+  for(const side of [-1,1])for(const [axle,track] of [[zFront,K.treadF],[zRear,K.treadR]]){
+    const point=(x,r,a)=>[side*x,radius+r*Math.sin(a),axle+r*Math.cos(a)];
+    const outer=track+.095;
+    for(let i=0;i<24;i++){
+      const a=i*TAU/24,b=(i+1)*TAU/24,m=(a+b)/2;
+      const arc=(uv,x,r1,r0,n)=>face(uv,n,point(x,r1,a),point(x,r1,b),point(x,r0,b),point(x,r0,a));
+      face(rubber,[0,Math.sin(m),Math.cos(m)],point(outer-.014,radius,a),point(outer-.014,radius,b),point(track-.102,radius,b),point(track-.102,radius,a));
+      face(rubber,[side*.8,Math.sin(m)*.4,Math.cos(m)*.4],point(outer-.014,radius,a),point(outer-.014,radius,b),point(outer,.291,b),point(outer,.291,a));
+      if(Math.sin(m)>0){
+        const lip=(r,depth,angle)=>[side*depth,radius+r*Math.sin(angle),axle+r*Math.cos(angle)];
+        face(paint,[side,.18*Math.sin(m),.18*Math.cos(m)],lip(.366,.850,a),lip(.366,.850,b),lip(.401,.877,b),lip(.401,.877,a));
+        face(dark,[side*.15,-Math.sin(m),-Math.cos(m)],lip(.366,.830,a),lip(.366,.830,b),lip(.366,.850,b),lip(.366,.850,a));
+      }
+      arc(rubber,outer,.291,.213,[side,0,0]);
+      arc(chrome,outer,.213,.196,[side,0,0]);
+      face(dark,[side,0,0],point(outer-.002,0,a),point(outer-.002,.197,a),point(outer-.002,.197,b));
+      if(i%3===0){
+        face(alloy,[side,0,0],point(outer+.002,.192,a-.012),point(outer+.002,.194,b+.065),point(outer+.007,.070,b),point(outer+.007,.070,a-.28));
+      }
+      face(chrome,[side,0,0],point(outer+.008,0,a),point(outer+.008,.071,a),point(outer+.008,.071,b));
+    }
+  }
 }
 const AERIAL_SPEC=Object.freeze({W:.90,L:2.3425,cabF:2.3425,cabB:.88,boxF:.10,boxB:-3.30,axleF:1.300,axleB:-2.04,treadF:.75,treadR:.67,deckY:.93,gateY:1.35});
 function buildAerialBodyRaw(mb, c, K, P, dist){
@@ -2027,7 +2066,7 @@ export {carTex};
 export function vehicleRaw(kind){
  const mb=new Mesh(),P=(x,y,z)=>[-x,y,z];
  if(kind==='nbox')pushNBoxBody(mb,{head:0,nboxPaint:'dark-gray'},CARKIND.kei,P);
- else if(kind==='sedan')pushSedanBody(mb,{head:0,col:[0,0]},CARKIND.sedan,P);
+ else if(kind==='sedan')pushSedanBody(mb,{head:0,col:[5,6]},CARKIND.sedan,P);
  else if(kind==='aerial')buildAerialBodyRaw(mb,{kind:'aerial',head:0,col:[7,4]},CARKIND.unic,P,0);
  else if(kind==='unic')buildUnic3tBodyRaw(mb,{kind:'unic',head:0,col:[5,4]},CARKIND.unic,P,0);
  else {mb.scParts=[];const pose=()=>({P,N:P});buildScaniaBody(mb,{scaniaPaint:'dark-red',scaniaTrailer:true},{tractor:pose(),trailer:pose()},0);}
