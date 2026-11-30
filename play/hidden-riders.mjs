@@ -11,11 +11,13 @@ const frame=new T.MeshStandardMaterial({color:0x525c63,roughness:.56,metalness:.
 const liningMaterial=new T.MeshBasicMaterial({color:0x293d43});
 const box=new T.BoxGeometry();
 let material;
+const afterFirstScreen=()=>new Promise(resolve=>{const el=document.getElementById('loading');if(!el||el.hidden){resolve();return;}const mo=new MutationObserver(()=>{if(el.hidden){mo.disconnect();resolve();}});mo.observe(el,{attributes:true,attributeFilter:['hidden']});setTimeout(()=>{mo.disconnect();resolve();},20000);});
 export function riderPortrait(id){
   if(!material){
-    const texture=new T.TextureLoader().load(new URL('./assets/seated-riders.webp',import.meta.url).href);
-    texture.colorSpace=T.SRGBColorSpace;
-    material=new T.MeshBasicMaterial({map:texture,alphaTest:.32,color:0xc0c7c8,toneMapped:false});
+    // 最初の画面が出てから絵を読む。読めるまでは人の板を隠す（2026-11-30）
+    const texture=new T.Texture();texture.colorSpace=T.SRGBColorSpace;
+    material=new T.MeshBasicMaterial({map:texture,alphaTest:.32,color:0xc0c7c8,toneMapped:false,visible:false});
+    const shown=material;afterFirstScreen().then(()=>new T.TextureLoader().load(new URL('./assets/seated-riders.webp',import.meta.url).href,loaded=>{texture.image=loaded.image;texture.needsUpdate=true;shown.visible=true;}));
   }
   if(!portraits.has(id)){
     const plane=new T.PlaneGeometry(1,1),uv=plane.attributes.uv;
