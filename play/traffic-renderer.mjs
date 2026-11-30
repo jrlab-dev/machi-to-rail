@@ -9,7 +9,7 @@ const wagonCabin={eye:[-.424,1.32,.46],drop:6.4};
 const cabins=new Map([
  ['family-wagon',wagonCabin],['ambulance',wagonCabin],
  ['sports-car',{eye:[-.385,1.015,.06],drop:3.51,headlightHeight:.48}],
- ['srv',{eye:[-.45,1.46,.08],drop:6.4,headlightHeight:.708}]
+ ['srv',{eye:[-.45,1.46,.08],drop:6.4,headlightHeight:.93}]
 ]);
 export const hasRoadCabin=id=>cabins.has(id);
 export function createTrafficRenderer(){
@@ -29,7 +29,7 @@ export function createTrafficRenderer(){
  }
  async function buildGlbVehicle(id){
   const asset=new URL(`./assets/road-vehicles/${id}.glb.gz`,import.meta.url);
-  if(id==='srv')asset.searchParams.set('v','srv-nose-1');
+  if(id==='srv')asset.searchParams.set('v','srv-short-hood-1');
   if(id==='family-wagon')asset.searchParams.set('v','road-models-20261130');
   const response=await fetch(asset);
   if(!response.ok)throw Error('道路車両を読みこめません。');
