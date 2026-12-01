@@ -1,3 +1,4 @@
+import {readPackedModel} from './packed-model.mjs';
 export function decodeRoadVehicle(meta,buffer){
  const d=new DataView(buffer);let offset=4;const grouped=d.getUint32(0,true)===0x3247534b;
  if(meta.version!==2||(!grouped&&d.getUint32(0,true)!==0x32544b53))throw Error('車両素材の形式がちがいます。');
@@ -13,6 +14,6 @@ export function decodeRoadVehicle(meta,buffer){
 }
 export async function loadRoadVehicle(id){
  const base=new URL('./assets/road-vehicles/'+id+'/',import.meta.url),read=async name=>{const r=await fetch(new URL(name,base));if(!r.ok)throw Error('車両を読みこめません。');return r;};
- const [meta,bytes]=await Promise.all([read('model.json').then(r=>r.json()),read('mesh.bin.gz').then(r=>r.arrayBuffer())]);
- const buffer=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return decodeRoadVehicle(meta,buffer);
+ const [meta,buffer]=await Promise.all([read('model.json').then(r=>r.json()),readPackedModel(new URL('mesh.bin.packed.gz',base))]);
+ return decodeRoadVehicle(meta,buffer);
 }

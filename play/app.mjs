@@ -1,3 +1,4 @@
+import {readPackedModel} from './packed-model.mjs';
 import {createTripSky} from './san-kai-daylight.mjs?v=moon-1';
 import {lanes as tripLanes,newService,advanceTrip,tripLabel,tripStation} from './san-kai-service.mjs?v=rail-97';
 import {tripTourShot} from './san-kai-camera.mjs?v=trip-tour-2';
@@ -73,7 +74,7 @@ import {createCockpit} from './cockpit.mjs?v=all-cabins-2';
 import {setupPaintControls} from './train-paint-controls.mjs?v=rail-90';
 import {designFor,designField,normalizeDesign,DESIGN_PRESETS,PAINT_PARTS,TRAM_DESIGN,TRAIN_EXAMPLES} from './train-design.mjs?v=rail-90';
 import {preparePaint} from './train-paint.mjs?v=rail-90';
-import {createTrafficRenderer,hasRoadCabin} from './traffic-renderer.mjs?v=mountain-camper-1';
+import {createTrafficRenderer,hasRoadCabin} from './traffic-renderer.mjs?v=packed-1';
 import {createRoadDrive} from './road-drive.mjs?v=rail-91';
 import {trafficFrame,hasTrafficRoads,TRAFFIC_CORNERS} from './traffic-route.mjs?v=camp-kitchen-1';
 import {loadTrainSamples} from './train-samples.mjs?v=steam-sound-1';
@@ -531,9 +532,20 @@ function readDoorTargets(body,leaves){
  }
  return pairDoorLeaves(rows);
 }
+function loadAsset(asset){
+ if(!modelCache.has(asset)){
+  const url=new URL('./assets/'+asset,import.meta.url);
+  const packed=/^express-long-(cab|middle|middlePantograph)\.glb$/.test(asset);
+  if(packed)url.pathname+='.packed.gz';
+  url.searchParams.set('v',CONSIST?.assetVersion||'1');
+  const loading=packed?readPackedModel(url).then(bytes=>loader.parseAsync(bytes,'')):loader.loadAsync(url.href);
+  modelCache.set(asset,loading.catch(error=>{modelCache.delete(asset);throw error;}));
+ }
+ return modelCache.get(asset);
+}
 async function loadTrain(key){const skyPreparation=isIntercity(town)&&!light&&lightingPhase==='day'?natureSky.prepare():Promise.resolve();soundscape?.reset();const ticket=++loadTicket;loadingModel=true;ui();say('電車を準備しています…');try{
   
-  const loadAsset=asset=>{if(!modelCache.has(asset)){const pending=loader.loadAsync('./assets/'+asset+'?v='+encodeURIComponent(CONSIST?.assetVersion||'1')).catch(error=>{modelCache.delete(asset);throw error});modelCache.set(asset,pending)}return modelCache.get(asset)};
+
   async function prepare(train,other=false){
     if(routeModel(town)){
       const design=paintDrafts?.[other?'other':'main']||(isMonorail(train)?designFor(town,other):null);
@@ -1598,9 +1610,7 @@ function renderChooserCards(){
 function syncChooserButtons(){for(const id of ['train','opposite-train']){const select=$('#'+id),button=$('#'+id+'-model');if(button){button.textContent=select.selectedOptions[0]?.textContent||'電車を選ぶ';button.disabled=select.disabled;}}}
 for(const id of ['train','opposite-train']){const button=document.createElement('button');button.id=id+'-model';button.type='button';button.className='train-model-button';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-label',(id==='train'?'列車1':'列車2')+'を3Dで選ぶ');$('#'+id).hidden=true;$('#'+id).after(button);button.onclick=()=>openTrainChooser(id);}
 function getTrainPreview(){
- if(!trainPreview)trainPreview=createTrainPreview($('#chooser-canvas'),async asset=>{
-  if(!modelCache.has(asset)){const pending=loader.loadAsync('./assets/'+asset+'?v='+encodeURIComponent(CONSIST?.assetVersion||'1')).catch(e=>{modelCache.delete(asset);throw e});modelCache.set(asset,pending);}return modelCache.get(asset);
- },syncPreviewRotation);
+ if(!trainPreview)trainPreview=createTrainPreview($('#chooser-canvas'),loadAsset,syncPreviewRotation);
  return trainPreview;
 }
 function openTrainChooser(field){

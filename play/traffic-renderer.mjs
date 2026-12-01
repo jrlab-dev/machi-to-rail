@@ -1,8 +1,9 @@
+import {readPackedModel} from './packed-model.mjs';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,MOUNTAIN_CAMPER_ID} from './mountain-road.mjs?v=rail-90';
 import {carTex,sedanEndZ,vehicleRaw} from './vehicle-source.mjs?v=service-fleet-1';
-import {loadRoadVehicle} from './road-vehicle-assets.mjs?v=rail-90';
+import {loadRoadVehicle} from './road-vehicle-assets.mjs?v=packed-1';
 import {selectedVehicles} from './traffic-selection.mjs?v=camp-kitchen-1';
 import {TRAFFIC_VEHICLES,trafficFrame} from './traffic-route.mjs?v=camp-kitchen-1';
 const wagonCabin={eye:[-.424,1.32,.46],drop:6.4};
@@ -34,17 +35,8 @@ export function createTrafficRenderer(){
   return beam;
  }
  async function buildGlbVehicle(id){
-  const asset=new URL(`./assets/road-vehicles/${id}.glb.gz`,import.meta.url);
-  if(id==='srv')asset.searchParams.set('v','srv-short-hood-1');
-  if(id==='fire-engine')asset.searchParams.set('v','fire-pump-2');
-  if(id==='family-wagon')asset.searchParams.set('v','road-models-20261130');
-  const response=await fetch(asset);
-  if(!response.ok)throw Error('道路車両を読みこめません。');
-  const bytes=await response.arrayBuffer(),magic=new Uint8Array(bytes,0,2);
-  // A host may decode gzip on transfer; the GLB still reaches the loader unchanged.
-  const buffer=magic[0]===0x1f&&magic[1]===0x8b
-   ?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-   :bytes;
+  const asset=new URL(`./assets/road-vehicles/${id}.glb.packed.gz`,import.meta.url);
+  const buffer=await readPackedModel(asset);
   const {scene}=await new GLTFLoader().parseAsync(buffer,'');
   scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
   const body=new T.Group();
@@ -69,14 +61,30 @@ export function createTrafficRenderer(){
    if(dot<0)[raw.i[j+1],raw.i[j+2]]=[raw.i[j+2],raw.i[j+1]];
   }
   for(let part=0;part<(v.id==='scania'?2:1);part++){
-   const vertices=[],normals=[],uv=[];
-   for(const i of raw.i){if(raw.scParts&&raw.scParts[i]!==part)continue;const j=i*9;vertices.push(...raw.v.slice(j,j+3));normals.push(...raw.v.slice(j+3,j+6));uv.push(...raw.v.slice(j+6,j+8));}
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeBoundingSphere();
+   const vertices=[],normals=[],uv=[],indices=[];
+   const localIndex=new Int32Array(raw.n).fill(-1);
+   for(const i of raw.i){
+    if(raw.scParts&&raw.scParts[i]!==part)continue;
+    if(localIndex[i]===-1){
+     localIndex[i]=vertices.length/3;
+     const j=i*9;
+     vertices.push(raw.v[j],raw.v[j+1],raw.v[j+2]);
+     normals.push(raw.v[j+3],raw.v[j+4],raw.v[j+5]);
+     uv.push(raw.v[j+6],raw.v[j+7]);
+    }
+    indices.push(localIndex[i]);
+   }
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+   g.setIndex(indices);
+   g.computeBoundingSphere();
    if(raw.roofLampRange){
     const [start,end]=raw.roofLampRange;
     g.addGroup(0,start,0);
     g.addGroup(start,end-start,1);
-    g.addGroup(end,vertices.length/3-end,0);
+    g.addGroup(end,indices.length-end,0);
    }
    const m=new T.Mesh(g,raw.roofLampRange?[material,roofLamp]:material);m.castShadow=true;m.receiveShadow=true;groups[part].add(m);groups[part].visible=false;root.add(groups[part]);
   }
