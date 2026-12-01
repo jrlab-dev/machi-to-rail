@@ -23,15 +23,24 @@ function addMarkings(group,type,markMat){
       if(type!=='road'&&type!=='crossing')for(const x of [a,b])for(let z=-2.8;z<=2.8;z+=1.35)addRect(group,.35,.75,x+(x<0?.65:-.65),z,markMat,.04);
       if(type==='crossing')addRect(group,.18,6,mid-2.3,0,markMat,.04),addRect(group,.18,6,mid+2.3,0,markMat,.04);
     }else{
-      for(let z=Math.min(a,b)+2;z<Math.max(a,b)-1;z+=5)addRect(group,.16,2.4,0,z,markMat,.035);
-      for(const z of [a,b])for(let x=-2.8;x<=2.8;x+=1.35)addRect(group,.75,.35,x,z+(z<0?.65:-.65),markMat,.04);
+      for(let z=Math.min(a,b)+2;z<Math.max(a,b)-1;z+=5)addRect(group,.16,2.4,0,-z,markMat,.035);
+      for(const z of [a,b])for(let x=-2.8;x<=2.8;x+=1.35)addRect(group,.75,.35,x,-(z+(z<0?.65:-.65)),markMat,.04);
     }
   }
 }
 function addSidewalks(group,type,walkMat){
-  for(const [axis,a,b] of approachArms[type]||[]){const lo=Math.min(a,b),hi=Math.max(a,b),size=hi-lo;
-    if(axis==='x'){addRect(group,size,1.2,(a+b)/2,4.6,walkMat,.025);addRect(group,size,1.2,(a+b)/2,-4.6,walkMat,.025);}
-    else{addRect(group,1.2,size,4.6,(a+b)/2,walkMat,.025);addRect(group,1.2,size,-4.6,(a+b)/2,walkMat,.025);}
+  const outline=surfacePoints[type],width=1.2;
+  for(let i=0;i<outline.length;i++){
+    const [x,y]=outline[i],[u,v]=outline[(i+1)%outline.length];
+    // Leave the mouths of connecting streets open.
+    if((x===u&&Math.abs(x)===10)||(y===v&&Math.abs(y)===10))continue;
+    const dx=Math.sign(u-x),dy=Math.sign(v-y);
+    addRect(group,Math.abs(u-x)||width,Math.abs(v-y)||width,
+      (x+u+dy*width)/2,-(y+v-dx*width)/2,walkMat,.025);
+    const [nextX,nextY]=outline[(i+2)%outline.length];
+    if(Math.abs(u)<10&&Math.abs(v)<10&&dx*(nextY-v)-dy*(nextX-u)>0){
+      addRect(group,width,width,u+(dy+dx)*width/2,-(v+(dy-dx)*width/2),walkMat,.025);
+    }
   }
 }
 function addSignals(group){for(const[x,z]of [[-5,-5],[5,-5],[-5,5],[5,5]]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,3.2,8),new THREE.MeshStandardMaterial({color:signal,roughness:.8}));pole.position.set(x,1.6,z);group.add(pole);const lamp=new THREE.Mesh(new THREE.BoxGeometry(.38,.62,.25),new THREE.MeshStandardMaterial({color:'#303030',roughness:.7,emissive:'#170c05'}));lamp.position.set(x,3.05,z);group.add(lamp);}}
