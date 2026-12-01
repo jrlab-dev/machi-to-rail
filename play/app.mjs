@@ -687,11 +687,11 @@ function tapPaintedTrain(){
 const viewGestures=bindViewGestures(canvas,{
  onStart:()=>{lastCameraDrag=performance.now();manualView();},
  drag:(dx,dy)=>{if(mode==='build'){lastEditDrag=performance.now();orbitGoal=null;const f=orbit.distance/Math.max(200,canvas.clientHeight);orbit.x-=dx*f;orbit.y+=dy*f;}else{
-   const now=performance.now(),maxPixels=Math.min(40,now-lastCameraDrag)*.38;
+   const now=performance.now(),maxPixels=Math.min(40,now-lastCameraDrag)*.32;
    lastCameraDrag=now;
    const scale=Math.min(1,maxPixels/(Math.hypot(dx,dy)||1));dx*=scale;dy*=scale;
-   if(camMode==='orbit'){orbit.yaw-=dx*.003;orbit.pitch=Math.max(.13,Math.min(1.49,orbit.pitch+dy*.0025));}
-   else if(canAdjustView()){manualView();viewAdjustment=dragAdjustment(viewAdjustment,dx*.6,dy*.6);}
+   if(camMode==='orbit'){orbit.yaw-=dx*.0022;orbit.pitch=Math.max(.13,Math.min(1.49,orbit.pitch+dy*.0018));}
+   else if(canAdjustView()){manualView();viewAdjustment=dragAdjustment(viewAdjustment,dx*.45,dy*.45);}
  }},pinch:zoomView,wheel:zoomView,
  tap:e=>{if(!paintDraft&&mode!=='build')return;const rect=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);if(paintDraft){tapPaintedTrain();return;}const hit=new T.Vector3(),railHit=!tool&&!landUI?.active&&!firstFieldRail?ray.intersectObjects([...markers.children,...railRoot.children],true)[0]:null;if(railHit)tapWorld(railHit.point.x,-railHit.point.z);else if(ray.ray.intersectPlane(plane,hit))tapWorld(hit.x,-hit.z);}
 });
@@ -699,7 +699,7 @@ window.addEventListener('blur',viewGestures.cancel);
 window.addEventListener('pagehide',viewGestures.cancel);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)viewGestures.cancel();});
 $('#reset-view').onclick=()=>{viewGestures.cancel();viewAdjustment=neutralAdjustment();say('視点を標準の位置にもどしました。');};
-canvas.addEventListener('keydown',e=>{if(!canAdjustView())return;const steps={ArrowLeft:[20,0],ArrowRight:[-20,0],ArrowUp:[0,20],ArrowDown:[0,-20]};if(steps[e.key]){e.preventDefault();manualView();viewAdjustment=dragAdjustment(viewAdjustment,...steps[e.key]);}else if(e.key==='Home'){e.preventDefault();viewAdjustment=neutralAdjustment();}else if(['+','=','-'].includes(e.key)){e.preventDefault();zoomView(e.key==='-'?1.1:1/1.1);}});
+canvas.addEventListener('keydown',e=>{if(!canAdjustView())return;const steps={ArrowLeft:[14,0],ArrowRight:[-14,0],ArrowUp:[0,14],ArrowDown:[0,-14]};if(steps[e.key]){e.preventDefault();manualView();viewAdjustment=dragAdjustment(viewAdjustment,...steps[e.key]);}else if(e.key==='Home'){e.preventDefault();viewAdjustment=neutralAdjustment();}else if(['+','=','-'].includes(e.key)){e.preventDefault();zoomView(e.key==='-'?1.1:1/1.1);}});
 
 function fit(){if(town.trip){setCamera('follow');return;}if(town.land&&!town.rails.length){Object.assign(orbit,{x:0,y:0,yaw:Math.PI/2,pitch:.85,distance:560});return;}if(isSuspended(town)){Object.assign(orbit,{x:1030,y:15,yaw:1.47,pitch:.89,distance:Math.max(1050,2100/Math.max(.5,camera.aspect))});return;}if(isIsland(town)){Object.assign(orbit,{x:300,y:180,yaw:1.52,pitch:1.06,distance:Math.max(1550,2700/Math.max(.48,camera.aspect))});return;}if(isTokyo(town)){orbit.x=45;orbit.y=-18;orbit.yaw=2.25;orbit.pitch=.67;orbit.distance=innerWidth<650?730:530;return;}if(isMountain(town)){orbit.x=-20;orbit.y=350;orbit.yaw=.9;orbit.pitch=.78;orbit.distance=innerWidth<600?1600:1250;return;}if(isIntercity(town)){const p=trainView(lastVisual,viewTrain===1)?.body||[200,0];orbit.x=p[0]<3000?100:5900;orbit.y=400;orbit.distance=p[0]<3000?750:1100;orbit.pitch=.88;return;}const ps=town.rails.flatMap(it=>KIT.pieces[it.piece].routes.flatMap(r=>[sampleItem(it,r,0),sampleItem(it,r,.5),sampleItem(it,r,1)]));if(!ps.length){orbit.x=0;orbit.y=0;orbit.distance=130;return}const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);orbit.x=(Math.min(...xs)+Math.max(...xs))/2;orbit.y=(Math.min(...ys)+Math.max(...ys))/2;const span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));orbit.yaw=span>300?-1.1:-.55;orbit.distance=Math.max(110,span*(span>300?1.3:1.65));if(innerWidth<600)orbit.distance*=1.2}
 function saveFile(data,name){const u=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
@@ -1017,7 +1017,7 @@ function moveCamera(v){camera.far=(isIntercity(town)||isIsland(town)||isSuspende
   else if(camMode==='crossing'){pos=new T.Vector3(215,12,-319);target=new T.Vector3(185,1,-281);camera.fov=50;}
   else if(camMode==='follow'){const f=camera.aspect<1?1.4:1;pos=world((tram?-16:-24)*f,(tram?8:11)*f,tram?8*tramSide:8*normalSide);target=world(tram?0:3,1.5,0);camera.fov=50;}
   else if(camMode==='paint-face'){const distance=Math.max(7,2.3/(Math.tan(Math.PI*20/180)*camera.aspect));pos=world(viewLength/2+distance,2.1,0);target=world(viewLength/2,2.1,0);camera.fov=40;}else if(camMode==='paint-left'||camMode==='paint-right'){const distance=Math.max(12,(viewLength*.6)/(Math.tan(Math.PI*24/180)*camera.aspect));pos=world(0,4.1,(camMode==='paint-left'?1:-1)*distance);target=world(0,2.1,0);camera.fov=48;}else if(camMode==='front-exterior'){const f=camera.aspect<1?1.3:1;pos=world(viewLength/2+(tram?13:17)*f,(tram?5.5:7)*f,(tram?9*tramSide:10*normalSide)*f);target=world(tram?1:3,2,0);camera.fov=48;}
-  else if(camMode==='trackside'){pos=trackside;target=world(0,2,0);camera.fov=46;}
+  else if(camMode==='trackside'){pos=trackside.clone();target=world(0,2,0);camera.fov=46;}
   else if(camMode==='panorama'){pos=world(7.45,2.22,0);target=world(60,2.20,0);camera.fov=68;}
   else if(camMode==='front'){pos=world(profile?.cabX??(tram?5.45:8.8),profile?.cabHeight??(tram?2.25:2.45),profile?.cabSide??0);target=world(35,profile?.cabHeight??2.1,profile?.cabSide??0);camera.fov=66;}
   else{const side=camMode==='left'?-1:1;const portrait=camera.aspect<1;pos=world(profile?.passengerX??(tram?.7:1.1),profile?.passengerHeight??(tram?2.13:2.32),side*(profile?.passengerSide??.06));const ahead=autoCamera&&director.shotId?.startsWith('local-window-')?16:(portrait?6.9:2.6);target=world((profile?.passengerX??1.1)+ahead,profile?.passengerHeight??(tram?2.1:2.28),side*20);camera.fov=62;}
