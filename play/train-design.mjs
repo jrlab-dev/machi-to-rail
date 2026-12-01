@@ -4,6 +4,19 @@ import {normalizeLettering} from './train-lettering.mjs?v=rail-90';
 export const PAINT_PARTS={body:'車体',stripe:'帯1',stripe2:'帯2',door:'ドア',face:'前面',roof:'屋根'};
 export const PATTERNS={legacy:'従来の上下帯',plain:'無地',single:'一本帯',double:'二本帯',edges:'上下に帯',windows:'窓まわり',twoTone:'ツートン',diagonal:'ななめ帯',gradient:'二色のぼかし帯'};
 export const FRONT_PATTERNS={plain:'無地',single:'横帯',double:'二本帯',lower:'下半分',frame:'囲みわく',round:'丸いパネル',chevron:'V字',gradient:'二色ぼかし'};
+export const TRAIN_SHAPE_OPTIONS={
+ cab:{standard:'もとの前面',flat:'平らな大窓',gangway:'中央に貫通扉',swept:'傾いた前面'},
+ windows:{standard:'もとの窓',picture:'大きな一枚窓',paired:'二連の窓'},
+ lights:{standard:'もとのライト',round:'丸いライト',upper:'上のライト',slit:'細いライト'}
+};
+export function normalizeTrainShape(raw){
+ const result={};
+ for(const [key,options] of Object.entries(TRAIN_SHAPE_OPTIONS)){
+  const value=raw?.[key];
+  result[key]=typeof value==='string'&&Object.hasOwn(options,value)?value:'standard';
+ }
+ return result;
+}
 const defaults={stripe2:'#f4c95d',pattern:'legacy',bandPosition:28,bandWidth:14,doorSeparate:true,wrap:null,front:null,lettering:null};
 export const DESIGN_PRESETS=[
  {name:'あかつき',body:'#eee6d4',stripe:'#e87638',door:'#263e51',face:'#e87638',roof:'#5c6873'},
@@ -25,7 +38,10 @@ export function normalizeDesign(raw,index=0){
  const base=DESIGN_PRESETS[index===1?1:0],value=raw&&typeof raw==='object'?raw:{};
  const name=typeof value.name==='string'?[...value.name.replace(/[\u0000-\u001f\u007f<>]/g,'').trim()].slice(0,20).join(''):'';
  const decorations=normalizeDecorations(value.decorations);
- return {...(decorations.length?{decorations}:{}),name:name||base.name,...Object.fromEntries(Object.keys(PAINT_PARTS).map(key=>[key,/^#[0-9a-f]{6}$/i.test(value[key]||'')?value[key].toLowerCase():base[key]])),pattern:Object.hasOwn(PATTERNS,value.pattern)?value.pattern:'legacy',bandPosition:clamp(value.bandPosition,5,85,28),bandWidth:clamp(value.bandWidth,3,45,14),doorSeparate:value.doorSeparate!==false,wrap:normalizeWrap(value.wrap),lettering:normalizeLettering(value.lettering),front:value.front&&typeof value.front==='object'?normalizeFront(value.front):null};
+ // Omitting the stock shape keeps legacy library identities and saved design hashes stable.
+ const shape=normalizeTrainShape(value.shape);
+ const customShape=Object.values(shape).some(part=>part!=='standard');
+ return {...(customShape?{shape}:{}),...(decorations.length?{decorations}:{}),name:name||base.name,...Object.fromEntries(Object.keys(PAINT_PARTS).map(key=>[key,/^#[0-9a-f]{6}$/i.test(value[key]||'')?value[key].toLowerCase():base[key]])),pattern:Object.hasOwn(PATTERNS,value.pattern)?value.pattern:'legacy',bandPosition:clamp(value.bandPosition,5,85,28),bandWidth:clamp(value.bandWidth,3,45,14),doorSeparate:value.doorSeparate!==false,wrap:normalizeWrap(value.wrap),lettering:normalizeLettering(value.lettering),front:value.front&&typeof value.front==='object'?normalizeFront(value.front):null};
 }
 export function normalizeFront(value={}){return {pattern:Object.hasOwn(FRONT_PATTERNS,value.pattern)?value.pattern:'plain',...Object.fromEntries(Object.entries({primary:'#168acf',secondary:'#f4c95d',mask:'#17252e'}).map(([k,v])=>[k,/^#[0-9a-f]{6}$/i.test(value[k]||'')?value[k].toLowerCase():v])),position:clamp(value.position,8,45,26),width:clamp(value.width,4,30,14)};}
 export const TRAM_DESIGN={name:'こもれび',body:'#185a46',stripe:'#e7d8ad',stripe2:'#c5a766',door:'#185a46',face:'#185a46',roof:'#6b7476'};
@@ -37,3 +53,22 @@ export const TRAIN_EXAMPLES=[
 ];
 export function designField(town,other=false){return designKey(other?(town.oppositeTrain||town.train):town.train,other);}
 export function designFor(town,other=false){const type=other?(town.oppositeTrain||town.train):town.train;return normalizeDesign(town[designField(town,other)]||(type==='tram'?TRAM_DESIGN:EXPRESS_DESIGNS[type]),other?1:0);}
+
+// Studied examples remain editable combinations of the same paint and body parts.
+export const COMMUTER_EXAMPLES=[
+ {id:'yamanote-e235',label:'山手線 E235系風',reference:'https://www.jreast.co.jp/train/local/e235.html',
+  design:{name:'山手線風',body:'#c6cdce',stripe:'#87bd45',stripe2:'#354936',door:'#8cbd4e',face:'#8fbe48',roof:'#737e81',pattern:'plain',doorSeparate:true,
+   front:{pattern:'gradient',primary:'#94c53f',secondary:'#435b3e',mask:'#19282a',position:26,width:25},shape:{cab:'flat',windows:'picture',lights:'upper'}}},
+ {id:'chuo-e233',label:'中央線 E233系風',reference:'https://www.jreast.co.jp/train/local/e233.html',
+  design:{name:'中央線快速風',body:'#bdc6c9',stripe:'#e66f26',stripe2:'#da6424',door:'#c4cbce',face:'#d1d8d9',roof:'#737d80',pattern:'single',bandPosition:32,bandWidth:17,doorSeparate:false,
+   front:{pattern:'single',primary:'#eb742b',secondary:'#e26b25',mask:'#25353b',position:25,width:17},shape:{cab:'swept',windows:'picture',lights:'upper'}}},
+ {id:'hankyu-1000',label:'阪急1000系風',reference:'https://www.hankyu.co.jp/railfan/maroon/1000.html',
+  design:{name:'阪急電車風',body:'#642e38',stripe:'#642e38',stripe2:'#efe7cc',door:'#642e38',face:'#642e38',roof:'#ece7d4',pattern:'plain',doorSeparate:false,
+   front:{pattern:'plain',primary:'#642e38',secondary:'#efe7cc',mask:'#283336'},shape:{cab:'gangway',windows:'paired',lights:'upper'}}},
+ {id:'shonan-115',label:'115系 湘南色風',reference:'https://www.jreast.co.jp/nagano/pdf/140523-2.pdf',
+  design:{name:'湘南色の近郊電車',body:'#d77b3b',stripe:'#2c6245',stripe2:'#2c6245',door:'#d77b3b',face:'#d77b3b',roof:'#676762',pattern:'twoTone',bandPosition:24,bandWidth:14,doorSeparate:false,
+   front:{pattern:'lower',primary:'#2c6245',secondary:'#2c6245',mask:'#493b32',position:26,width:17},shape:{cab:'gangway',windows:'paired',lights:'round'}}},
+ {id:'ginza-1000',label:'銀座線1000系風',reference:'https://www.tokyometro.jp/corporate/enterprise/passenger_rail/cars/working/ginza_1000/index.html',
+  design:{name:'銀座線風',body:'#edba39',stripe:'#edba39',stripe2:'#f6d367',door:'#edba39',face:'#edba39',roof:'#9b805d',pattern:'plain',doorSeparate:false,
+   front:{pattern:'plain',primary:'#edba39',secondary:'#f6d367',mask:'#473b2b'},shape:{cab:'gangway',windows:'paired',lights:'round'}}}
+].map(example=>({...example,design:normalizeDesign(example.design)}));

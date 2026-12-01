@@ -1,7 +1,7 @@
 import {syncColorButtons} from './color-picker.mjs?v=rail-90';
 import {setupTextControls} from './train-text-controls.mjs?v=rail-90';
 import {setupFaceControls} from './train-face-controls.mjs?v=rail-90';
-import {PATTERNS,DESIGN_PRESETS} from './train-design.mjs?v=rail-90';
+import {PATTERNS,DESIGN_PRESETS} from './train-design.mjs?v=prototype-shapes-1';
 import {drawLivery,readWrapFile} from './train-livery.mjs?v=rail-90';
 
 export function setupPaintControls({getDraft,onChange,onPreset,onView}){
@@ -39,7 +39,12 @@ export function setupPaintControls({getDraft,onChange,onPreset,onView}){
  };
  function preview(){const d=getDraft();if(!d)return;const c=$('#paint-preview').getContext('2d');drawLivery(c,d,image);
   const w=c.canvas.width,h=c.canvas.height;c.fillStyle='#23404b';
-  for(let i=0;i<9;i++)c.fillRect(w*(.055+i*.105),h*.23,w*.061,h*.27);
+  if(d.shape?.windows==='picture'||d.shape?.windows==='paired'){
+   for(const start of [.23,.46,.69]){
+    if(d.shape.windows==='picture')c.fillRect(w*start,h*.23,w*.14,h*.27);
+    else for(const offset of [0,.072])c.fillRect(w*(start+offset),h*.23,w*.066,h*.27);
+   }
+  }else for(let i=0;i<9;i++)c.fillRect(w*(.055+i*.105),h*.23,w*.061,h*.27);
   c.strokeStyle='#465c61';c.lineWidth=1;
   for(const x of [.15,.38,.61,.84]){c.strokeRect(w*x,h*.12,w*.065,h*.83);c.beginPath();c.moveTo(w*(x+.0325),h*.12);c.lineTo(w*(x+.0325),h*.95);c.stroke();}
  }

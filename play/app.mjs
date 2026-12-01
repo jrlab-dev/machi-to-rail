@@ -72,7 +72,8 @@ import {readLibrary,mergeSceneLibrary,saveTrain,removeTrain,commitLibrary,applyS
 import {createExpressInterior} from './express-interior.mjs?v=riding-1';
 import {createCockpit} from './cockpit.mjs?v=all-cabins-2';
 import {setupPaintControls} from './train-paint-controls.mjs?v=rail-90';
-import {designFor,designField,normalizeDesign,DESIGN_PRESETS,PAINT_PARTS,TRAM_DESIGN,TRAIN_EXAMPLES} from './train-design.mjs?v=rail-90';
+import {WORKSHOP_PROTOTYPES} from './workshop-prototypes.mjs?v=prototype-shapes-1';
+import {TRAIN_SHAPE_OPTIONS,normalizeTrainShape,designFor,designField,normalizeDesign,DESIGN_PRESETS,PAINT_PARTS,TRAM_DESIGN,TRAIN_EXAMPLES} from './train-design.mjs?v=rail-90';
 import {preparePaint} from './train-paint.mjs?v=rail-90';
 import {createTrafficRenderer,hasRoadCabin} from './traffic-renderer.mjs?v=packed-1';
 import {createRoadDrive} from './road-drive.mjs?v=rail-91';
@@ -1391,6 +1392,36 @@ $('#reverse').onclick=()=>{if(isMountain(town)||isStationLoop(town))return;if(tr
  try{await loadTrain(town.train);if(!await persist())throw Error('storage');if(entry)await recordTrainUsage('used',[entry.id]);}catch(e){town=previous;await loadTrain(town.train);ui();say('選んだものを保存できなかったため、以前の電車にもどしました。');}
 }
 
+const prototypePicker=$('#workshop-prototype');
+const prototypeGallery=$('#prototype-gallery');
+prototypeGallery.ontoggle=()=>{
+ if(!prototypeGallery.open)return;
+ const grid=$('#prototype-pictures');grid.replaceChildren();
+ for(const option of Array.from(prototypePicker.options).slice(1)){
+  const button=document.createElement('button'),image=document.createElement('img');
+  image.src='./assets/workshop-prototypes/'+option.value+'.webp';image.alt='';image.loading='lazy';
+  image.style.cssText='display:block;width:100%;aspect-ratio:1.55;object-fit:cover;border-radius:4px';
+  button.type='button';button.append(image,option.textContent.split(' · ')[0]);grid.append(button);
+  button.onclick=()=>{prototypePicker.value=option.value;prototypePicker.onchange();};
+ }
+};
+prototypePicker.onchange=()=>{
+ const example=WORKSHOP_PROTOTYPES.find(item=>item.id===prototypePicker.value);
+ prototypePicker.value='';
+ if(example&&!paintDraft&&!paintEditId&&selectableModel(town,example.type)){
+  typeDrafts[example.type]=normalizeDesign(example.design);
+  chooseTrainType(example.type);
+ }
+};
+for(const [part,choices] of Object.entries(TRAIN_SHAPE_OPTIONS)){
+ const select=$('#shape-'+part);
+ for(const [value,label] of Object.entries(choices))select.add(new Option(label,value));
+ select.onchange=()=>{
+  if(!paintDraft||paintType!=='original')return;
+  paintDraft.shape={...normalizeTrainShape(paintDraft.shape),[part]:select.value};
+  previewColors();
+ };
+}
 const templateSelect=$('#paint-template');for(const e of TRAIN_EXAMPLES)templateSelect.add(new Option(e.design.name,e.id));
 templateSelect.onchange=()=>{const e=TRAIN_EXAMPLES.find(e=>e.id===templateSelect.value);if(!e||!paintDraft)return;paintDraft=normalizeDesign(e.design);templateSelect.value='';paintFields();previewColors();};
 let soundLibrarySnapshot=null;
@@ -1420,8 +1451,11 @@ const decorationEditor=setupDecorationEditor({
  getDesign:()=>paintDraft,getType:()=>paintType,getFormationCount:()=>effectiveFormation(town).count,
  onChange:items=>{if(!paintDraft)return;if(items.length)paintDraft.decorations=items;else delete paintDraft.decorations;previewColors();}
 });
-const paintControls=setupPaintControls({getDraft:()=>paintDraft,onChange:previewColors,onPreset:index=>{const old=paintDraft;paintDraft=normalizeDesign({...DESIGN_PRESETS[index],name:old.name,wrap:old.wrap,face:old.face,front:old.front,lettering:old.lettering,decorations:old.decorations});paintFields();previewColors();},onView:setCamera});
-function paintFields(){if(!paintDraft)return;$('#paint-name').value=paintDraft.name;for(const key of Object.keys(PAINT_PARTS)){$('#paint-'+key).value=paintDraft[key];$('#hex-'+key).value=paintDraft[key];$('#hex-'+key).setCustomValidity('');}paintControls.sync();decorationEditor.refresh();}
+const paintControls=setupPaintControls({getDraft:()=>paintDraft,onChange:previewColors,onPreset:index=>{const old=paintDraft;paintDraft=normalizeDesign({...DESIGN_PRESETS[index],name:old.name,shape:old.shape,wrap:old.wrap,face:old.face,front:old.front,lettering:old.lettering,decorations:old.decorations});paintFields();previewColors();},onView:setCamera});
+function paintFields(){if(!paintDraft)return;
+ $('#commuter-shape').hidden=paintType!=='original';
+ for(const [key,value] of Object.entries(normalizeTrainShape(paintDraft.shape)))$('#shape-'+key).value=value;
+ $('#paint-name').value=paintDraft.name;for(const key of Object.keys(PAINT_PARTS)){$('#paint-'+key).value=paintDraft[key];$('#hex-'+key).value=paintDraft[key];$('#hex-'+key).setCustomValidity('');}paintControls.sync();decorationEditor.refresh();}
 function previewColors(){paintTouched.add(paintTarget);paintDrafts[paintTarget]=paintDraft;(paintTarget==='other'?otherPaint:mainPaint)?.apply(paintDraft);paintControls.sync();}
 function refreshWorkshopSaved(selected=$('#workshop-saved').value){
  const list=$('#workshop-saved');list.replaceChildren();sortedTrainLibrary().filter(e=>selectableModel(town,e.type)).forEach(e=>list.add(new Option(e.design.name+' · '+typeName(e.type),e.id)));
@@ -1492,6 +1526,14 @@ function showWorkshop(keepDraft=false){
  for(const b of $$('[data-train-kind],#workshop-edit,#workshop-delete'))b.disabled=!libraryWritable;
  if(isMountain(paintBaseTown||town)){for(const b of $$('[data-train-kind]'))b.disabled=b.disabled||!mountainTypeAllowed(b.dataset.trainKind);for(const option of list.options)option.disabled=!mountainTypeAllowed(trainLibrary.find(e=>e.id===option.value)?.type);}
  const special=routeModel(town);
+ prototypePicker.replaceChildren(new Option('見本を選ぶ',''));
+ for(const example of WORKSHOP_PROTOTYPES){
+  if(selectableModel(town,example.type))prototypePicker.add(new Option(example.label,example.id));
+ }
+ $('#workshop-prototype-row').hidden=!!paintDraft||!!paintEditId||prototypePicker.length<2;
+ prototypePicker.disabled=!libraryWritable;
+ prototypeGallery.open=false;prototypeGallery.hidden=$('#workshop-prototype-row').hidden||!libraryWritable;
+ $('#prototype-pictures').replaceChildren();
  for(const b of $$('[data-train-family]')){
    b.hidden=!!special;
    b.disabled=!libraryWritable||!workshopFamilies[b.dataset.trainFamily].shapes.some(type=>selectableModel(town,type));

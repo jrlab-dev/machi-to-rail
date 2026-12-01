@@ -1,10 +1,12 @@
+import {prepareTrainShape} from './train-shape-3d.mjs?v=prototype-shapes-1';
 import {attachDecorations} from './train-decoration-3d.mjs?v=rail-90';
 
 // The train loader transfers the car groups out of root before live editing.
 export function decoratePaint(model,design){
- const original=model.paint;
+ const original=model.paint,shape=model.train==='original'?prepareTrainShape(model):null;
  let key='',clear=null;
  function update(d){
+  shape?.apply(d);
   const next=d?.decorations?.length?JSON.stringify(d.decorations):'';
   if(key===next)return;
   clear?.();clear=null;key=next;
@@ -12,6 +14,6 @@ export function decoratePaint(model,design){
  }
  update(design);
  model.paint={...original,apply(d){original?.apply(d);update(d);},
-  dispose(){clear?.();clear=null;original?.dispose();}};
+  dispose(){clear?.();clear=null;shape?.dispose();original?.dispose();}};
  return model;
 }
