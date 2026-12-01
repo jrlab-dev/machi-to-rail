@@ -34,6 +34,7 @@ export function createTrafficRenderer(){
  async function buildGlbVehicle(id){
   const asset=new URL(`./assets/road-vehicles/${id}.glb.gz`,import.meta.url);
   if(id==='srv')asset.searchParams.set('v','srv-short-hood-1');
+  if(id==='fire-engine')asset.searchParams.set('v','fire-pump-2');
   if(id==='family-wagon')asset.searchParams.set('v','road-models-20261130');
   const response=await fetch(asset);
   if(!response.ok)throw Error('道路車両を読みこめません。');
