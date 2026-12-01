@@ -3,13 +3,17 @@ import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID} from './mountain-road.mjs?v=rail-90';
 import {carTex,sedanEndZ,vehicleRaw} from './vehicle-source.mjs?v=service-fleet-1';
 import {loadRoadVehicle} from './road-vehicle-assets.mjs?v=rail-90';
-import {selectedVehicles} from './traffic-selection.mjs?v=recreation-cars-1';
-import {TRAFFIC_VEHICLES,trafficFrame} from './traffic-route.mjs?v=recreation-cars-1';
+import {selectedVehicles} from './traffic-selection.mjs?v=municipal-fleet-1';
+import {TRAFFIC_VEHICLES,trafficFrame} from './traffic-route.mjs?v=municipal-fleet-1';
 const wagonCabin={eye:[-.424,1.32,.46],drop:6.4};
 const cabins=new Map([
  ['family-wagon',wagonCabin],['ambulance',wagonCabin],
  ['sports-car',{eye:[-.385,1.015,.06],drop:3.51,headlightHeight:.48}],
- ['srv',{eye:[-.45,1.46,.08],drop:6.4,headlightHeight:.93}]
+ ['srv',{eye:[-.45,1.46,.08],drop:6.4,headlightHeight:.93}],
+ ['kei-truck',{eye:[-.33,1.39,.66],drop:6.4,headlightHeight:.72}],
+ ['city-bus',{eye:[-.55,1.79,2.94],drop:3.07,headlightHeight:.78}],
+ ['fire-engine',{eye:[-.51,1.65,1.95],drop:3.07,headlightHeight:.83}],
+ ['refuse-truck',{eye:[-.416,1.75,1.50],drop:6.4,headlightHeight:.907}]
 ]);
 export const hasRoadCabin=id=>cabins.has(id);
 export function createTrafficRenderer(){

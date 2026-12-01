@@ -8,7 +8,7 @@ const segments=[
  {l:164,x:7,y:222,a:-Math.PI/2},{l:quarter,cx:23,cy:58,start:Math.PI}
 ];
 export const TRAFFIC_LENGTH=segments.reduce((n,p)=>n+p.l,0);
-export const TRAFFIC_VEHICLES=[{id:'nbox',name:'軽ボックス'},{id:'scania',name:'トレーラー'},{id:'unic',name:'クレーントラック'},{id:'sedan',name:'乗用車'},{id:'van',name:'箱型トラック'},{id:'work',name:'平ボディトラック'},{id:'aerial',name:'高所作業車'},{id:'marking',name:'路面標示車'},{id:'family-wagon',name:'ファミリーワゴン'},{id:'taxi',name:'タクシー'},{id:'ambulance',name:'救急車'},{id:'police',name:'パトカー'},{id:'sports-car',name:'スポーツカー'},{id:'srv',name:'SRV'}].map((v,i,all)=>({...v,offset:78+(i===0?1:i===1?0:i)*TRAFFIC_LENGTH/all.length}));
+export const TRAFFIC_VEHICLES=[{id:'nbox',name:'軽ボックス'},{id:'scania',name:'トレーラー'},{id:'unic',name:'クレーントラック'},{id:'sedan',name:'乗用車'},{id:'van',name:'箱型トラック'},{id:'work',name:'平ボディトラック'},{id:'aerial',name:'高所作業車'},{id:'marking',name:'路面標示車'},{id:'family-wagon',name:'ファミリーワゴン'},{id:'taxi',name:'タクシー'},{id:'ambulance',name:'救急車'},{id:'police',name:'パトカー'},{id:'sports-car',name:'スポーツカー'},{id:'srv',name:'SRV'},{id:'kei-truck',name:'軽トラック'},{id:'city-bus',name:'路線バス'},{id:'fire-engine',name:'消防車'},{id:'refuse-truck',name:'ごみ収集車'}].map((v,i,all)=>({...v,offset:78+(i===0?1:i===1?0:i)*TRAFFIC_LENGTH/all.length}));
 export function trafficPoint(s){s=((s%TRAFFIC_LENGTH)+TRAFFIC_LENGTH)%TRAFFIC_LENGTH;for(const p of segments){if(s<=p.l){if(p.cx!==undefined){const a=p.start+s/R;return[p.cx+R*Math.cos(a),p.cy+R*Math.sin(a),a+Math.PI/2];}return[p.x+s*Math.cos(p.a),p.y+s*Math.sin(p.a),p.a];}s-=p.l;}}
 export function hasTrafficRoads(town,kit){
  if(town.district!=='midori-central-v1')return false;
