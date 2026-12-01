@@ -391,7 +391,7 @@ async function restoreTrainFromPending(row){
 $('#pending-open').onclick=async()=>{if(savingTrain||townSwitchBusy||townImportBusy||loadingModel||paintDraft||recording||replay)return;$('#pending-status').textContent='';showPendingTrains();$('#pending-dialog').showModal();};
 $('#pending-close').onclick=()=>$('#pending-dialog').close();
 
-async function persist(){if(replay||soundStationPreview)return false;if(townSwitchBusy)return true;const snapshot=clone(paintBaseTown||town);try{if(!townWritable)throw Error(townStore.temporary?libraryError:'以前の保存データを保護しています。');return await withStorageLock(async()=>{const result=await commitTownStore(localStorage,townStore,townStore.active,snapshot,s=>validateScene(s,KIT),{expectedLive:liveTownText});townStore=result;liveTownText=result.live;$('#save-status').textContent='このスマホ・パソコンに保存済み';return true;});}catch(e){$('#save-status').textContent='このスマホ・パソコンに保存できません。街をファイル保存してください。';say(e.message,true);return false;}}
+async function persist(){if(replay||soundStationPreview)return false;if(townSwitchBusy)return true;const snapshot=clone(paintBaseTown||town);try{if(!townWritable)throw Error(townStore.temporary?libraryError:'以前の保存データを保護しています。');return await withStorageLock(async()=>{const result=await commitTownStore(localStorage,townStore,townStore.active,snapshot,s=>validateScene(s,KIT),{expectedLive:liveTownText});townStore=result;liveTownText=result.live;rememberTown();$('#save-status').textContent='このスマホ・パソコンに保存済み';return true;});}catch(e){$('#save-status').textContent='このスマホ・パソコンに保存できません。街をファイル保存してください。';say(e.message,true);return false;}}
 function updateRoute(keep=false){soundscape?.reset();freeStops=[];freeStopGeometries=[];
   if(town.trip){
    if(!keep||route!==tripLanes[0]||!oppositeState)resetTrip();
@@ -720,7 +720,7 @@ function presetTown(id){if(id.startsWith('field-'))return {format:'rail-town',ve
   return t;
  }case 'suspended':return {format:'rail-town',version:3,suspended:'shiomi-v1',train:'original',oppositeTrain:'original',formation:defaultFormation(2),rails:[],props:[]};case 'island':return {format:'rail-town',version:3,island:'yume-v1',train:'original',formation:defaultFormation(3),rails:[],props:[]};case 'tokyo':return {format:'rail-town',version:3,tokyo:'marunouchi-loop-v1',train:'rinkai',formation:defaultFormation(4),rails:[],props:[]};case 'mountain':return mountainTown();case 'district':return districtTown(KIT);case 'intercity':return intercityTown();case 'elevated':return elevatedTown(KIT);case 'large':return largeTown(KIT);case 'small':return defaultTown(KIT);case 'branch':return {format:'rail-town',version:3,rails:clone(KIT.presets.branch),props:[{uid:1,type:'shop',pose:[20,-24,0],scale:1,tint:'#ffffff'}],train:town.train,formation:defaultFormation(2)};case 'empty':return {format:'rail-town',version:3,rails:[],props:[],formation:defaultFormation(2),train:town.train};default:throw Error('まだ保存した街がありません。');}}
 async function openTownChooser(tab='choose'){try{if(replay&&!recording&&!recordStarting&&!loadingModel&&!sceneReading)await exitReplay();}catch(e){say(e.message||'街をもどせませんでした。');return;}$('#file-menu').hidden=true;$('#menu').setAttribute('aria-expanded','false');townChooser.open(tab);}
-async function switchTown(id,edit=false,imported=null){
+async function switchTown(id,edit=false,imported=null,starting=false){
  if(id===null){if(townSwitchBusy)sceneLoadTicket++;return false;}
  if(townBlocked())return false;
  if(!imported&&id===townStore.active){if(edit)setMode('build');return true;}
@@ -738,7 +738,7 @@ async function switchTown(id,edit=false,imported=null){
   let next;
   if(imported){if(!libraryWritable)throw Error(libraryError);libraryBefore=localStorage.getItem(LIBRARY_KEY);const latest=libraryBefore===null?trainLibrary:readLibrary(localStorage);merged=mergeRetainedScene(latest,imported,readPending(localStorage),{migrateLegacy:!imported.trainLibrary});next=merged.scene;}
   else next=clone(townStore.slots[id]||presetTown(id));
-  next=validateScene(next,KIT);if(next.land)await prepareLand();await selectTownTraffic(next);if(ticket!==sceneLoadTicket)throw Error('街の切りかえを取り消しました。元の街は保存されています。');
+  next=validateScene(next,KIT);if(next.land)await prepareLand();if(!starting)await selectTownTraffic(next);if(ticket!==sceneLoadTicket)throw Error('街の切りかえを取り消しました。元の街は保存されています。');
   town=next;changedScene=true;selected=null;selectedPort=null;selectedRoadPort=null;setMode('watch');setAutoCamera(false);changed('街を準備しています…');await Promise.all([loadTrain(town.train),trafficLoad]);
   if(ticket!==sceneLoadTicket)throw Error('街の切りかえを取り消しました。元の街は保存されています。');
   if(merged&&localStorage.getItem(LIBRARY_KEY)!==libraryBefore)throw Error('電車の保存庫が別の画面で変わりました。もう一度、街ファイルを読みこんでください。');
@@ -750,7 +750,7 @@ async function switchTown(id,edit=false,imported=null){
   if(townStore.temporary){townStore={...townStore,active:id,slots:{...townStore.slots,[id]:clone(town)}};$('#save-status').textContent=libraryError;}
   if(merged)trainLibrary=merged.items;
   if(isMountain(town)){trafficTime=0;mountainTrafficVehicle=MOUNTAIN_BUS_ID;}
-  history=[];future=[];fit();success=true;
+  if(!townStore.temporary)rememberTown();history=[];future=[];fit();success=true;
  }catch(error){
   town=previous;history=oldHistory;future=oldFuture;
   try{if(changedScene){changed('元の街へもどしています…');await Promise.all([loadTrain(town.train),trafficLoad]);}else await selectTownTraffic(previous);}catch{say('元の街は保存されています。ページを開き直すと復帰できます。');}
@@ -1665,13 +1665,21 @@ try{if(navigator.locks?.request)await withStorageLock(()=>{replayStoreText=local
 replayStoreText=localStorage.getItem('rail-town-replay');
 try{townStore=readTownStore(localStorage,s=>validateScene(s,KIT));}catch(error){townStoreError=error.message;}
 try{liveTownText=localStorage.getItem('rail-town-v2');town=liveTownText!==null?validateScene(JSON.parse(liveTownText),KIT):townStore.slots[townStore.active]?clone(townStore.slots[townStore.active]):{...districtTown(KIT),train:'original',oppositeTrain:'original',trainDesign:designFor({}),oppositeTrainDesign:designFor({},true)};}catch(error){town=districtTown(KIT);townWritable=false;townStoreError='以前の街の保存データを読みこめません。上書きせず保護しています。今の画面はファイルに保存できます。';say(townStoreError);}
+const entryId=new URLSearchParams(location.search).get('town');
+const entryChoice=TOWN_CHOICES.some(t=>t.id===entryId)&&entryId!=='mine';
+const freshEntry=entryChoice&&!townStore.raw&&liveTownText===null&&!townStoreError&&townWritable;
+if(freshEntry){
+ town=validateScene(presetTown(entryId),KIT);
+}
+function rememberTown(){try{window.localStorage.setItem('rail-entry-town:'+(collection?.id||''),townStore.active);}catch{}}
 try{trainLibrary=localStorage.getItem(LIBRARY_KEY)===null&&localStorage.getItem(LEGACY_LIBRARY_KEY)===null?clone(TRAIN_EXAMPLES):readLibrary(localStorage);}catch{libraryWritable=false;libraryError='保存した電車を読みこめません。元のデータを守るため、新しい保存を止めています。';}
-if(libraryWritable&&townWritable){try{const merged=mergeSceneLibrary(trainLibrary,town,{migrateLegacy:localStorage.getItem(LIBRARY_KEY)===null&&localStorage.getItem(LEGACY_LIBRARY_KEY)===null});trainLibrary=merged.items;town=merged.scene;}catch(e){libraryError=e.message;libraryWritable=false;}}
+if(libraryWritable&&townWritable){try{const merged=mergeSceneLibrary(trainLibrary,town,{migrateLegacy:!freshEntry&&localStorage.getItem(LIBRARY_KEY)===null&&localStorage.getItem(LEGACY_LIBRARY_KEY)===null});trainLibrary=merged.items;town=merged.scene;}catch(e){libraryError=e.message;libraryWritable=false;}}
 async function saveInitialTrainLibrary(){
  try{const plan=await commitTrainLibrary(trainLibrary,town,localStorage.getItem(LIBRARY_KEY));trainLibrary=plan.items;town=plan.scene;}
  catch(e){const retryable=isQuotaError(e)&&localStorage.getItem(JOURNAL_KEY)===null;libraryWritable=retryable;libraryError=retryable?'保存容量が不足しています。編集はできますが、保存時に空き容量が必要です。':e.message;}
 }
 if(libraryWritable&&townWritable)await saveInitialTrainLibrary();
+if(freshEntry&&!townStore.raw)townStore={...townStore,active:entryId};
 if(!townWritable){libraryWritable=false;libraryError=townStoreError;}
 if(localStorage.readOnly&&!townStoreError){
  townStore.temporary=true;townWritable=false;libraryWritable=false;
@@ -1688,22 +1696,23 @@ setupTownDeletion({snapshot:()=>({...townStore,live:liveTownText}),blocked:townB
  }finally{townSwitchBusy=false;ui();}
 }});
 try{const j=localStorage.getItem('rail-town-replay');if(j)journey=validateReplay(JSON.parse(j),KIT)}catch(e){journey=null;say('以前の走行記録を読みこめませんでした。保存した街はそのままです。')}
-async function init(){try{if(town.land)await prepareLand();await Promise.all(Object.keys(KIT.pieces).filter(k=>k!=='crossing'&&!KIT.pieces[k].procedural).map(async key=>{const gltf=await loader.loadAsync('./assets/'+key+'.glb');railTemplates.set(key,collect(gltf.scene))}));
+async function init(){try{await Promise.all(Object.keys(KIT.pieces).filter(k=>k!=='crossing'&&!KIT.pieces[k].procedural).map(async key=>{const gltf=await loader.loadAsync('./assets/'+key+'.glb');railTemplates.set(key,collect(gltf.scene))}));
   // Classify the saved scene before selecting the two formations. The road and
   // rail models can then download while the synchronous town rebuild runs.
+  if(entryChoice&&townStore.active!==entryId){
+    if(!await switchTown(entryId,false,null,true))throw Error('街を開けませんでした。');
+  }else{
+  if(town.land)await prepareLand();
   activeDistrict=isDistrict(town,KIT);
   const trainPreparation=loadTrain(town.train);
   changed('街の準備ができました。発車して車窓をながめてみましょう。');
   fit();palette();
   await Promise.all([trainPreparation,trafficLoad]);
-  setLighting('day');if(isSuspended(town))setCamera('front');else if(isIsland(town))setCamera('follow');else if(isTokyo(town))setCamera('front');else if(activeDistrict)setCamera('station');bootFrames=0;requestAnimationFrame(animate);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
+  }
+  setLighting('day');if(isSuspended(town))setCamera('front');else if(isIsland(town))setCamera('follow');else if(isTokyo(town))setCamera('front');else if(activeDistrict)setCamera('station');bootFrames=0;requestAnimationFrame(animate);if(entryId==='workshop')showWorkshop();const entryURL=new URL('./',location.href);entryURL.search=location.search;entryURL.searchParams.delete('town');window.history.replaceState(null,'',entryURL);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
 setupColorPicker();
-init().then(async()=>{
- if(location.hash==='#san-kai'){
-  if(await switchTown('san-kai'))window.history.replaceState(null,'',location.pathname+location.search);
- }
-}).catch(e=>say(e.message,true));
-
+window.addEventListener('hashchange',()=>{if(location.hash==='#san-kai')location.reload();});
+init();
 document.querySelector('#photo').onclick=()=>canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='まちとレール_'+lightingPhase+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);say('いまの景色を写真に保存しました。');},'image/png');
 
 setupStationAdControls();
