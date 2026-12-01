@@ -1,6 +1,7 @@
 import {routeFrom,LOWER_CURVES,FIRST_CLIMB_CURVES,MUSEUM_CLIMB_CURVES} from './mountain-route-geometry.mjs?v=rail-90';
 export const MOUNTAIN_BUS_ID='mountain-tour-bus';
 export const MOUNTAIN_MINIBUS_ID='kindergarten-minibus';
+export const MOUNTAIN_CAMPER_ID='camper-van';
 export const MOUNTAIN_ROAD_WIDTH=8;
 const controls=[[256,281,29.5],[310,281,31.5],[440,300,42],[780,340,66],[420,410,90],[830,480,116],[480,550,142],[600,600,156],[520,650,170.32],[485,680,170.32],[485,703,171.16],[485,723,171.16],[485,743,170.32],[485,760,170.32],[485,780,170.32]];
 // Rounded corners, with linear height interpolation, keep the road inside its corridor.
@@ -116,10 +117,45 @@ const serviceTime=time=>((time%serviceCycle)+serviceCycle)%serviceCycle;
 function busTime(t){return t-busDelay;}
 function lightTime(t){const hold=travel+bottomDwell;return lightOffset+(t<hold?t:t<hold+extra?hold:t-extra);}
 export const MOUNTAIN_LIGHT_OFFSET=slowTime+(distance/2-slowDistance)/speed;
-export function mountainTurntableState(time){const t=serviceTime(time),bus=t>=preludeTravel?vehicleTurntableState(busTime(t)):{occupied:false},light=vehicleTurntableState(lightTime(t));const middle=vehicleTurntableState(lightTime(serviceTime(t+MOUNTAIN_LIGHT_OFFSET)));return bus.occupied?bus:light.occupied?light:middle;}
-export function advanceMountainRoadTime(time,dt,closed){if(!closed)return time+dt;const events=[...busStops.map(t=>t+busDelay),cycleTime(busStops[1]-lightOffset),cycleTime(busStops[0]-lightOffset)+extra,...[cycleTime(busStops[1]-lightOffset),cycleTime(busStops[0]-lightOffset)+extra].map(at=>serviceTime(at-MOUNTAIN_LIGHT_OFFSET))].sort((a,b)=>a-b),base=Math.floor(time/serviceCycle)*serviceCycle;for(const at of events.map(t=>base+t))if(time<=at+1e-7&&time+dt>=at)return at;return time+dt;}
-export function mountainRoadFrame(time){const t=serviceTime(time);let bus;
- if(t<preludeTravel){const arrival=MOUNTAIN_BUS_MUSEUM_ARRIVAL,elapsed=t<arrival?t:t<arrival+museumDwell?arrival:t-museumDwell,d=elapsed*speed,p=samplePath(busPrelude,d),a=samplePath(busPrelude,d-2.65),b=samplePath(busPrelude,d+2.65);bus={id:MOUNTAIN_BUS_ID,body:[p[0],p[1],Math.atan2(b[1]-a[1],b[0]-a[0]),p[3],Math.atan2(b[3]-a[3],Math.hypot(b[0]-a[0],b[1]-a[1]))],trailer:p};}
- else bus=vehicleFrame(busTime(t),MOUNTAIN_BUS_ID,2.65);
- return [bus,vehicleFrame(lightTime(t),MOUNTAIN_MINIBUS_ID,1.85),vehicleFrame(lightTime(serviceTime(t+MOUNTAIN_LIGHT_OFFSET)),'nbox',1.26)];
+// The camper leads the museum bus by 36 seconds, clearing the single-vehicle
+// summit turntable before the bus approaches. Both use the same crossing gates.
+const camperLead=36;
+function museumVehicleTurntable(t){
+ return t>=preludeTravel?vehicleTurntableState(busTime(t)):null;
+}
+export function mountainTurntableState(time){
+ const t=serviceTime(time);
+ const bus=museumVehicleTurntable(t),camper=museumVehicleTurntable(serviceTime(t+camperLead));
+ if(bus?.occupied)return bus;
+ if(camper?.occupied)return camper;
+ const light=vehicleTurntableState(lightTime(t));
+ return light.occupied?light:vehicleTurntableState(lightTime(serviceTime(t+MOUNTAIN_LIGHT_OFFSET)));
+}
+const museumGateTimes=busStops.map(at=>at+busDelay);
+const lightGateTimes=[cycleTime(busStops[1]-lightOffset),cycleTime(busStops[0]-lightOffset)+extra];
+const gateTimes=[...museumGateTimes,...museumGateTimes.map(at=>serviceTime(at-camperLead)),
+ ...lightGateTimes,...lightGateTimes.map(at=>serviceTime(at-MOUNTAIN_LIGHT_OFFSET))].sort((a,b)=>a-b);
+export function advanceMountainRoadTime(time,dt,closed){
+ if(!closed)return time+dt;
+ const base=Math.floor(time/serviceCycle)*serviceCycle;
+ for(const event of gateTimes){
+  const stop=base+event;
+  if(stop>=time-1e-7)return Math.min(time+dt,stop);
+ }
+ return Math.min(time+dt,base+serviceCycle+gateTimes[0]);
+}
+function museumVehicleFrame(t,id,halfWheelbase){
+ if(t>=preludeTravel)return vehicleFrame(busTime(t),id,halfWheelbase);
+ const arrival=MOUNTAIN_BUS_MUSEUM_ARRIVAL;
+ const elapsed=t<arrival?t:t<arrival+museumDwell?arrival:t-museumDwell,d=elapsed*speed;
+ const p=samplePath(busPrelude,d),a=samplePath(busPrelude,d-halfWheelbase),b=samplePath(busPrelude,d+halfWheelbase);
+ return {id,body:[p[0],p[1],Math.atan2(b[1]-a[1],b[0]-a[0]),p[3],
+  Math.atan2(b[3]-a[3],Math.hypot(b[0]-a[0],b[1]-a[1]))],trailer:p};
+}
+export function mountainRoadFrame(time){
+ const t=serviceTime(time);
+ return [museumVehicleFrame(t,MOUNTAIN_BUS_ID,2.65),
+  vehicleFrame(lightTime(t),MOUNTAIN_MINIBUS_ID,1.85),
+  vehicleFrame(lightTime(serviceTime(t+MOUNTAIN_LIGHT_OFFSET)),'nbox',1.26),
+  museumVehicleFrame(serviceTime(t+camperLead),MOUNTAIN_CAMPER_ID,1.43)];
 }

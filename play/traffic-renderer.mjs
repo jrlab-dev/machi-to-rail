@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
-import {MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID} from './mountain-road.mjs?v=rail-90';
+import {MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,MOUNTAIN_CAMPER_ID} from './mountain-road.mjs?v=rail-90';
 import {carTex,sedanEndZ,vehicleRaw} from './vehicle-source.mjs?v=service-fleet-1';
 import {loadRoadVehicle} from './road-vehicle-assets.mjs?v=rail-90';
 import {selectedVehicles} from './traffic-selection.mjs?v=camp-kitchen-1';
@@ -103,7 +103,7 @@ export function createTrafficRenderer(){
   return{...v,groups,beam:headlight(groups[0],z),bounds};
  }
  async function select(ids,{mountain=false}={}){
-  const next=mountain?[MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,'nbox']:selectedVehicles(ids),ticket=++selectionTicket;
+  const next=mountain?[MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,'nbox',MOUNTAIN_CAMPER_ID]:selectedVehicles(ids),ticket=++selectionTicket;
   const result=await Promise.all(next.map(id=>{
    if(!cache.has(id)){
     const loading=(hasRoadCabin(id)||id===MOUNTAIN_BUS_ID||id===MOUNTAIN_MINIBUS_ID)?buildGlbVehicle(id):build(TRAFFIC_VEHICLES.find(v=>v.id===id));
