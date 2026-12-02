@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {cabinSeat} from './rider-seating.mjs';
 import {riderPortrait} from './hidden-riders.mjs?v=riding-1';
 
 // Interior coordinates are metres from the passenger or driver seat, +X forward.
@@ -43,7 +44,7 @@ function saloon(type){
   box(0,1.13,0,13,.15,3.12,'#726f68');box(0,3.27,0,13,.12,3.15,cream);
   for(const s of [-1,1]){
     const z=s*1.51;
-    box(0,1.54,z,13,.68,.11,cream);box(0,2.99,z,13,.42,.11,cream);
+    box(0,1.54,z,13,.68,.11,cream);box(0,3.00,z,13,.45,.11,cream);
     box(0,1.85,s*1.46,13,.07,.19,trim);
     box(0,2.98,s*1.29,13,.07,.43,'#bdb4a2');
     box(0,3.08,s*1.09,13,.045,.06,'#fff1c9');
@@ -57,8 +58,12 @@ function saloon(type){
           face([[xx,yy,z],[xx-edge*.088,yy,z],[xx,yy-end*.088,z]],rubber);
         }
       }
-      box(x+.726,2.33,z,.20,.92,.10,cream);
+      if(i<4)box(x+.725,2.33,z,.235,.96,.085,cream);
+      // Wall brackets carry the luggage shelf and the seats share a floor pedestal.
+      box(x,3.07,s*1.29,.055,.19,.34,trim);
       if(Math.abs(i)>2)continue;
+      box(x-.29,1.34,s*.88,.30,.29,.40,'#666964');
+      box(x-.29,1.47,s*.88,.42,.08,.88,'#565b58');
       for(const seatZ of [.64,1.12]){
         const back=x-.57,sz=s*seatZ;
         box(x-.28,1.56,sz,.59,.16,.45,cloth);
@@ -98,15 +103,20 @@ function localSaloon(type){
   box(0,3.35,0,19,.12,2.9,wall);
   for(const side of [-1,1]){
     const z=side*1.43;
-    box(0,1.48,z,19,.64,.075,wall);box(0,3.12,z,19,.30,.075,wall);
+    box(0,1.46,z,19,.70,.075,wall);box(0,3.14,z,19,.35,.075,wall);
     box(0,1.82,z,19,.06,.13,'#69716e');
     box(0,3.02,side*.79,17,.055,.055,metal);
+    for(const x of [-7.5,-4.5,-1.5,1.5,4.5,7.5])
+      box(x,3.17,side*.79,.045,.30,.045,metal);
+    // The last window post meets an opaque return at each vestibule.
+    for(const x of [-9.25,9.25])box(x,2.39,z,.51,1.20,.08,wall);
     for(let i=-3;i<=3;i++){
       const x=i*3;
       box(x,2.39,z,.12,1.20,.09,wall);
       for(const edge of [-1,1])box(x+edge*.075,2.39,z,.028,1.20,.10,'#555f60');
       if(i===3)continue;
       const center=x+1.5;
+      box(center,1.24,side*1.23,2.64,.25,.35,'#666d68');
       box(center,1.45,side*1.14,2.75,.19,.50,seat);
       box(center,1.63,side*1.35,2.75,.37,.13,seat);
       for(const seam of [-.9,-.45,0,.45,.9])
@@ -125,7 +135,7 @@ function localSaloon(type){
     }
   }
   for(const end of [-1,1]){
-    box(end*9.48,2.18,0,.10,2.05,2.86,wall);
+    box(end*9.48,2.21,0,.10,2.20,2.86,wall);
     box(end*9.40,2.17,0,.06,1.88,.77,'#879593');
     box(end*9.35,2.45,0,.03,.63,.53,'#485b5d');
   }
@@ -143,14 +153,19 @@ function freightCab(){
     const z=side*1.38;
     box(0,1.99,z,2.75,.77,.08,wall);
     box(0,3.54,z,2.75,.20,.08,wall);
-    for(const x of [-1.17,1.17]){
-      box(x,2.91,z,.26,1.09,.10,wall);
-      box(x-Math.sign(x)*.14,2.91,z,.048,1.09,.11,seal);
+    for(const sideEnd of [-1,1]){
+      box(sideEnd*1.20,2.91,z,.35,1.09,.10,wall);
+      box(sideEnd*1.025,2.91,z,.048,1.09,.11,seal);
     }
     for(const y of [2.39,3.42])box(0,y,z,2.15,.055,.12,seal);
   }
   box(-1.34,2.62,0,.10,2.07,2.80,wall);
   box(-1.27,2.52,0,.06,1.76,.65,'#5d706a');
+  // The desk is built against the front bulkhead below the windscreen.
+  box(1.32,1.92,0,.11,.66,2.80,wall);
+  box(1.32,3.52,0,.11,.30,2.80,wall);
+  for(const side of [-1,1])box(1.32,2.82,side*1.31,.11,1.16,.18,wall);
+  box(1.32,2.82,0,.10,1.16,.095,seal);
   box(1.11,2.16,0,.49,.18,2.66,'#576660');
   return finish();
 }
@@ -172,8 +187,6 @@ export function createExpressInterior(){
   function seatPassengers(car,facing,type){
     if(car===occupiedCar&&facing===occupiedFacing)return;
     occupiedCar=car;occupiedFacing=facing;passengers.clear();
-    const local=['original','tram','monorail','suspended-monorail'].includes(type);
-    const tram=type==='tram';
     const rows=Array.from(car?.riderRows||[]).sort((a,b)=>Math.abs(a.row.position.x)-Math.abs(b.row.position.x));
     const nextSeat=new Map();
     for(const {side,cast} of rows){
@@ -183,16 +196,10 @@ export function createExpressInterior(){
       for(const id of cast){
         const slot=nextSeat.get(seatSide)||0;
         nextSeat.set(seatSide,slot+1);
-        const person=riderPortrait(id);
-        person.scale.setScalar(tram?.68:.84);
-        if(local){
-          person.position.set((tram?.89:1.42)+(slot%2?1:-1)*Math.ceil(slot/2)*.62,tram?1.55:1.72,seatSide*(tram?.84:1.14));
-          person.rotation.y=seatSide>0?Math.PI:0;
-        }else{
-          const row=Math.floor(slot/2);
-          person.position.set(-.22+row*1.45,1.88,seatSide*(slot%2?.64:1.12));
-          person.rotation.y=Math.PI/2+seatSide*.76;
-        }
+        const seat=cabinSeat(type,seatSide,slot);
+        if(!seat)continue;
+        const person=riderPortrait(id,seat);
+        person.position.set(seat.x,seat.y,seat.z);person.rotation.y=seat.yaw;
         passengers.add(person);
       }
     }

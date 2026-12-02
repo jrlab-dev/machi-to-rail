@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {hipLevel,longitudinal,riderVertex} from './rider-seating.mjs';
 import {openSeatWindow,seatPanes} from './rider-window.mjs';
 import {isExpress,isLimitedExpress} from './train-types.mjs?v=rail-90';
 
@@ -12,33 +13,42 @@ const liningMaterial=new T.MeshBasicMaterial({color:0x293d43});
 const box=new T.BoxGeometry();
 let material;
 const afterFirstScreen=()=>new Promise(resolve=>{const el=document.getElementById('loading');if(!el||el.hidden){resolve();return;}const mo=new MutationObserver(()=>{if(el.hidden){mo.disconnect();resolve();}});mo.observe(el,{attributes:true,attributeFilter:['hidden']});setTimeout(()=>{mo.disconnect();resolve();},20000);});
-export function riderPortrait(id){
+export function riderPortrait(id,fit){
   if(!material){
     // 最初の画面が出てから絵を読む。読めるまでは人の板を隠す（2026-11-30）
     const texture=new T.Texture();texture.colorSpace=T.SRGBColorSpace;
-    material=new T.MeshBasicMaterial({map:texture,alphaTest:.32,color:0xc0c7c8,toneMapped:false,visible:false});
+    material=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide,alphaTest:.32,color:0xc0c7c8,toneMapped:false,visible:false});
     const shown=material;afterFirstScreen().then(()=>new T.TextureLoader().load(new URL('./assets/seated-riders.webp',import.meta.url).href,loaded=>{texture.image=loaded.image;texture.needsUpdate=true;shown.visible=true;}));
   }
-  if(!portraits.has(id)){
-    const plane=new T.PlaneGeometry(1,1),uv=plane.attributes.uv;
-    for(let i=0;i<uv.count;i++)uv.setXY(i,(id%4+uv.getX(i))/4,(3-Math.floor(id/4)+uv.getY(i))/4);
-    portraits.set(id,plane);
+  const {height,width,front,twist=0}=fit;
+  const key=[id,height,width,front,twist].join('/');
+  if(!portraits.has(key)){
+    const hip=hipLevel(id),ys=[0,hip-.038,hip-.019,hip,hip+.04,hip+.085,hip+.14,hip+.205,hip+.27,.61,.80,1];
+    const xs=[0,.15,.30,.40,.45,.49,.53,.57,.60,.63,.66,.69,.73,.82,1],verts=[],uv=[],index=[];
+    for(const v of ys)for(const u of xs){
+      verts.push(...riderVertex(id,u,v,fit));uv.push((id%4+u)/4,(3-Math.floor(id/4)+v)/4);
+    }
+    for(let j=1;j<ys.length;j++)for(let i=1;i<xs.length;i++){
+      const d=j*xs.length+i,c=d-1,b=d-xs.length,a=b-1;
+      index.push(a,b,d,a,d,c);
+    }
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeBoundingSphere();portraits.set(key,g);
   }
-  return new T.Mesh(portraits.get(id),material);
+  const mesh=new T.Mesh(portraits.get(key),material);
+  mesh.userData.rider=id;
+  return mesh;
 }
-function bench(cast,width,height){
-  const row=new T.Group(),seat=new T.Mesh(box,cushion);
-  seat.scale.set(width,.10,.27);row.add(seat);
-  const base=new T.Mesh(box,frame);
-  base.scale.set(width*.83,.37,.21);base.position.set(0,-.22,-.025);row.add(base);
-  const back=new T.Mesh(box,cushion);
-  back.scale.set(width,.30,.075);back.position.set(0,.16,-.10);row.add(back);
+function bench(cast,width,height,depth=.50,native=false,twist=0){
+  const row=new T.Group();
+  if(!native){
+    const seat=new T.Mesh(box,cushion);seat.scale.set(width,.12,depth);seat.position.y=-.06;row.add(seat);
+    const base=new T.Mesh(box,frame);base.scale.set(width*.75,.40,depth*.66);base.position.y=-.31;row.add(base);
+    const back=new T.Mesh(box,cushion);back.scale.set(width,.46,.078);back.position.set(0,.20,-depth*.50);row.add(back);
+  }
   cast.forEach((id,i)=>{
-    const mesh=riderPortrait(id);
-    const h=Math.min(height,width/cast.length*1.55);
-    mesh.scale.set(h,h,1);
-    mesh.position.set(((i+.5)/cast.length-.5)*width,h*.5-h*.32,.10);
-    row.add(mesh);
+    const mesh=riderPortrait(id,{height,width:Math.min(height,width/cast.length*1.22),front:depth/2,twist});
+    mesh.position.x=((i+.5)/cast.length-.5)*width;row.add(mesh);
   });
   return row;
 }
@@ -50,7 +60,7 @@ export function attachHiddenRiders(model,readTargets){
     // A fixed cab at each end. The console is at x ±8.95 and both side panes start at |x|=8.
     for(const [i,end] of [1,-1].entries()){
       const row=bench([roles[i]],.62,1.00);
-      row.rotation.y=end>0?1.02:1.02+Math.PI;
+      row.rotation.y=end*Math.PI/2;
       row.position.set(end*8.14,2.46,end*.55);
       cars[0].parts.body.add(row);
     }
@@ -67,7 +77,7 @@ export function attachHiddenRiders(model,readTargets){
     if(!spots.length){
       if(train==='steam'){
         const row=bench([roles[side>0?0:1]],.88,.82);
-        row.rotation.y=side<0?Math.PI:0;
+        row.rotation.y=Math.PI/2;
         row.position.set(-2.55,2.47,side*.57);
         cars[0].parts.body.add(row);
       }
@@ -77,14 +87,17 @@ export function attachHiddenRiders(model,readTargets){
     for(let i=0;i<count;i++){
       const {car,d}=spots[Math.floor(i*spots.length/count)];
       const group=roles.slice(Math.floor(i*roles.length/count),Math.floor((i+1)*roles.length/count));
-      const row=bench(group,Math.min(1.6,Math.max(.90,d.max[0]-d.min[0])+.16),.89);
+      const local=longitudinal(train),tram=train==='tram';
+      const native=tram || (train==='original'&&car.doors?.length && car.parts.body.userData.doorProfile==='cab');
+      const width=local?Math.min(1.6,Math.max(.90,d.max[0]-d.min[0])+.16):.60;
+      // A transverse seat behind the window faces the end of the carriage.
+      // Allocate separate longitudinal places for a group wider than one seat.
+      const row=bench(group,local?width:Math.max(width,.55*group.length),tram?.74:.90,local?.50:.56,native,local?0:side*.94);
       const along=d.center[0]>0?-1:1;
-      const doorHalfWidth=(d.max[0]-d.min[0])*.5;
-      const rowWidth=row.children[0].scale.x;
-      // The entire seat sits behind the jamb. An oblique sightline through the open door reaches it.
-      const offset=doorHalfWidth+rowWidth*.38+.16;
-      row.rotation.y=(side<0?Math.PI:0)-along*side*.32;
-      row.position.set(d.center[0]+along*offset,d.min[1]+.56,d.center[2]-side*.76);
+      const offset=(d.max[0]-d.min[0])*.5+(local?width*.5:.30)+.19;
+      row.rotation.y=local?(side>0?Math.PI:0):Math.PI/2;
+      const top=tram?1.445:train==='original'?1.605:local?1.545:d.min[1]+.47;
+      row.position.set(d.center[0]+along*offset,top,side*(tram?.82:local?1.18:1.02));
       car.parts.body.add(row);
       (car.riderRows??=[]).push({row,side,cast:group});
     }
@@ -105,12 +118,17 @@ export function attachHiddenRiders(model,readTargets){
       if(!panes.has(side))panes.set(side,seatPanes(train,meshes,inverse,side));
       const target=row.position.x;
       const available=panes.get(side);
-      const pane=available.sort((a,b)=>Math.abs((a.left+a.right)/2-target)-Math.abs((b.left+b.right)/2-target)).shift();
+      const allowed=available.filter(p=>{
+        const center=(p.left+p.right)/2;
+        return train==='tram'?Math.abs(center)<3.32:train==='original'?center<7.8:true;
+      });
+      const pane=allowed.sort((a,b)=>Math.abs((a.left+a.right)/2-target)-Math.abs((b.left+b.right)/2-target)).shift();
+      if(pane)available.splice(available.indexOf(pane),1);
       if(!pane)continue;
       const x=(pane.left+pane.right)/2,y=(pane.top+pane.bottom)/2;
       const width=pane.right-pane.left,height=pane.top-pane.bottom;
-      const z=row.position.z+side*.20;
-      row.position.x=x;row.position.y=y-.42;
+      const z=row.position.z+side*.16;
+      row.position.x=x;
       // Keep the seal and curved corners. The occupied bay has a back wall in
       // shadow, so its silhouette stays inside the outline of the real glazing.
       const hw=width*.40,hh=height*.39;
@@ -119,7 +137,7 @@ export function attachHiddenRiders(model,readTargets){
         new T.Vector3(x+hw,y+hh,side>0?4:z)),owned);
       const lining=new T.Mesh(box,liningMaterial);
       lining.scale.set(width+1.8,height+1.7,.06);
-      lining.position.set(x,y,row.position.z-side*.25);body.add(lining);
+      lining.position.set(x,y,row.position.z-side*.68);body.add(lining);
     }
   }
 
