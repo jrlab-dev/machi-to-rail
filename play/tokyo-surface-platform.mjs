@@ -27,10 +27,10 @@ function signArt(type,a,b){
     for(const [i,n] of [a,b].entries()){
       const x=i*384;rect(x+10,15,84,124,lineColors[n]||lineColors[n-1]||'#42688e');
       label(String(n),x+52,107,69,'#fff','center');
-      const names={1:'中央線',2:'中央線',3:'京浜東北線',4:'山手線',5:'山手線',6:'京浜東北線',7:'上野東京ライン',8:'上野東京ライン',9:'東海道線',10:'東海道線'};
+      const names={1:'西山線',2:'西山線',3:'うみやま線',4:'まちなか線',5:'まちなか線',6:'うみやま線',7:'北原ライン',8:'北原ライン',9:'しおかぜ線',10:'しおかぜ線'};
       label(names[n]||'新幹線',x+105,87,36,'#fbf9ee');
-      const dirs={1:'高尾方面',2:'高尾方面',3:'大宮方面',4:'上野方面',5:'品川方面',6:'大船方面',7:'宇都宮・高崎方面',8:'宇都宮・高崎方面',9:'熱海方面',10:'熱海方面'};
-      label(dirs[n]||(n<20?'東海道・山陽':'東北・上越・北陸'),x+106,139,25,'#d2dcd6');
+      const dirs={1:'西山方面',2:'西山方面',3:'北町方面',4:'上町方面',5:'港町方面',6:'南浜方面',7:'北原・高嶺方面',8:'北原・高嶺方面',9:'海辺方面',10:'海辺方面'};
+      label(dirs[n]||(n<20?'西の都市方面':'北の都市方面'),x+106,139,25,'#d2dcd6');
     }
   }
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;return texture;

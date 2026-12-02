@@ -54,21 +54,21 @@ export const TRAIN_EXAMPLES=[
 export function designField(town,other=false){return designKey(other?(town.oppositeTrain||town.train):town.train,other);}
 export function designFor(town,other=false){const type=other?(town.oppositeTrain||town.train):town.train;return normalizeDesign(town[designField(town,other)]||(type==='tram'?TRAM_DESIGN:EXPRESS_DESIGNS[type]),other?1:0);}
 
-// Studied examples remain editable combinations of the same paint and body parts.
+// Sample trains remain editable combinations of the same paint and body parts.
 export const COMMUTER_EXAMPLES=[
- {id:'yamanote-e235',label:'山手線 E235系風',reference:'https://www.jreast.co.jp/train/local/e235.html',
-  design:{name:'山手線風',body:'#c6cdce',stripe:'#87bd45',stripe2:'#354936',door:'#8cbd4e',face:'#8fbe48',roof:'#737e81',pattern:'plain',doorSeparate:true,
+ {id:'commuter-green',label:'黄緑の通勤電車ふう · 平らな大窓',
+  design:{name:'わかば通勤',body:'#c6cdce',stripe:'#87bd45',stripe2:'#354936',door:'#8cbd4e',face:'#8fbe48',roof:'#737e81',pattern:'plain',doorSeparate:true,
    front:{pattern:'gradient',primary:'#94c53f',secondary:'#435b3e',mask:'#19282a',position:26,width:25},shape:{cab:'flat',windows:'picture',lights:'upper'}}},
- {id:'chuo-e233',label:'中央線 E233系風',reference:'https://www.jreast.co.jp/train/local/e233.html',
-  design:{name:'中央線快速風',body:'#bdc6c9',stripe:'#e66f26',stripe2:'#da6424',door:'#c4cbce',face:'#d1d8d9',roof:'#737d80',pattern:'single',bandPosition:32,bandWidth:17,doorSeparate:false,
+ {id:'commuter-orange',label:'オレンジの通勤電車ふう · 傾いた前面',
+  design:{name:'だいだい快速',body:'#bdc6c9',stripe:'#e66f26',stripe2:'#da6424',door:'#c4cbce',face:'#d1d8d9',roof:'#737d80',pattern:'single',bandPosition:32,bandWidth:17,doorSeparate:false,
    front:{pattern:'single',primary:'#eb742b',secondary:'#e26b25',mask:'#25353b',position:25,width:17},shape:{cab:'swept',windows:'picture',lights:'upper'}}},
- {id:'hankyu-1000',label:'阪急1000系風',reference:'https://www.hankyu.co.jp/railfan/maroon/1000.html',
-  design:{name:'阪急電車風',body:'#642e38',stripe:'#642e38',stripe2:'#efe7cc',door:'#642e38',face:'#642e38',roof:'#ece7d4',pattern:'plain',doorSeparate:false,
+ {id:'commuter-maroon',label:'あずき色の通勤電車ふう · 貫通扉と二連の窓',
+  design:{name:'あずき電車',body:'#642e38',stripe:'#642e38',stripe2:'#efe7cc',door:'#642e38',face:'#642e38',roof:'#ece7d4',pattern:'plain',doorSeparate:false,
    front:{pattern:'plain',primary:'#642e38',secondary:'#efe7cc',mask:'#283336'},shape:{cab:'gangway',windows:'paired',lights:'upper'}}},
- {id:'shonan-115',label:'115系 湘南色風',reference:'https://www.jreast.co.jp/nagano/pdf/140523-2.pdf',
-  design:{name:'湘南色の近郊電車',body:'#d77b3b',stripe:'#2c6245',stripe2:'#2c6245',door:'#d77b3b',face:'#d77b3b',roof:'#676762',pattern:'twoTone',bandPosition:24,bandWidth:14,doorSeparate:false,
+ {id:'suburban-twotone',label:'近郊電車ふう · オレンジと緑',
+  design:{name:'みかんの近郊電車',body:'#d77b3b',stripe:'#2c6245',stripe2:'#2c6245',door:'#d77b3b',face:'#d77b3b',roof:'#676762',pattern:'twoTone',bandPosition:24,bandWidth:14,doorSeparate:false,
    front:{pattern:'lower',primary:'#2c6245',secondary:'#2c6245',mask:'#493b32',position:26,width:17},shape:{cab:'gangway',windows:'paired',lights:'round'}}},
- {id:'ginza-1000',label:'銀座線1000系風',reference:'https://www.tokyometro.jp/corporate/enterprise/passenger_rail/cars/working/ginza_1000/index.html',
-  design:{name:'銀座線風',body:'#edba39',stripe:'#edba39',stripe2:'#f6d367',door:'#edba39',face:'#edba39',roof:'#9b805d',pattern:'plain',doorSeparate:false,
+ {id:'subway-yellow',label:'地下鉄ふう · 黄色い車体',
+  design:{name:'たんぽぽ地下鉄',body:'#edba39',stripe:'#edba39',stripe2:'#f6d367',door:'#edba39',face:'#edba39',roof:'#9b805d',pattern:'plain',doorSeparate:false,
    front:{pattern:'plain',primary:'#edba39',secondary:'#f6d367',mask:'#473b2b'},shape:{cab:'gangway',windows:'paired',lights:'round'}}}
 ].map(example=>({...example,design:normalizeDesign(example.design)}));
