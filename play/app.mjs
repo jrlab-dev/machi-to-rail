@@ -1774,7 +1774,7 @@ $('#formation').onchange=async()=>{
   if($('#formation').disabled){ui();return}
   const count=Number($('#formation').value),previous=town;
   const next={...town,formation:count===1?town.formation:defaultFormation(count,CONSIST?.assetVersion||'pending'),coupledTrams:count>1};
-  const fits=(line,other)=>!line||formationFitsRoute(line,effectiveFormation(next,other),(other?(town.oppositeTrain||town.train):town.train)==='tram'?12.9:(other?oppositeCarLength:carLength));
+  const fits=(line,other)=>!line?.length||formationFitsRoute(line,effectiveFormation(next,other),(other?(town.oppositeTrain||town.train):town.train)==='tram'?12.9:(other?oppositeCarLength:carLength));
   if(!fits(route,false)||!fits(oppositeRoute,true)){say('この線路には編成が収まりません。');ui();return}
   trainState.playing=false;trainState.speed=0;intercityFleet?.stop();
   if(oppositeState){oppositeState.playing=false;oppositeState.speed=0}
