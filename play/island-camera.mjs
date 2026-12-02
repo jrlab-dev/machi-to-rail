@@ -1,3 +1,5 @@
+import {patrolPose} from './island-air-traffic.mjs?v=island-air-1';
+
 // Scene coordinates of the landmarks beside the seven monorail stations.
 const landmarks=[
  {id:'gate',label:'未来島ゲートの港',x:-85,z:60,subject:[-122,20,22]},
@@ -61,5 +63,20 @@ export function islandTourShot(v,aspect){
   return shot('north-channel','海峡越しの空港島','trackside',[x+28,26,z-(portrait?81:58)],
    [x-8,12,z+10],portrait?60:49);
  }
+ if(z< -400&&x> -350&&x< -145)return shot('patrol','ヘリから見る海岸線','helicopter');
  return shot('cab','海上を走る運転席','front');
+}
+
+export function helicopterShot(v,time,other,aspect){
+  const lead=v.body,tail=v.cars?.at(-1)?.body??lead;
+  const h=patrolPose(time,lead,other?1:0);
+  // The stabilised camera sits below the skids. The aircraft's yaw can
+  // change independently while the horizon and train stay level in the shot.
+  const position=[h.x,h.y-.42,h.z];
+  const center=[(lead[0]+tail[0])/2,(lead[3]+tail[3])/2+2.0,-(lead[1]+tail[1])/2];
+  const distance=Math.hypot(position[0]-center[0],position[1]-center[1],position[2]-center[2]);
+  const length=Math.hypot(lead[0]-tail[0],lead[1]-tail[1])+15.3;
+  const fov=Math.min(88,Math.max(35,2*Math.atan((length*.65+3)/(distance*Math.max(.35,aspect)))*180/Math.PI));
+  const target=[center[0],center[1]+distance*.045,center[2]];
+  return {position,target,fov};
 }

@@ -10,7 +10,7 @@ const portraits=new Map();
 const cushion=new T.MeshStandardMaterial({color:0x456c70,roughness:.92});
 const frame=new T.MeshStandardMaterial({color:0x525c63,roughness:.56,metalness:.35});
 const liningMaterial=new T.MeshBasicMaterial({color:0x293d43});
-const box=new T.BoxGeometry();
+const box=new T.BoxGeometry(),shadePanel=new T.PlaneGeometry();
 let material;
 const afterFirstScreen=()=>new Promise(resolve=>{const el=document.getElementById('loading');if(!el||el.hidden){resolve();return;}const mo=new MutationObserver(()=>{if(el.hidden){mo.disconnect();resolve();}});mo.observe(el,{attributes:true,attributeFilter:['hidden']});setTimeout(()=>{mo.disconnect();resolve();},20000);});
 export function riderPortrait(id,fit){
@@ -40,7 +40,7 @@ export function riderPortrait(id,fit){
   return mesh;
 }
 function bench(cast,width,height,depth=.50,native=false,twist=0){
-  const row=new T.Group();
+  const row=new T.Group();row.userData.seatWidth=width;
   if(!native){
     const seat=new T.Mesh(box,cushion);seat.scale.set(width,.12,depth);seat.position.y=-.06;row.add(seat);
     const base=new T.Mesh(box,frame);base.scale.set(width*.75,.40,depth*.66);base.position.y=-.31;row.add(base);
@@ -92,11 +92,11 @@ export function attachHiddenRiders(model,readTargets){
       const width=local?Math.min(1.6,Math.max(.90,d.max[0]-d.min[0])+.16):.60;
       // A transverse seat behind the window faces the end of the carriage.
       // Allocate separate longitudinal places for a group wider than one seat.
-      const row=bench(group,local?width:Math.max(width,.55*group.length),tram?.74:.90,local?.50:.56,native,local?0:side*.94);
+      const row=bench(group,local?width:Math.max(width,.55*group.length),tram?1.02:1.20,local?.50:.56,native,local?0:side*.94);
       const along=d.center[0]>0?-1:1;
       const offset=(d.max[0]-d.min[0])*.5+(local?width*.5:.30)+.19;
       row.rotation.y=local?(side>0?Math.PI:0):Math.PI/2;
-      const top=tram?1.445:train==='original'?1.605:local?1.545:d.min[1]+.47;
+      const top=tram?1.445:train==='original'?1.605:local?1.545:Math.max(1.64,d.min[1]+.47);
       row.position.set(d.center[0]+along*offset,top,side*(tram?.82:local?1.18:1.02));
       car.parts.body.add(row);
       (car.riderRows??=[]).push({row,side,cast:group});
@@ -113,6 +113,13 @@ export function attachHiddenRiders(model,readTargets){
     }
     body.updateWorldMatrix(true,true);collect(body);
     const inverse=body.matrixWorld.clone().invert();
+    if(train==='tram'){
+      // The old exterior model uses solid enamel blocks below the windows.
+      // Open only their inward top surfaces to uncover the native benches;
+      // the street-facing walls, waist stripe, floor and upholstery stay intact.
+      const enamel=meshes.filter(m=>/^Paint_(body|stripe)/.test(m.material.name)||m.material.name==='Brass');
+      openSeatWindow(enamel,inverse,new T.Box3(new T.Vector3(-3.36,1.01,-1.115),new T.Vector3(3.36,1.80,1.115)),owned);
+    }
     const panes=new Map();
     for(const {row,side} of car.riderRows){
       if(!panes.has(side))panes.set(side,seatPanes(train,meshes,inverse,side));
@@ -128,16 +135,19 @@ export function attachHiddenRiders(model,readTargets){
       const x=(pane.left+pane.right)/2,y=(pane.top+pane.bottom)/2;
       const width=pane.right-pane.left,height=pane.top-pane.bottom;
       const z=row.position.z+side*.16;
-      row.position.x=x;
+      const room=train==='tram'?3.325-row.userData.seatWidth*.5-.10:Infinity;
+      row.position.x=Math.min(room,Math.max(-room,x));
       // Keep the seal and curved corners. The occupied bay has a back wall in
       // shadow, so its silhouette stays inside the outline of the real glazing.
-      const hw=width*.40,hh=height*.39;
+      const hw=width*.445,hh=height*.46;
       openSeatWindow(meshes,inverse,new T.Box3(
         new T.Vector3(x-hw,y-hh,side>0?z:-4),
         new T.Vector3(x+hw,y+hh,side>0?4:z)),owned);
-      const lining=new T.Mesh(box,liningMaterial);
-      lining.scale.set(width+1.8,height+1.7,.06);
-      lining.position.set(x,y,row.position.z-side*.68);body.add(lining);
+      if(!['original','tram'].includes(train)){
+        const lining=new T.Mesh(shadePanel,liningMaterial);
+        lining.scale.set(width+1.30,height+1,1);lining.rotation.y=side<0?Math.PI:0;
+        lining.position.set(x,y,-side*.30);body.add(lining);
+      }
     }
   }
 

@@ -49,17 +49,22 @@ export function airlinerPose(time){
     scale:arrival?smooth(-3950,-3050,x):1-smooth(3050,3950,x)};
 }
 
-// Two patrols cross the direction of travel at different heights. The outward
-// arc is lower over the water and the inward arc clears the station buildings.
+// Film from opposite sides of the viaduct, above the skyline on the island side. A shallow arc changes
+// the view from three-quarter front to three-quarter rear without crossing it.
 export function patrolPose(time,body,index){
-  const angle=2*Math.PI*time/(index?124:96)+(index?2.84:.12);
-  const heading=body?.[2]??0,s=Math.sin(heading),c=Math.cos(heading);
-  const ahead=(index?138:110)*Math.cos(angle)+24;
-  const lateral=(index?145:100)*Math.sin(angle);
-  const forwardSpeed=8-(index?138:110)*Math.sin(angle)*2*Math.PI/(index?124:96);
-  const sideSpeed=(index?145:100)*Math.cos(angle)*2*Math.PI/(index?124:96);
-  return {x:(body?.[0]??-85)+ahead*c+lateral*s,z:-(body?.[1]??-60)-ahead*s+lateral*c,
-    y:32+(index?17:0)+26*smooth(-5,95,-lateral),yaw:heading-Math.atan2(sideSpeed,forwardSpeed)};
+  const [x,y,heading,railHeight=12]=body??[-85,-60,0,12];
+  const phase=time*2*Math.PI/(index?116:104)+(index?2.35:.55);
+  const s=Math.sin(heading),c=Math.cos(heading);
+  const radialX=x-Math.max(-760,Math.min(1360,x));
+  const outward=radialX*s+(-y+185)*c>=0?1:-1;
+  const ahead=-16+35*Math.sin(phase);
+  const side=index?-outward:outward;
+  const lateral=side*((index?65:60)+10*Math.cos(phase));
+  const altitude=railHeight+(index?56:28)+8*(1+Math.cos(phase-.45))/2;
+  const drift=side*(-10*Math.sin(phase))*2*Math.PI/(index?116:104);
+  const forward=10+35*Math.cos(phase)*2*Math.PI/(index?116:104);
+  return {x:x+ahead*c+lateral*s,z:-y-ahead*s+lateral*c,y:altitude,
+    yaw:heading-Math.atan2(drift,forward)};
 }
 
 export function offshoreFlight(time){

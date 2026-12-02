@@ -1,7 +1,7 @@
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const windowMode=mode=>mode==='left'||mode==='right';
 export const insideMode=mode=>windowMode(mode)||mode==='front'||mode==='panorama';
-export const adjustableMode=mode=>['panorama','bridge-town','front-exterior','follow','trackside','left','right','front','station','station-doors','crossing','crossing-person','traffic'].includes(mode);
+export const adjustableMode=mode=>['helicopter','panorama','bridge-town','front-exterior','follow','trackside','left','right','front','station','station-doors','crossing','crossing-person','traffic'].includes(mode);
 export const neutralAdjustment=()=>({yaw:0,pitch:0,zoom:1});
 export function dragAdjustment(state,dx,dy){return {...state,yaw:clamp(state.yaw-dx*.004,-.75,.75),pitch:clamp(state.pitch+dy*.003,-.4,.4)};}
 export function zoomAdjustment(state,factor){return {...state,zoom:clamp(state.zoom*factor,.65,1.5)};}
@@ -9,7 +9,7 @@ export function passengerView(visual,type,mode){if(type!=='steam'||!windowMode(m
 export function hideViewedTrain(type,mode){return insideMode(mode)&&(type!=='steam'||windowMode(mode));}
 export function adjustedCamera(shot,state,mode){
  if(!adjustableMode(mode)||(state.yaw===0&&state.pitch===0&&state.zoom===1))return shot;
- const inside=insideMode(mode),anchor=inside?shot.position:shot.target,other=inside?shot.target:shot.position,d=other.map((x,i)=>x-anchor[i]),length=Math.hypot(...d),yaw=Math.atan2(d[2],d[0])+state.yaw,pitch=clamp(Math.atan2(d[1],Math.hypot(d[0],d[2]))+state.pitch,-1.45,1.45),r=length*(inside?1:state.zoom),point=[anchor[0]+Math.cos(yaw)*Math.cos(pitch)*r,anchor[1]+Math.sin(pitch)*r,anchor[2]+Math.sin(yaw)*Math.cos(pitch)*r];
+ const inside=insideMode(mode)||mode==='helicopter',anchor=inside?shot.position:shot.target,other=inside?shot.target:shot.position,d=other.map((x,i)=>x-anchor[i]),length=Math.hypot(...d),yaw=Math.atan2(d[2],d[0])+state.yaw,pitch=clamp(Math.atan2(d[1],Math.hypot(d[0],d[2]))+state.pitch,-1.45,1.45),r=length*(inside?1:state.zoom),point=[anchor[0]+Math.cos(yaw)*Math.cos(pitch)*r,anchor[1]+Math.sin(pitch)*r,anchor[2]+Math.sin(yaw)*Math.cos(pitch)*r];
  return {...shot,position:inside?shot.position:point,target:inside?point:shot.target,fov:inside?clamp(shot.fov*state.zoom,mode==='bridge-town'?14:38,85):shot.fov};
 }
 // Rebase after every finger-count change: lifting one finger must not jump or place a part.
