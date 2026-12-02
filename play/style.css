@@ -316,7 +316,7 @@ body #transport{position:relative;inset:auto;grid-row:3;height:auto;min-height:8
  body:not(.has-panorama) #cameras #window-view{display:none}
  /* 街づくり中：視点の列と列車の行を畳み、発車だけ残して編集欄を広げる */
  body.editing #cameras{display:none}
- body.editing #transport>:not(#play){display:none}
+ body.editing #transport>:not(#play):not(.formation-picker){display:none}
  body.editing #transport,body.editing.dual-trains #transport{display:flex;grid-row:3;height:auto;min-height:0;padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
  body.editing #transport #play{flex:1;min-height:44px}
  body.editing main{grid-template-rows:minmax(0,1fr) minmax(0,1.15fr) auto}
