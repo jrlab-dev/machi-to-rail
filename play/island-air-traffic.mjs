@@ -1,3 +1,5 @@
+import {islandRoute,islandStations} from './island-route.mjs?v=rail-90';
+
 // Shared timetable in simulation seconds. All poses are seekable for replay.
 const period=184;
 const clamp=t=>Math.max(0,Math.min(1,t));
@@ -51,15 +53,22 @@ export function airlinerPose(time){
 
 // Film from opposite sides of the viaduct, above the skyline on the island side. A shallow arc changes
 // the view from three-quarter front to three-quarter rear without crossing it.
+const stationCenters=islandStations.map(stop=>islandRoute.sample(stop.s));
+
 export function patrolPose(time,body,index){
   const [x,y,heading,railHeight=12]=body??[-85,-60,0,12];
   const phase=time*2*Math.PI/(index?116:104)+(index?2.35:.55);
   const s=Math.sin(heading),c=Math.cos(heading);
   const radialX=x-Math.max(-760,Math.min(1360,x));
   const outward=radialX*s+(-y+185)*c>=0?1:-1;
-  const ahead=-16+35*Math.sin(phase);
+  // The platform canopies clear a narrow lane above the guideways. Round
+  // the end of each canopy so even a dwelling train is visible from the air.
+  let nearest=Infinity;
+  for(const station of stationCenters)nearest=Math.min(nearest,Math.hypot(station[0]-x,station[1]-y));
+  const stationArc=1-smooth(32,165,nearest);
+  const ahead=mix(-16+35*Math.sin(phase),index?-62:65,stationArc);
   const side=index?-outward:outward;
-  const lateral=side*((index?65:60)+10*Math.cos(phase));
+  const lateral=side*mix((index?65:60)+10*Math.cos(phase),index?13:10,stationArc);
   const altitude=railHeight+(index?56:28)+8*(1+Math.cos(phase-.45))/2;
   const drift=side*(-10*Math.sin(phase))*2*Math.PI/(index?116:104);
   const forward=10+35*Math.cos(phase)*2*Math.PI/(index?116:104);
