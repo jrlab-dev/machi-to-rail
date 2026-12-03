@@ -1,4 +1,4 @@
-import {createAirport} from './island-airport.mjs?v=island-air-1';
+import {createAirport} from './island-airport.mjs?v=island-tour-1';
 import * as T from 'three';
 import {createSeascape} from './island-seascape.mjs?v=rail-90';
 import {islandRoute,islandStations,islandOuterRoute,islandOuterStations,islandTrackSpacing} from './island-route.mjs?v=rail-90';
@@ -221,5 +221,5 @@ export function createIsland(){
     const mesh=new T.InstancedMesh(shapes[shape],mat,rows.length);
     rows.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));});mesh.receiveShadow=true;root.add(mesh);
   }
-  return {root,emitters:airport.emitters,update(t,body,oppositeBody){updateSea(t);airport.update(t,body,oppositeBody);},dispose(){Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
+  return {root,emitters:airport.emitters,update(t,body,oppositeBody,flight){updateSea(t);airport.update(t,body,oppositeBody,flight);},dispose(){Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
 }
