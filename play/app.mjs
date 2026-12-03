@@ -21,7 +21,7 @@ import {createSuspendedTown} from './suspended-renderer.mjs?v=rail-93';
 import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
-import {createTrafficAmbience} from './traffic-ambience.mjs?v=island-air-1';
+import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
 import {createIsland} from './island-renderer.mjs?v=island-gates-1';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
@@ -955,7 +955,8 @@ function updateTrainSound(){
   if(audible&&audioEnabled&&!soundStationPreview){
     const islandMoving=islandRenderer&&(replay?replayPlaying:trainState.playing);
     trafficAmbience.update(camera.position,right,islandMoving?islandRenderer.emitters:null,
-      trafficEnabled?traffic.frame:null,['left','right','front','panorama'].includes(camMode));
+      trafficEnabled?traffic.frame:null,['left','right','front','panorama'].includes(camMode),
+      islandMoving&&camMode==='airliner'?{seconds:flightSeconds,cabin:!exteriorFlight}:null);
   }else trafficAmbience.reset();
   const guidewaySound=isIsland(town)?'monorail':isSuspended(town)?'suspended-monorail':null;
   const trains=[lastVisual,lastVisual?.opposite,...(lastVisual?.returnTrains||[])].filter(Boolean).map((v,i)=>{
@@ -967,7 +968,7 @@ function updateTrainSound(){
     const limitedExpress=isLimitedExpress(type)||(type==='original'&&expressService);
     const quietCabin=inside&&limitedExpress;
     const doorAmount=type==='original'&&!expressService&&!guidewaySound?doorOpening(service,v.speed):0;
-    return{doorAmount,soundProfile:soundFor(town,!!(i%2)),kind:guidewaySound??soundKind(type),limitedExpress,quietCabin,speed:v.speed,gain:trainSoundGain(nearest.d,inside),distance:nearest.d,pan:inside?0:Math.max(-.9,Math.min(.9,(dx*right[0]+dz*right[2])/Math.max(12,nearest.d))),phase:service?.stationPhase,dwell:service?.dwell,playing:replay?replayPlaying:trainState.playing};
+    return{doorAmount,soundProfile:soundFor(town,!!(i%2)),kind:guidewaySound??soundKind(type),limitedExpress,quietCabin,speed:v.speed,gain:trainSoundGain(nearest.d,inside)*(camMode==='airliner'&&!exteriorFlight?.07:1),distance:nearest.d,pan:inside?0:Math.max(-.9,Math.min(.9,(dx*right[0]+dz*right[2])/Math.max(12,nearest.d))),phase:service?.stationPhase,dwell:service?.dwell,playing:replay?replayPlaying:trainState.playing};
   });
   soundscape.update(trains,{time:now,dt:Math.min(.1,dt),audible,events:dt<.25});
   canvas.dataset.sound=JSON.stringify({time:now,renderDoor:doorOpening(lastVisual?.service,lastVisual?.speed),enabled:audioEnabled,state:audioContext.state,voices:trains.length,audible,sources:trains.map(t=>({kind:t.kind,quietCabin:t.quietCabin,speed:t.speed,gain:t.gain,distance:t.distance,phase:t.phase,dwell:t.dwell})),events:soundscape.stats,activeShots:soundscape.activeShots});
