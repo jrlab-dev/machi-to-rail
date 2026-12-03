@@ -39,7 +39,7 @@ export function createSeascape(root,box,round,put,tree,resources){
       diffuseColor.rgb*=.93+.08*sin(p.x*.013+p.y*.022)+detail*.065*swell;
       diffuseColor.rgb+=vec3(.047,.082,.077)*glint*detail;`);
   };
-  const plane=new T.PlaneGeometry(7500,7500);plane.rotateX(-Math.PI/2);const water=new T.Mesh(plane,seaMat);water.position.y=-1.38;root.add(water);resources.push(plane,seaMat);
+  const plane=new T.PlaneGeometry(46000,46000);plane.rotateX(-Math.PI/2);const water=new T.Mesh(plane,seaMat);water.position.y=-1.38;root.add(water);resources.push(plane,seaMat);
   // A section member between two world points, used for pylons, trusses and masts.
   function member(x1,h1,z1,x2,h2,z2,w,d,color){
     const dx=x2-x1,dy=h2-h1,dz=z2-z1;

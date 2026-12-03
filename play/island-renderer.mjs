@@ -1,6 +1,6 @@
-import {createAirport} from './island-airport.mjs?v=island-gates-1';
+import {createAirport} from './island-airport.mjs?v=offshore-city-1';
 import * as T from 'three';
-import {createSeascape} from './island-seascape.mjs?v=rail-90';
+import {createSeascape} from './island-seascape.mjs?v=offshore-city-1';
 import {islandRoute,islandStations,islandOuterRoute,islandOuterStations,islandTrackSpacing} from './island-route.mjs?v=rail-90';
 
 // Static scenery uses one instanced draw per shape, with colours on each instance.
@@ -221,5 +221,22 @@ export function createIsland(){
     const mesh=new T.InstancedMesh(shapes[shape],mat,rows.length);
     rows.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));});mesh.receiveShadow=true;root.add(mesh);
   }
-  return {root,emitters:airport.emitters,update(t,body,oppositeBody,flight,heli){updateSea(t);airport.update(t,body,oppositeBody,flight,heli);},dispose(){Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
+  let ship=null,loadingShip=false,generation=0,retryAfter=0;
+  function releaseShip(){
+    generation++;loadingShip=false;retryAfter=0;
+    if(ship){root.remove(ship.root);ship.dispose();ship=null;}
+  }
+  return {root,emitters:airport.emitters,
+    prepareShip(origin){
+      if(ship||loadingShip||performance.now()<retryAfter)return;
+      loadingShip=true;const ticket=generation;
+      import('./island-city-ship.mjs').then(({createCityShip})=>{
+        if(ticket!==generation)return;
+        ship=createCityShip();ship.root.position.copy(origin);root.add(ship.root);
+      }).catch(()=>{if(ticket===generation)retryAfter=performance.now()+2500;})
+        .finally(()=>{if(ticket===generation)loadingShip=false;});
+    },
+    releaseShip,get shipVisible(){return !!ship;},
+    updateShip(cameraPosition){if(ship)ship.update(cameraPosition.distanceTo(ship.root.position));},
+    update(t,body,oppositeBody,flight,heli){updateSea(t);airport.update(t,body,oppositeBody,flight,heli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
 }

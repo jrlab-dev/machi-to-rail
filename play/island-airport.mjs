@@ -107,7 +107,8 @@ export function createAirport(root,box,round,resources){
   function update(time,body,oppositeBody,flightPose,heliPose){
     helicopters.update(time,body,oppositeBody,heliPose);
     const pose=flightPose??airlinerPose(time);
-    flyer.visible=pose.scale>0;flyer.userData.animate(time,pose.y);
+    flyer.visible=pose.scale>0;const overDeck=flightPose&&Math.abs(pose.x+3600)<1200&&Math.abs(pose.z+4600)<300;
+    flyer.userData.animate(time,pose.y-(overDeck?40:0));
     flyer.position.set(pose.x,pose.y,pose.z);flyer.scale.setScalar(pose.scale);
     flyer.rotation.set(pose.bank??0,pose.yaw,pose.pitch,'YZX');
     emitters[3].level=pose.scale*(pose.y>1.6?1:(time%184>=108?.45:0));
