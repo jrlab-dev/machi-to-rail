@@ -1,4 +1,4 @@
-import {createAirport} from './island-airport.mjs?v=island-tour-1';
+import {createAirport} from './island-airport.mjs?v=island-aircraft-2';
 import * as T from 'three';
 import {createSeascape} from './island-seascape.mjs?v=rail-90';
 import {islandRoute,islandStations,islandOuterRoute,islandOuterStations,islandTrackSpacing} from './island-route.mjs?v=rail-90';

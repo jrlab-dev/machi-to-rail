@@ -2,46 +2,7 @@ import {airlinerPose,offshoreFlight} from './island-air-traffic.mjs?v=island-air
 import {createHelicopter} from './island-helicopter.mjs?v=island-air-1';
 import * as T from 'three';
 
-// Combine the airframe, swept wings, glazing and undercarriage into a shared mesh.
-function airlinerGeometry(){
-  const positions=[],normals=[],colors=[];
-  const sphere=new T.SphereGeometry(1,20,12), cube=new T.BoxGeometry(),detail=new T.SphereGeometry(1,8,5);
-  const obj=new T.Object3D(),point=new T.Vector3(),normal=new T.Vector3(),normalMatrix=new T.Matrix3();
-  function part(geo,x,h,z,w,height,d,tint,roll=0){
-    obj.position.set(x,h,z);obj.rotation.set(0,0,roll);obj.scale.set(w,height,d);obj.updateMatrix();
-    normalMatrix.getNormalMatrix(obj.matrix);
-    const {position,normal:n}=geo.attributes,c=new T.Color(tint),index=geo.index;
-    for(let k=0;k<(index?.count??position.count);k++){
-      const i=index?index.getX(k):k;point.fromBufferAttribute(position,i).applyMatrix4(obj.matrix);
-      normal.fromBufferAttribute(n,i).applyMatrix3(normalMatrix).normalize();
-      positions.push(point.x,point.y,point.z);normals.push(normal.x,normal.y,normal.z);colors.push(c.r,c.g,c.b);
-    }
-  }
-  function panel(vertices,tint){
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-    g.computeVertexNormals();part(g,0,0,0,1,1,1,tint);g.dispose();
-  }
-  part(sphere,0,3.14,0,16,1.78,1.73,'#ebece4');
-  part(sphere,12.35,3.88,0,2.4,.53,1.04,'#254b5c',-.17);
-  for(const side of [-1,1]){
-    panel([3.2,2.85,side,-4.2,2.82,side,-8.4,3.62,side*14.7,3.2,2.85,side,-8.4,3.62,side*14.7,-6.85,3.65,side*14.85],'#becbd0');
-    panel([-9.9,3.51,side*.7,-14.2,3.6,side*.7,-15.5,4.05,side*5.75,-9.9,3.51,side*.7,-15.5,4.05,side*5.75,-13.9,4.08,side*5.75],'#b8c9ca');
-    part(sphere,.35,2.20,side*5.15,2.65,.82,.80,'#467e8b');
-    part(sphere,2.61,2.21,side*5.15,.23,.51,.51,'#32464d');
-    for(let k=-10;k<=10;k+=1.15){
-      const offset=1.70*Math.sqrt(Math.max(0,1-(k/16)**2-.1));
-      part(detail,k,3.65,side*offset,.26,.22,.10,'#365d69');
-    }
-    part(sphere,-2.3,.57,side*1.36,.52,.54,.27,'#384249');
-    part(cube,-2.3,1.44,side*1.36,.22,1.24,.20,'#7c898a');
-  }
-  panel([-8,4.3,0,-14.4,3.55,0,-15.1,9.4,0,-8,4.3,0,-15.1,9.4,0,-13.48,9.24,0],'#217b8b');
-  part(sphere,9.6,.52,0,.38,.45,.32,'#384249');part(cube,9.6,1.48,0,.19,1.65,.20,'#83918f');
-  sphere.dispose();cube.dispose();detail.dispose();
-  const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  return g;
-}
+import {createAirlinerFactory} from './island-airliner.mjs';
 
 export function createAirport(root,box,round,resources){
   // A reclaimed island with chamfered breakwaters and flat operational surfaces.
@@ -93,9 +54,9 @@ export function createAirport(root,box,round,resources){
   for(const x of [1174,1178])for(let z=35;z<53;z+=3)box(x,14.48,z,.16,3.51,.17,'#6e8686');
   // Airside gate pier, passenger bridges and three occupied stands.
   box(1167,5.9,5,148,8.8,11,'#738e98');box(1167,10.62,5,151,.7,12.5,'#d6ded3');
-  const planeGeo=airlinerGeometry(),planeMat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.55});resources.push(planeGeo,planeMat);
+  const makePlane=createAirlinerFactory(resources);
   function aircraft(x,z,yaw){
-    const mesh=new T.Mesh(planeGeo,planeMat);mesh.position.set(x,1.47,z);mesh.rotation.y=yaw;root.add(mesh);return mesh;
+    const mesh=makePlane();mesh.position.set(x,1.47,z);mesh.rotation.y=yaw;root.add(mesh);return mesh;
   }
   // An open apron beside the pier keeps one aircraft in view from the train.
   box(1070,1.4,-1,57,.13,62,'#aaa99d');
@@ -133,11 +94,11 @@ export function createAirport(root,box,round,resources){
   function update(time,body,oppositeBody,flightPose){
     helicopters.update(time,body,oppositeBody);
     const pose=flightPose??airlinerPose(time);
-    flyer.visible=pose.scale>0;
+    flyer.visible=pose.scale>0;flyer.userData.animate(time,pose.y);
     flyer.position.set(pose.x,pose.y,pose.z);flyer.scale.setScalar(pose.scale);
     flyer.rotation.set(pose.bank??0,pose.yaw,pose.pitch,'YZX');
     emitters[3].level=pose.scale*(pose.y>1.6?1:(time%184>=108?.45:0));
-    const flight=offshoreFlight(time);offshore.position.set(flight.x,flight.y,flight.z);offshore.rotation.y=flight.yaw;
+    const flight=offshoreFlight(time);offshore.position.set(flight.x,flight.y,flight.z);offshore.rotation.y=flight.yaw;offshore.userData.animate(time,flight.y);
     const lane=168,radius=2.7,arc=Math.PI*radius,d=((time*5)%(2*lane+2*arc)+2*lane+2*arc)%(2*lane+2*arc);
     let x,z,heading;
     if(d<lane){x=1096+d;z=43+radius;heading=0;}

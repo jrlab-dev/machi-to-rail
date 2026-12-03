@@ -21,7 +21,7 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=island-air-1';
-import {createIsland} from './island-renderer.mjs?v=island-tour-1';
+import {createIsland} from './island-renderer.mjs?v=island-aircraft-2';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
@@ -155,7 +155,14 @@ $('#trip-times').onclick=()=>{
 };
 let suspendedRenderer=null;
 let islandRenderer=null;
-let flightSeconds=0;
+let flightSeconds=0,exteriorFlight=false;
+const flightView=document.querySelector('#flight-view');
+flightView.onclick=()=>{
+  exteriorFlight=!exteriorFlight;
+  flightView.textContent=exteriorFlight?'窓側席へ':'機体を見る';
+  $('#view-name').textContent=exteriorFlight?'遊覧便の機体':'遊覧便の窓側席';
+  viewAdjustment=neutralAdjustment();
+};
 const flightControls=document.querySelector('#flight-controls');
 const airportIndex=islandStations.findIndex(stop=>stop.name==='未来島空港');
 function atAirport(){
@@ -180,13 +187,13 @@ function syncFlightControls(){
   const label=riding?'空港駅に戻る':gate||atAirport()?'飛行機にのる':'空港へ行く';
   if(button.textContent!==label)button.textContent=label;
   button.disabled=journeyCapturing||!!recording||recordStarting;
-  flightControls.querySelector('#flight-photo').hidden=!riding;
+  flightView.hidden=!riding;flightControls.querySelector('#flight-photo').hidden=!riding;
 }
 document.querySelector('#flight-board').onclick=()=>{
   if(townBlocked()||journeyCapturing)return;
   if(camMode==='airliner'){boardAirportTrain();return;}
   if(camMode!=='airport-gate'&&!atAirport()){setCamera('airport-gate');return;}
-  boardAirportTrain();trainState.playing=true;flightSeconds=0;setCamera('airliner');ui();
+  boardAirportTrain();trainState.playing=true;flightSeconds=0;exteriorFlight=false;flightView.textContent='機体を見る';setCamera('airliner');ui();
 };
 document.querySelector('#flight-photo').onclick=()=>document.querySelector('#photo').click();
 let tokyoRenderer=null;
@@ -1096,9 +1103,17 @@ function moveCamera(v){camera.far=(isIntercity(town)||isIsland(town)||isSuspende
   if(camMode==='orbit'||mode==='build'){const pitch=mode==='build'?1.55:orbit.pitch;pos=new T.Vector3(orbit.x+Math.cos(orbit.yaw)*Math.cos(pitch)*orbit.distance,Math.sin(pitch)*orbit.distance,-orbit.y+Math.sin(orbit.yaw)*Math.cos(pitch)*orbit.distance);target=new T.Vector3(orbit.x,0,-orbit.y);camera.fov=48;}
   else if(camMode==='airliner'&&isIsland(town)){
     const pose=sightseeingPose(flightSeconds),rotation=new T.Euler(pose.bank,pose.yaw,pose.pitch,'YZX');
-    pos=new T.Vector3(5,4.25,1.82).applyEuler(rotation).add(new T.Vector3(pose.x,pose.y,pose.z));
-    target=new T.Vector3(-.39,-.23,1).applyEuler(rotation).multiplyScalar(100).add(pos);
-    camera.fov=camera.aspect<1?73:64;
+    const center=new T.Vector3(pose.x,pose.y,pose.z);
+    if(exteriorFlight){
+      const distance=camera.aspect<1?1.55:1;
+      pos=new T.Vector3(22,11,33).multiplyScalar(distance).applyEuler(rotation).add(center);
+      target=new T.Vector3(0,3.5,0).applyEuler(rotation).add(center);
+      camera.fov=45;
+    }else{
+      pos=new T.Vector3(6.1,4.48,1.8).applyEuler(rotation).add(center);
+      target=new T.Vector3(-.53,-.23,1).applyEuler(rotation).multiplyScalar(100).add(pos);
+      camera.fov=camera.aspect<1?73:64;
+    }
   }else if(camMode==='airport-gate'&&isIsland(town)){
     pos=new T.Vector3(1175,15,-1);target=new T.Vector3(1150,5,-77);camera.fov=63;
   }else if(camMode==='helicopter'&&isIsland(town)&&v?.body){
@@ -1179,7 +1194,7 @@ function moveCamera(v){camera.far=(isIntercity(town)||isIsland(town)||isSuspende
 
   }
   $('#reset-view').hidden=!canAdjustView();
-  if(canAdjustView()){const shot=adjustedCamera({position:pos.toArray(),target:target.toArray(),fov:camera.fov},viewAdjustment,camMode);pos.fromArray(shot.position);target.fromArray(shot.target);camera.fov=shot.fov;if(isMountain(town)&&!['left','right','front','panorama'].includes(camMode)&&(viewAdjustment.yaw||viewAdjustment.pitch||viewAdjustment.zoom!==1)){for(let i=0;i<10;i++){const t=i/10;pos.y=Math.max(pos.y,(mountainSurfaceHeight(pos.x*(1-t)+target.x*t,-pos.z*(1-t)-target.z*t)+2-target.y*t)/(1-t));}}}
+  if(canAdjustView()){const shot=adjustedCamera({position:pos.toArray(),target:target.toArray(),fov:camera.fov},viewAdjustment,camMode==='airliner'&&exteriorFlight?'follow':camMode);pos.fromArray(shot.position);target.fromArray(shot.target);camera.fov=shot.fov;if(isMountain(town)&&!['left','right','front','panorama'].includes(camMode)&&(viewAdjustment.yaw||viewAdjustment.pitch||viewAdjustment.zoom!==1)){for(let i=0;i<10;i++){const t=i/10;pos.y=Math.max(pos.y,(mountainSurfaceHeight(pos.x*(1-t)+target.x*t,-pos.z*(1-t)-target.z*t)+2-target.y*t)/(1-t));}}}
   const insideRoadCabin=camMode==='traffic' && hasRoadCabin(selectedCar()) && roadLook.value!=='outside';
   if(!paintDraft && !insideRoadCabin && !['left','right','front','panorama'].includes(camMode)){
     let floor=0;
