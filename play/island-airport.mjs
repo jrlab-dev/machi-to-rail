@@ -1,5 +1,5 @@
 import {airlinerPose,offshoreFlight} from './island-air-traffic.mjs?v=island-air-1';
-import {createHelicopter} from './island-helicopter.mjs?v=island-air-1';
+import {createHelicopter} from './island-helicopter.mjs?v=island-gates-1';
 import * as T from 'three';
 
 import {createAirlinerFactory} from './island-airliner.mjs';
@@ -78,6 +78,19 @@ export function createAirport(root,box,round,resources){
   round(1034,35.65,-2,9.6,4.7,9.6,'#30596c');round(1034,38.4,-2,12,.85,12,'#dce3d5');round(1034,41,-2,.3,5,.3,'#a6b4b0');
   for(const x of [1341,1391]){box(x,7.4,-18,41,12,34,'#b4c3c3');box(x,13.9,-18,43,.8,36,'#dae1d8');box(x,6.3,-35.2,32,9.6,.35,'#71848b');}
   for(const x of [1070,1137,1190,1260]){round(x,9,-4,.32,15.5,.32,'#879394');box(x,16.9,-4,3.3,.85,.65,'#e4dfc8');}
+  // Two marked walkways lead from the platform side to the apron and roof deck.
+  for(const [x,z,color] of [[1072,17,'#197a85'],[1110,39,'#c86d36']]){
+    box(x,1.51,z+1,5,.10,9,'#d7cbb0');
+    for(const edge of [-2.4,2.4]){
+      box(x+edge,1.58,z+1,.16,.08,9,color);
+      box(x+edge,3.32,z,.18,3.6,.18,'#748889');
+    }
+    box(x,5.19,z,5.4,.6,.8,color);
+  }
+  for(let step=0;step<12;step++){
+    const h=(step+1)*.34;
+    box(1110,1.46+h/2,42-step*.38,3.4,h,.42,'#c6c6ae');
+  }
   const helicopters=createHelicopter(root,box,round,resources);
   const flyer=aircraft(1130,runwayZ,0);flyer.name='未来島・運航旅客機';
   const offshore=aircraft(0,0,0);offshore.name='未来島・沖合旅客便';
@@ -91,8 +104,8 @@ export function createAirport(root,box,round,resources){
   shuttle.name='未来島・空港連絡車';root.add(shuttle);resources.push(shuttle,shuttleGeo,shuttleMat);
   const emitters=[...helicopters.aircraft.map(c=>({kind:'heli',position:c.position})),{kind:'jet',position:flyer.position,level:0},
     {kind:'jet',position:offshore.position},{kind:'car',position:shuttle.position}];
-  function update(time,body,oppositeBody,flightPose){
-    helicopters.update(time,body,oppositeBody);
+  function update(time,body,oppositeBody,flightPose,heliPose){
+    helicopters.update(time,body,oppositeBody,heliPose);
     const pose=flightPose??airlinerPose(time);
     flyer.visible=pose.scale>0;flyer.userData.animate(time,pose.y);
     flyer.position.set(pose.x,pose.y,pose.z);flyer.scale.setScalar(pose.scale);

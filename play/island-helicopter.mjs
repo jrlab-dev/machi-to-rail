@@ -84,8 +84,8 @@ export function createHelicopter(root,box,round,resources){
   const patrols=['海岸巡回ヘリ','港湾巡回ヘリ'].map(name=>{
     const craft=aircraft.clone();craft.name='未来島・'+name;root.add(craft);return craft;
   });
-  function update(time,body,oppositeBody){
-    const pose=helicopterPose(time,body,padX,padZ,deck-.06);
+  function update(time,body,oppositeBody,boardingPose){
+    const pose=boardingPose??helicopterPose(time,body,padX,padZ,deck-.06);
     aircraft.position.set(pose.x,pose.y,pose.z);aircraft.rotation.y=pose.yaw;
     rotor.rotation.y=time*25;tail.rotation.z=time*38;
     patrols.forEach((craft,i)=>{
