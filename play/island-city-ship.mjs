@@ -111,7 +111,7 @@ function tower(out){
     }
   }
   // Stacked observation galleries give the mast a recognisable outline.
-  for(const [y,w,h,color] of [[218,42,3,brass],[222,49,5,ivory],[228,51,8,'#477381'],[234,53,3,ivory],
+  for(const [y,w,h,color] of [[218,42,3,brass],[222,49,5,ivory],[228,51,8,'#477381'],[233,53,3,ivory],
     [288,25,3,ivory],[291.5,27,4,'#4d7886'],[295,28,2,brass],[317,11,8,ivory],
     [337,6,34,silver],[359,4.2,14,ivory],[370,3.9,8,'#bc6248'],[382,3.1,16,ivory],[396,1.8,12,'#cc7750'],[405,1.1,6,ivory]]){
     out.round(towerX,deck+y,towerZ,w,h,w,color);
@@ -172,8 +172,8 @@ function lattice(out){
       }
     }
   }
-  out.round(towerX,deck+1,towerZ,90,2,90,'#b59e7e');
-  out.round(towerX,deck+2.5,towerZ,72,2,72,'#d0c9b8');
+  out.round(towerX,deck+1,towerZ,82,2,82,'#b59e7e');
+  out.round(towerX,deck+2.5,towerZ,66,2,66,'#d0c9b8');
 }
 function facades(root,resources,progress){
   const c=document.createElement('canvas');c.width=64;c.height=64;
@@ -222,8 +222,7 @@ function airfield(out){
   for(let k=0;k<12;k++){const a=k*Math.PI/6;out.round(330+24*Math.cos(a),deck+.4,-155+24*Math.sin(a),.75,.4,.75,'#f2ba58');}
 }
 function seaTerminal(out){
-  // A glass concourse lines the airfield. Sawtooth roof, jetway and apron
-  // vehicles stay clear of the runway and the helicopter approach.
+  // A glass concourse lines the airfield. Sawtooth roof and jetways stay clear of the runway and the helicopter approach.
   out.box(-486,deck+5,46,137,10,29,'#48818a');
   out.box(-486,deck+1,46,144,2.0,33,ivory);
   for(let x=-554;x<-414;x+=14){
@@ -374,23 +373,232 @@ function gardenSurfaces(group,resources,progress){
   const mesh=new T.Mesh(geom,mat);mesh.name='甲板庭園とプール';group.add(mesh);resources.push(geom,mat);
 }
 
+// The two tower lines meet on an open transfer landing. Each other district
+// has shorter belt pairs, separated by pedestrian crossings and plazas.
+function pedestrianTransit(group,kit,resources){
+  const structure=batch(group,kit),pos=[],uv=[];
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128;
+  const g=canvas.getContext('2d');
+  g.fillStyle='#597575';g.fillRect(0,0,256,128);
+  for(let j=0;j<128;j+=4){g.fillStyle='#708b87';g.fillRect(0,j,256,1);}
+  for(let i=0;i<256;i+=32){g.fillStyle='#3c5356';g.fillRect(i,0,2,128);g.fillStyle='#a1aaa2';g.fillRect(i+2,0,1,128);}
+  for(const y of [8,120]){g.strokeStyle='#dfd4ac';g.lineWidth=2;g.beginPath();g.moveTo(0,y);g.lineTo(256,y);g.stroke();}
+  g.strokeStyle='#d0dbcc';g.lineWidth=4;g.beginPath();g.moveTo(106,50);g.lineTo(122,64);g.lineTo(106,78);g.stroke();
+  const texture=new T.CanvasTexture(canvas);texture.wrapS=T.RepeatWrapping;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
+  function belt(x,z,ex,ez){
+    const dx=ex-x,dz=ez-z,length=Math.hypot(dx,dz),yaw=-Math.atan2(dz,dx),ux=dx/length,uz=dz/length;
+    function at(along,y,across){return new T.Vector3(x+ux*along-uz*across,deck+y,z+uz*along+ux*across);}
+    function box(along,y,across,w,h,d,color){
+      const p=at(along,y,across);structure.box(p.x,p.y,p.z,w,h,d,color,yaw);
+    }
+    box(length/2,.31,0,length,.56,3.53,'#8b9e97');
+    for(const [s,w] of [[-1,0],[-1,1],[1,0],[1,0],[-1,1],[1,1]]){
+      const across=s*1.34,p=at(w*length,.62,across);
+      pos.push(p.x,p.y,p.z);uv.push(w*length/4,s<0?0:1);
+    }
+    for(const side of [-1,1]){
+      const edge=side*1.65;
+      box(length/2,.76,edge,length-.8,.3,.24,'#8ba69e');
+      box(length/2,1.49,edge,length-2.8,.12,.19,'#405955');
+      box(length/2,1.36,edge,length-2.8,.09,.13,'#c6ae7f');
+      const bays=Math.ceil((length-4)/5.6);
+      for(let j=0;j<=bays;j++)box(2+(length-4)*j/bays,1.06,edge,.13,.68,.12,silver);
+      for(const end of [0,length]){
+        const step=end===0?1:-1;
+        structure.beam(at(end+.4*step,.7,edge),at(end+1.42*step,1.49,edge),.16,'#506c66');
+      }
+    }
+    for(const end of [0,length]){
+      const outside=end===0?-1:1;
+      box(end+outside*.65,.27,0,1.3,.48,3.5,'#c4c4a7');
+      box(end+outside*.11,.53,0,.21,.09,2.78,'#d9b561');
+    }
+  }
+  for(const z of [22,-91,-214]){
+    structure.box(-30,deck+.11,z,1740,.18,15.9,'#d3c9ad');
+    const ranges=z===22?[[-882,-422],[-410,-131],[-111,238],[250,561],[573,819]]:
+      z===-91?[[-862,-522],[-510,-190],[-65,223],[238,538],[552,808]]:
+      [[-862,-480],[-466,-175],[-159,166],[180,494],[508,809]];
+    for(const [a,b] of ranges){belt(a,z+3,b,z+3);belt(b,z-3,a,z-3);}
+  }
+  for(const x of [-920,-665,-407,-125,151,405,660,880]){
+    structure.box(x,deck+.12,-92,10,.19,238,'#cfbea1');
+  }
+  // Entry and transfer concourses, the final transverse belts and the foot ramp.
+  structure.box(-410,deck+.16,33,12,.21,26,'#d7ccb1');
+  structure.box(-123,deck+.16,20,19,.21,18,'#d7ccb1');
+  structure.box(-122,deck+.15,-16,12,.21,75,'#d7ccb1');
+  belt(-125,16,-125,-34);belt(-119,-34,-119,16);
+  structure.box(-122,deck+.24,-40.6,10.6,.36,10.5,'#cec7ad');
+  // South-facing platform outside the steelwork leaves three clear cabin windows.
+  const low=93.05,high=324.5,liftX=-125,liftZ=-53;
+  structure.box(liftX,low-.23,-53.8,10,.46,10.8,ivory);
+  for(let j=0;j<7;j++){
+    const height=low-deck-.38*j;
+    structure.box(liftX,deck+height/2,-48.45+j*.46,5.2,height,.49,'#d5cbb3');
+  }
+  // Fixed rear guide rail pair and cantilever supports tie into the curved tower.
+  for(const side of [-1,1]){
+    const gx=liftX+side*2.32;
+    structure.box(gx,(high+low+4)/2,-56.3,.42,high-low+4,.70,'#758e91');
+    structure.box(gx,(high+low+4)/2,-55.86,.62,high-low+4,.19,silver);
+    for(let y=low+8;y<high;y+=18){
+      const z=-63-(y-low)*.077;
+      structure.beam(new T.Vector3(gx,y,-56.4),new T.Vector3(gx,y,z),.48,silver);
+      structure.beam(new T.Vector3(gx,y,-56.4),new T.Vector3(gx,y-4,z),.36,'#7f9999');
+    }
+  }
+  structure.box(liftX,high-.35,-69.5,17,.7,28,ivory);
+  for(const side of [-1,1])structure.box(liftX+side*5.54,high-.35,-54,5.92,.7,3,ivory);
+  for(const side of [-1,1]){
+    for(const h of [.59,1.13])structure.box(liftX+side*8.35,high+h,-67.9,.14,.12,30,'#a8bab3');
+    for(let z=-81;z<=-53;z+=3.5)structure.box(liftX+side*8.35,high+.55,z,.14,1.1,.14,'#879e9c');
+    structure.box(liftX+side*5.6,high+1.05,-52.6,5.45,.12,.14,silver);
+    structure.box(liftX+side*5.6,high+.53,-52.6,5.45,.1,.14,silver);
+  }
+  // Entrance portal is at the rear of the panoramic lift; no beams across the horizon.
+  for(const y of [low,high]){
+    for(const side of [-1,1])structure.box(liftX+side*2.24,y+1.63,-55.7,.19,3.26,.24,'#809c99');
+    structure.box(liftX,y+3.22,-55.7,4.68,.19,.26,brass);
+  }
+  // Small destination blades face passengers coming along each belt.
+  const labels=document.createElement('canvas');labels.width=512;labels.height=192;
+  const labelG=labels.getContext('2d');
+  for(const [i,title,sub] of [[0,'展望塔  →','OBSERVATION TOWER'],[1,'ターミナル  →','AIR TERMINAL'],[2,'展望エレベーター','OBSERVATORY LIFT']]){
+    const y=i*64;labelG.fillStyle='#264f53';labelG.fillRect(0,y,512,64);
+    labelG.fillStyle='#cfb978';labelG.fillRect(0,y,11,64);
+    labelG.fillStyle='#f7ecd1';labelG.font='bold 34px sans-serif';labelG.fillText(title,24,y+35);
+    labelG.fillStyle='#bdd4c9';labelG.font='15px sans-serif';labelG.fillText(sub,26,y+55);
+  }
+  const signPos=[],signUv=[];
+  function sign(x,z,yaw,row,width,y){
+    const tangent=new T.Vector3(-Math.sin(yaw),0,Math.cos(yaw));
+    for(const [dx,dy] of [[-1,0],[1,0],[-1,1],[-1,1],[1,0],[1,1]]){
+      signPos.push(x+dx*width/2*tangent.x,y+dy*.74,z+dx*width/2*tangent.z);
+      signUv.push((dx+1)/2,1-(row+1-dy)/3);
+    }
+    for(const dx of [-1,1])structure.box(x+dx*width*.46*tangent.x,(deck+y)/2,z+dx*width*.46*tangent.z,.12,y-deck,.12,'#71908c');
+  }
+  sign(-377,28.8,0,0,4.6,deck+1.8);
+  sign(-269,15.2,Math.PI,1,4.6,deck+1.8);
+  sign(-151,28.8,0,0,4.6,deck+1.8);
+  sign(-121.3,-42,-Math.PI/2,2,5.3,deck+2.5);
+  const signGeo=new T.BufferGeometry();signGeo.setAttribute('position',new T.Float32BufferAttribute(signPos,3));
+  signGeo.setAttribute('uv',new T.Float32BufferAttribute(signUv,2));
+  const atlas=new T.CanvasTexture(labels);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;
+  const signMat=new T.MeshBasicMaterial({map:atlas,side:T.DoubleSide});
+  group.add(new T.Mesh(signGeo,signMat));resources.push(signGeo,atlas,signMat);
+  structure.finish();
+  const beltGeometry=new T.BufferGeometry();
+  beltGeometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  beltGeometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));beltGeometry.computeVertexNormals();
+  const beltMaterial=new T.MeshStandardMaterial({map:texture,roughness:.72,side:T.DoubleSide});
+  group.add(new T.Mesh(beltGeometry,beltMaterial));resources.push(texture,beltGeometry,beltMaterial);
+
+  const car=new T.Group();car.name='塔のガラスエレベーター';group.add(car);
+  const frame=batch(car,kit);
+  frame.box(0,-.25,0,4.7,.40,4.65,'#75918e');
+  frame.box(0,-.045,0,4.53,.09,4.45,'#d2c1a1');
+  frame.box(0,3.18,0,4.7,.24,4.65,ivory);
+  frame.box(0,3.02,0,4.52,.07,4.42,'#deceac');
+  for(const side of [-1,1]){
+    for(const end of [-1,1])frame.box(side*2.22,1.54,end*2.16,.12,3.08,.13,'#849793');
+    frame.box(side*2.17,.96,0,.10,.085,4.16,brass);
+    frame.box(side*2.22,.22,0,.12,.42,4.3,'#8ca4a2');
+    frame.box(side*1.56,.96,2.11,1.17,.085,.10,brass);
+    frame.box(side*1.56,.22,2.16,1.28,.42,.13,'#8ca4a2');
+    frame.box(side*1.79,1.47,-2.15,.52,1.72,.16,'#829996');
+    for(let j=0;j<3;j++)frame.box(side*1.8,1.27+j*.13,-2.04,.10,.075,.06,j===2?'#bcd6b9':'#ccb58e');
+  }
+
+  frame.box(0,2.94,-1.88,3.6,.045,.13,'#fff2cc');
+  frame.finish();
+  const glassPos=[];
+  function windowPane(x1,z1,x2,z2){
+    for(const [x,y,z] of [[x1,.39,z1],[x2,.39,z2],[x2,3.03,z2],[x1,.39,z1],[x2,3.03,z2],[x1,3.03,z1]])glassPos.push(x,y,z);
+  }
+  windowPane(-2.23,-2.16,-2.23,2.16);windowPane(2.23,2.16,2.23,-2.16);
+  for(const side of [-1,1])for(const end of [-1,1])
+    windowPane(side*1.04,end*2.18,side*2.23,end*2.18);
+  const glassGeo=new T.BufferGeometry();glassGeo.setAttribute('position',new T.Float32BufferAttribute(glassPos,3));
+  const glassMat=new T.MeshBasicMaterial({color:'#99d8df',transparent:true,opacity:.065,side:T.DoubleSide,depthWrite:false});
+  car.add(new T.Mesh(glassGeo,glassMat));resources.push(glassGeo,glassMat);
+  car.position.set(liftX,low,liftZ);
+  // The two glass leaves pocket behind the fixed sidelights. Board from the deck
+  // side at the bottom and exit through the opposite portal onto the gallery.
+  const leaves=new T.InstancedMesh(kit.box,glassMat,4);
+  const trim=new T.InstancedMesh(kit.box,kit.material,8),dummy=new T.Object3D();
+  for(let i=0;i<8;i++)trim.setColorAt(i,new T.Color(i%2?'#b3c4b8':'#7c9592'));
+  car.add(leaves,trim);leaves.frustumCulled=false;trim.frustumCulled=false;
+  let previousHeight=null;
+  function setHeight(height){
+    if(previousHeight===height)return;
+    previousHeight=height;car.position.y=height;
+    let i=0;
+    for(const end of [1,-1]){
+      const distance=end===1?height-low:high-height;
+      const open=1-T.MathUtils.smoothstep(distance,.002,.5);
+      for(const side of [-1,1]){
+        const cx=side*(.53+open*1.05);
+        function place(mesh,index,x,y,z,w,h,d){
+          dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);
+        }
+        place(leaves,i,cx,1.61,end*2.13,1.05,2.9,.018);
+        place(trim,i*2,cx-side*.5,1.61,end*2.13,.046,2.91,.045);
+        place(trim,i*2+1,cx,.23,end*2.13,1.05,.13,.052);i++;
+      }
+    }
+    leaves.instanceMatrix.needsUpdate=true;trim.instanceMatrix.needsUpdate=true;
+  }
+  setHeight(low);
+  // Opposing passengers make the relative motion visible at eye level. One
+  // instanced mesh carries all figures, with no per-person scene objects.
+  const personPos=[],personColors=[];
+  function part(geometry,x,y,z,w,h,d,tint){
+    const source=geometry.index?geometry.toNonIndexed():geometry;
+    const verts=source.getAttribute('position'),color=new T.Color(tint);
+    for(let j=0;j<verts.count;j++){
+      personPos.push(x+verts.getX(j)*w,y+verts.getY(j)*h,z+verts.getZ(j)*d);
+      personColors.push(color.r,color.g,color.b);
+    }
+    if(source!==geometry)source.dispose();
+  }
+  part(kit.leaf,0,1.53,0,.23,.31,.25,'#ddb292');
+  part(kit.leaf,-.019,1.65,0,.24,.14,.26,'#514940');
+  part(kit.box,0,1.08,0,.27,.63,.41,'#75a6a2');
+  for(const side of [-1,1]){
+    part(kit.box,0,.43,side*.109,.16,.69,.14,'#495662');
+    part(kit.box,.045,.077,side*.109,.27,.14,.15,'#424845');
+    part(kit.box,0,1.06,side*.246,.15,.42,.11,'#75a6a2');
+    part(kit.box,.013,.79,side*.246,.11,.16,.09,'#d9af90');
+  }
+  const personGeo=new T.BufferGeometry();personGeo.setAttribute('position',new T.Float32BufferAttribute(personPos,3));
+  personGeo.setAttribute('color',new T.Float32BufferAttribute(personColors,3));personGeo.computeVertexNormals();
+  const personMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.95});
+  const rides=[];
+  for(const [start,end,z] of [[-131,-410,19],[-422,-882,19],[-111,238,25],[238,-111,19],
+    [-862,-522,-88],[-190,-510,-94],[238,538,-88],[-466,-175,-211],[494,180,-217]]){
+    const count=Math.ceil(Math.abs(end-start)/57);
+    for(let j=0;j<count;j++)rides.push({start,end,z,offset:(j+.37)*(Math.abs(end-start)/count),size:.86+.14*((j+2)%3)/2});
+  }
+  const people=new T.InstancedMesh(personGeo,personMat,rides.length);people.frustumCulled=false;
+  rides.forEach((ride,j)=>people.setColorAt(j,new T.Color(['#ffdbbb','#eff4dc','#d1e2ed','#e9d1ce'][j%4])));
+  group.add(people);resources.push(personGeo,personMat);
+  function moveBelts(distance){
+    texture.offset.x=-(distance/4%1);
+    rides.forEach(({start,end,z,offset,size},j)=>{
+      const length=Math.abs(end-start),s=(distance+offset)%length,sign=Math.sign(end-start);
+      const scale=size*Math.min(1,s/2,(length-s)/2);
+      dummy.position.set(start+s*sign,deck+.62,z+(j%2?.51:-.4));dummy.scale.setScalar(scale);
+      dummy.rotation.y=sign>0?0:Math.PI;dummy.updateMatrix();people.setMatrixAt(j,dummy.matrix);
+    });
+    dummy.rotation.y=0;people.instanceMatrix.needsUpdate=true;
+  }
+  return {setHeight,moveBelts};
+
+}
+
 function cityDetails(out){
-  // Two longitudinal boulevards and short crossing streets between blocks.
-  for(const z of [25,-91,-214]){
-    out.box(-30,deck+.13,z,1750,.23,13,'#656e6e');
-    for(let x=-888;x<844;x+=29)out.box(x,deck+.29,z,9,.10,.32,'#dfddc8');
-  }
-  for(let x=-920;x<=880;x+=128){
-    if(Math.abs(x-towerX)<50)continue;
-    out.box(x,deck+.11,-93,10,.18,237,'#6b7471');
-  }
-  const accents=['#bc6a4e','#e5d5a9','#609396','#d8a858'];
-  for(let i=0;i<42;i++){
-    const x=-837+(i*263)%1650,z=[25,-91,-214][i%3]+(i%2?3:-3);
-    const coach=i%8===0,length=coach?10:4.5;
-    out.box(x,deck+(coach?1.25:.83),z,length,coach?2.3:1.4,coach?2.7:2,accents[i%4]);
-    out.box(x-.2,deck+(coach?2.14:1.46),z,length*.68,coach?.56:.62,coach?2.72:1.72,'#496a72');
-  }
   for(let i=0;i<39;i++){
     const x=-887+i*44;
     for(const z of [39,-199]){
@@ -614,7 +822,13 @@ export function createCityShip(){
   const cityKit={...kit,material:kit.material.clone()};
   resources.push(cityKit.material);
   useDistanceBlend(cityKit.material,progress);
-  let city=null,streets=null;
+  let city=null,streets=null,transit=null,liftHeight=93.05,beltTravel=null;
+  function updateVisit(state){
+    if(Number.isFinite(state?.liftHeight))liftHeight=T.MathUtils.clamp(state.liftHeight,93.05,324.5);
+    beltTravel=Number.isFinite(state?.beltTravel)?state.beltTravel:
+      Number.isFinite(state?.seconds)?state.seconds*8:null;
+    if(transit)transit.setHeight(liftHeight);
+  }
   function update(distance){
     const t=T.MathUtils.clamp((2800-distance)/900,0,1);
     progress.value=t*t*(3-2*t);
@@ -630,10 +844,12 @@ export function createCityShip(){
       streets=new T.Group();streets.name='甲板上の人の縮尺';root.add(streets);
       const near=batch(streets,cityKit);cityDetails(near);promenade(near);maritimeDetails(near);near.finish();
       bowPlating(streets,resources,progress);
+      transit=pedestrianTransit(streets,cityKit,resources);transit.setHeight(liftHeight);
     }
     if(streets)streets.visible=distance<2000;
+    if(transit&&streets.visible)transit.moveBelts(beltTravel??(performance.now()*.008));
   }
-  return {root,update,dispose(){
+  return {root,update,updateVisit,dispose(){
     root.traverse(object=>{if(object.isInstancedMesh)object.dispose();});
     resources.forEach(r=>r.dispose());root.clear();
   }};

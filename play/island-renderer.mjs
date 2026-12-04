@@ -221,22 +221,23 @@ export function createIsland(){
     const mesh=new T.InstancedMesh(shapes[shape],mat,rows.length);
     rows.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));});mesh.receiveShadow=true;root.add(mesh);
   }
-  let ship=null,loadingShip=false,generation=0,retryAfter=0;
+  let ship=null,visit=null,loadingShip=false,generation=0,retryAfter=0;
   function releaseShip(){
     generation++;loadingShip=false;retryAfter=0;
-    if(ship){root.remove(ship.root);ship.dispose();ship=null;}
+    if(ship){root.remove(ship.root);ship.dispose();ship=null;visit=null;}
   }
   return {root,emitters:airport.emitters,
     prepareShip(origin){
       if(ship||loadingShip||performance.now()<retryAfter)return;
       loadingShip=true;const ticket=generation;
-      import('./island-city-ship.mjs?v=ship-skyline-1').then(({createCityShip})=>{
+      Promise.all([import('./island-city-ship.mjs?v=ship-visit-1'),import('./island-ship-visit.mjs?v=ship-visit-1')])
+        .then(([{createCityShip},{createShipVisit}])=>{
         if(ticket!==generation)return;
-        ship=createCityShip();ship.root.position.copy(origin);root.add(ship.root);
+        ship=createCityShip();visit=createShipVisit();ship.root.position.copy(origin);root.add(ship.root);
       }).catch(()=>{if(ticket===generation)retryAfter=performance.now()+2500;})
         .finally(()=>{if(ticket===generation)loadingShip=false;});
     },
-    releaseShip,get shipVisible(){return !!ship;},
-    updateShip(cameraPosition){if(ship)ship.update(cameraPosition.distanceTo(ship.root.position));},
+    releaseShip,get visit(){return visit;},get shipVisible(){return !!ship;},
+    updateShip(cameraPosition){if(ship){ship.update(cameraPosition.distanceTo(ship.root.position));ship.updateVisit(visit.modelState());}},
     update(t,body,oppositeBody,flight,heli,deckHeight,hideBoardedHeli){updateSea(t);airport.update(t,body,oppositeBody,flight,heli,deckHeight,hideBoardedHeli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
 }
