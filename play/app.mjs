@@ -21,7 +21,7 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createIsland} from './island-renderer.mjs?v=city-deck-2';
+import {createIsland} from './island-renderer.mjs?v=deck-garden-1';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
@@ -161,6 +161,7 @@ const onShipDeck=()=>camMode==='ship-deck';
 const flightKind=()=>camMode==='heli-ride'?'heli':'plane';
 let voyageModule=null,loadingVoyage=null,flightDecision='',returnFlight=false,boardingTicket=0;
 let flightPose=null,manualShipView=false,choiceSeconds=0,deckArrival='plane';
+let viewingDeckPark=false;
 function loadVoyage(){
   if(!loadingVoyage)loadingVoyage=import('./island-voyage.mjs?v=city-deck-2').then(module=>voyageModule=module).catch(error=>{loadingVoyage=null;throw error;});
   return loadingVoyage;
@@ -182,6 +183,13 @@ function showGateButtons(deck){
 }
 const flightView=document.querySelector('#flight-view');
 flightView.onclick=()=>{
+  if(onShipDeck()){
+    viewingDeckPark=!viewingDeckPark;
+    viewAdjustment=neutralAdjustment();
+    $('#view-name').textContent=viewingDeckPark?'船首のプールと甲板公園':'海上都市・帰りの搭乗口';
+    syncFlightControls();
+    return;
+  }
   if(shipCameraWeight()>0){manualShipView=true;exteriorFlight=false;}else exteriorFlight=!exteriorFlight;
   flightView.textContent=exteriorFlight?'窓側席へ':'機体を見る';
   $('#view-name').textContent=exteriorFlight?'遊覧便の機体':'遊覧便の窓側席';
@@ -220,6 +228,7 @@ $('#fly-to-ship').onclick=()=>chooseDestination('ship');
 $('#stay-on-island').onclick=()=>chooseDestination('island');
 function enterShipDeck(){
   deckArrival=flightKind();
+  viewingDeckPark=false;
   setCamera('ship-deck');showGateButtons(true);
   say('海上都市に到着しました。');
 }
@@ -237,7 +246,7 @@ function syncFlightControls(){
   if(!visible||airportRequest!==viewTrain)airportRequest=null;
   if(visible&&airportRequest!==null&&atAirport()&&!townBlocked()&&!journeyCapturing)enterBoardingGates();
   const deck=onShipDeck(),gate=camMode==='airport-gate',riding=onAirportFlight();
-  gates.hidden=!visible||(!gate&&!deck);
+  gates.hidden=!visible||(!gate&&!deck)||(deck&&viewingDeckPark);
   gates.classList.toggle('ship-deck',deck);
   const timing=riding?flightTiming():null;
   shipOffer.hidden=!(visible&&riding&&!returnFlight&&!flightDecision&&islandRenderer?.shipVisible&&
@@ -251,8 +260,11 @@ function syncFlightControls(){
     airportRequest!==null?'下車予約を取り消す':'空港駅でおりる予約';
   if(boardButton.textContent!==label)boardButton.textContent=label;
   boardButton.disabled=journeyCapturing||!!recording||recordStarting;
-  flightView.hidden=camMode!=='airliner'||(!shipOffer.hidden);
-  if(camMode==='airliner'){
+  flightView.hidden=!deck&&(camMode!=='airliner'||!shipOffer.hidden);
+  if(deck){
+    const text=viewingDeckPark?'乗り場を見る':'公園とプール';
+    if(flightView.textContent!==text)flightView.textContent=text;
+  }else if(camMode==='airliner'){
     const text=exteriorFlight||shipCameraWeight()>0?'窓側席へ':'機体を見る';
     if(flightView.textContent!==text)flightView.textContent=text;
   }flightControls.querySelector('#flight-photo').hidden=!riding&&!deck;
@@ -1230,6 +1242,11 @@ function moveCamera(v){camera.far=(onAirportFlight()||onShipDeck())?15500:(isInt
       target=new T.Vector3(-.53,-.23,1).applyEuler(rotation).multiplyScalar(100).add(pos);
       camera.fov=camera.aspect<1?73:64;
     }
+  }else if(onShipDeck()&&viewingDeckPark){
+    const deckY=voyageModule.shipDeckHeight;
+    pos=shipOrigin.clone().add(new T.Vector3(1010,deckY+65,137));
+    target=shipOrigin.clone().add(new T.Vector3(camera.aspect<1?875:835,deckY+3,camera.aspect<1?57:66));
+    camera.fov=camera.aspect<1?69:56;
   }else if(onShipDeck()&&isIsland(town)){
     // See the arriving aircraft just behind the rim, with the lifeboats and waterline below it.
     const plane=deckArrival==='plane',deckY=voyageModule.shipDeckHeight;

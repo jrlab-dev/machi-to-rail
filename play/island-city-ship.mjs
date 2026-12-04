@@ -253,6 +253,143 @@ function seaTerminal(out){
   for(let x=246;x<=294;x+=8)out.box(x,deck+2.8,-140,.5,5.6,.5,'#78938f');
   out.box(270,deck+5.8,-140,51,.55,5,brass);
 }
+const walkZ=x=>80+6.1*Math.sin((x+394)/58)+1.7*Math.sin((x+394)/32);
+
+function gardenFurnishings(out){
+  // Two staggered groves bend around the path, with clearings at the benches.
+  for(let i=0;i<39;i++){
+    const x=-379+i*30.5,z=i%2===0?66.6:94.0;
+    if(Math.abs(z-walkZ(x))<8)continue;
+    const height=5.5+1.45*(1+Math.sin(i*2.2));
+    out.round(x,deck+.28,z,7.6,.16,7.6,'#71975d');
+    out.round(x,deck+height*.27,z,.58,height*.54,.58,'#876e50');
+    out.put('leaf',x,deck+height*.68,z,6.9,height*.79,6.2,i%3?'#53906a':'#4a8865');
+    out.put('leaf',x-1.5,deck+height*.88,z+.4,4.8,height*.46,4.9,'#79a86b');
+    if(i%3!==1)continue;
+    const bz=walkZ(x)+(i%2?-4.2:4.2);
+    for(const dx of [-1.05,1.05])out.box(x+dx,deck+.53,bz,.22,.74,.84,'#63726a');
+    for(const dz of [-.3,0,.3])out.box(x,deck+.93,bz+dz,3.1,.15,.22,'#b78a58');
+    const back=bz+(i%2?-.51:.51);
+    out.box(x,deck+1.43,back,3.1,.58,.14,'#b48b60');
+  }
+  // Shaded seating pockets sit alongside the path between the flower beds.
+  for(const x of [-244,67,384,695]){
+    const z=walkZ(x)>80?68:92;
+    for(const dx of [-4.5,4.5])for(const dz of [-1.65,1.65])
+      out.box(x+dx,deck+1.93,z+dz,.25,3.5,.25,'#927551');
+    for(const dz of [-1.68,1.68])out.box(x,deck+3.79,z+dz,10.6,.34,.28,'#957a59');
+    for(let j=0;j<12;j++)out.box(x-5+j*.91,deck+4.0,z,.48,.18,4.4,'#d5b286');
+    out.box(x,deck+.9,z,6.1,.32,1.0,'#b58f64');
+    for(const dx of [-2.4,2.4])out.box(x+dx,deck+.55,z,.28,.57,.78,'#768778');
+  }
+  // Raised planting beds use low foliage clusters in broad ribbons of colour.
+  for(let i=0;i<14;i++){
+    const x=-362+i*84,z=walkZ(x)>80?66:94;
+    out.box(x,deck+.38,z,19,.6,3.5,'#d3c4a5');
+    out.box(x,deck+.77,z,18.1,.28,2.85,'#547651');
+    for(let j=0;j<7;j++)
+      out.put('leaf',x-7.8+j*2.6,deck+.99,z+(j%2?.38:-.38),2.8,1.05,1.8,['#bd6767','#deb36e','#a885a6'][i%3]);
+  }
+  for(const x of [858,879,900,921,942]){
+    for(const z of [42,87]){
+      const side=z===42?-1:1;
+      out.round(x,deck+1.95,z,.23,3.7,.23,'#b19c7b');
+      for(const dx of [-3.3,3.3]){
+        const cx=x+dx;
+        out.box(cx,deck+.71,z-side*2.3,1.58,.55,3.7,'#b89168');
+        out.box(cx,deck+1.04,z-side*2.45,1.49,.16,3.07,'#e6ddbd');
+        out.beam(new T.Vector3(cx-.63,deck+1.05,z-side*1.8),new T.Vector3(cx-.63,deck+1.64,z-side*.35),.18,'#a67e55');
+        for(let k=0;k<5;k++)
+          out.box(cx,deck+1.08+k*.135,z-side*(1.8-k*.33),1.53,.18,.36,'#ede2c5');
+      }
+    }
+  }
+}
+
+// One vertex-coloured surface holds the curved path, tiled pool, water and striped parasols.
+function gardenSurfaces(group,resources,progress){
+  const pos=[],colors=[];
+  function tri(a,b,c,tint){
+    const color=new T.Color(tint);
+    for(const v of [a,b,c]){pos.push(v[0],deck+v[1],v[2]);colors.push(color.r,color.g,color.b);}
+  }
+  function quad(a,b,c,d,tint){tri(a,b,c,tint);tri(a,c,d,tint);}
+  function strip(a,b,halfWidth,h,tint){
+    const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);
+    const ox=-dz*halfWidth/l,oz=dx*halfWidth/l;
+    quad([a[0]-ox,h,a[1]-oz],[a[0]+ox,h,a[1]+oz],[b[0]+ox,h,b[1]+oz],[b[0]-ox,h,b[1]-oz],tint);
+  }
+  function oval(cx,cz,rx,rz,h,tint){
+    for(let i=0;i<48;i++){
+      const a=i*Math.PI/24,b=(i+1)*Math.PI/24;
+      tri([cx,h,cz],[cx+rx*Math.cos(b),h,cz+rz*Math.sin(b)],[cx+rx*Math.cos(a),h,cz+rz*Math.sin(a)],tint);
+    }
+  }
+  const path=[[-414,59],[-407,67],[-395,75]];
+  for(let x=-394;x<=807;x+=8){
+    path.push([x,walkZ(x)]);
+  }
+  path.push([817,77],[825,73],[833,69],[847,66],[855,66]);
+  quad([-396,.16,63],[-396,.16,98],[809,.16,98],[809,.16,63],'#82ab69');
+  for(let i=1;i<path.length;i++)strip(path[i-1],path[i],2.55,.22,'#deccac');
+  for(const x of [-244,67,384,695]){
+    const z=walkZ(x)>80?68:92;
+    strip([x,walkZ(x)],[x,z],1.35,.225,'#deccac');
+    oval(x,z,6.8,3.2,.235,'#d5c0a0');
+  }
+  // Rounded teak surround, white coping, pale beach shelf and deeper turquoise basin.
+  oval(900,65,67,30,.24,'#ad8862');
+  oval(900,65,66.4,29.6,.26,'#d0ae80');
+  for(let z=38;z<=92;z+=2.8){
+    const span=66*Math.sqrt(1-((z-65)/29.4)**2);
+    strip([900-span,z],[900+span,z],.052,.275,'#ae916e');
+  }
+  oval(900,65,54,18.8,.32,'#8f9c97');
+  oval(900,65,53.6,18.5,.36,'#f3f0de');
+  // The shelf deepens to the east. Interpolated colours keep the water continuous.
+  const waterRings=[[900,51.8,16.65,'#a6e0d3'],[902,48,14.9,'#72d1c7'],
+    [904,42.6,12.85,'#43bec0'],[911,28,8.9,'#29a7b2'],[913,0,0,'#239ead']];
+  function waterPoint(r,i){
+    const [cx,rx,rz,tint]=r,a=i*Math.PI/24;
+    pos.push(cx+rx*Math.cos(a),deck+.39,65+rz*Math.sin(a));
+    const c=new T.Color(tint);colors.push(c.r,c.g,c.b);
+  }
+  for(let k=1;k<waterRings.length;k++){
+    const outer=waterRings[k-1],inner=waterRings[k];
+    for(let i=0;i<48;i++){
+      waterPoint(outer,i);waterPoint(inner,i);waterPoint(outer,i+1);
+      if(inner[1]){waterPoint(inner,i);waterPoint(inner,i+1);waterPoint(outer,i+1);}
+    }
+  }
+  for(let j=0;j<4;j++){
+    const x=850+j*1.55,half=Math.sqrt(Math.max(0,1-((x-900)/51.8)**2))*16.65;
+    strip([x,65-half*.83],[x,65+half*.83],.29,.415,'#b6e2d5');
+  }
+  for(let i=0;i<49;i++){
+    const x=853+(i*23.4)%94,z=51+(i*11.36)%28;
+    if(((x-900)/50)**2+((z-65)/15.5)**2>.92)continue;
+    const w=1.0+(i%4)*.49;
+    strip([x-w,z],[x,z+.38],.065,.42,'#a7dfd8');
+    strip([x,z+.38],[x+w*.71,z+.10],.065,.42,'#b6e6dd');
+  }
+  for(const cx of [858,879,900,921,942])for(const cz of [42,87]){
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5,b=(i+1)*Math.PI/5;
+      const tint=i%2?'#fff1d7':(cx===879||cx===921?'#478984':'#d47760');
+      const rim=t=>[cx+3.2*Math.cos(t),3.52,cz+3.2*Math.sin(t)];
+      tri([cx,4.52,cz],rim(b),rim(a),tint);
+      const mid=(a+b)/2;
+      tri(rim(a),rim(b),[cx+3.12*Math.cos(mid),3.25,cz+3.12*Math.sin(mid)],tint);
+    }
+  }
+  const geom=new T.BufferGeometry();
+  geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.computeVertexNormals();
+  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,side:T.DoubleSide});
+  useDistanceBlend(mat,progress,false);
+  const mesh=new T.Mesh(geom,mat);mesh.name='甲板庭園とプール';group.add(mesh);resources.push(geom,mat);
+}
+
 function cityDetails(out){
   // Two longitudinal boulevards and short crossing streets between blocks.
   for(const z of [25,-91,-214]){
@@ -503,7 +640,8 @@ export function createCityShip(){
     if(t>0&&!city){
       city=new T.Group();city.name='街の窓と展望塔';root.add(city);
       const mid=batch(city,cityKit);
-      basicCity(mid);tower(mid);lattice(mid);airfield(mid);seaTerminal(mid);mid.finish();
+      basicCity(mid);tower(mid);lattice(mid);airfield(mid);seaTerminal(mid);gardenFurnishings(mid);mid.finish();
+      gardenSurfaces(city,resources,progress);
       facades(city,resources,progress);
     }
     if(city)city.visible=t>0;
