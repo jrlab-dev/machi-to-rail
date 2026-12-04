@@ -1,5 +1,5 @@
 import {airlinerPose,offshoreFlight} from './island-air-traffic.mjs?v=island-air-1';
-import {createHelicopter} from './island-helicopter.mjs?v=island-gates-1';
+import {createHelicopter} from './island-helicopter.mjs?v=heli-cabin-1';
 import * as T from 'three';
 
 import {createAirlinerFactory} from './island-airliner.mjs';
@@ -104,8 +104,8 @@ export function createAirport(root,box,round,resources){
   shuttle.name='未来島・空港連絡車';root.add(shuttle);resources.push(shuttle,shuttleGeo,shuttleMat);
   const emitters=[...helicopters.aircraft.map(c=>({kind:'heli',position:c.position})),{kind:'jet',position:flyer.position,level:0},
     {kind:'jet',position:offshore.position},{kind:'car',position:shuttle.position}];
-  function update(time,body,oppositeBody,flightPose,heliPose,deckHeight=0){
-    helicopters.update(time,body,oppositeBody,heliPose);
+  function update(time,body,oppositeBody,flightPose,heliPose,deckHeight=0,hideBoardedHeli=false){
+    helicopters.update(time,body,oppositeBody,heliPose,hideBoardedHeli);
     const pose=flightPose??airlinerPose(time);
     flyer.visible=pose.scale>0;const overDeck=flightPose&&Math.abs(pose.x+3600)<1200&&Math.abs(pose.z+4600)<300;
     flyer.userData.animate(time,pose.y-(overDeck?deckHeight:0));

@@ -1,4 +1,4 @@
-import {createAirport} from './island-airport.mjs?v=city-deck-2';
+import {createAirport} from './island-airport.mjs?v=heli-cabin-1';
 import * as T from 'three';
 import {createSeascape} from './island-seascape.mjs?v=offshore-city-1';
 import {islandRoute,islandStations,islandOuterRoute,islandOuterStations,islandTrackSpacing} from './island-route.mjs?v=rail-90';
@@ -238,5 +238,5 @@ export function createIsland(){
     },
     releaseShip,get shipVisible(){return !!ship;},
     updateShip(cameraPosition){if(ship)ship.update(cameraPosition.distanceTo(ship.root.position));},
-    update(t,body,oppositeBody,flight,heli,deckHeight){updateSea(t);airport.update(t,body,oppositeBody,flight,heli,deckHeight);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
+    update(t,body,oppositeBody,flight,heli,deckHeight,hideBoardedHeli){updateSea(t);airport.update(t,body,oppositeBody,flight,heli,deckHeight,hideBoardedHeli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
 }

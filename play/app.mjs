@@ -21,7 +21,7 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createIsland} from './island-renderer.mjs?v=deck-garden-1';
+import {createIsland} from './island-renderer.mjs?v=heli-cabin-1';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
@@ -161,7 +161,9 @@ const onShipDeck=()=>camMode==='ship-deck';
 const flightKind=()=>camMode==='heli-ride'?'heli':'plane';
 let voyageModule=null,loadingVoyage=null,flightDecision='',returnFlight=false,boardingTicket=0;
 let flightPose=null,manualShipView=false,choiceSeconds=0,deckArrival='plane';
-let viewingDeckPark=false;
+let viewingDeckPark=false,heliCabin=null;
+function insideHeli(){return camMode==='heli-ride'&&!exteriorFlight;}
+let cabinYaw=0,cabinPitch=0;
 function loadVoyage(){
   if(!loadingVoyage)loadingVoyage=import('./island-voyage.mjs?v=city-deck-2').then(module=>voyageModule=module).catch(error=>{loadingVoyage=null;throw error;});
   return loadingVoyage;
@@ -187,6 +189,13 @@ flightView.onclick=()=>{
     viewingDeckPark=!viewingDeckPark;
     viewAdjustment=neutralAdjustment();
     $('#view-name').textContent=viewingDeckPark?'船首のプールと甲板公園':'海上都市・帰りの搭乗口';
+    syncFlightControls();
+    return;
+  }
+  if(camMode==='heli-ride'){
+    exteriorFlight=!exteriorFlight;
+    $('#view-name').textContent=exteriorFlight?'ヘリの機体':'ヘリの前席';
+    viewAdjustment=neutralAdjustment();
     syncFlightControls();
     return;
   }
@@ -253,16 +262,19 @@ function syncFlightControls(){
     flightSeconds>=timing.offerStart&&flightSeconds<timing.branchAt);
   if(riding||deck){
     canvas.dataset.cityVoyage=JSON.stringify({kind:riding?flightKind():'deck',seconds:Math.floor(flightSeconds),decision:flightDecision,
-      returning:returnFlight,limit:timing?endOfFlight(timing):0,offer:!shipOffer.hidden,shipReady:!!islandRenderer?.shipVisible});
+      returning:returnFlight,heliView:camMode==='heli-ride'?(exteriorFlight?'outside':'cabin'):null,limit:timing?endOfFlight(timing):0,offer:!shipOffer.hidden,shipReady:!!islandRenderer?.shipVisible});
   }else if(canvas.dataset.cityVoyage)delete canvas.dataset.cityVoyage;
   if(!visible)return;
   const label=deck?'空港駅に戻る':gate?'モノレールに戻る':riding?(returnFlight?'船の甲板に戻る':'搭乗口に戻る'):atAirport()?'空港駅でおりる':
     airportRequest!==null?'下車予約を取り消す':'空港駅でおりる予約';
   if(boardButton.textContent!==label)boardButton.textContent=label;
   boardButton.disabled=journeyCapturing||!!recording||recordStarting;
-  flightView.hidden=!deck&&(camMode!=='airliner'||!shipOffer.hidden);
+  flightView.hidden=!deck&&!((camMode==='airliner'&&shipOffer.hidden)||camMode==='heli-ride');
   if(deck){
     const text=viewingDeckPark?'乗り場を見る':'公園とプール';
+    if(flightView.textContent!==text)flightView.textContent=text;
+  }else if(camMode==='heli-ride'){
+    const text=exteriorFlight?'前席に戻る':'機体を見る';
     if(flightView.textContent!==text)flightView.textContent=text;
   }else if(camMode==='airliner'){
     const text=exteriorFlight||shipCameraWeight()>0?'窓側席へ':'機体を見る';
@@ -284,8 +296,13 @@ async function boardFlight(name){
   const departure=camMode,owner=islandRenderer;
   if((departure!=='airport-gate'&&departure!=='ship-deck')||townBlocked()||journeyCapturing)return;
   const ticket=++boardingTicket;
-  try{await loadVoyage();}catch{say('航路を読み込めませんでした。もう一度乗り口を選んでください。');return;}
+  let cabinModule;
+  try{
+    const loadingCabin=name==='heli-ride'&&!heliCabin?import('./island-heli-cabin.mjs?v=heli-cabin-1'):null;
+    [,cabinModule]=await Promise.all([loadVoyage(),loadingCabin]);
+  }catch{say('遊覧の準備ができませんでした。もう一度乗り口を選んでください。');return;}
   if(ticket!==boardingTicket||camMode!==departure||islandRenderer!==owner||townBlocked()||journeyCapturing)return;
+  if(cabinModule&&!heliCabin)heliCabin=cabinModule.createHeliCabin(camera);
   returnFlight=departure==='ship-deck';flightDecision='';flightSeconds=0;exteriorFlight=false;manualShipView=false;choiceSeconds=0;
   flightPose=voyageModule.voyagePose(name==='heli-ride'?'heli':'plane',0,false,returnFlight);
   trainState.playing=true;flightView.textContent='機体を見る';setCamera(name);ui();
@@ -518,7 +535,7 @@ function fieldAllows(change){
 function rebuildTown(){
  suspendedFleet=null;
  if(tripWorld){tripSky?.dispose();tripSky=null;manualTripPeriod=null;setLighting(lightingPhase);scene.remove(tripWorld);tripWorld.traverse(o=>{if(o.isInstancedMesh)o.dispose()});tripWorld=null;updateTripLand=null;}
- tripPanel.hidden=!town.trip;localUrbanAnchor=null;if(suspendedRenderer){scene.remove(suspendedRenderer.root);suspendedRenderer.dispose();suspendedRenderer=null;}if(islandRenderer){airportRequest=null;if(onAirportFlight()||onShipDeck()||camMode==='airport-gate')setCamera('follow');scene.remove(islandRenderer.root);islandRenderer.dispose();islandRenderer=null;}$('.scene-label h1').textContent=isStationLoop(town)?loopName(town):'街の息づかい、レールの先へ。';$('#tokyo-attribution').hidden=!isTokyo(town);if(tokyoRenderer){scene.remove(tokyoRenderer.root);tokyoRenderer.dispose();tokyoRenderer=null;}$('#bridge-town-view').hidden=!isMountain(town);if(!isMountain(town)&&camMode==='bridge-town')setCamera('orbit');if(mountainRenderer){scene.remove(mountainRenderer.root);mountainRenderer.dispose();mountainRenderer=null;}if(isIntercity(town)&&!replay)town.intercityStations=1;if(intercityLocked&&returnCamera){intercityLocked=false;setCamera(returnCamera,true);}if(intercityRenderer){scene.remove(intercityRenderer.root);intercityRenderer.dispose();intercityRenderer=null;}intercityLocked=false;returnCamera=null;cleanGroup(townRoot);cleanGroup(districtRoot);buildingBatches=[];activeDistrict=isDistrict(town,KIT);if(!hasSecondTrain())viewTrain=0;$('#view-train').value=String(viewTrain);$('#view-train').hidden=!hasSecondTrain();const districtTraffic=activeDistrict&&hasTrafficRoads(town,KIT);customRevision++;customTraffic=null;customTown=editableRoadTown(town)&&!districtTraffic;trafficEnabled=isMountain(town)||districtTraffic;trafficLoad=selectTownTraffic(town);if(customTown&&townCarIds(town).length)queueCustomCars();trafficLoad.then(syncTrafficChoice).catch(e=>say(e.message,true));traffic.root.visible=trafficEnabled;$('#traffic-view').hidden=!trafficEnabled;$('#traffic-vehicle').hidden=!trafficEnabled;if(!trafficEnabled&&camMode==='traffic')setCamera('orbit');distant.visible=!activeDistrict;if(!activeDistrict&&(['crossing','crossing-person'].includes(camMode)||!freeStationTown()&&['station','station-doors'].includes(camMode)))setCamera('orbit');$('#station-view').hidden=!activeDistrict&&!(isIntercity(town)&&town.intercityStations===1);$('#crossing-view').hidden=!activeDistrict;$('#crossing-person-view').hidden=!activeDistrict;$('#station-doors-view').hidden=!activeDistrict&&!(isIntercity(town)&&town.intercityStations===1);$('#service-info').hidden=!activeDistrict&&!(isIntercity(town)&&town.intercityStations===1);document.body.classList.toggle('district',activeDistrict);
+ tripPanel.hidden=!town.trip;localUrbanAnchor=null;if(suspendedRenderer){scene.remove(suspendedRenderer.root);suspendedRenderer.dispose();suspendedRenderer=null;}if(islandRenderer){airportRequest=null;if(onAirportFlight()||onShipDeck()||camMode==='airport-gate')setCamera('follow');scene.remove(islandRenderer.root);islandRenderer.dispose();islandRenderer=null;heliCabin?.dispose();heliCabin=null;}$('.scene-label h1').textContent=isStationLoop(town)?loopName(town):'街の息づかい、レールの先へ。';$('#tokyo-attribution').hidden=!isTokyo(town);if(tokyoRenderer){scene.remove(tokyoRenderer.root);tokyoRenderer.dispose();tokyoRenderer=null;}$('#bridge-town-view').hidden=!isMountain(town);if(!isMountain(town)&&camMode==='bridge-town')setCamera('orbit');if(mountainRenderer){scene.remove(mountainRenderer.root);mountainRenderer.dispose();mountainRenderer=null;}if(isIntercity(town)&&!replay)town.intercityStations=1;if(intercityLocked&&returnCamera){intercityLocked=false;setCamera(returnCamera,true);}if(intercityRenderer){scene.remove(intercityRenderer.root);intercityRenderer.dispose();intercityRenderer=null;}intercityLocked=false;returnCamera=null;cleanGroup(townRoot);cleanGroup(districtRoot);buildingBatches=[];activeDistrict=isDistrict(town,KIT);if(!hasSecondTrain())viewTrain=0;$('#view-train').value=String(viewTrain);$('#view-train').hidden=!hasSecondTrain();const districtTraffic=activeDistrict&&hasTrafficRoads(town,KIT);customRevision++;customTraffic=null;customTown=editableRoadTown(town)&&!districtTraffic;trafficEnabled=isMountain(town)||districtTraffic;trafficLoad=selectTownTraffic(town);if(customTown&&townCarIds(town).length)queueCustomCars();trafficLoad.then(syncTrafficChoice).catch(e=>say(e.message,true));traffic.root.visible=trafficEnabled;$('#traffic-view').hidden=!trafficEnabled;$('#traffic-vehicle').hidden=!trafficEnabled;if(!trafficEnabled&&camMode==='traffic')setCamera('orbit');distant.visible=!activeDistrict;if(!activeDistrict&&(['crossing','crossing-person'].includes(camMode)||!freeStationTown()&&['station','station-doors'].includes(camMode)))setCamera('orbit');$('#station-view').hidden=!activeDistrict&&!(isIntercity(town)&&town.intercityStations===1);$('#crossing-view').hidden=!activeDistrict;$('#crossing-person-view').hidden=!activeDistrict;$('#station-doors-view').hidden=!activeDistrict&&!(isIntercity(town)&&town.intercityStations===1);$('#service-info').hidden=!activeDistrict&&!(isIntercity(town)&&town.intercityStations===1);document.body.classList.toggle('district',activeDistrict);
   rebuildField();
   if(town.trip){
    distant.visible=false;tripWorld=new T.Group();scene.add(tripWorld);updateTripLand=tripLandscape(tripWorld);
@@ -808,7 +825,7 @@ function setCamera(name,automatic=false){
    boardingTicket++;
    if(!['airliner','heli-ride','ship-deck'].includes(name)){islandRenderer?.releaseShip();returnFlight=false;flightDecision='';flightPose=null;shipOffer.hidden=true;}
  }
- if(town.trip&&name==='orbit')name='follow';if(name==='traffic'||camMode==='traffic')resetRoadView();if(!syncPanoramaOption()&&name==='panorama')name='front';lastShotTime=null;viewGestures.cancel();viewAdjustment=neutralAdjustment();mountainCameraPose=null;mountainCameraKey=null;countryShotKey=countryKey();countryReplayTime=replay?replayTime:null;if(intercityLocked&&!countryViewAllowed(name))name='front';if(!automatic)setAutoCamera(false);scenicLook=null;camMode=name;$('#window-view').value=['left','right','panorama'].includes(name)?name:'';if(mode==='build')setMode('watch');if(name==='orbit'){orbit.pitch=.88;orbit.distance=Math.max(orbit.distance,120)}if(name==='trackside'&&lastVisual){const p=trainView(lastVisual,viewTrain===1).body;trackside.set(p[0]+10,(p[3]||0)+2.5,-p[1]+16);if(isMountain(town)){const view=trainView(lastVisual,viewTrain===1),shot=mountainExteriorCamera(view,'trackside',{carLength:viewTrain===1?oppositeCarLength:carLength,aspect:camera.aspect,height:mountainSurfaceHeight});trackside.fromArray(shot.position);}if(isIntercity(town)&&countryAvailable(movingView(trainView(lastVisual,viewTrain===1))))trackside.fromArray(countryAnchor(movingView(trainView(lastVisual,viewTrain===1)),camera.aspect<1))}$$('[data-camera]').forEach(b=>b.classList.toggle('active',b.dataset.camera===name));$('#view-name').textContent=({'heli-ride':'ヘリの助手席',airliner:'遊覧便の窓側席','airport-gate':'未来島空港・搭乗口','ship-deck':'海上都市・帰りの搭乗口'})[name]||$(`[data-camera="${name}"]`)?.textContent||($('#window-view').value?$('#window-view').selectedOptions[0].textContent:'色ぬりを確認');}
+ if(town.trip&&name==='orbit')name='follow';if(name==='traffic'||camMode==='traffic')resetRoadView();if(!syncPanoramaOption()&&name==='panorama')name='front';lastShotTime=null;viewGestures.cancel();viewAdjustment=neutralAdjustment();mountainCameraPose=null;mountainCameraKey=null;countryShotKey=countryKey();countryReplayTime=replay?replayTime:null;if(intercityLocked&&!countryViewAllowed(name))name='front';if(!automatic)setAutoCamera(false);scenicLook=null;camMode=name;$('#window-view').value=['left','right','panorama'].includes(name)?name:'';if(mode==='build')setMode('watch');if(name==='orbit'){orbit.pitch=.88;orbit.distance=Math.max(orbit.distance,120)}if(name==='trackside'&&lastVisual){const p=trainView(lastVisual,viewTrain===1).body;trackside.set(p[0]+10,(p[3]||0)+2.5,-p[1]+16);if(isMountain(town)){const view=trainView(lastVisual,viewTrain===1),shot=mountainExteriorCamera(view,'trackside',{carLength:viewTrain===1?oppositeCarLength:carLength,aspect:camera.aspect,height:mountainSurfaceHeight});trackside.fromArray(shot.position);}if(isIntercity(town)&&countryAvailable(movingView(trainView(lastVisual,viewTrain===1))))trackside.fromArray(countryAnchor(movingView(trainView(lastVisual,viewTrain===1)),camera.aspect<1))}$$('[data-camera]').forEach(b=>b.classList.toggle('active',b.dataset.camera===name));$('#view-name').textContent=({'heli-ride':'ヘリの前席',airliner:'遊覧便の窓側席','airport-gate':'未来島空港・搭乗口','ship-deck':'海上都市・帰りの搭乗口'})[name]||$(`[data-camera="${name}"]`)?.textContent||($('#window-view').value?$('#window-view').selectedOptions[0].textContent:'色ぬりを確認');}
 function setAutoCamera(on){if(on&&!replay&&!route?.length){say('線路をつなぐとオート視点で走れます。');return;}invalidateAutoRecord(false);autoCamera=on;autoElapsed=0;resetDirector();directorPose=null;director=createDirector();directorCut=-1;$('#auto-camera').setAttribute('aria-pressed',String(on));$('#auto-camera').classList.toggle('active',on);$('#auto-camera').textContent=on?'オート視点 ON':'オート視点';if(on){if(mode==='build')setMode('watch');updateAutoCamera();}}
 $('#auto-camera').onclick=()=>setAutoCamera(!autoCamera);
 $('#view-train').onchange=()=>{invalidateAutoRecord(false);viewTrain=hasSecondTrain()?Number($('#view-train').value):0;scenicLook=null;autoPhase=null;autoElapsed=0;resetDirector();if(autoCamera)updateAutoCamera();else setCamera(camMode,true);if(lastVisual){applyVisual(lastVisual);moveCamera(lastVisual);}say(`列車${viewTrain+1}を見る視点に切りかえました。`);};
@@ -1226,6 +1243,35 @@ function shipRevealShot(pose){
   const fov=plane?(camera.aspect<1?60:49):(camera.aspect<1?62:52);
   return {pos,target,fov};
 }
+// The front-seat passenger can look out a side window while their eye stays on board.
+function heliSeatShot(pose){
+  const turn=new T.Euler(pose.bank,pose.yaw,0,'YZX');
+  const pos=new T.Vector3(2.08,2.83,.58).applyEuler(turn).add(new T.Vector3(pose.x,pose.y,pose.z));
+  const cos=Math.cos(pose.yaw),sin=Math.sin(pose.yaw);
+  let yaw=0,pitch=-.14;
+  if(!returnFlight&&flightDecision!=='ship'){
+    // Follow the rail a little ahead of the aircraft, keeping the horizon in sight.
+    const x=pos.x+cos*152,z=pos.z-sin*152,cx=T.MathUtils.clamp(x,-760,1360);
+    const dx=x-cx,dz=z+185,len=Math.max(1,Math.hypot(dx,dz));
+    const rx=cx+245*dx/len-pos.x,rz=-185+245*dz/len-pos.z;
+    const glance=T.MathUtils.smoothstep(flightSeconds,4,12)*(1-T.MathUtils.smoothstep(flightSeconds,108,117));
+    yaw=T.MathUtils.clamp(Math.atan2(rx*sin+rz*cos,rx*cos-rz*sin),-.73,.73)*glance;
+    pitch=T.MathUtils.lerp(pitch,T.MathUtils.clamp(Math.atan2(14-pos.y,Math.hypot(rx,rz)),-.38,0),glance);
+  }
+  const guide=shipCameraWeight();
+  if(guide){
+    const dx=shipOrigin.x-125-pos.x,dz=shipOrigin.z-90-pos.z;
+    const bearing=Math.atan2(dx*sin+dz*cos,dx*cos-dz*sin);
+    const gaze=guide*(1-T.MathUtils.smoothstep(flightSeconds,127,139));
+    yaw=T.MathUtils.lerp(yaw,T.MathUtils.clamp(bearing,-1.7,1.7),gaze);
+    pitch=T.MathUtils.lerp(pitch,Math.atan2(voyageModule.shipDeckHeight+76-pos.y,Math.hypot(dx,dz)),gaze);
+  }
+  cabinYaw=T.MathUtils.clamp(yaw+viewAdjustment.yaw,-1.74,1.74);
+  cabinPitch=T.MathUtils.clamp(pitch+viewAdjustment.pitch,-.78,.58);
+  const heading=cabinYaw-pose.yaw;
+  const dir=new T.Vector3(Math.cos(heading)*Math.cos(cabinPitch),Math.sin(cabinPitch),Math.sin(heading)*Math.cos(cabinPitch));
+  return {pos,target:pos.clone().addScaledVector(dir,80),fov:T.MathUtils.clamp((camera.aspect<1?76:67)*viewAdjustment.zoom,44,86)};
+}
 function moveCamera(v){camera.far=(onAirportFlight()||onShipDeck())?15500:(isIntercity(town)||isIsland(town)||isSuspended(town))&&!paintDraft?8000:3000;districtRoot.visible=!paintDraft;townRoot.visible=!paintDraft;traffic.root.visible=(trafficEnabled||!!suspendedFleet)&&!paintDraft;const other=paintDraft?paintTarget==='other':viewTrain===1;v=trainView(v,other);if((autoCamera&&camMode!=='helicopter')||camMode==='panorama')v=movingView(v);v=passengerView(v,other?town.oppositeTrain:town.train,camMode);const p=v?.body||[0,0,0];const world=(x,y,z)=>new T.Vector3(x,y,z).applyEuler(new T.Euler(0,p[2],p[4]||0,'YXZ')).add(new T.Vector3(p[0],p[3]||0,-p[1]));const cameraType=other?town.oppositeTrain:town.train,profile=(cameraType==='steam'&&camMode==='front'?{cabX:-.98,cabHeight:3.16,cabSide:1.20}:null)||limitedCabProfiles[routeModel(town)||cameraType]||(cameraType==='steam'&&windowMode(camMode)?null:CONSIST?.trains?.[cameraType]?.paintProfile),tram=cameraType==='tram',viewLength=other?oppositeCarLength:carLength;const tramSide=((v?.service?.dir??trainState.dir)<0?1:-1)*(other?-1:1),normalSide=other?Math.sign(Math.cos(p[2]))||1:1;let pos,target;
   if(isMountain(town)){orbit.yaw=Math.max(.25,Math.min(1.35,orbit.yaw));orbit.pitch=Math.max(.35,orbit.pitch);}
   if(camMode==='orbit'||mode==='build'){const pitch=mode==='build'?1.55:orbit.pitch;pos=new T.Vector3(orbit.x+Math.cos(orbit.yaw)*Math.cos(pitch)*orbit.distance,Math.sin(pitch)*orbit.distance,-orbit.y+Math.sin(orbit.yaw)*Math.cos(pitch)*orbit.distance);target=new T.Vector3(orbit.x,0,-orbit.y);camera.fov=48;}
@@ -1258,19 +1304,14 @@ function moveCamera(v){camera.far=(onAirportFlight()||onShipDeck())?15500:(isInt
     pos=new T.Vector3(1090,7+distance*.47,15+distance);
     target=new T.Vector3(1090,5,15);camera.fov=48;
   }else if(camMode==='heli-ride'&&isIsland(town)){
-    const h=flightPose,rotation=new T.Euler(0,h.yaw,0);
-    pos=new T.Vector3(2.1,3.1,-1.63).applyEuler(rotation).add(new T.Vector3(h.x,h.y,h.z));
-    const forward=new T.Vector3(.45,-.22,-1).applyEuler(rotation);
-    target=pos.clone().addScaledVector(forward,75);
-    if(!returnFlight&&flightDecision!=='ship'){
-      // Keep the nearby guideway in the cabin view around both ends of its oval.
-      const innerX=T.MathUtils.clamp(h.x,-760,1360),dx=h.x-innerX,dz=h.z+185;
-      const radial=Math.max(1,Math.hypot(dx,dz));
-      const rail=new T.Vector3(innerX+245*dx/radial,13,-185+245*dz/radial);
-      const glance=T.MathUtils.smoothstep(flightSeconds,4,8);
-      target.lerp(rail,glance);
+    const h=flightPose;
+    if(insideHeli()){
+      const shot=heliSeatShot(h);pos=shot.pos;target=shot.target;camera.fov=shot.fov;
+    }else{
+      const center=new T.Vector3(h.x,h.y,h.z),rotation=new T.Euler(0,h.yaw,0);
+      pos=new T.Vector3(-14,7,12).multiplyScalar(camera.aspect<1?1.35:1).applyEuler(rotation).add(center);
+      target=center.add(new T.Vector3(2,2.5,0).applyEuler(rotation));camera.fov=52;
     }
-    camera.fov=68;
   }else if(camMode==='helicopter'&&isIsland(town)&&v?.body){
     const shot=helicopterShot(v,lastVisual?.islandFlightTime??simulationTime,other,camera.aspect);
     pos=new T.Vector3(...shot.position);target=new T.Vector3(...shot.target);camera.fov=shot.fov;
@@ -1348,7 +1389,7 @@ function moveCamera(v){camera.far=(onAirportFlight()||onShipDeck())?15500:(isInt
    }else if(camMode==='traffic'){if(roadLook.value==='outside')pos.fromArray(clearMountainTerrain(pos.toArray(),target.toArray(),mountainSurfaceHeight));}else{const floor=mountainHeight(pos.x,-pos.z);if(!['left','right','front','panorama','station-doors'].includes(camMode))pos.y=Math.max(pos.y,floor+7);}
 
   }
-  const guided=shipCameraWeight();
+  const guided=insideHeli()?0:shipCameraWeight();
   if(guided){
     const reveal=shipRevealShot(flightPose);
     const initial=target.clone().sub(pos).normalize();
@@ -1358,7 +1399,7 @@ function moveCamera(v){camera.far=(onAirportFlight()||onShipDeck())?15500:(isInt
     camera.fov=T.MathUtils.lerp(camera.fov,reveal.fov,guided);
   }
   $('#reset-view').hidden=!canAdjustView();
-  if(!guided&&canAdjustView()){const shot=adjustedCamera({position:pos.toArray(),target:target.toArray(),fov:camera.fov},viewAdjustment,camMode==='airliner'&&exteriorFlight?'follow':camMode==='heli-ride'?'helicopter':camMode);pos.fromArray(shot.position);target.fromArray(shot.target);camera.fov=shot.fov;if(isMountain(town)&&!['left','right','front','panorama'].includes(camMode)&&(viewAdjustment.yaw||viewAdjustment.pitch||viewAdjustment.zoom!==1)){for(let i=0;i<10;i++){const t=i/10;pos.y=Math.max(pos.y,(mountainSurfaceHeight(pos.x*(1-t)+target.x*t,-pos.z*(1-t)-target.z*t)+2-target.y*t)/(1-t));}}}
+  if(!guided&&!insideHeli()&&canAdjustView()){const shot=adjustedCamera({position:pos.toArray(),target:target.toArray(),fov:camera.fov},viewAdjustment,onAirportFlight()&&exteriorFlight?'follow':camMode);pos.fromArray(shot.position);target.fromArray(shot.target);camera.fov=shot.fov;if(isMountain(town)&&!['left','right','front','panorama'].includes(camMode)&&(viewAdjustment.yaw||viewAdjustment.pitch||viewAdjustment.zoom!==1)){for(let i=0;i<10;i++){const t=i/10;pos.y=Math.max(pos.y,(mountainSurfaceHeight(pos.x*(1-t)+target.x*t,-pos.z*(1-t)-target.z*t)+2-target.y*t)/(1-t));}}}
   const insideRoadCabin=camMode==='traffic' && hasRoadCabin(selectedCar()) && roadLook.value!=='outside';
   if(!paintDraft && !insideRoadCabin && !['left','right','front','panorama'].includes(camMode)){
     let floor=0;
@@ -1373,6 +1414,7 @@ function moveCamera(v){camera.far=(onAirportFlight()||onShipDeck())?15500:(isInt
   }
   previousOrientation.copy(camera.quaternion);
   camera.near=camMode==='orbit'||mode==='build'||(town.intercityStations===1&&camMode==='station')?1:.08;camera.position.copy(pos);camera.lookAt(target);
+  if(insideHeli())camera.rotateZ(-flightPose.bank*.65*Math.cos(cabinYaw));
   // Keep distinct cuts immediate. During a shot, avoid whipping around as a train passes.
   if(autoCamera && lastShotTime!==null){
     const goal=camera.quaternion;
@@ -1381,6 +1423,7 @@ function moveCamera(v){camera.far=(onAirportFlight()||onShipDeck())?15500:(isInt
   }
   lastShotTime=autoCamera?scenicNow:null;
   camera.updateProjectionMatrix();
+  heliCabin?.update(insideHeli(),cabinYaw,cabinPitch);
   if(camMode==='airport-gate'){
     camera.updateMatrixWorld();
     for(const [button,x,y,z] of gateAnchors){
@@ -1536,7 +1579,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
     const deck=onShipDeck();
     const plane=camMode==='airliner'?flightPose:deck?voyageModule.voyagePose('plane',0,false,true):null;
     const heli=camMode==='heli-ride'?flightPose:deck?voyageModule.voyagePose('heli',0,false,true):camMode==='airport-gate'?airportHeli():null;
-    islandRenderer.update(lastVisual?.islandFlightTime??simulationTime,lastVisual?.body,lastVisual?.opposite?.cars?.[0]?.body,plane,heli,voyageModule?.shipDeckHeight??0);
+    islandRenderer.update(lastVisual?.islandFlightTime??simulationTime,lastVisual?.body,lastVisual?.opposite?.cars?.[0]?.body,plane,heli,voyageModule?.shipDeckHeight??0,insideHeli());
   }if(tokyoRenderer)tokyoRenderer.update(trainView(lastVisual,viewTrain===1)?.body,camMode,!!paintDraft);if(mountainRenderer){mountainRenderer.root.visible=!paintDraft;mountainRenderer.update(camMode,replay?{owner:lastVisual.mountainSignal?0:null}:mountainControl,replay?[{trip:lastVisual.mountainSignal}]:[trainState,oppositeState],lastVisual,replay?replayTime:simulationTime);}if(isIntercity(town)){const p=trainView(lastVisual,viewTrain===1)?.body||[200,0];townRoot.visible=!paintDraft&&(!intercityLocked||intercityZone(p).tunnel);distant.visible=false;ground.position.set(p[0],-.5,-p[1]);scene.fog.near=intercityLocked?200:600;scene.fog.far=intercityLocked?850:1500;sun.position.x=p[0]-140;sun.position.z=-p[1]+110;sun.target.position.set(p[0],0,-p[1]);}else{ground.position.set(0,-.5,0);scene.fog.near=isIsland(town)?1550:800;scene.fog.far=isIsland(town)?(onAirportFlight()||onShipDeck()?11700:6500):2400;const dusk=lightingPhase==='sunset';sun.position.set(dusk?-100:-140,dusk?75:240,dusk?180:110);sun.target.position.set(200,0,-140);}updateTrainSound();if(now-lodTime>500){lodTime=now;for(const b of buildingBatches){b.items.forEach((p,i)=>{const near=!light&&Math.hypot(camera.position.x-p.pose[0],camera.position.z+p.pose[1])<700;dummy.position.set(p.pose[0],-.45,-p.pose[1]);dummy.rotation.set(0,p.pose[2],0);dummy.scale.set(near?1:0,near?p.scale:0,near?1:0);dummy.updateMatrix();b.mesh.setMatrixAt(i,dummy.matrix);dummy.scale.set(near?0:1,near?0:p.scale,near?0:1);dummy.updateMatrix();b.far.setMatrixAt(i,dummy.matrix)});b.mesh.instanceMatrix.needsUpdate=true;b.far.instanceMatrix.needsUpdate=true;}}
   if(isIntercity(town)&&lightingPhase==='day'&&!light)natureSky.prepare();natureSky.update(scene,night?nightSky:lightingPhase==='sunset'?sunsetSky:daySky,{intercity:isIntercity(town),day:lightingPhase==='day',light,editing:mode==='build'||!!paintDraft,body:trainView(lastVisual,viewTrain===1)?.body,camera:camera.position.toArray(),stations:town.intercityStations===1,viewKey:viewTrain+'/'+camMode});
   if(tripWorld){
