@@ -81,25 +81,9 @@ function batch(group,kit){
   }
   return {box,round,beam,put,cylinder,finish};
 }
-// At the horizon, the two long city blocks read as the stepped saloons of a liner.
-function distantLiner(out){
-  for(const [x,width,depth,base,height] of [[0,1760,216,0,26],[-25,1560,196,26,23],
-    [-70,1300,170,49,21],[-105,860,138,70,14]]){
-    const z=-82;
-    out.box(x,deck+base+height/2,z,width,height,depth,ivory);
-    out.box(x,deck+base+height*.54,z,width+.7,height*.47,depth+1.4,'#3c6575');
-    out.box(x,deck+base+height-1.15,z,width+4,2.3,depth+4,'#eae9db');
-    for(let dx=-width/2+14;dx<width/2;dx+=38){
-      for(const side of [-1,1])out.box(x+dx,deck+base+height*.54,z+side*(depth/2+.8),4,height*.48,1.1,ivory);
-    }
-  }
-  for(const [base,top,width] of [[84,214,7.8],[214,308,5.8],[308,371,3.5],[371,408,2]])
-    out.round(towerX,deck+(base+top)/2,towerZ,width,top-base,width,'#889698');
-}
-
-// Complementary coverage keeps the glass and the opaque hull correctly depth-tested
-// while the distant continuous decks resolve into the real streets behind them.
-function useDistanceBlend(material,progress,distant){
+// The hull, buildings and tower keep their outlines at every distance.
+// Fade in finer surfaces as they become large enough to read.
+function useDistanceBlend(material,progress){
   material.onBeforeCompile=shader=>{
     shader.uniforms.cityReveal=progress;
     shader.fragmentShader='uniform float cityReveal;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
@@ -109,9 +93,9 @@ function useDistanceBlend(material,progress,distant){
       vec2 high = floor(pixel * .5);
       float threshold = (4. * (2. * low.x + 3. * low.y - 4. * low.x * low.y)
         + 2. * high.x + 3. * high.y - 4. * high.x * high.y + .5) / 16.;
-      if (${distant?'threshold < cityReveal':'threshold >= cityReveal'}) discard;`);
+      if (threshold >= cityReveal) discard;`);
   };
-  material.customProgramCacheKey=()=>distant?'distant-saloons':'city-reveal';
+  material.customProgramCacheKey=()=>'city-reveal';
 }
 
 function towerPoint(leg,y,r){
@@ -215,7 +199,7 @@ function facades(root,resources,progress){
   const geom=new T.BufferGeometry();
   geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.computeVertexNormals();
   const mat=new T.MeshStandardMaterial({map:texture,vertexColors:true,roughness:.66});
-  useDistanceBlend(mat,progress,false);
+  useDistanceBlend(mat,progress);
   const mesh=new T.Mesh(geom,mat);mesh.name='ビルの各階と窓';root.add(mesh);resources.push(geom,texture,mat);
 }
 function airfield(out){
@@ -386,7 +370,7 @@ function gardenSurfaces(group,resources,progress){
   geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.computeVertexNormals();
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,side:T.DoubleSide});
-  useDistanceBlend(mat,progress,false);
+  useDistanceBlend(mat,progress);
   const mesh=new T.Mesh(geom,mat);mesh.name='甲板庭園とプール';group.add(mesh);resources.push(geom,mat);
 }
 
@@ -456,7 +440,7 @@ function bowPlating(group,resources,progress){
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.89});
-  useDistanceBlend(m,progress,false);resources.push(g,m);group.add(new T.Mesh(g,m));
+  useDistanceBlend(m,progress);resources.push(g,m);group.add(new T.Mesh(g,m));
 }
 
 function bowEquipment(out){
@@ -624,23 +608,20 @@ export function createCityShip(){
     material:new T.MeshStandardMaterial({roughness:.77}),up:new T.Vector3(0,1,0)};
   resources.push(kit.box,kit.round,kit.leaf,kit.material);
   buildHull(root,resources);
-  const base=batch(root,kit);deckOutline(base);base.finish();
+  const base=batch(root,kit);
+  deckOutline(base);basicCity(base);tower(base);base.finish();
   const progress={value:0};
-  const farKit={...kit,material:kit.material.clone()},cityKit={...kit,material:kit.material.clone()};
-  resources.push(farKit.material,cityKit.material);
-  useDistanceBlend(farKit.material,progress,true);
-  useDistanceBlend(cityKit.material,progress,false);
-  const liner=new T.Group();liner.name='遠くに見える客船の窓とマスト';root.add(liner);
-  const distant=batch(liner,farKit);distantLiner(distant);distant.finish();
+  const cityKit={...kit,material:kit.material.clone()};
+  resources.push(cityKit.material);
+  useDistanceBlend(cityKit.material,progress);
   let city=null,streets=null;
   function update(distance){
     const t=T.MathUtils.clamp((2800-distance)/900,0,1);
     progress.value=t*t*(3-2*t);
-    liner.visible=t<1;
     if(t>0&&!city){
       city=new T.Group();city.name='街の窓と展望塔';root.add(city);
       const mid=batch(city,cityKit);
-      basicCity(mid);tower(mid);lattice(mid);airfield(mid);seaTerminal(mid);gardenFurnishings(mid);mid.finish();
+      lattice(mid);airfield(mid);seaTerminal(mid);gardenFurnishings(mid);mid.finish();
       gardenSurfaces(city,resources,progress);
       facades(city,resources,progress);
     }
