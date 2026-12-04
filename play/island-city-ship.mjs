@@ -1,9 +1,9 @@
 import * as T from 'three';
 
-const deck=40, towerX=-125, towerZ=-90, runwayZ=135;
+const deck=90, towerX=-125, towerZ=-90, runwayZ=135;
 const ivory='#e5e3ce', silver='#becac4', brass='#d3a86a', ink='#20454e';
 const hullStations=[[-1100,105],[-1040,206],[-925,249],[-780,260],[575,260],[770,252],[890,228],[990,162],[1055,82],[1100,2]];
-const towerLevels=[[40,32],[97,23],[164,14],[235,8.5],[267,7],[327,4.8],[357,3.8]];
+const towerLevels=[[0,32],[57,23],[124,14],[195,8.5],[227,7],[287,4.8],[317,3.8]];
 const buildings=[];
 for(let row=0;row<2;row++){
   for(let col=0;col<14;col++){
@@ -21,8 +21,8 @@ function buildHull(root,resources){
     const color=new T.Color(tint);
     for(const p of [a,b,c,a,c,d]){pos.push(...p);colors.push(color.r,color.g,color.b);}
   }
-  const levels=[[-12,.80],[-.6,.89],[3,.91],[23,.976],[29,.988],[37,1],[38.6,1],[40,1]];
-  const paints=['#884d43','#b16e51','#233f50','#344f5b','#d4ded9','#c69255','#e1e0cf'];
+  const levels=[[-12,.80],[-.6,.89],[3,.91],[39,.968],[48,.982],[61,.99],[86,1],[88.6,1],[deck,1]];
+  const paints=['#884d43','#b16e51','#233f50','#344f5b','#cad7d2','#e2e1d2','#c69255','#e1e0cf'];
   for(let i=1;i<hullStations.length;i++){
     const [a,aw]=hullStations[i-1],[b,bw]=hullStations[i];
     for(let k=1;k<levels.length;k++){
@@ -33,7 +33,7 @@ function buildHull(root,resources){
         face(...pts,paints[k-1]);
       }
     }
-    face([a,40,aw],[b,40,bw],[b,40,-bw],[a,40,-aw],'#c7c2ac');
+    face([a,deck,aw],[b,deck,bw],[b,deck,-bw],[a,deck,-aw],'#c7c2ac');
   }
   for(const [i,side] of [[0,-1],[hullStations.length-1,1]]){
     const [x,w]=hullStations[i];
@@ -64,6 +64,13 @@ function batch(group,kit){
     dummy.quaternion.setFromUnitVectors(kit.up,direction.clone().normalize());dummy.scale.set(width,direction.length(),width);dummy.updateMatrix();
     buckets.box.push([dummy.matrix.clone(),color]);
   }
+  function cylinder(a,b,diameter,color){
+    const direction=new T.Vector3().subVectors(b,a);
+    dummy.position.copy(a).lerp(b,.5);
+    dummy.quaternion.setFromUnitVectors(kit.up,direction.clone().normalize());
+    dummy.scale.set(diameter,direction.length(),diameter);dummy.updateMatrix();
+    buckets.round.push([dummy.matrix.clone(),color]);
+  }
   function finish(){
     for(const [kind,items] of Object.entries(buckets)){
       if(!items.length)continue;
@@ -72,22 +79,22 @@ function batch(group,kit){
       mesh.computeBoundingSphere();group.add(mesh);
     }
   }
-  return {box,round,beam,put,finish};
+  return {box,round,beam,put,cylinder,finish};
 }
 // At the horizon, the two long city blocks read as the stepped saloons of a liner.
 function distantLiner(out){
-  for(const [x,width,depth,base,height] of [[0,1760,216,40,26],[-25,1560,196,66,23],
-    [-70,1300,170,89,21],[-105,860,138,110,14]]){
+  for(const [x,width,depth,base,height] of [[0,1760,216,0,26],[-25,1560,196,26,23],
+    [-70,1300,170,49,21],[-105,860,138,70,14]]){
     const z=-82;
-    out.box(x,base+height/2,z,width,height,depth,ivory);
-    out.box(x,base+height*.54,z,width+.7,height*.47,depth+1.4,'#3c6575');
-    out.box(x,base+height-1.15,z,width+4,2.3,depth+4,'#eae9db');
+    out.box(x,deck+base+height/2,z,width,height,depth,ivory);
+    out.box(x,deck+base+height*.54,z,width+.7,height*.47,depth+1.4,'#3c6575');
+    out.box(x,deck+base+height-1.15,z,width+4,2.3,depth+4,'#eae9db');
     for(let dx=-width/2+14;dx<width/2;dx+=38){
-      for(const side of [-1,1])out.box(x+dx,base+height*.54,z+side*(depth/2+.8),4,height*.48,1.1,ivory);
+      for(const side of [-1,1])out.box(x+dx,deck+base+height*.54,z+side*(depth/2+.8),4,height*.48,1.1,ivory);
     }
   }
-  for(const [base,top,width] of [[124,254,7.8],[254,348,5.8],[348,411,3.5],[411,448,2]])
-    out.round(towerX,(base+top)/2,towerZ,width,top-base,width,'#889698');
+  for(const [base,top,width] of [[84,214,7.8],[214,308,5.8],[308,371,3.5],[371,408,2]])
+    out.round(towerX,deck+(base+top)/2,towerZ,width,top-base,width,'#889698');
 }
 
 // Complementary coverage keeps the glass and the opaque hull correctly depth-tested
@@ -109,7 +116,7 @@ function useDistanceBlend(material,progress,distant){
 
 function towerPoint(leg,y,r){
   const a=leg*2*Math.PI/3+.30;
-  return new T.Vector3(towerX+r*Math.cos(a),y,towerZ+r*Math.sin(a));
+  return new T.Vector3(towerX+r*Math.cos(a),deck+y,towerZ+r*Math.sin(a));
 }
 function tower(out){
   for(let i=1;i<towerLevels.length;i++){
@@ -120,10 +127,10 @@ function tower(out){
     }
   }
   // Stacked observation galleries give the mast a recognisable outline.
-  for(const [y,w,h,color] of [[258,42,3,brass],[262,49,5,ivory],[268,51,8,'#477381'],[274,53,3,ivory],
-    [328,25,3,ivory],[331.5,27,4,'#4d7886'],[335,28,2,brass],[357,11,8,ivory],
-    [377,6,34,silver],[399,4.2,14,ivory],[410,3.9,8,'#bc6248'],[422,3.1,16,ivory],[436,1.8,12,'#cc7750'],[445,1.1,6,ivory]]){
-    out.round(towerX,y,towerZ,w,h,w,color);
+  for(const [y,w,h,color] of [[218,42,3,brass],[222,49,5,ivory],[228,51,8,'#477381'],[234,53,3,ivory],
+    [288,25,3,ivory],[291.5,27,4,'#4d7886'],[295,28,2,brass],[317,11,8,ivory],
+    [337,6,34,silver],[359,4.2,14,ivory],[370,3.9,8,'#bc6248'],[382,3.1,16,ivory],[396,1.8,12,'#cc7750'],[405,1.1,6,ivory]]){
+    out.round(towerX,deck+y,towerZ,w,h,w,color);
   }
 }
 function basicCity(out){
@@ -151,13 +158,15 @@ function basicCity(out){
 function deckOutline(out){
   // The overhanging white promenades sit above a continuous glazed saloon.
   // Their curved ends follow the narrowing hull towards the bow.
-  for(let i=2;i<hullStations.length-1;i++){
+  for(let i=1;i<hullStations.length;i++){
     const [a,aw]=hullStations[i-1],[b,bw]=hullStations[i];
     for(const side of [-1,1]){
-      const z=(aw+bw)*side/2,length=Math.hypot(b-a,bw-aw),yaw=-Math.atan2((bw-aw)*side,b-a);
-      out.box((a+b)/2,32,z*.993,length,5.7,2.4,'#345769',yaw);
-      out.box((a+b)/2,35.55,z*.999,length,1.45,4.7,ivory,yaw);
-      out.box((a+b)/2,28.6,z*.987,length,1.3,3.6,ivory,yaw);
+      for(const [y,ratio] of [[55,.988],[69,.995],[80,.999]]){
+        const dz=(bw-aw)*side*ratio;
+        const z=(aw+bw)*side*ratio/2,length=Math.hypot(b-a,dz),yaw=-Math.atan2(dz,b-a);
+        out.box((a+b)/2,y,z,length,5.8,2.8,'#345769',yaw);
+        out.box((a+b)/2,y-3.3,z+.55*side,length,1.15,5.4,ivory,yaw);
+      }
     }
   }
   out.box(0,deck+.26,runwayZ,1790,.42,64,'#495862');
@@ -273,11 +282,146 @@ function cityDetails(out){
     for(const side of [-1,1])out.box(x+side*(w/2+.45),deck+8+h*.5,z,1.2,h,2.1,ivory);
     if(style%2===0)out.box(x+7,deck+h+11,z-3,w*.29,4.2,9,'#a9b8b1');
   }
-  for(let x=-862;x<=697;x+=37){
+
+}
+
+// Draw actual trapezoidal steel plates, leaving narrow dark expansion joints.
+function bowPlating(group,resources,progress){
+  const positions=[],colors=[];
+  const stations=[[1009,78],[1021,75],[1033,69],[1045,61],[1057,51],[1069,38],[1081,24],[1092,8]];
+  const paints=['#818c87','#88928a','#7f8c87','#92998c'];
+  for(let i=1;i<stations.length;i++){
+    const [a,aw]=stations[i-1],[b,bw]=stations[i];
+    for(let j=0;j<5;j++){
+      const start=-1+.4*j,end=start+.4;
+      const dark=new T.Color('#505f5f'),paint=new T.Color(paints[(i*3+j)%paints.length]);
+      for(const [gap,height,color] of [[0,.12,dark],[.11,.14,paint]]){
+        const v=[[a+gap,start*aw+gap],[a+gap,end*aw-gap],[b-gap,end*bw-gap],[b-gap,start*bw+gap]];
+        for(const k of [0,1,2,0,2,3]){
+          positions.push(v[k][0],deck+height,v[k][1]);colors.push(color.r,color.g,color.b);
+        }
+      }
+    }
+  }
+  // Broad triangular flukes point upward, with a raised central ridge catching the light.
+  for(const side of [-1,1])for(const k of [-1,1]){
+    const mounted=(x,y,d)=>[1038-.630*x+.776*d,y,side*(102.8+.776*x+.630*d)];
+    const tips=[mounted(k*3.9,46.5,1.5),mounted(k*8.1,46.8,1.5),mounted(k*5.1,52.0,1.6)];
+    const ridge=mounted(k*5.6,47.6,2.8);
+    for(let j=0;j<3;j++){
+      const shade=new T.Color(['#637480','#77858c','#4c5f6b'][j]);
+      const face=[tips[j],tips[(j+1)%3],ridge];
+      if(k*side>0)face.reverse();
+      for(const v of face){positions.push(...v);colors.push(shade.r,shade.g,shade.b);}
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.89});
+  useDistanceBlend(m,progress,false);resources.push(g,m);group.add(new T.Mesh(g,m));
+}
+
+function bowEquipment(out){
+  const point=(x,y,z)=>new T.Vector3(x,deck+y,z);
+  for(const side of [-1,1]){
+    const z=side*32,y=3.05;
+    // Horizontal warping drum on bearings, with coiled rope and brake motor.
+    out.box(1033,deck+.38,z,12,.48,14.5,'#485b5e');
+    for(const dz of [-6,6]){
+      out.box(1033,deck+1.7,z+dz,5.4,2.3,1.45,'#586f70');
+      out.box(1033,deck+2.95,z+dz,3.1,.68,1.55,'#879697');
+    }
+    const axle=(offset)=>point(1033,y,z+offset);
+    out.cylinder(axle(-7),axle(7),1.15,'#41525a');
+    out.cylinder(axle(-4.6),axle(4.6),3.55,'#76654e');
+    for(const dz of [-4.8,4.8])out.cylinder(axle(dz-.24),axle(dz+.24),5.25,'#a66d45');
+    for(let j=0;j<13;j++){
+      const a=-4.48+j*.70;
+      out.cylinder(axle(a),axle(a+.57),4.15,j%2?'#b6996b':'#c1a679');
+    }
+    out.cylinder(axle(6.9),axle(8.65),2.55,'#687f7f');
+    out.box(1030,deck+1.05,z+7.7,4.1,1.5,2.15,'#b29a65');
+    // Lead through paired fairlead rollers to the flared deck pipe.
+    const guides=[point(1034,2.1,z),point(1047,.85,z),point(1061,.85,side*28),point(1072,.67,side*24)];
+    for(let j=1;j<guides.length;j++)out.cylinder(guides[j-1],guides[j],.72,'#ad936c');
+    out.box(1061,deck+.37,side*28,4.5,.4,7,'#495d61');
+    for(const dz of [-1.8,1.8]){
+      out.round(1061,deck+1.32,side*28+dz,1.6,1.7,1.6,'#7c9190');
+      out.round(1061,deck+2.23,side*28+dz,2,.27,2,'#43545a');
+    }
+    out.round(1072,deck+.36,side*24,5.2,.39,3.5,'#9baa9f');
+    out.round(1072,deck+.58,side*24,3.8,.12,2.1,'#36474e');
+    // The hawse pipe and stocked anchor lie against the sloping bow plating.
+    const cx=1038,cz=side*102.8;
+    const normal=new T.Vector3(.776,0,.630*side),tangent=new T.Vector3(-.630,0,.776*side);
+    const mounted=(lateral,height,offset)=>new T.Vector3(cx,height,cz)
+      .addScaledVector(tangent,lateral).addScaledVector(normal,offset);
+    out.cylinder(mounted(0,59,-1),mounted(0,59,1.5),9,'#a29b80');
+    out.cylinder(mounted(0,59,1.48),mounted(0,59,1.7),6.9,'#283e4b');
+    for(let j=0;j<4;j++){
+      const y=59-j*1.05,w=j%2?.16:.48;
+      const corners=[mounted(-w,y,2),mounted(0,y+.48,2.2),mounted(w,y,2),mounted(0,y-.91,2.2)];
+      for(let n=0;n<4;n++)out.beam(corners[n],corners[(n+1)%4],.27,'#8d8170');
+    }
+    out.cylinder(mounted(.2,54.9,2),mounted(.2,43.2,1.2),1.48,'#51606a');
+    for(const k of [-1,1]){
+      out.beam(mounted(.2,43.2,1.2),mounted(k*5.3,46.5,1.8),1.37,'#546571');
+      out.beam(mounted(k*5.3,46.5,1.8),mounted(k*5.6,48,1.8),1.55,'#637782');
+    }
+  }
+}
+
+// Continuous rails follow the surveyed hull contour, including the narrowing foredeck.
+function maritimeDetails(out){
+  for(let i=1;i<hullStations.length;i++){
+    const [a,aw]=hullStations[i-1],[b,bw]=hullStations[i];
+    const count=Math.ceil(Math.hypot(b-a,bw-aw)/12);
     for(const side of [-1,1]){
-      const w=x< -780?255:260;
-      out.box(x,deck+.66,side*(w-3),1.8,1.3,.8,silver);
-      out.box(x+18,deck+1.25,side*(w-3),37,.3,.4,'#e1ddc9');
+      const za=side*(aw-1.3),zb=side*(bw-1.3);
+      for(const h of [.58,1.28]){
+        out.beam(new T.Vector3(a,deck+h,za),new T.Vector3(b,deck+h,zb),.22,ivory);
+      }
+      for(let n=0;n<count;n++){
+        const t=n/count,x=a+t*(b-a),width=aw+t*(bw-aw);
+        out.box(x,deck+.67,side*(width-1.3),.32,1.34,.32,silver);
+        if(i>1&&i<8&&n%2===0){
+          for(const [y,ratio] of [[55,.988],[69,.995],[80,.999]]){
+            out.box(x,y,side*(width*ratio+1.2),.82,6.6,2.0,ivory);
+          }
+        }
+      }
+    }
+  }
+  // Orange rescue tenders hang below their paired white gravity davits.
+  for(const side of [-1,1]){
+    for(let x=-732;x<=550;x+=78){
+      const z=side*265;
+      out.put('leaf',x,61.5,z,15.4,4.1,5.6,'#db7846');
+      out.box(x,63.2,z,9.6,1.45,4.2,'#d9d9c6');
+      out.box(x,63.5,z+side*2.1,6.8,.58,.18,ink);
+      for(const dx of [-4.6,4.6]){
+        out.beam(new T.Vector3(x+dx,65,side*259),new T.Vector3(x+dx,73,side*263.7),.9,ivory);
+        out.box(x+dx,72.9,side*264.6,.74,.7,2.3,ivory);
+        out.box(x+dx,68.4,z,.22,8.5,.22,ink);
+      }
+    }
+  }
+  bowEquipment(out);
+  // Seaward maintenance strip: painted work bays, lashed stores and ventilation hatches.
+  out.box(-26,deck+.11,207,1690,.18,43,'#a6a99d');
+  for(const z of [186.5,227.5])out.box(-26,deck+.25,z,1690,.11,.56,'#e8d49c');
+  for(let x=-811;x<775;x+=96){
+    out.box(x,deck+.25,207,.32,.10,40,'#858e88');
+    out.box(x+23,deck+.38,219,16,.43,9,'#718889');
+    for(let j=0;j<6;j++)out.box(x+17+j*2.3,deck+.65,219,.64,.24,7,'#a8b5ad');
+    for(const dx of [-8,8])out.box(x+dx,deck+.29,193,1.15,.13,6,'#dfbb64',-.64);
+  }
+  for(const x of [-660,-292,150,574]){
+    for(let k=0;k<3;k++){
+      const cx=x+k*14;
+      out.box(cx,deck+1.45,211,12,2.9,3.1,k%2?'#a36e53':'#637f81');
+      for(let j=0;j<8;j++)out.box(cx-5+j*1.45,deck+1.45,212.57,.19,2.55,.1,'#c7b699');
     }
   }
 }
@@ -307,15 +451,6 @@ function promenade(out){
       const l=x+w/2,r=next.x-next.width/2,y=deck+25;
       out.box((l+r)/2,y,z,r-l,5,8,'#759a9e');
       for(const k of [-1,1])out.box((l+r)/2,y+k*2.7,z,r-l,.6,9.3,ivory);
-    }
-  }
-  // Bays of lifeboats and promenade posts make the immense side recognisable
-  // at sea level. Their size is realistic relative to the trees and buses.
-  for(const side of [-1,1])for(let x=-768;x<=561;x+=20){
-    out.box(x,32,side*260.1,.72,5.8,1.5,ivory);
-    if(Math.abs(x%100)<38){
-      out.put('leaf',x,24,side*257,12.4,3.5,4.4,'#d88b4e');
-      out.box(x,25.5,side*257,8.5,.9,3.2,ivory);
     }
   }
   // Low terraced gardens form a second scale of city blocks, with walkways
@@ -374,7 +509,8 @@ export function createCityShip(){
     if(city)city.visible=t>0;
     if(distance<1950&&!streets){
       streets=new T.Group();streets.name='甲板上の人の縮尺';root.add(streets);
-      const near=batch(streets,cityKit);cityDetails(near);promenade(near);near.finish();
+      const near=batch(streets,cityKit);cityDetails(near);promenade(near);maritimeDetails(near);near.finish();
+      bowPlating(streets,resources,progress);
     }
     if(streets)streets.visible=distance<2000;
   }

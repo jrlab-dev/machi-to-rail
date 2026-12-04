@@ -1,4 +1,4 @@
-import {createAirport} from './island-airport.mjs?v=offshore-city-1';
+import {createAirport} from './island-airport.mjs?v=city-deck-2';
 import * as T from 'three';
 import {createSeascape} from './island-seascape.mjs?v=offshore-city-1';
 import {islandRoute,islandStations,islandOuterRoute,islandOuterStations,islandTrackSpacing} from './island-route.mjs?v=rail-90';
@@ -230,7 +230,7 @@ export function createIsland(){
     prepareShip(origin){
       if(ship||loadingShip||performance.now()<retryAfter)return;
       loadingShip=true;const ticket=generation;
-      import('./island-city-ship.mjs').then(({createCityShip})=>{
+      import('./island-city-ship.mjs?v=city-deck-2').then(({createCityShip})=>{
         if(ticket!==generation)return;
         ship=createCityShip();ship.root.position.copy(origin);root.add(ship.root);
       }).catch(()=>{if(ticket===generation)retryAfter=performance.now()+2500;})
@@ -238,5 +238,5 @@ export function createIsland(){
     },
     releaseShip,get shipVisible(){return !!ship;},
     updateShip(cameraPosition){if(ship)ship.update(cameraPosition.distanceTo(ship.root.position));},
-    update(t,body,oppositeBody,flight,heli){updateSea(t);airport.update(t,body,oppositeBody,flight,heli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
+    update(t,body,oppositeBody,flight,heli,deckHeight){updateSea(t);airport.update(t,body,oppositeBody,flight,heli,deckHeight);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
 }

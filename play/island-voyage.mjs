@@ -1,6 +1,8 @@
 // Surveyed in scene coordinates (metres). X points east; negative Z is north.
 // Each waypoint gives seconds, X, height, Z, and roll about the aircraft nose.
-const runwayHeight=1.47, islandPad=5.52, deck=40, shipRunway=-4465;
+export const shipDeckHeight=90;
+const shipPavement=shipDeckHeight+.48, shipPad=shipDeckHeight+.46;
+const runwayHeight=1.47, islandPad=5.52, shipRunway=-4465;
 const heliShipX=-3270, heliShipZ=-4755;
 
 const planeOut=[
@@ -17,15 +19,15 @@ const planeHome=[
 ];
 const planeToShip=[
   [67,-2870,198,-1680,-.14],[73,-3400,222,-1870,-.22],[81,-3620,250,-2630,-.12],
-  [88,-3900,240,-3300,.17],[95,-4500,213,-3710,.12],[102,-5140,174,-3860,-.13],
-  [109,-5380,139,-4190,-.21],[116,-5140,101,-4418,-.10],[123,-4670,70,shipRunway,0],
-  [128,-4400,49,shipRunway,0],[131,-4300,deck,shipRunway,0],[137,-4140,deck,shipRunway,0],
-  [143,-4070,deck,shipRunway,0]
+  [88,-3900,240,-3300,.17],[95,-4500,230,-3710,.12],[102,-5140,211,-3860,-.13],
+  [109,-5380,181,-4190,-.21],[116,-5140,150,-4418,-.10],[123,-4670,shipPavement+30,shipRunway,0],
+  [128,-4400,shipPavement+9,shipRunway,0],[131,-4300,shipPavement,shipRunway,0],[137,-4140,shipPavement,shipRunway,0],
+  [143,-4070,shipPavement,shipRunway,0]
 ];
 const planeFromShip=[
-  [0,-4070,deck,shipRunway,0],[5,-4000,deck,shipRunway,0],[11,-3660,deck,shipRunway,0],
-  [15,-3320,68,shipRunway,0],[21,-2710,147,-4430,.08],[28,-1990,217,-4170,.17],
-  [37,-1410,244,-3260,.16],[45,-1250,222,-2220,-.06],[53,-830,185,-1340,-.12],
+  [0,-4070,shipPavement,shipRunway,0],[5,-4000,shipPavement,shipRunway,0],[11,-3660,shipPavement,shipRunway,0],
+  [15,-3320,shipPavement+28,shipRunway,0],[21,-2710,192,-4430,.08],[28,-1990,242,-4170,.17],
+  [37,-1410,251,-3260,.16],[45,-1250,222,-2220,-.06],[53,-830,185,-1340,-.12],
   [61,-85,138,-720,-.05],[67,445,104,-406,.05],[72,740,57,-212,.06],
   [76,868,23,-139,-.05],[80,969,4,-125,0],[82,1020,runwayHeight,-125,0],
   [88,1126,runwayHeight,-125,0],[91,1130,runwayHeight,-125,0]
@@ -48,13 +50,13 @@ const heliHome=[
 const heliToShip=[
   [62,-480,112,-598,-.15],[68,-364,151,-925,-.16],[76,-610,187,-1540,-.08],
   [87,-1170,230,-2560,0],[97,-1560,254,-3500,-.05],[106,-1840,225,-4330,0],
-  [113,-2080,196,-4820,-.10],[121,-2530,156,-5005,-.12],[128,-2980,110,-4950,-.06],
-  [133,-3160,85,-4865,-.04],[139,heliShipX,78,heliShipZ,0],
-  [145,heliShipX,deck,heliShipZ,0]
+  [113,-2080,215,-4820,-.10],[121,-2530,196,-5005,-.12],[128,-2980,shipPad+70,-4950,-.06],
+  [133,-3160,shipPad+45,-4865,-.04],[139,heliShipX,shipPad+38,heliShipZ,0],
+  [145,heliShipX,shipPad,heliShipZ,0]
 ];
 const heliFromShip=[
-  [0,heliShipX,deck,heliShipZ,0],[5,heliShipX,83,heliShipZ,0],[10,-3110,114,-4940,-.06],
-  [17,-2670,144,-5020,-.07],[25,-2135,172,-4750,.08],[35,-1440,186,-3950,.05],
+  [0,heliShipX,shipPad,heliShipZ,0],[5,heliShipX,shipPad+43,heliShipZ,0],[10,-3110,shipPad+74,-4940,-.06],
+  [17,-2670,184,-5020,-.07],[25,-2135,192,-4750,.08],[35,-1440,191,-3950,.05],
   [46,-627,177,-2870,0],[57,140,145,-1870,.04],[67,825,107,-934,-.05],
   [73,1280,98,-608,.10],[80,1610,87,-390,.13],[86,1630,77,-117,.12],
   [92,1410,67,98,.10],[99,1111,51,27,0],[105,1111,islandPad,27,0]
@@ -120,7 +122,10 @@ export function voyagePose(kind,seconds,divert=false,returning=false){
     else if(t<liftEnd+5)yaw=angleBetween(from,yaw,smooth((t-liftEnd)/5));
     if(t>end-12)yaw=angleBetween(yaw,to,smooth(clamp((t-end+12)/5,0,1)));
   }
-  return {x:pos[0],y:pos[1],z:pos[2],yaw,
-    pitch:kind==='plane'?clamp(Math.atan2(speed[1],horizontal),-.18,.21):0,
+  const aboveRunway=pos[1]-(pos[0]<-2500&&pos[2]<-4000?shipPavement:runwayHeight);
+  // Ease the nose level during the flare so the forward wheels clear the pavement.
+  const pitch=kind==='plane'?clamp(Math.atan2(speed[1],horizontal),
+    -Math.min(.18,Math.max(0,aboveRunway)/14),.21):0;
+  return {x:pos[0],y:pos[1],z:pos[2],yaw,pitch,
     bank:a[4]+h*(b[4]-a[4]),scale:1};
 }
