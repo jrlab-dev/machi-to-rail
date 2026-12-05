@@ -21,7 +21,7 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createIsland} from './island-renderer.mjs?v=liner-wake-1';
+import {createIsland} from './island-renderer.mjs?v=liner-sailing-1';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
@@ -168,7 +168,7 @@ let viewingDeckPark=false,heliCabin=null;
 function insideHeli(){return camMode==='heli-ride'&&!exteriorFlight;}
 let cabinYaw=0,cabinPitch=0;
 function loadVoyage(){
-  if(!loadingVoyage)loadingVoyage=import('./island-voyage.mjs?v=city-deck-2').then(module=>voyageModule=module).catch(error=>{loadingVoyage=null;throw error;});
+  if(!loadingVoyage)loadingVoyage=import('./island-voyage.mjs?v=liner-sailing-1').then(module=>voyageModule=module).catch(error=>{loadingVoyage=null;throw error;});
   return loadingVoyage;
 }
 function flightTiming(){return voyageModule.voyageTiming(flightKind());}
@@ -227,7 +227,11 @@ const gateAnchors=[
   [document.querySelector('#gate-plane'),1072,3.5,17],
   [document.querySelector('#gate-heli'),1110,4,39]
 ];
-const shipOrigin=new T.Vector3(-3600,0,-4600);
+let shipFrame=null,flightStartedAt=0;
+function shipPoint(x,y,z){
+  const point=voyageModule.shipToWorld({x,y,z},shipFrame);
+  return new T.Vector3(point.x,point.y,point.z);
+}
 const shipOffer=document.querySelector('#ship-offer');
 const boardButton=document.querySelector('#flight-board');
 const walkButton=$('#deck-walk'),liftButton=$('#deck-lift');
@@ -285,7 +289,7 @@ function syncFlightControls(){
     flightSeconds>=timing.offerStart&&flightSeconds<timing.branchAt);
   if(riding||deck){
     canvas.dataset.cityVoyage=JSON.stringify({kind:riding?flightKind():'deck',seconds:Math.floor(flightSeconds),decision:flightDecision,
-      visit:visit?phase:null,visitSeconds:visit?.seconds??0,liftHeight:visit?.liftHeight??null,returning:returnFlight,heliView:camMode==='heli-ride'?(exteriorFlight?'outside':'cabin'):null,limit:timing?endOfFlight(timing):0,offer:!shipOffer.hidden,shipReady:!!islandRenderer?.shipVisible});
+      ship:shipFrame?{...shipFrame,seconds:simulationTime}:null,visit:visit?phase:null,visitSeconds:visit?.seconds??0,liftHeight:visit?.liftHeight??null,returning:returnFlight,heliView:camMode==='heli-ride'?(exteriorFlight?'outside':'cabin'):null,limit:timing?endOfFlight(timing):0,offer:!shipOffer.hidden,shipReady:!!islandRenderer?.shipVisible});
   }else if(canvas.dataset.cityVoyage)delete canvas.dataset.cityVoyage;
   if(!visible)return;
   const label=deck?(hub?'空港駅に戻る':'搭乗口へ戻る'):gate?'モノレールに戻る':riding?(returnFlight?'船の甲板に戻る':'搭乗口に戻る'):atAirport()?'空港駅でおりる':
@@ -329,7 +333,9 @@ async function boardFlight(name){
   if(ticket!==boardingTicket||camMode!==departure||islandRenderer!==owner||townBlocked()||journeyCapturing)return;
   if(cabinModule&&!heliCabin)heliCabin=cabinModule.createHeliCabin(camera);
   returnFlight=departure==='ship-deck';flightDecision='';flightSeconds=0;exteriorFlight=false;manualShipView=false;choiceSeconds=0;
-  flightPose=voyageModule.voyagePose(name==='heli-ride'?'heli':'plane',0,false,returnFlight);
+  flightStartedAt=simulationTime;
+  shipFrame=voyageModule.shipPose(simulationTime);
+  flightPose=voyageModule.voyagePose(name==='heli-ride'?'heli':'plane',0,false,returnFlight,simulationTime,flightStartedAt);
   trainState.playing=true;flightView.textContent='機体を見る';setCamera(name);ui();
 }
 document.querySelector('#gate-plane').onclick=()=>boardFlight('airliner');
@@ -1254,7 +1260,7 @@ function shipCameraWeight(){
 }
 function shipRevealShot(pose){
   const center=new T.Vector3(pose.x,pose.y,pose.z);
-  const focus=shipOrigin.clone().add(new T.Vector3(-125,voyageModule.shipDeckHeight,-90));
+  const focus=shipPoint(-125,voyageModule.shipDeckHeight,-90);
   const distance=Math.hypot(center.x-focus.x,center.z-focus.z);
   const toward=focus.clone().sub(center).setY(0).normalize();
   const side=new T.Vector3(toward.z,0,-toward.x);
@@ -1285,7 +1291,8 @@ function heliSeatShot(pose){
   }
   const guide=shipCameraWeight();
   if(guide){
-    const dx=shipOrigin.x-125-pos.x,dz=shipOrigin.z-90-pos.z;
+    const tower=shipPoint(-125,voyageModule.shipDeckHeight,-90);
+    const dx=tower.x-pos.x,dz=tower.z-pos.z;
     const bearing=Math.atan2(dx*sin+dz*cos,dx*cos-dz*sin);
     const gaze=guide*(1-T.MathUtils.smoothstep(flightSeconds,127,139));
     yaw=T.MathUtils.lerp(yaw,T.MathUtils.clamp(bearing,-1.7,1.7),gaze);
@@ -1315,19 +1322,19 @@ function moveCamera(v){camera.far=(onAirportFlight()||onShipDeck())?15500:(isInt
     }
   }else if(deckVisitActive()){
     const shot=islandRenderer.visit.cameraPose();
-    pos=new T.Vector3(...shot.position).add(shipOrigin);
-    target=new T.Vector3(...shot.target).add(shipOrigin);
+    pos=shipPoint(...shot.position);
+    target=shipPoint(...shot.target);
     camera.fov=shot.fov;
   }else if(onShipDeck()&&viewingDeckPark){
     const deckY=voyageModule.shipDeckHeight;
-    pos=shipOrigin.clone().add(new T.Vector3(1010,deckY+65,137));
-    target=shipOrigin.clone().add(new T.Vector3(camera.aspect<1?875:835,deckY+3,camera.aspect<1?57:66));
+    pos=shipPoint(1010,deckY+65,137);
+    target=shipPoint(camera.aspect<1?875:835,deckY+3,camera.aspect<1?57:66);
     camera.fov=camera.aspect<1?69:56;
   }else if(onShipDeck()&&isIsland(town)){
     // See the arriving aircraft just behind the rim, with the lifeboats and waterline below it.
     const plane=deckArrival==='plane',deckY=voyageModule.shipDeckHeight;
-    pos=shipOrigin.clone().add(plane?new T.Vector3(-780,deckY+69,575):new T.Vector3(700,deckY+71,-625));
-    target=shipOrigin.clone().add(plane?new T.Vector3(-348,deckY+48,30):new T.Vector3(260,deckY+47,-98));
+    pos=plane?shipPoint(-780,deckY+69,575):shipPoint(700,deckY+71,-625);
+    target=plane?shipPoint(-348,deckY+48,30):shipPoint(260,deckY+47,-98);
     camera.fov=camera.aspect<1?68:57;
   }else if(camMode==='airport-gate'&&isIsland(town)){
     const distance=Math.max(64,85/camera.aspect);
@@ -1540,12 +1547,13 @@ function cabSpeed(state,which,limit,dt){
 let last=performance.now(),lodTime=0;
 const statsLabel=()=>town.trip?'特急の旅 · 20駅':isStationLoop(town)?`${loopName(town)} · ${loopStations(town).length}駅`:isMountain(town)?'登山鉄道 · 4駅 · 2両×2列車':`線路 ${town.rails.length} · 街 ${town.props.length}`;
 function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/1000,dt=Math.min(.06,elapsed);last=now;if(document.hidden)return;const replayBefore=replayTime,clockRunning=!loadingModel&&!townSwitchBusy&&!townImportBusy&&!sceneReading&&!paintDraft&&mode!=='build';if(!replay&&clockRunning&&trainState.playing)simulationTime+=dt;cameraFrameDelta=clockRunning&&(replay?replayPlaying:trainState.playing)?dt:0;const roadKey=townStore.active;if(roadTownKey!==roadKey){roadDrive.reset();resetRoadView();roadTownKey=roadKey;}
+ if(onAirportFlight()||onShipDeck())shipFrame=voyageModule.shipPose(simulationTime);
  if(onAirportFlight()&&clockRunning&&trainState.playing&&isIsland(town)&&!replay){
    const timing=flightTiming();
    flightSeconds=Math.min(endOfFlight(timing),flightSeconds+Math.min(.25,elapsed));
-   if(!returnFlight&&flightSeconds>=timing.offerStart-10)islandRenderer.prepareShip(shipOrigin);
+   if(!returnFlight&&flightSeconds>=timing.offerStart-10)islandRenderer.prepareShip();
    if(!returnFlight&&!flightDecision&&flightSeconds>=timing.branchAt){flightDecision='island';choiceSeconds=timing.branchAt;}
-   flightPose=voyageModule.voyagePose(flightKind(),flightSeconds,flightDecision==='ship',returnFlight);
+   flightPose=voyageModule.voyagePose(flightKind(),flightSeconds,flightDecision==='ship',returnFlight,simulationTime,flightStartedAt);
    if(flightSeconds>=endOfFlight(timing)){
      if(!returnFlight&&flightDecision==='ship')enterShipDeck();
      else{enterBoardingGates();say('おかえりなさい。未来島空港に到着しました。');}
@@ -1554,6 +1562,12 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
  if(islandRenderer?.visit&&clockRunning&&trainState.playing&&!replay){
    const changed=islandRenderer.visit.advance(Math.min(.25,elapsed));
    if(changed&&onShipDeck()){
+     if(islandRenderer.visit.phase==='observatory'){
+       // Pick the balcony edge facing the island as the doors open. The view then
+       // stays attached to the ship and the distant shoreline passes the railing.
+       const shore=voyageModule.worldToShip({x:-540,y:20,z:-450},shipFrame);
+       islandRenderer.visit.faceShore(shore.x+125,shore.z+53);
+     }
      viewAdjustment=neutralAdjustment();$('#view-name').textContent=visitLabels[islandRenderer.visit.phase];
    }
  }
@@ -1613,9 +1627,11 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
 
   }ground.visible=!town.trip&&!town.land&&!isMountain(town)&&!isStationLoop(town);if(landScene){landScene.root.visible=!paintDraft;if(!paintDraft)landScene.update(town,camera);}if(suspendedRenderer)suspendedRenderer.update(replay?replayTime:simulationTime);if(islandRenderer){
     const deck=onShipDeck();
-    const plane=camMode==='airliner'?flightPose:deck?voyageModule.voyagePose('plane',0,false,true):null;
-    const heli=camMode==='heli-ride'?flightPose:deck?voyageModule.voyagePose('heli',0,false,true):camMode==='airport-gate'?airportHeli():null;
-    islandRenderer.update(lastVisual?.islandFlightTime??simulationTime,lastVisual?.body,lastVisual?.opposite?.cars?.[0]?.body,plane,heli,voyageModule?.shipDeckHeight??0,insideHeli());
+    const plane=camMode==='airliner'?flightPose:deck?voyageModule.voyagePose('plane',0,false,true,simulationTime):null;
+    const heli=camMode==='heli-ride'?flightPose:deck?voyageModule.voyagePose('heli',0,false,true,simulationTime):camMode==='airport-gate'?airportHeli():null;
+    const deckPoint=plane&&shipFrame?voyageModule.worldToShip(plane,shipFrame):null;
+    const surface=deckPoint&&Math.abs(deckPoint.x)<1200&&Math.abs(deckPoint.z)<300?voyageModule.shipDeckHeight:0;
+    islandRenderer.update(lastVisual?.islandFlightTime??simulationTime,lastVisual?.body,lastVisual?.opposite?.cars?.[0]?.body,plane,heli,surface,insideHeli());
   }if(tokyoRenderer)tokyoRenderer.update(trainView(lastVisual,viewTrain===1)?.body,camMode,!!paintDraft);if(mountainRenderer){mountainRenderer.root.visible=!paintDraft;mountainRenderer.update(camMode,replay?{owner:lastVisual.mountainSignal?0:null}:mountainControl,replay?[{trip:lastVisual.mountainSignal}]:[trainState,oppositeState],lastVisual,replay?replayTime:simulationTime);}if(isIntercity(town)){const p=trainView(lastVisual,viewTrain===1)?.body||[200,0];townRoot.visible=!paintDraft&&(!intercityLocked||intercityZone(p).tunnel);distant.visible=false;ground.position.set(p[0],-.5,-p[1]);scene.fog.near=intercityLocked?200:600;scene.fog.far=intercityLocked?850:1500;sun.position.x=p[0]-140;sun.position.z=-p[1]+110;sun.target.position.set(p[0],0,-p[1]);}else{ground.position.set(0,-.5,0);scene.fog.near=isIsland(town)?1550:800;scene.fog.far=isIsland(town)?(onAirportFlight()||onShipDeck()?11700:6500):2400;const dusk=lightingPhase==='sunset';sun.position.set(dusk?-100:-140,dusk?75:240,dusk?180:110);sun.target.position.set(200,0,-140);}updateTrainSound();if(now-lodTime>500){lodTime=now;for(const b of buildingBatches){b.items.forEach((p,i)=>{const near=!light&&Math.hypot(camera.position.x-p.pose[0],camera.position.z+p.pose[1])<700;dummy.position.set(p.pose[0],-.45,-p.pose[1]);dummy.rotation.set(0,p.pose[2],0);dummy.scale.set(near?1:0,near?p.scale:0,near?1:0);dummy.updateMatrix();b.mesh.setMatrixAt(i,dummy.matrix);dummy.scale.set(near?0:1,near?0:p.scale,near?0:1);dummy.updateMatrix();b.far.setMatrixAt(i,dummy.matrix)});b.mesh.instanceMatrix.needsUpdate=true;b.far.instanceMatrix.needsUpdate=true;}}
   if(isIntercity(town)&&lightingPhase==='day'&&!light)natureSky.prepare();natureSky.update(scene,night?nightSky:lightingPhase==='sunset'?sunsetSky:daySky,{intercity:isIntercity(town),day:lightingPhase==='day',light,editing:mode==='build'||!!paintDraft,body:trainView(lastVisual,viewTrain===1)?.body,camera:camera.position.toArray(),stations:town.intercityStations===1,viewKey:viewTrain+'/'+camMode});
   if(tripWorld){
@@ -1631,7 +1647,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
    tripSky.mesh.visible=manualTripPeriod===null||manualNight;
    if(tripSky.mesh.visible){tripSky.update(manualNight?tripSky.at(0):daylight,sun,ambient,renderer);scene.background=null;}
   }
-  if(islandRenderer?.shipVisible)islandRenderer.updateShip(camera.position);
+  if(islandRenderer?.shipVisible)islandRenderer.updateShip(camera.position,shipFrame,simulationTime);
   renderer.render(scene,camera);frameCount++;
   // 最初の絵が本当に描き終わるまで読み込み表示を残す（readPixels で描画の完了を待つ）。
   if(bootFrames>=0&&++bootFrames>=3){bootFrames=-1;try{const gl=renderer.getContext();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));}catch{}if($('#stats').textContent==='準備中')$('#stats').textContent=statsLabel();$('#loading').hidden=true;}

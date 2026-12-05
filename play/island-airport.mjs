@@ -104,11 +104,11 @@ export function createAirport(root,box,round,resources){
   shuttle.name='未来島・空港連絡車';root.add(shuttle);resources.push(shuttle,shuttleGeo,shuttleMat);
   const emitters=[...helicopters.aircraft.map(c=>({kind:'heli',position:c.position})),{kind:'jet',position:flyer.position,level:0},
     {kind:'jet',position:offshore.position},{kind:'car',position:shuttle.position}];
-  function update(time,body,oppositeBody,flightPose,heliPose,deckHeight=0,hideBoardedHeli=false){
+  function update(time,body,oppositeBody,flightPose,heliPose,surface=0,hideBoardedHeli=false){
     helicopters.update(time,body,oppositeBody,heliPose,hideBoardedHeli);
     const pose=flightPose??airlinerPose(time);
-    flyer.visible=pose.scale>0;const overDeck=flightPose&&Math.abs(pose.x+3600)<1200&&Math.abs(pose.z+4600)<300;
-    flyer.userData.animate(time,pose.y-(overDeck?deckHeight:0));
+    flyer.visible=pose.scale>0;
+    flyer.userData.animate(time,pose.y-surface);
     flyer.position.set(pose.x,pose.y,pose.z);flyer.scale.setScalar(pose.scale);
     flyer.rotation.set(pose.bank??0,pose.yaw,pose.pitch,'YZX');
     emitters[3].level=pose.scale*(pose.y>1.6?1:(time%184>=108?.45:0));

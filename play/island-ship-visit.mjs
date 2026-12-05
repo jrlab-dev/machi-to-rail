@@ -23,6 +23,13 @@ function walkingShot(seconds){
 
 export function createShipVisit(){
   let phase='hub',seconds=0,clock=0,beltTravel=0;
+  let lookoutX=-117,lookoutZ=-57,lookoutAngle=Math.atan2(117,469);
+  function faceShore(dx,dz){
+    const side=dx<0?-1:1;
+    lookoutX=-125+side*7.65;lookoutZ=-54;
+    // Looking slightly outboard keeps the tower and car clear of the sightline.
+    lookoutAngle=Math.atan2(dz,side*Math.max(Math.abs(dx),Math.abs(dz)*.45));
+  }
   function start(next){phase=next;seconds=0;}
   function liftHeight(){
     if(phase==='observatory')return upperFloor;
@@ -39,11 +46,11 @@ export function createShipVisit(){
       return {position:[-125,y,-53],target:[-95,y+mix(.5,-11,rise),-48],fov:69};
     }
     if(phase==='observatory'){
-      return {position:[-117,326.12,-57],target:[352,144,60],fov:66};
+      return {position:[lookoutX,326.12,lookoutZ],target:[lookoutX+480*Math.cos(lookoutAngle),215,lookoutZ+480*Math.sin(lookoutAngle)],fov:66};
     }
     return null;
   }
-  return {start,cameraPose,get phase(){return phase;},get seconds(){return seconds;},get liftHeight(){return liftHeight();},
+  return {start,cameraPose,faceShore,get phase(){return phase;},get seconds(){return seconds;},get liftHeight(){return liftHeight();},
     advance(delta){
       clock+=delta;
       const crossingTime=phase==='walk'?Math.max(0,Math.min(seconds+delta,48)-Math.max(seconds,39)):0;

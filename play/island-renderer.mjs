@@ -1,4 +1,4 @@
-import {createAirport} from './island-airport.mjs?v=heli-cabin-1';
+import {createAirport} from './island-airport.mjs?v=liner-sailing-1';
 import * as T from 'three';
 import {createSeascape} from './island-seascape.mjs?v=offshore-city-1';
 import {islandRoute,islandStations,islandOuterRoute,islandOuterStations,islandTrackSpacing} from './island-route.mjs?v=rail-90';
@@ -221,23 +221,46 @@ export function createIsland(){
     const mesh=new T.InstancedMesh(shapes[shape],mat,rows.length);
     rows.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));});mesh.receiveShadow=true;root.add(mesh);
   }
-  let seaSeconds=0,ship=null,visit=null,loadingShip=false,generation=0,retryAfter=0;
+  function offshoreBuoys(){
+    // These anchored lights belong to the sea, outside the turning ship's hull.
+    // Share the island's cylinder and material and draw all six in one batch.
+    const marks=new T.InstancedMesh(shapes.round,mat,36);
+    marks.name='沖合航路の灯浮標';
+    let i=0;
+    for(let station=0;station<6;station++){
+      const outer=station%2===0,a=.42+station*Math.PI/3,r=outer?2380:900;
+      const x=-3600+r*Math.sin(a),z=-6160+r*Math.cos(a),stripe=outer?'#bc3c2d':'#2b7960';
+      for(const [y,width,height,color] of [[.25,10,3.3,stripe],[2.7,7,1.6,'#efe5cf'],[5.6,3.4,4.3,stripe],
+        [8.65,3.4,1.8,'#ede4cd'],[11.2,3.4,3.4,stripe],[13.6,4.6,1.4,'#ffd780']]){
+        dummy.position.set(x,y,z);dummy.rotation.set(0,0,0);dummy.scale.set(width,height,width);dummy.updateMatrix();
+        marks.setMatrixAt(i,dummy.matrix);marks.setColorAt(i,new T.Color(color));i++;
+      }
+    }
+    return marks;
+  }
+  let marks=null,ship=null,visit=null,loadingShip=false,generation=0,retryAfter=0;
   function releaseShip(){
     generation++;loadingShip=false;retryAfter=0;
-    if(ship){root.remove(ship.root);ship.dispose();ship=null;visit=null;}
+    if(ship){root.remove(ship.root,marks);ship.dispose();marks.dispose();marks=null;ship=null;visit=null;}
   }
   return {root,emitters:airport.emitters,
-    prepareShip(origin){
+    prepareShip(){
       if(ship||loadingShip||performance.now()<retryAfter)return;
       loadingShip=true;const ticket=generation;
-      Promise.all([import('./island-city-ship.mjs?v=liner-wake-1'),import('./island-ship-visit.mjs?v=ship-visit-1')])
+      Promise.all([import('./island-city-ship.mjs?v=liner-sailing-1'),import('./island-ship-visit.mjs?v=liner-sailing-1')])
         .then(([{createCityShip},{createShipVisit}])=>{
         if(ticket!==generation)return;
-        ship=createCityShip();visit=createShipVisit();ship.root.position.copy(origin);root.add(ship.root);
+        ship=createCityShip();visit=createShipVisit();marks=offshoreBuoys();root.add(ship.root,marks);
       }).catch(()=>{if(ticket===generation)retryAfter=performance.now()+2500;})
         .finally(()=>{if(ticket===generation)loadingShip=false;});
     },
     releaseShip,get visit(){return visit;},get shipVisible(){return !!ship;},
-    updateShip(cameraPosition){if(ship){ship.update(cameraPosition.distanceTo(ship.root.position),seaSeconds);ship.updateVisit(visit.modelState());}},
-    update(t,body,oppositeBody,flight,heli,deckHeight,hideBoardedHeli){seaSeconds=t;updateSea(t);airport.update(t,body,oppositeBody,flight,heli,deckHeight,hideBoardedHeli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
+    updateShip(cameraPosition,frame,seaSeconds){
+      if(!ship||!frame)return;
+      ship.root.position.set(frame.x,frame.y,frame.z);
+      ship.root.rotation.y=frame.yaw;
+      ship.update(cameraPosition.distanceTo(ship.root.position),seaSeconds);
+      ship.updateVisit(visit.modelState());
+    },
+    update(t,body,oppositeBody,flight,heli,surface,hideBoardedHeli){updateSea(t);airport.update(t,body,oppositeBody,flight,heli,surface,hideBoardedHeli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
 }

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {shipPose,shipSpeed,shipToWorld} from './island-voyage.mjs?v=liner-sailing-1';
 
 const deck=90, towerX=-125, towerZ=-90, runwayZ=135;
 const ivory='#e5e3ce', silver='#becac4', brass='#d3a86a', ink='#20454e';
@@ -858,13 +859,20 @@ function promenade(out){
 // strips diverge around a separate, widening band of aerated propeller wash.
 function shipWake(root,resources){
   const pos=[],uv=[],wakeData=[],indices=[];
+  const origin=shipPose(0),sternX=-1100;
   function ribbon(stations,kind,side){
     const start=pos.length/3,across=6;
     for(let j=0;j<stations.length;j++){
       const [x,inner,outer,strength]=stations[j];
+      // Beyond the transom, each cross-section was shed at an earlier ship pose.
+      const past=x<sternX?shipPose((x-sternX)/shipSpeed):null;
       for(let k=0;k<=across;k++){
         const u=k/across,z=side*(inner+(outer-inner)*u);
-        pos.push(x,-.92,z);uv.push(u,1108-x);wakeData.push(kind,strength);
+        if(past){
+          const point=shipToWorld({x:sternX,y:0,z},past);
+          pos.push(point.x-origin.x,-.92,point.z-origin.z);
+        }else pos.push(x,-.92,z);
+        uv.push(u,1108-x);wakeData.push(kind,strength,z);
         if(j&&k){
           const d=start+j*(across+1)+k,c=d-1,b=d-across-1,a=b-1;
           if(side>0)indices.push(a,c,b,b,c,d);else indices.push(a,b,c,b,d,c);
@@ -887,15 +895,15 @@ function shipWake(root,resources){
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  geometry.setAttribute('wakeData',new T.Float32BufferAttribute(wakeData,2));
+  geometry.setAttribute('wakeData',new T.Float32BufferAttribute(wakeData,3));
   geometry.setIndex(indices);geometry.computeVertexNormals();
   const clock={value:0};
   const material=new T.MeshLambertMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   material.onBeforeCompile=shader=>{
     shader.uniforms.wakeSeconds=clock;
-    shader.vertexShader='uniform float wakeSeconds; attribute vec2 wakeData; varying vec2 crestUV; varying vec2 wakeBand; varying vec2 wakeXZ;\n'+
+    shader.vertexShader='uniform float wakeSeconds; attribute vec3 wakeData; varying vec2 crestUV; varying vec2 wakeBand; varying vec2 wakeXZ;\n'+
       shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-        crestUV=uv;wakeBand=wakeData;wakeXZ=position.xz;
+        crestUV=uv;wakeBand=wakeData.xy;wakeXZ=vec2(1108.-uv.y,wakeData.z);
         float shoulder=(1.-smoothstep(20.,490.,uv.y))*(1.-wakeData.x);
         float lip=1.-smoothstep(.0,.42,abs(uv.x-.37));
         transformed.y+=shoulder*wakeData.y*lip*(3.9+.7*sin(position.x*.07+wakeSeconds*.78));`);
