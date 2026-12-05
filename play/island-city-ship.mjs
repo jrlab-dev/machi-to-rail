@@ -537,27 +537,49 @@ function lattice(out){
 
 }
 function facades(root,resources,progress){
-  const c=document.createElement('canvas');c.width=64;c.height=64;
-  const g=c.getContext('2d');g.fillStyle='#aecace';g.fillRect(0,0,64,64);
-  g.fillStyle='#5b8998';g.fillRect(4,4,56,45);g.fillStyle='#789fa9';g.fillRect(7,6,50,11);
-  g.fillStyle='#304f60';g.fillRect(4,42,56,8);g.fillStyle='#d2d7cf';g.fillRect(0,54,64,6);
-  g.fillStyle='#889ca0';g.fillRect(29,4,3,46);
+  const c=document.createElement('canvas');c.width=256;c.height=256;
+  const g=c.getContext('2d');
+  // Sixteen occupied rooms repeat as one texture. The finer sash and blind
+  // lines mipmap into a single dark pane at approach distance.
+  const glassColors=['#50778a','#577f89','#426577','#68838c','#527885'];
+  for(let row=0;row<4;row++)for(let col=0;col<4;col++){
+    const x=col*64,y=row*64,seed=(row*7+col*11+row*col)%17;
+    g.fillStyle='#acb9b8';g.fillRect(x,y,64,64);
+    g.fillStyle='#304a54';g.fillRect(x+2,y+2,60,49);
+    g.fillStyle=glassColors[seed%5];g.fillRect(x+4,y+4,56,44);
+    g.fillStyle=seed%4===0?'#c9b694':'#849da4';g.fillRect(x+5,y+4,54,3+seed%10);
+    if(seed%3===0){
+      g.fillStyle='#334f58';g.fillRect(x+8,y+37,24,5);g.fillRect(x+12,y+29,8,8);
+      g.fillStyle='#9faba4';g.fillRect(x+42,y+19,2,26);
+    }
+    g.fillStyle='#799298';g.fillRect(x+30,y+3,2,45);
+    g.fillStyle='#536971';g.fillRect(x,y+51,64,4);
+    g.fillStyle='#cad1c9';g.fillRect(x,y+56,64,3);
+  }
   const texture=new T.CanvasTexture(c);texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
   const pos=[],uv=[],colors=[];
   function wall(a,b,h,tint,base){
     const w=Math.hypot(b[0]-a[0],b[1]-a[1]),u=Math.max(1,Math.round(w/4)),v=Math.max(1,Math.round(h/4));
     const color=new T.Color(tint);
     for(const [p,y,tx,ty] of [[a,0,0,0],[b,0,u,0],[b,h,u,v],[a,0,0,0],[b,h,u,v],[a,h,0,v]]){
-      pos.push(p[0],deck+base+y,p[1]);uv.push(tx,ty);colors.push(color.r,color.g,color.b);
+      pos.push(p[0],deck+base+y,p[1]);uv.push(tx/4,ty/4);colors.push(color.r,color.g,color.b);
     }
   }
   for(const {tier,a,b,outer,inner,side,base,h} of blocks){
     const low=base+h*.305,height=h*.47;
     const edge=outer+side*.73,back=inner-side*.73;
     // Several floors of windows fit within one band of passenger windows.
-    wall([a,edge],[b,edge],height,'#89a8ac',low);
+    const palette=['#bdcbc8','#c6d3da','#c3c0ac','#a6c3c3'];
+    const tint=palette[Math.abs(Math.round(a))%palette.length];
+    wall([a,edge],[b,edge],height,tint,low);
+    // Glazed returns extend through the cream spandrels inside each street.
+    // Their tall stacks of rooms give the single outer band a second scale.
+    for(const x of [a-.40,b+.40]){
+      const start=tier===0?6.2:.55;
+      wall([x,outer-side*2.5],[x,inner+side*2.5],h-start-1.25,tint,base+start);
+    }
     wall([b,back],[a,back],height,'#a1c0ba',low);
-    for(const x of [a-.37,b+.37])wall([x,outer],[x,inner],height,'#a1b1ae',low);
+
     if(tier===0){
       const shop=side===1?outer-13.94:outer+3.94;
       wall([a,shop],[b,shop],5.4,'#b7c7bb',.3);
@@ -699,6 +721,21 @@ function gardenSurfaces(group,resources,progress){
       const a=i*Math.PI/24,b=(i+1)*Math.PI/24;
       tri([cx,h,cz],[cx+rx*Math.cos(b),h,cz+rz*Math.sin(b)],[cx+rx*Math.cos(a),h,cz+rz*Math.sin(a)],tint);
     }
+  }
+  // The pedestrian forecourt runs between the street and the runway garden.
+  // Staggered slabs and narrow brass courses read as individual paving at eye level.
+  const paving=['#c5c1ac','#bebdaa','#c9c5b1','#c1bfac','#c7c3b0'];
+  for(const [left,right] of [[-844,-560],[-406,811]]){
+    quad([left,.09,30],[left,.09,61],[right,.09,61],[right,.09,30],'#93988e');
+    for(let row=0;row<10;row++){
+      const z=30+row*3.1;
+      for(let start=left-(row%2)*3;start<right;start+=6){
+        const a=Math.max(left,start)+.035,b=Math.min(start+6,right)-.035;
+        quad([a,.105,z+.03],[a,.105,z+3.07],[b,.105,z+3.07],[b,.105,z+.03],
+          paving[(Math.floor((start-left+6)/6)*3+row*7)%5]);
+      }
+    }
+    for(const z of [31,59.8])quad([left,.12,z],[left,.12,z+.18],[right,.12,z+.18],[right,.12,z],'#9c865e');
   }
   const path=[[-414,59],[-407,67],[-395,75]];
   for(let x=-394;x<=807;x+=8){
@@ -1053,6 +1090,11 @@ function cityDetails(out){
     const x=-887+i*44;
     for(const z of [39,-199]){
       if(x>-570&&x<-400&&z>0)continue;
+      if(z===39){
+        out.box(x,deck+.32,z,6.4,.56,3.2,'#a6a79a');
+        out.box(x,deck+.63,z,5.95,.12,2.76,'#748d70');
+        for(const dz of [-1.7,1.7])out.box(x,deck+.55,z+dz,6.4,.19,.5,'#ab805c');
+      }
       out.round(x,deck+2.5,z,.7,5,.7,'#82745d');
       out.put('leaf',x,deck+6,z,5.7,7,5.7,i%3===0?'#659678':'#527e66');
     }
@@ -1392,6 +1434,39 @@ function promenade(out){
     // gardens, skylights and mechanical penthouses at the scale of real buildings.
     const roof=deck+base+h,middle=(a+b)/2,inner=side===1?-43:-106;
     const upper=blocks.some(n=>n.tier===tier+1&&n.side===side&&middle>n.a&&middle<n.b);
+    // Along the colonnade each city block has a stone plinth, paving
+    // joints, a recessed entrance and bookend piers facing the pedestrian deck.
+    if(tier===0&&b-a>16){
+      const shop=outer+(side===1?-14:4),span=side===1?14:4;
+      const z=shop+side*span/2;
+      out.box(middle,deck+.10,z,b-a,.18,span,'#beb9a8');
+      out.box(middle,deck+.21,outer-side*.30,b-a,.08,.45,'#777f78');
+      for(let x=a+2;x<b-1;x+=6)
+        out.box(x,deck+.205,z,.085,.025,span-.7,'#89928a');
+      const door=(a+b)/2,front=shop+side*.22;
+      out.box(door,deck+1.85,front,4.2,3.55,.28,'#375059');
+      for(const k of [-1,1]){
+        out.box(door+k*.99,deck+1.84,front+side*.18,1.82,3.25,.12,'#76969a');
+        out.box(door+k*.15,deck+1.25,front+side*.30,.065,.70,.10,brass);
+      }
+      for(let x=a+3;x<b-2;x+=19){
+        const columnZ=outer-side*1.85;
+        out.box(x,deck+3,columnZ,.72,6,.82,'#abb4ac');
+        out.box(x,deck+5.8,columnZ,1.5,.4,1.45,ivory);
+      }
+    }
+    if(b-a>22){
+      // Projecting glazed oriels give each long elevation its own deep bays.
+      // All heads and sills stay inside the original saloon window band.
+      for(let x=a+11;x<b-8;x+=38){
+        const face=outer+side*1.42,cy=deck+base+h*.54,bay=Math.min(12,(b-a)*.34);
+        out.box(x,cy,face,bay,h*.40,1.5,'#557b83');
+        for(const k of [-1,0,1]){
+          out.box(x,cy+k*h*.19,face+side*.81,bay+.55,.28,.52,silver);
+          out.box(x+k*(bay/2-.18),cy,face+side*.8,.25,h*.40,.28,'#a0afaa');
+        }
+      }
+    }
     if(!upper&&b-a>23){
       const width=b-a,cz=(outer+inner)/2,depth=Math.abs(outer-inner);
       const gx=a+width*.30;
