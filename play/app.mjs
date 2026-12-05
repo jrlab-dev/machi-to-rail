@@ -21,8 +21,8 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createIsland} from './island-renderer.mjs?v=airport-lobby-1';
-import {createGateWalk} from './island-gate-walk.mjs?v=airport-lobby-1';
+import {createIsland} from './island-renderer.mjs?v=glass-lobby-2f-1';
+import {createGateWalk} from './island-gate-walk.mjs?v=glass-lobby-2f-1';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
@@ -176,7 +176,7 @@ let viewingDeckPark=false,heliCabin=null;
 function insideHeli(){return camMode==='heli-ride'&&!exteriorFlight;}
 let cabinYaw=0,cabinPitch=0;
 function loadVoyage(){
-  if(!loadingVoyage)loadingVoyage=import('./island-voyage.mjs?v=airport-lobby-1').then(module=>voyageModule=module).catch(error=>{loadingVoyage=null;throw error;});
+  if(!loadingVoyage)loadingVoyage=import('./island-voyage.mjs?v=glass-lobby-2f-1').then(module=>voyageModule=module).catch(error=>{loadingVoyage=null;throw error;});
   return loadingVoyage;
 }
 function flightTiming(){return voyageModule.voyageTiming(flightKind());}
@@ -184,7 +184,7 @@ function endOfFlight(timing){
   return returnFlight?timing.returnEnd:flightDecision==='ship'?timing.shipEnd:timing.islandEnd;
 }
 function airportHeli(){
-  return helicopterPose(0,trainView(lastVisual,viewTrain===1)?.body,1108.5,27,5.52);
+  return helicopterPose(0,trainView(lastVisual,viewTrain===1)?.body,1105.5,25.5,7.07);
 }
 function showGateButtons(deck){
   const timing=kind=>voyageModule?.voyageTiming(kind);
@@ -196,9 +196,9 @@ function showGateButtons(deck){
 }
 function gateStatus(){
   const {phase,kind}=gateWalk.state();
-  if(phase==='enter')return '出発ロビーへ';
+  if(phase==='enter')return '2F 出発ロビーへ';
   if(phase==='walk'||phase==='boarding')return kind==='plane'?'1番ゲート · 飛行機へ':'2番ゲート · ヘリへ';
-  return phase==='back'?'出発ロビーへ戻ります':'未来島空港 · 出発ロビー';
+  return phase==='back'?'2F 出発ロビーへ戻ります':'左は旅客機 · 右はヘリ';
 }
 const flightView=document.querySelector('#flight-view');
 flightView.onclick=()=>{
@@ -380,7 +380,7 @@ function chooseGate(kind){
 }
 gateButtons[0].onclick=()=>chooseGate('plane');gateButtons[1].onclick=()=>chooseGate('heli');
 // The signs face the two boarding bridges, so their screen rectangles change with the camera.
-const gateSigns=[['plane',1083,44,1078.2,34.4],['heli',1094.2,44,1100.3,34.2]];
+const gateSigns=[['plane',1083,44,1078.2,34.4],['heli',1094.2,44,1102.3,34.2]];
 function gateSignAt(clientX,clientY){
   if(camMode!=='airport-gate'||gateWalk.phase!=='lobby'||gates.hidden)return null;
   const rect=canvas.getBoundingClientRect();
@@ -388,7 +388,7 @@ function gateSignAt(clientX,clientY){
     const length=Math.hypot(endX-x,endZ-z),dx=(endX-x)/length,dz=(endZ-z)/length;
     const pixels=[];
     for(const side of [-1.6,1.6])for(const h of [2.78,3.49]){
-      const corner=new T.Vector3(x+.51*dx-side*dz,7.20+h,z+.51*dz+side*dx).project(camera);
+      const corner=new T.Vector3(x+.51*dx-side*dz,10.20+h,z+.51*dz+side*dx).project(camera);
       pixels.push([rect.left+(1+corner.x)*rect.width/2,rect.top+(1-corner.y)*rect.height/2]);
     }
     const xs=pixels.map(p=>p[0]),ys=pixels.map(p=>p[1]);
@@ -928,7 +928,7 @@ function setCamera(name,automatic=false){
    boardingTicket++;
    if(!['airliner','heli-ride','ship-deck'].includes(name)){islandRenderer?.releaseShip();returnFlight=false;flightDecision='';flightPose=null;shipOffer.hidden=true;}
  }
- if(town.trip&&name==='orbit')name='follow';if(name==='traffic'||camMode==='traffic')resetRoadView();if(!syncPanoramaOption()&&name==='panorama')name='front';lastShotTime=null;viewGestures.cancel();viewAdjustment=neutralAdjustment();mountainCameraPose=null;mountainCameraKey=null;countryShotKey=countryKey();countryReplayTime=replay?replayTime:null;if(intercityLocked&&!countryViewAllowed(name))name='front';if(!automatic)setAutoCamera(false);scenicLook=null;camMode=name;$('#window-view').value=['left','right','panorama'].includes(name)?name:'';if(mode==='build')setMode('watch');if(name==='orbit'){orbit.pitch=.88;orbit.distance=Math.max(orbit.distance,120)}if(name==='trackside'&&lastVisual){const p=trainView(lastVisual,viewTrain===1).body;trackside.set(p[0]+10,(p[3]||0)+2.5,-p[1]+16);if(isMountain(town)){const view=trainView(lastVisual,viewTrain===1),shot=mountainExteriorCamera(view,'trackside',{carLength:viewTrain===1?oppositeCarLength:carLength,aspect:camera.aspect,height:mountainSurfaceHeight});trackside.fromArray(shot.position);}if(isIntercity(town)&&countryAvailable(movingView(trainView(lastVisual,viewTrain===1))))trackside.fromArray(countryAnchor(movingView(trainView(lastVisual,viewTrain===1)),camera.aspect<1))}$$('[data-camera]').forEach(b=>b.classList.toggle('active',b.dataset.camera===name));$('#view-name').textContent=({'heli-ride':'ヘリの前席',airliner:'遊覧便の窓側席','airport-gate':'未来島空港・搭乗口','ship-deck':'海上都市・帰りの搭乗口'})[name]||$(`[data-camera="${name}"]`)?.textContent||($('#window-view').value?$('#window-view').selectedOptions[0].textContent:'色ぬりを確認');}
+ if(town.trip&&name==='orbit')name='follow';if(name==='traffic'||camMode==='traffic')resetRoadView();if(!syncPanoramaOption()&&name==='panorama')name='front';lastShotTime=null;viewGestures.cancel();viewAdjustment=neutralAdjustment();mountainCameraPose=null;mountainCameraKey=null;countryShotKey=countryKey();countryReplayTime=replay?replayTime:null;if(intercityLocked&&!countryViewAllowed(name))name='front';if(!automatic)setAutoCamera(false);scenicLook=null;camMode=name;$('#window-view').value=['left','right','panorama'].includes(name)?name:'';if(mode==='build')setMode('watch');if(name==='orbit'){orbit.pitch=.88;orbit.distance=Math.max(orbit.distance,120)}if(name==='trackside'&&lastVisual){const p=trainView(lastVisual,viewTrain===1).body;trackside.set(p[0]+10,(p[3]||0)+2.5,-p[1]+16);if(isMountain(town)){const view=trainView(lastVisual,viewTrain===1),shot=mountainExteriorCamera(view,'trackside',{carLength:viewTrain===1?oppositeCarLength:carLength,aspect:camera.aspect,height:mountainSurfaceHeight});trackside.fromArray(shot.position);}if(isIntercity(town)&&countryAvailable(movingView(trainView(lastVisual,viewTrain===1))))trackside.fromArray(countryAnchor(movingView(trainView(lastVisual,viewTrain===1)),camera.aspect<1))}$$('[data-camera]').forEach(b=>b.classList.toggle('active',b.dataset.camera===name));$('#view-name').textContent=({'heli-ride':'ヘリの前席',airliner:'遊覧便の窓側席','airport-gate':'未来島空港 · 2F 出発ロビー','ship-deck':'海上都市・帰りの搭乗口'})[name]||$(`[data-camera="${name}"]`)?.textContent||($('#window-view').value?$('#window-view').selectedOptions[0].textContent:'色ぬりを確認');}
 function setAutoCamera(on){if(on&&!replay&&!route?.length){say('線路をつなぐとオート視点で走れます。');return;}invalidateAutoRecord(false);autoCamera=on;autoElapsed=0;resetDirector();directorPose=null;director=createDirector();directorCut=-1;$('#auto-camera').setAttribute('aria-pressed',String(on));$('#auto-camera').classList.toggle('active',on);$('#auto-camera').textContent=on?'オート視点 ON':'オート視点';if(on){if(mode==='build')setMode('watch');updateAutoCamera();}}
 $('#auto-camera').onclick=()=>setAutoCamera(!autoCamera);
 $('#view-train').onchange=()=>{invalidateAutoRecord(false);viewTrain=hasSecondTrain()?Number($('#view-train').value):0;scenicLook=null;autoPhase=null;autoElapsed=0;resetDirector();if(autoCamera)updateAutoCamera();else setCamera(camMode,true);if(lastVisual){applyVisual(lastVisual);moveCamera(lastVisual);}say(`列車${viewTrain+1}を見る視点に切りかえました。`);};

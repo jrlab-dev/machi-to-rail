@@ -2,8 +2,8 @@ import * as T from 'three';
 
 // Elevated airside concourse, facing the apron. Heights below are walking surfaces.
 export function buildAirportLounge(root,box,round,resources){
-  const floor=7.20,steel='#435f65',silver='#a2b6b2',warm='#bf9770',cream='#e0dac9';
-  const solid=[],colors=[],windows=[],printed=[],uv=[];
+  const floor=10.20,steel='#435f65',silver='#a2b6b2',warm='#bf9770',cream='#e0dac9';
+  const solid=[],colors=[],windows=[],facade=[],printed=[],uv=[];
   function quad(target,a,b,c,d,tint){
     const rgb=tint&&new T.Color(tint);
     for(const point of [a,b,c,a,c,d]){
@@ -49,40 +49,62 @@ export function buildAirportLounge(root,box,round,resources){
     }
     return p;
   }
-  const hall=path([1089,floor,57.8],[1089,floor,49.65]);
+  const hall=path([1089,floor,57.8],[1089,floor,51.42]);
   prism(hall,27.2,.60,'#dedbd0');
   for(let s=-12;s<=12;s+=2)strip(hall,0,hall.length,s-.009,s+.009,.006,'#b7b9ae');
   for(let j=1;j<hall.length;j+=2)strip(hall,j-.01,j+.01,-13.6,13.6,.007,'#b7b9ae');
-  // Short glazed balustrade across the front, between the two exit bridges.
-  rail(path([1087.75,floor,49.7],[1088.7,floor,49.7]),0,.95,0,.98);
-  for(const [lo,hi] of [[1075.4,1081.5],[1096.4,1102.6]]){
-    const bay=path([(lo+hi)/2,floor,49.65],[(lo+hi)/2,floor,44.5]);
-    prism(bay,hi-lo,.45,'#dedbd0');rail(bay,0,bay.length,lo<1080?(hi-lo)/2:-(hi-lo)/2);
+  // Follow the two gates around a shallow recessed viewing bay. Each section
+  // of the curtain wall sits exactly on its slab edge, including the returns.
+  const left=1075.4,right=1102.6,back=57.8,roof=16.95,wallHeight=roof-floor;
+  const frontage=[[left,49.0],[1079.65,49.0],[1081.48,44.5],[1085.0,44.5],[1086.95,51.25],
+    [1089.56,51.25],[1092.20,44.5],[1095.90,44.5],[1098.72,49.20],[right,49.20]];
+  function curtain(ax,az,bx,bz,opening=0){
+    const p=path([ax,floor,az],[bx,floor,bz]),n=Math.max(1,Math.ceil(p.length/3.5));
+    const bar=(lo,hi,y,h,d,tint)=>{
+      const [x,level,z]=p.point((lo+hi)/2,0,y);
+      box(x,level,z,hi-lo,h,d,tint,p.yaw);
+    };
+    const bottom=opening||.20;
+    quad(facade,p.point(0,0,bottom),p.point(p.length,0,bottom),
+      p.point(p.length,0,wallHeight),p.point(0,0,wallHeight));
+    if(!opening){
+      bar(0,p.length,.117,.234,.23,'#a6b4ae');
+      bar(0,p.length,.249,.052,.29,'#dde0d2');
+    }else bar(0,p.length,opening,.13,.13,steel);
+    bar(0,p.length,wallHeight-.07,.14,.17,steel);
+    for(let i=0;i<=n;i++){
+      const t=p.length*i/n,from=opening&&i>0&&i<n?opening:0;
+      const [x,y,z]=p.point(t,0,(from+wallHeight)/2);
+      box(x,y,z,.075,wallHeight-from,.115,steel,p.yaw);
+    }
+    bar(0,p.length,wallHeight-1.28,.055,.094,silver);
   }
+  for(let i=1;i<frontage.length;i++){
+    const [a,z]=frontage[i-1],[b,w]=frontage[i];
+    quad(solid,[a,floor,51.42],[a,floor,z],[b,floor,w],[b,floor,51.42],'#dedbd0');
+    quad(solid,[a,floor,z],[a,floor-.53,z],[b,floor-.53,w],[b,floor,w],silver);
+    curtain(a,z,b,w,i===3||i===7?3.55:0);
+  }
+  curtain(left,49,left,back);curtain(right,49.20,right,49.9);
+  curtain(right,49.9,right,53.1,3.55);curtain(right,53.1,right,back);
+  curtain(left,back,right,back);
   // The side connection gradually reaches the existing station bridge at its own level.
   ramp([1102.55,floor,51.5],[1174.4,12.99,51.5],2.85,'#ac977a');
-  for(const x of [1076.4,1101.6])for(const z of [43.5,56.7]){
-    round(x,4.03,z,.53,5.72,.53,silver);
-    round(x,10.86,z,.23,7.32,.23,steel);
+  for(const x of [1075.6,1102.4])for(const z of [49.4,57.55]){
+    round(x,5.61,z,.50,8.54,.50,silver);
+    round(x,(floor+roof)/2,z,.18,wallHeight,.18,steel);
   }
-  for(const x of [1119,1141,1165])round(x,5.44,51.5,.46,8.04,.46,silver);
-  for(const x of [1075.8,1102.2]){
-    for(const [z,end] of (x<1080?[[43.7,57.35]]:[[43.7,49.85],[53.12,57.35]])){
-      const p=path([x,floor,z],[x,floor,end]);pane(p,0,p.length,0,.25,7.25);
-      for(const y of [.23,3.15,7.25])box(x,floor+y,(z+end)/2,.08,.065,end-z,silver);
-      for(let k=z;k<=end;k+=3.15)box(x,floor+3.65,k,.09,7.22,.09,steel);
-    }
-  }
+  for(const x of [1119,1141,1165])round(x,5.88+(x-1119)*.020,51.5,.46,9.04+(x-1119)*.040,.46,silver);
   // Light timber soffit, skylight slots and a tapered canopy over the apron.
   for(const [z,d] of [[46.55,7.7],[54.65,6.7]]){
-    box(1089,14.73,z,27.8,.32,d,'#d1d6ca');
-    for(let x=1075.7;x<1102.6;x+=1.15)box(x,14.48,z,.16,.19,d,warm);
-    for(const x of [1080.55,1089.75,1097.8])box(x,14.454,z,.09,.025,d-.25,'#fff0ca');
+    box(1089,17.11,z,27.8,.32,d,'#d1d6ca');
+    for(let x=1075.7;x<1102.6;x+=1.15)box(x,16.86,z,.16,.19,d,warm);
+    for(const x of [1080.55,1089.75,1097.8])box(x,16.834,z,.09,.025,d-.25,'#fff0ca');
   }
-  for(const z of [42.75,50.5,51.32,57.85])box(1089,14.57,z,27.8,.34,.16,steel);
-  quad(windows,[1075.3,14.74,50.45],[1102.7,14.74,50.45],[1102.7,14.74,51.33],[1075.3,14.74,51.33]);
+  for(const z of [42.75,50.5,51.32,57.85])box(1089,16.95,z,27.8,.34,.16,steel);
+  quad(windows,[1075.3,17.12,50.45],[1102.7,17.12,50.45],[1102.7,17.12,51.33],[1075.3,17.12,51.33]);
   for(const x of [1079.2,1098.3]){
-    for(const z of [45.25,54.3]){
+    for(const z of [51.6,55.8]){
       box(x,floor+.42,z,2.8,.08,.16,steel);
       for(const sx of [-1.05,1.05])box(x+sx,floor+.21,z,.08,.42,.68,silver);
       for(const sx of [-.92,0,.92]){
@@ -113,16 +135,19 @@ export function buildAirportLounge(root,box,round,resources){
   }
   for(const [kind,sign,color,dark,sx,sz,fx,fz,dx,dz] of [
     [0,'旅客機','#157f88','#214e55',1083,44,1078.2,34.4,1085.4,32.7],
-    [1,'ヘリコプター','#b87437','#71502f',1094.2,44,1100.3,34.2,1106.3,33]
+    [1,'ヘリコプター','#b87437','#71502f',1094.2,44,1102.3,34.2,1108.3,33]
   ]){
     const direction=path([sx,floor,sz],[fx,floor,fz]);
     const mid=direction.point(-3.30),p=path(mid,[fx,floor,fz]);
+    const levelAt=p.point,endHeight=kind?8.30:9.00;
+    p.point=(t,s=0,h=0)=>levelAt(t,s,h+(endHeight-floor)*Math.max(0,t-3.30)/(p.length-3.30));
     // Flush landings overlap the lounge floor only at the floor seam.
-    const frontAt=(49.65-mid[2])/(fz-mid[2])*p.length;
-    const outer=path(p.point(frontAt),p.point(p.length));prism(outer,3.18,.34,cream);
+    const frontAt=(44.5-mid[2])/(fz-mid[2])*p.length;
+    prism(path(p.point(frontAt),p.point(3.30)),3.18,.34,cream);
+    prism(path(p.point(3.30),p.point(p.length)),3.18,.34,cream);
     // The diagonal bridge meets the straight concourse edge with a flush triangular infill.
     const a=p.point(frontAt,-1.59),b=p.point(frontAt,1.59);
-    quad(solid,a,b,[b[0],floor-.004,49.66],[a[0],floor-.004,49.66],cream);
+    quad(solid,a,b,[b[0],floor-.004,44.51],[a[0],floor-.004,44.51],cream);
     for(const side of [-1,1]){
       const s=side*1.44;
       rail(p,3.55,p.length,s);
@@ -154,9 +179,9 @@ export function buildAirportLounge(root,box,round,resources){
     // Backlit outward route stripe, repeated at the lower gate and on its scanner.
     const [ix,iy,iz]=p.point(1.9,outerSide*1.46);
     box(ix,iy+.57,iz,.13,1.14,.14,color,p.yaw);
-    const landing=kind?5.58:floor;
-    ramp([fx,floor,fz],[dx,landing,dz],2.35,color);
-    if(!kind)ramp([dx,landing,dz],[1090.1,landing,24.5],2.15,color);
+    const landing=kind?7.13:7.50;
+    ramp([fx,endHeight,fz],[dx,landing,dz],2.35,color);
+    if(!kind)ramp([dx,landing,dz],[1090.1,7.20,24.5],2.15,color);
   }
   function mesh(name,pos,mat,shades,mapUv){
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -166,6 +191,31 @@ export function buildAirportLounge(root,box,round,resources){
   }
   mesh('空港上階のロビーと搭乗橋',solid,new T.MeshStandardMaterial({vertexColors:true,roughness:.77,side:T.DoubleSide}),colors);
   mesh('出発ロビーの風除けガラス',windows,new T.MeshBasicMaterial({color:'#a7d8db',transparent:true,opacity:.10,depthWrite:false,side:T.DoubleSide}));
+  // Reflect the hall's timber ceiling and light strips in the glazing.
+  // The reflected ray is evaluated in world space, so the glints move as
+  // passengers walk past angled panes. No offscreen reflection pass is needed.
+  const glazing=new T.MeshBasicMaterial({color:'#8db9c6',transparent:true,opacity:.14,depthWrite:false,side:T.DoubleSide});
+  glazing.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 glassPosition,glassNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n glassPosition=(modelMatrix*vec4(position,1.)).xyz;glassNormal=normalize(mat3(modelMatrix)*normal);');
+    shader.fragmentShader='varying vec3 glassPosition,glassNormal;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+      `#include <color_fragment>
+      vec3 incident=normalize(glassPosition-cameraPosition), n=normalize(glassNormal);
+      vec3 reflected=reflect(incident,n);
+      float grazing=pow(1.-abs(dot(incident,n)),2.);
+      float ceiling=(16.83-glassPosition.y)/max(.001,reflected.y);
+      vec2 hit=glassPosition.xz+reflected.xz*ceiling;
+      float inside=step(.025,reflected.y)*step(0.,ceiling)*step(1075.35,hit.x)*step(hit.x,1102.65)*step(42.75,hit.y)*step(hit.y,57.9);
+      float stripe=abs(fract((hit.x-1075.7)/1.15+.5)-.5);
+      float timber=(1.-smoothstep(.045,.13,stripe))*inside;
+      float lightDist=min(abs(hit.x-1080.55),min(abs(hit.x-1089.75),abs(hit.x-1097.8)));
+      float lamp=(1.-smoothstep(.035,.15,lightDist))*inside;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.73,.56),.60*inside);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.28,.26,.19),timber*.47);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.99,.91,.72),lamp);
+      diffuseColor.a+=grazing*.11+inside*.13+lamp*.20;`);
+  };
+  mesh('二階出発ロビーの全面ガラス',facade,glazing);
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;resources.push(texture);
   mesh('空港の搭乗口案内',printed,new T.MeshBasicMaterial({map:texture,side:T.DoubleSide}),null,uv);
 }

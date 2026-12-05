@@ -1,10 +1,10 @@
 // World coordinates on the two passenger bridges; Y is the finished floor.
-const lobby=[1088,7.20,56.6];
+const lobby=[1088,10.20,56.6];
 const routes={
-  plane:[lobby,[1085.82,7.20,49.65],[1083,7.20,44],[1078.2,7.20,34.4],[1085.4,7.20,32.7],[1090.1,7.20,24.5]],
-  heli:[lobby,[1090.68,7.20,49.65],[1094.2,7.20,44],[1100.3,7.20,34.2],[1106.3,5.58,33],[1109.4,5.58,28.75]]
+  plane:[lobby,[1085.82,10.20,49.65],[1083,10.20,44],[1078.2,9.00,34.4],[1085.4,7.50,32.7],[1090.1,7.20,24.5]],
+  heli:[lobby,[1090.68,10.20,49.65],[1094.2,10.20,44],[1102.3,8.30,34.2],[1108.3,7.13,33],[1106.4,7.13,27.25]]
 };
-const doors={plane:[1087,8.35,20.2],heli:[1109,7,27]};
+const doors={plane:[1087,8.35,20.2],heli:[1105.8,8.55,25.5]};
 const blend=(a,b,t)=>a+(b-a)*t;
 const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 const speed=3.4;
@@ -49,7 +49,7 @@ export function createGateWalk(){
     const fov=aspect<1?Math.min(105,2*Math.atan(.84/aspect)*180/Math.PI):53;
     if(!kind){
       const z=phase==='enter'?blend(57.5,56.6,ease(seconds/approachSeconds)):56.6;
-      return {position:[1088,8.82,z],target:[1089.73,7.47,z-18],fov};
+      return {position:[1088,11.82,z],target:[1089.73,9.55,z-18],fov};
     }
     const path=paths[kind],floor=pointAt(path,distance),pos=[floor[0],floor[1]+1.62,floor[2]];
     const ahead=pointAt(path,distance+3.6),behind=pointAt(path,distance-2);
@@ -60,7 +60,7 @@ export function createGateWalk(){
     const blendAngle=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
     yaw=blendAngle(yaw,Math.atan2(door[0]-pos[0],pos[2]-door[2]),end);
     tilt=blend(tilt,Math.atan2(door[1]-pos[1],Math.hypot(door[0]-pos[0],door[2]-pos[2])),end);
-    yaw=blendAngle(.096,yaw,ease(distance/6));tilt=blend(-.075,tilt,ease(distance/6));
+    yaw=blendAngle(.096,yaw,ease(distance/6));tilt=blend(-.125,tilt,ease(distance/6));
     if(phase==='back'){
       // Turn toward the concourse, then face the gates once back at the choice point.
       const turnaround=ease(seconds/1.1)*ease(distance/5);

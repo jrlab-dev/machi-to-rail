@@ -1,7 +1,7 @@
 import {airlinerPose,offshoreFlight} from './island-air-traffic.mjs?v=island-air-1';
-import {createHelicopter} from './island-helicopter.mjs?v=heli-cabin-1';
+import {createHelicopter} from './island-helicopter.mjs?v=glass-lobby-2f-1';
 import * as T from 'three';
-import {buildAirportLounge} from './island-airport-lounge.mjs?v=departure-hall-1';
+import {buildAirportLounge} from './island-airport-lounge.mjs?v=glass-lobby-2f-1';
 
 import {createAirlinerFactory} from './island-airliner.mjs';
 
@@ -91,7 +91,7 @@ export function createAirport(root,box,round,resources){
   for(let z=-12;z<32;z+=7.5)box(1075,3.452,z,56,.008,.043,'#909a95');
   for(const z of [29,30.2])box(1068,3.456,z,32,.008,.16,'#e1dbbd');
   for(let x=1054;x<1084;x+=3.8)box(x,3.457,29.6,.16,.008,1.2,'#e1dbbd');
-  const padShadow=shadow(1111,5.615,27,13,5.5,0);
+  const padShadow=shadow(1111,7.165,27,13,5.5,0);
   for(const z of [-17,-24]){
     box(1083,3.05,z,9.6,2.85,2.7,'#e6e7d4');box(1083,3.62,z,9.15,.98,2.78,'#375864');
     for(const dx of [-3,3])round(1083+dx,1.74,z,1,.54,2.8,'#485258');
@@ -126,7 +126,7 @@ export function createAirport(root,box,round,resources){
   function update(time,body,oppositeBody,flightPose,heliPose,surface=0,hideBoardedHeli=false){
     helicopters.update(time,body,oppositeBody,heliPose,hideBoardedHeli);
     const cabin=helicopters.aircraft[0];
-    padShadow.visible=cabin.visible&&cabin.position.y<9&&Math.abs(cabin.position.x-1111)<12&&Math.abs(cabin.position.z-27)<12;
+    padShadow.visible=cabin.visible&&cabin.position.y<10.55&&Math.abs(cabin.position.x-1111)<12&&Math.abs(cabin.position.z-27)<12;
     if(padShadow.visible){
       padShadow.position.x=cabin.position.x;padShadow.position.z=cabin.position.z;padShadow.rotation.y=cabin.rotation.y;
     }

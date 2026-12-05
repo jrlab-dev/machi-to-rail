@@ -3,12 +3,12 @@ import * as T from 'three';
 
 // The cabin, main rotor and tail rotor each use a single vertex-coloured mesh.
 export function createHelicopter(root,box,round,resources){
-  const padX=1111,padZ=27,deck=5.58;
+  const padX=1111,padZ=27,deck=7.13;
   // A low operations building lifts the parked aircraft into the passenger sightline.
-  box(padX,3.30,padZ,23,4,23,'#b9c8c3');
-  box(padX,3.64,padZ+11.53,17,1.12,.10,'#516d78');
-  for(const x of [-7,-3.5,0,3.5,7])box(padX+x,3.62,padZ+11.61,.14,1.14,.12,'#dbe2d6');
-  box(padX,5.31,padZ,24,.20,24,'#aab9b3');
+  box(padX,4.075,padZ,23,5.55,23,'#b9c8c3');
+  box(padX,4.78,padZ+11.53,17,1.12,.10,'#516d78');
+  for(const x of [-7,-3.5,0,3.5,7])box(padX+x,4.76,padZ+11.61,.14,1.14,.12,'#dbe2d6');
+  box(padX,deck-.27,padZ,24,.20,24,'#aab9b3');
   round(padX,deck-.18,padZ,23,.26,23,'#899493');
   round(padX,deck-.03,padZ,19,.04,19,'#efdfb5');
   round(padX,deck-.006,padZ,18.45,.012,18.45,'#527674');
