@@ -743,7 +743,8 @@ function pedestrianTransit(group,kit,resources){
   }
   // Entry and transfer concourses, the final transverse belts and the foot ramp.
   structure.box(-410,deck+.16,33,12,.21,26,'#d7ccb1');
-  structure.box(-123,deck+.16,20,19,.21,18,'#d7ccb1');
+  // Flush with the east/west belt ends at x=-131/-111 and the tower belt at z=16.
+  structure.box(-121,deck+.31,23,20,.62,14,'#d7ccb1');
   structure.box(-122,deck+.15,-16,12,.21,75,'#d7ccb1');
   belt(-125,16,-125,-34);belt(-119,-34,-119,16);
   structure.box(-122,deck+.24,-40.6,10.6,.36,10.5,'#cec7ad');
