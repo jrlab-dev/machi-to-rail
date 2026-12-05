@@ -57,7 +57,7 @@ export function buildAirportLounge(root,box,round,resources){
   // of the curtain wall sits exactly on its slab edge, including the returns.
   const left=1075.4,right=1102.6,back=57.8,roof=16.95,wallHeight=roof-floor;
   const frontage=[[left,49.0],[1079.65,49.0],[1081.48,44.5],[1085.0,44.5],[1086.95,51.25],
-    [1089.56,51.25],[1092.20,44.5],[1095.90,44.5],[1098.72,49.20],[right,49.20]];
+    [1090.20,51.25],[1096.62,42.95],[1100.20,42.95],[1101.32,49.20],[right,49.20]];
   function curtain(ax,az,bx,bz,opening=0){
     const p=path([ax,floor,az],[bx,floor,bz]),n=Math.max(1,Math.ceil(p.length/3.5));
     const bar=(lo,hi,y,h,d,tint)=>{
@@ -135,19 +135,20 @@ export function buildAirportLounge(root,box,round,resources){
   }
   for(const [kind,sign,color,dark,sx,sz,fx,fz,dx,dz] of [
     [0,'旅客機','#157f88','#214e55',1083,44,1078.2,34.4,1085.4,32.7],
-    [1,'ヘリコプター','#b87437','#71502f',1094.2,44,1102.3,34.2,1108.3,33]
+    [1,'ヘリコプター','#b87437','#71502f',1098.2,42.45,1102.3,34.2,1108.3,33]
   ]){
     const direction=path([sx,floor,sz],[fx,floor,fz]);
     const mid=direction.point(-3.30),p=path(mid,[fx,floor,fz]);
     const levelAt=p.point,endHeight=kind?8.30:9.00;
     p.point=(t,s=0,h=0)=>levelAt(t,s,h+(endHeight-floor)*Math.max(0,t-3.30)/(p.length-3.30));
     // Flush landings overlap the lounge floor only at the floor seam.
-    const frontAt=(44.5-mid[2])/(fz-mid[2])*p.length;
+    const sillZ=kind?42.95:44.5;
+    const frontAt=(sillZ-mid[2])/(fz-mid[2])*p.length;
     prism(path(p.point(frontAt),p.point(3.30)),3.18,.34,cream);
     prism(path(p.point(3.30),p.point(p.length)),3.18,.34,cream);
     // The diagonal bridge meets the straight concourse edge with a flush triangular infill.
     const a=p.point(frontAt,-1.59),b=p.point(frontAt,1.59);
-    quad(solid,a,b,[b[0],floor-.004,44.51],[a[0],floor-.004,44.51],cream);
+    quad(solid,a,b,[b[0],floor-.004,sillZ+.01],[a[0],floor-.004,sillZ+.01],cream);
     for(const side of [-1,1]){
       const s=side*1.44;
       rail(p,3.55,p.length,s);

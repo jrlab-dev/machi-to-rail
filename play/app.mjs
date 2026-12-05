@@ -21,8 +21,8 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createIsland} from './island-renderer.mjs?v=glass-lobby-2f-1';
-import {createGateWalk} from './island-gate-walk.mjs?v=glass-lobby-2f-1';
+import {createIsland} from './island-renderer.mjs?v=glass-lobby-2f-2';
+import {createGateWalk} from './island-gate-walk.mjs?v=glass-lobby-2f-2';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
@@ -380,7 +380,7 @@ function chooseGate(kind){
 }
 gateButtons[0].onclick=()=>chooseGate('plane');gateButtons[1].onclick=()=>chooseGate('heli');
 // The signs face the two boarding bridges, so their screen rectangles change with the camera.
-const gateSigns=[['plane',1083,44,1078.2,34.4],['heli',1094.2,44,1102.3,34.2]];
+const gateSigns=[['plane',1083,44,1078.2,34.4],['heli',1098.2,42.45,1102.3,34.2]];
 function gateSignAt(clientX,clientY){
   if(camMode!=='airport-gate'||gateWalk.phase!=='lobby'||gates.hidden)return null;
   const rect=canvas.getBoundingClientRect();

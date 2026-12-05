@@ -1,7 +1,7 @@
 import {airlinerPose,offshoreFlight} from './island-air-traffic.mjs?v=island-air-1';
 import {createHelicopter} from './island-helicopter.mjs?v=glass-lobby-2f-1';
 import * as T from 'three';
-import {buildAirportLounge} from './island-airport-lounge.mjs?v=glass-lobby-2f-1';
+import {buildAirportLounge} from './island-airport-lounge.mjs?v=glass-lobby-2f-2';
 
 import {createAirlinerFactory} from './island-airliner.mjs';
 
