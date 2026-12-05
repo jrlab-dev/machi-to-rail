@@ -854,6 +854,99 @@ function promenade(out){
   }
 }
 
+// A narrow strip on each flank follows the waterline. Behind the transom the
+// strips diverge around a separate, widening band of aerated propeller wash.
+function shipWake(root,resources){
+  const pos=[],uv=[],wakeData=[],indices=[];
+  function ribbon(stations,kind,side){
+    const start=pos.length/3,across=6;
+    for(let j=0;j<stations.length;j++){
+      const [x,inner,outer,strength]=stations[j];
+      for(let k=0;k<=across;k++){
+        const u=k/across,z=side*(inner+(outer-inner)*u);
+        pos.push(x,-.92,z);uv.push(u,1108-x);wakeData.push(kind,strength);
+        if(j&&k){
+          const d=start+j*(across+1)+k,c=d-1,b=d-across-1,a=b-1;
+          if(side>0)indices.push(a,c,b,b,c,d);else indices.push(a,b,c,b,d,c);
+        }
+      }
+    }
+  }
+  // (x, inner edge, outer edge, foam strength), in metres. The bow meets at
+  // +X; all longitudinal noise travels towards -X on both sides of the hull.
+  const sides=[[1127,0,3,0],[1121,0,16,.83],[1112,0,33,1],[1100,6,53,1],[1090,19,73,1],
+    [1076,44,96,1],[1055,80,138,1],[1023,119,189,1],[990,156,226,.98],[940,180,250,.92],
+    [890,206,271,.84],[770,219,287,.7],[575,225,311,.59],[260,224,321,.55],
+    [-100,224,322,.53],[-510,224,330,.54],[-780,224,341,.57],[-925,215,356,.66],
+    [-1040,184,381,.76],[-1100,179,396,.83],[-1270,212,433,.81],[-1530,272,493,.70],
+    [-1850,344,560,.57],[-2210,414,634,.39],[-2530,479,700,.18],[-2810,537,754,0]];
+  for(const side of [-1,1])ribbon(sides,0,side);
+  ribbon([[-1070,-65,65,0],[-1100,-91,91,.7],[-1140,-111,111,.94],[-1220,-133,133,.91],
+    [-1420,-167,167,.76],[-1690,-200,200,.60],[-2020,-241,241,.38],[-2360,-280,280,.17],
+    [-2700,-318,318,0]],1,1);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geometry.setAttribute('wakeData',new T.Float32BufferAttribute(wakeData,2));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  const clock={value:0};
+  const material=new T.MeshLambertMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.wakeSeconds=clock;
+    shader.vertexShader='uniform float wakeSeconds; attribute vec2 wakeData; varying vec2 crestUV; varying vec2 wakeBand; varying vec2 wakeXZ;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        crestUV=uv;wakeBand=wakeData;wakeXZ=position.xz;
+        float shoulder=(1.-smoothstep(20.,490.,uv.y))*(1.-wakeData.x);
+        float lip=1.-smoothstep(.0,.42,abs(uv.x-.37));
+        transformed.y+=shoulder*wakeData.y*lip*(3.9+.7*sin(position.x*.07+wakeSeconds*.78));`);
+    shader.fragmentShader=`uniform float wakeSeconds;
+      varying vec2 crestUV; varying vec2 wakeBand; varying vec2 wakeXZ;
+      float waterHash(vec2 p){
+        vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+        q+=dot(q,q.yzx+33.33);
+        return fract((q.x+q.y)*q.z);
+      }
+      float waterNoise(vec2 p){
+        vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(waterHash(i),waterHash(i+vec2(1,0)),f.x),
+          mix(waterHash(i+vec2(0,1)),waterHash(i+vec2(1,1)),f.x),f.y);
+      }
+      float filament(float x,float radius){return 1.-smoothstep(0.,radius,abs(x));}
+    `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float u=crestUV.x,behind=crestUV.y;
+      vec2 advected=vec2(wakeXZ.x+wakeSeconds*8.4,wakeXZ.y);
+      float eddy=waterNoise(advected*vec2(.031,.070));
+      float detail=waterNoise(advected*vec2(.093,.16)+vec2(.0,wakeSeconds*.15));
+      float longWave=waterNoise(advected*vec2(.005,.014));
+      float crest,water;
+      if(wakeBand.x<.5){
+        float trailing=smoothstep(1100.,2450.,behind);
+        float ridge=mix(.23,.50,trailing)+.17*(longWave-.5)+.11*(eddy-.5);
+        float spread=.08+.11*trailing;
+        float first=filament(u-ridge,spread);
+        float second=filament(u-ridge-.24-.045*sin(behind*.024-wakeSeconds*.2),spread*.78);
+        crest=first*(.52+.48*eddy)+second*(.16+.42*longWave);
+        float bow=1.-smoothstep(25.,455.,behind);
+        crest+=bow*filament(u-.37-.10*(eddy-.5),.36)*(.62+.45*detail);
+        water=filament(u-ridge,.52)*(.28+.44*eddy);
+      }else{
+        float crossFlow=abs(u*2.-1.);
+        float strands=1.-smoothstep(.015,.19,abs(crossFlow-.41-.30*(longWave-.5)-.16*(eddy-.5)));
+        crest=(.32+.53*strands)*smoothstep(.30,.83,eddy*.65+detail*.35);
+        water=(1.-smoothstep(.12,1.,crossFlow))*(.33+.6*eddy);
+      }
+      float edges=smoothstep(.0,.09,u)*(1.-smoothstep(.83,1.,u));
+      float foam=crest*(.40+.60*smoothstep(.17,.86,detail));
+      diffuseColor.rgb=mix(vec3(.19,.49,.49),vec3(.86,.93,.87),min(1.,foam*1.65));
+      diffuseColor.a=clamp(wakeBand.y*edges*(water*.36+foam*.93),0.,.94);
+    `);
+  };
+  material.customProgramCacheKey=()=>'city-ship-waterline';
+  const mesh=new T.Mesh(geometry,material);mesh.name='船首波・舷側の引き波・船尾の航跡';
+  root.add(mesh);resources.push(geometry,material);
+  return clock;
+}
+
 export function createCityShip(){
   const root=new T.Group();root.name='海上都市船';
   const resources=[];
@@ -861,6 +954,7 @@ export function createCityShip(){
     material:new T.MeshStandardMaterial({roughness:.77}),up:new T.Vector3(0,1,0)};
   resources.push(kit.box,kit.round,kit.leaf,kit.material);
   buildHull(root,resources);
+  const wakeTime=shipWake(root,resources);
   const base=batch(root,kit);
   deckOutline(base);saloonMast(base);base.finish();
   const progress={value:0};
@@ -878,7 +972,8 @@ export function createCityShip(){
       Number.isFinite(state?.seconds)?state.seconds*8:null;
     if(transit)transit.setHeight(liftHeight);
   }
-  function update(distance){
+  function update(distance,seaSeconds=performance.now()/1000){
+    wakeTime.value=seaSeconds;
     const t=T.MathUtils.clamp((2800-distance)/900,0,1);
     progress.value=t*t*(3-2*t);far.visible=t<1;
     if(t>0&&!city){

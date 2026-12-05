@@ -221,7 +221,7 @@ export function createIsland(){
     const mesh=new T.InstancedMesh(shapes[shape],mat,rows.length);
     rows.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));});mesh.receiveShadow=true;root.add(mesh);
   }
-  let ship=null,visit=null,loadingShip=false,generation=0,retryAfter=0;
+  let seaSeconds=0,ship=null,visit=null,loadingShip=false,generation=0,retryAfter=0;
   function releaseShip(){
     generation++;loadingShip=false;retryAfter=0;
     if(ship){root.remove(ship.root);ship.dispose();ship=null;visit=null;}
@@ -230,7 +230,7 @@ export function createIsland(){
     prepareShip(origin){
       if(ship||loadingShip||performance.now()<retryAfter)return;
       loadingShip=true;const ticket=generation;
-      Promise.all([import('./island-city-ship.mjs?v=liner-city-1'),import('./island-ship-visit.mjs?v=ship-visit-1')])
+      Promise.all([import('./island-city-ship.mjs?v=liner-wake-1'),import('./island-ship-visit.mjs?v=ship-visit-1')])
         .then(([{createCityShip},{createShipVisit}])=>{
         if(ticket!==generation)return;
         ship=createCityShip();visit=createShipVisit();ship.root.position.copy(origin);root.add(ship.root);
@@ -238,6 +238,6 @@ export function createIsland(){
         .finally(()=>{if(ticket===generation)loadingShip=false;});
     },
     releaseShip,get visit(){return visit;},get shipVisible(){return !!ship;},
-    updateShip(cameraPosition){if(ship){ship.update(cameraPosition.distanceTo(ship.root.position));ship.updateVisit(visit.modelState());}},
-    update(t,body,oppositeBody,flight,heli,deckHeight,hideBoardedHeli){updateSea(t);airport.update(t,body,oppositeBody,flight,heli,deckHeight,hideBoardedHeli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
+    updateShip(cameraPosition){if(ship){ship.update(cameraPosition.distanceTo(ship.root.position),seaSeconds);ship.updateVisit(visit.modelState());}},
+    update(t,body,oppositeBody,flight,heli,deckHeight,hideBoardedHeli){seaSeconds=t;updateSea(t);airport.update(t,body,oppositeBody,flight,heli,deckHeight,hideBoardedHeli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
 }
