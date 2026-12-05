@@ -1,52 +1,56 @@
 import * as T from 'three';
 
-function instrumentTexture(){
-  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=224;
-  const g=canvas.getContext('2d');
-  g.fillStyle='#343e40';g.fillRect(0,0,768,224);
-  function circle(x,y,r,color){
-    g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+function flightDisplay(){
+  const canvas=document.createElement('canvas');canvas.width=896;canvas.height=256;
+  const g=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas);
+  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
+  const pi=Math.PI;
+  function text(s,x,y,size,color,align='center'){
+    g.fillStyle=color;g.font='600 '+size+'px system-ui,sans-serif';g.textAlign=align;g.fillText(s,x,y);
   }
-  function dial(x,label,angle,attitude=false){
-    const y=110,r=75;
-    circle(x,y,r+9,'#20282a');circle(x,y,r+5,'#73807c');circle(x,y,r+2,'#222c2d');circle(x,y,r,'#152021');
-    g.save();g.beginPath();g.arc(x,y,r-7,0,Math.PI*2);g.clip();
-    if(attitude){
-      g.fillStyle='#557f92';g.fillRect(x-r,y-r,2*r,r);g.fillStyle='#93765c';g.fillRect(x-r,y,2*r,r);
-      g.strokeStyle='#e4ddbf';g.lineWidth=2;g.beginPath();g.moveTo(x-r,y);g.lineTo(x+r,y);g.stroke();
-      for(let i=-2;i<=2;i++)if(i){g.fillStyle='#e8e2c9';g.fillRect(x-(i%2?12:20),y+15*i,i%2?24:40,2);}
+  function line(x,y,u,v,color,width){
+    g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();
+  }
+  function disk(x,y,r,color){g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,2*pi);g.fill();}
+  function analog(x,y,value,max,unit){
+    const r=48;disk(x,y,r,'#122024');disk(x,y,r-4,'#283538');
+    for(let i=0;i<=24;i++){
+      const a=(-220+i*260/24)*pi/180,l=i%4?4:9;
+      line(x+(r-7)*Math.cos(a),y+(r-7)*Math.sin(a),x+(r-7-l)*Math.cos(a),y+(r-7-l)*Math.sin(a),'#cfdbd6',i%4?1.6:2.9);
     }
-    g.restore();
-    for(let i=0;i<=40;i++){
-      const a=(-220+i*7)*Math.PI/180,l=i%5===0?10:5;
-      g.strokeStyle=i>33&&!attitude?'#dfb582':'#d6dfcd';g.lineWidth=i%5===0?2.6:1.6;
-      g.beginPath();g.moveTo(x+(r-5)*Math.cos(a),y+(r-5)*Math.sin(a));g.lineTo(x+(r-5-l)*Math.cos(a),y+(r-5-l)*Math.sin(a));g.stroke();
-      if(i%10===0&&!attitude){
-        g.fillStyle='#e9e8d4';g.font='12px sans-serif';g.textAlign='center';
-        g.fillText(String(i*3),x+(r-24)*Math.cos(a),y+4+(r-24)*Math.sin(a));
-      }
+    const a=(-220+Math.min(1,Math.abs(value)/max)*260)*pi/180;
+    line(x-6*Math.cos(a),y-6*Math.sin(a),x+31*Math.cos(a),y+31*Math.sin(a),'#f7dba3',3.3);disk(x,y,4,'#aec1bb');
+    text(unit,x,y+22,10,'#c6d5d0');
+  }
+  function paint(altitude=0,speed=0,vertical=0,heading=0,bank=0,pitch=0){
+    g.fillStyle='#111e24';g.fillRect(0,0,896,256);
+    analog(64,67,altitude,450,'ALT · M');analog(64,185,speed,450,'KM/H');
+    const x=130,w=325,cx=x+w/2,cy=133;
+    g.save();g.beginPath();g.rect(x+3,4,w-6,248);g.clip();
+    g.translate(cx,cy);g.rotate(-bank);g.translate(0,pitch*245);
+    g.fillStyle='#528aa2';g.fillRect(-330,-490,660,490);g.fillStyle='#947050';g.fillRect(-330,0,660,490);
+    line(-310,0,310,0,'#fff0cf',4);
+    for(let i=-3;i<=3;i++)if(i){const half=i%2?19:34;line(-half,i*21,half,i*21,'#dfebe4',2);}
+    g.restore();line(cx-73,cy,cx-22,cy,'#ffda69',5);line(cx-22,cy,cx-9,cy+9,'#ffda69',5);line(cx+9,cy+9,cx+22,cy,'#ffda69',5);line(cx+22,cy,cx+73,cy,'#ffda69',5);
+    g.fillStyle='#14252bd9';g.fillRect(x,0,w,36);
+    for(let mark=-3;mark<=3;mark++){
+      const a=mark*Math.PI/12,px=cx+91*Math.sin(a),py=cy-75*Math.cos(a);
+      line(px,py,px+Math.sin(a)*(mark%2?5:9),py-Math.cos(a)*(mark%2?5:9),'#e2ebdb',2);
     }
-    if(attitude){
-      g.strokeStyle='#f0c075';g.lineWidth=4;g.beginPath();g.moveTo(x-33,y+2);g.lineTo(x-9,y+2);g.lineTo(x,y+9);g.lineTo(x+9,y+2);g.lineTo(x+33,y+2);g.stroke();
-    }else{
-      g.save();g.translate(x,y);g.rotate(angle);g.fillStyle='#f0e3bd';g.beginPath();g.moveTo(-12,-3);g.lineTo(r-10,0);g.lineTo(-12,3);g.fill();g.restore();circle(x,y,5,'#8d9892');
+    for(let i=-2;i<=2;i++)if(i){
+      text(String(Math.abs(i)*10),cx+48,cy+i*21+3,10,'#edede4');
     }
-    g.fillStyle=attitude?'#f0ddba':'#abb8ac';g.font='11px sans-serif';g.textAlign='center';g.fillText(label,x,y+33);
+    text('HDG  '+String(heading).padStart(3,'0')+'°',cx,26,23,'#e9f0da');
+    const left=480;
+    g.fillStyle='#192f36';g.fillRect(left,0,416,126);g.fillStyle='#172a30';g.fillRect(left,129,416,127);
+    text('ALT',left+15,36,29,'#a9d3d6','left');text('m',877,100,28,'#a9d3d6','right');
+    text(String(altitude),848,103,78,'#f1f4d6','right');
+    text('GS',left+15,166,29,'#a9d3d6','left');text('km/h',882,232,26,'#a9d3d6','right');
+    text(String(speed),802,232,76,'#d1f0d3','right');
+    const climb=vertical>1?'▲':vertical<-1?'▼':'—';text(climb,left+27,92,27,'#e8c078');
+    texture.needsUpdate=true;
   }
-  dial(105,'KNOTS',-2.2);dial(302,'ALT',-.9);dial(665,'ATT',0,true);
-  g.save();g.translate(-192,0);
-  g.fillStyle='#182225';g.fillRect(598,34,129,153);g.fillStyle='#344b4d';g.fillRect(608,44,109,91);
-  for(let i=0;i<3;i++){
-    g.fillStyle='#7bada0';g.fillRect(620,60+23*i,9,6);
-    g.fillStyle='#a0c9a9';g.fillRect(637,60+23*i,46-i*7,5);
-  }
-  for(const x of [621,656,692]){circle(x,160,8,'#657370');circle(x,160,4,'#2f3b3d');}
-  g.restore();
-  for(const x of [12,756])for(const y of [12,212]){
-    circle(x,y,4,'#a3a8a0');g.fillStyle='#384544';g.fillRect(x-2.5,y-.65,5,1.3);
-  }
-  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
-  return texture;
+  paint();return {texture,paint};
 }
 
 export function createHeliCabin(camera){
@@ -98,39 +102,223 @@ export function createHeliCabin(camera){
   tube([left.at(-1),v(-.34,.56,-.76),v(.14,.57,-.74),v(.48,.55,-.66),right.at(-1)],.032,paint);
   tube([v(-1.04,-.53,-.86),v(-.66,-.55,-1.10),v(-.31,-.57,-1.26),v(.14,-.59,-1.23),v(.45,-.57,-1.09),v(.64,-.58,-.92)],.027,rubber,.7);
 
-  // The low binnacle has a projecting glare shield and a recessed, raked instrument face.
-  const panelStart=points.length, panelShift=.19;
-  const top=[v(-.78,-.53,-.90),v(-.70,-.432,-.97),v(-.14,-.424,-.99),v(.02,-.485,-.99),v(.08,-.554,-1.02)];
-  for(let i=1;i<top.length;i++){
-    const a=top[i-1],b=top[i],back=p=>v(p.x,p.y+.025,p.z-.19),lip=p=>v(p.x,p.y-.023,p.z+.005);
-    quad(a,b,back(b),back(a),'#394442');
-    quad(lip(a),lip(b),b,a,'#242e2c');
-    quad(lip(a),v(a.x,-.78,a.z+.065),v(b.x,-.78,b.z+.065),lip(b),'#424a47');
+  // Subtle windscreen curvature is visible in its perimeter, seal, and fasteners.
+  const curved=nodes=>new T.CatmullRomCurve3(nodes).getPoints(12);
+  const metal=['#99a7a5','#c1c8bd','#8b9998','#596866','#445654','#536463','#7a8884','#a5ada2'];
+  const grip=['#384448','#46565a','#35454b','#28373c','#202c32','#233137','#2b3a40','#3e4a4e'];
+  const boxShape=new T.BoxGeometry(),roundShape=new T.SphereGeometry(1,14,9),matrix=new T.Object3D();
+  const smallShape=new T.SphereGeometry(1,8,5),fastenerShape=new T.SphereGeometry(1,6,4);
+  const light=v(-.4,.82,-.45).normalize(),normalMatrix=new T.Matrix3();
+  function shape(geo,x,y,z,w,h,d,color,rx=0,ry=0,rz=0){
+    matrix.position.set(x,y,z);matrix.rotation.set(rx,ry,rz);matrix.scale.set(w,h,d);matrix.updateMatrix();
+    normalMatrix.getNormalMatrix(matrix.matrix);
+    const verts=geo.attributes.position,normals=geo.attributes.normal,c=new T.Color(color),point=v(0,0,0),n=v(0,0,0);
+    for(let i=0;i<geo.index.count;i++){
+      const j=geo.index.getX(i);point.fromBufferAttribute(verts,j).applyMatrix4(matrix.matrix);
+      n.fromBufferAttribute(normals,j).applyMatrix3(normalMatrix).normalize();
+      const shade=.67+.32*Math.max(0,n.dot(light))+.12*Math.max(0,n.z);
+      points.push(point.x,point.y,point.z);colors.push(c.r*shade,c.g*shade,c.b*shade);
+    }
   }
-  // Shallow defroster slots break up the fabric-covered top of the glare shield.
-  for(let i=0;i<12;i++){
-    const x=-.60+i*.031, y=-.422+(x+.60)*.013, z=-1.055-(x+.60)*.036;
-    quad(v(x,y,z),v(x+.012,y,z),v(x+.012,y+.004,z-.035),v(x,y+.004,z-.035),'#202c2b');
+  const box=(...args)=>shape(boxShape,...args);
+  function oval(x,y,z,w,h,d,...finish){
+    const size=Math.max(w,h,d),geo=size<.013?fastenerShape:size<.04?smallShape:roundShape;
+    shape(geo,x,y,z,w,h,d,...finish);
   }
-  for(let i=panelStart;i<points.length;i+=3)points[i]+=panelShift;
+  for(const nodes of [left,right]){
+    const curve=curved(nodes);
+    tube(curve,.008,metal,.8);
+    for(const i of [1,4,7,10]){
+      const p=curve[i];oval(p.x,p.y,p.z+.018,.007,.007,.005,'#ced0bb');
+      box(p.x,p.y,p.z+.022,.008,.0018,.001,'#465252',0,0,.6);
+    }
+  }
+  const fascia=curved([v(-1.14,-.52,-.96),v(-.58,-.46,-1.23),v(.05,-.48,-1.28),v(.63,-.53,-.98)]);
+  tube(fascia,.016,metal);tube(fascia.map(n=>v(n.x,n.y-.019,n.z+.01)),.029,rubber);
+  for(let i=1;i<fascia.length;i++){
+    const a=fascia[i-1],b=fascia[i];
+    quad(a,b,v(b.x*.96,-.81,b.z+.035),v(a.x*.96,-.81,a.z+.035),'#424e50');
+  }
+  // Binnacle hood, projecting leather lip and a real instrument shelf.
+  const hood=[[-.78,-.53],[-.72,-.421],[-.47,-.382],[.18,-.389],[.26,-.424],[.32,-.505]];
+  for(let i=1;i<hood.length;i++){
+    const [x,y]=hood[i-1],[u,h]=hood[i],a=v(x,y,-.97),b=v(u,h,-.97);
+    quad(a,b,v(u,h+.022,-1.16),v(x,y+.022,-1.16),'#4b5857');
+    quad(a,b,v(u,h-.028,-.964),v(x,y-.028,-.964),'#263334');
+    quad(v(x,y-.028,-.964),v(u,h-.028,-.964),v(u*.95,-.76,-.835),v(x*.95,-.76,-.835),'#3c4b4c');
+  }
+  for(const [x,y] of [hood[0],hood.at(-1)]){
+    quad(v(x,y,-.97),v(x,y+.022,-1.16),v(x*.82,-.86,-1.16),v(x*.95,-.76,-.835),'#414d50');
+  }
+  // Padded overhang, turned edge and stitched seam around the coaming.
+  const lipCurve=curved(hood.map(([x,y])=>v(x,y-.009,-.959)));
+  tube(lipCurve,.018,grip,.72);
+  tube(lipCurve.map(n=>v(n.x,n.y+.007,n.z+.010)),.0026,Array(8).fill('#9b9987'));
+  // The forward bulkhead blends into both door liners, enclosing the footwell.
+  const bulk=[v(-1.28,-.535,-.85),v(-.82,-.533,-1.02),v(-.48,-.508,-1.20),
+    v(.13,-.50,-1.21),v(.48,-.538,-1.09),v(.66,-.563,-.92),v(.73,-.61,-.63)];
+  for(let i=1;i<bulk.length;i++){
+    const a=bulk[i-1],b=bulk[i],low=n=>v(n.x*.91,-.84,n.z+.11),foot=n=>v(n.x*.84,-1.08,n.z+.25);
+    quad(a,b,low(b),low(a),'#526063');
+    quad(low(a),low(b),foot(b),foot(a),'#38454a');
+    tube([low(a),low(b)],.005,grip);
+  }
+  quad(v(-1.32,-1.08,-1.34),v(.80,-1.08,-1.34),v(.75,-1.08,.61),v(-1.27,-1.08,.61),'#353d40');
+  quad(v(-1.26,-.79,-1.15),v(.73,-.79,-1.15),v(.73,-1.12,-1.13),v(-1.26,-1.12,-1.13),'#354145');
+  for(const x of [.22,.38]){quad(v(x,-.99,-.76),v(x+.11,-.99,-.76),v(x+.11,-.92,-.82),v(x,-.92,-.82),'#82908b');}
+  const mounts=[[-.604,.152],[-.304,.391],[.047,.267]];
+  const faceZ=y=>-.949-(y+.46)*.36;
+  const face=(x,y,lift=0)=>v(x,y,faceZ(y)+lift);
+  const dialVertices=[],dialUV=[];
+  for(const [index,[cx,width]] of mounts.entries()){
+    const top=-.454,base=-.647,lo=cx-width/2,hi=cx+width/2;
+    const corners=(margin,lift)=>[face(lo-margin,top+margin,lift),face(hi+margin,top+margin,lift),face(hi+margin,base-margin,lift),face(lo-margin,base-margin,lift)];
+    const outer=corners(.023,.002),inner=corners(.012,.026),screen=corners(0,.015);
+    for(const [shift,shade] of [[-.012,'#18282c'],[.005,'#647171']]){
+      const a=lo-.023,b=hi+.023;
+      tube([face(a,base-.021,shift+.020),face(b,base-.021,shift+.020)],.005,Array(8).fill(shade));
+    }
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      quad(outer[i],outer[j],inner[j],inner[i],i===0?'#71817c':'#384749');
+      quad(inner[i],inner[j],screen[j],screen[i],i===2?'#73817b':'#223234');
+    }
+    const [u0,u1]=[[0,126/896],[130/896,455/896],[480/896,1]][index];
+    const uv=[[u0,1],[u1,1],[u1,0],[u0,0]];
+    for(const i of [0,3,2,0,2,1]){dialVertices.push(...screen[i].toArray());dialUV.push(...uv[i]);}
+    for(const x of [lo-.007,hi+.007])for(const y of [top+.007,base-.007])
+      oval(x,y,faceZ(y)+.031,.004,.004,.003,'#aab1a5');
+  }
+  // Physical retaining rings for the standby gauges, with knurled rims.
+  for(const [y,r] of [[-.504,.040],[-.595,.040]]){
+    const pts=[];
+    for(let i=0;i<=32;i++){
+      const a=i*Math.PI/16;pts.push(face(-.604+.057*Math.cos(a),y+r*Math.sin(a),.026));
+    }
+    tube(pts,.0055,metal,.8);
+  }
+  // Rotary encoders and protective guards below the display stack.
+  for(const x of [-.45,-.16,-.047,.143]){
+    const y=-.678,z=faceZ(y)+.028;
+    oval(x,y,z,.021,.020,.012,'#1e3032');
+    oval(x,y,z+.011,.017,.016,.009,'#72817d');
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;oval(x+.015*Math.cos(a),y+.014*Math.sin(a),z+.014,.0023,.0023,.004,'#293a3c');
+    }
+    box(x+.004,y+.005,z+.021,.003,.011,.002,'#e0d3b4',0,0,-.51);
+  }
+  for(let i=0;i<10;i++)box(-.53+i*.053,-.375,-1.045,.033,.005,.040,'#253438');
+  for(let i=0;i<6;i++){
+    const x=-.42+i*.075;
+    box(x,-.711,-.834,.063,.046,.028,'#26393d',-.21);
+    tube([v(x,-.709,-.817),v(x,-.699,-.802)],.005,metal);
+    oval(x,-.699,-.801,.009,.005,.004,i===3?'#c59264':'#c7c7af');
+    box(x,-.731,-.809,.019,.003,.005,'#9ca79f');
+  }
+  // A narrow central pedestal runs down between the two front seats.
+  const deck=curved([v(-.27,-.706,-.867),v(-.27,-.718,-.77),v(-.27,-.775,-.57),v(-.27,-.854,-.38)]);
+  // Layered lower housing with a radio tray and captive fasteners.
+  for(const x of [-.68,.19]){
+    quad(v(x,-.73,-.835),v(x+.065,-.73,-.835),v(x+.029,-.96,-.72),v(x-.033,-.96,-.72),'#303e40');
+  }
+  for(let i=1;i<deck.length;i++){
+    const a=deck[i-1],b=deck[i],rail=(p,s)=>v(p.x+s,p.y,p.z);
+    quad(rail(a,-.119),rail(a,.119),rail(b,.119),rail(b,-.119),'#546162');
+    for(const side of [-.119,.119]){
+      const p=rail(a,side),q=rail(b,side);quad(p,q,v(q.x,-1.08,q.z),v(p.x,-1.08,p.z),'#303e42');
+    }
+  }
+  const consoleTop=z=>-.718-(z+.77)*.29;
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+    const z=-.75+i*.065,x=-.346+j*.074,y=consoleTop(z);
+    box(x,y+.01,z,.04,.022,.033,'#253438');
+    box(x,y+.023,z-.004,.013,.003,.014,(i+j)%3===0?'#d9ad74':'#a9c4b2');
+  }
+  tube([v(-.369,-.703,-.78),v(-.369,-.78,-.52)],.006,metal);
+  tube([v(-.171,-.703,-.78),v(-.171,-.78,-.52)],.006,metal);
+  // Two gated levers sit at different detents beside the radio switchbank.
+  for(const [x,z] of [[-.31,-.55],[-.235,-.53]]){
+    box(x,consoleTop(z),z,.032,.012,.105,'#233034');
+    tube([v(x,consoleTop(z),z),v(x,consoleTop(z)+.055,z-.027)],.007,metal);
+    oval(x,consoleTop(z)+.058,z-.028,.025,.012,.018,'#546268');
+  }
+  const trim=['#a0a799','#aab1a2','#818d84','#59665f','#48564f','#59665e','#778579','#8d998c'];
+  for(const x of [.165,-.75]){
+    oval(x,-1.03,-.59,.24,.08,.27,'#5d6c6b');
+    oval(x,-.82,.18,.21,.26,.085,'#637273',.10);
+    oval(x,-.57,.19,.145,.10,.065,'#677774',.10);
+    for(const s of [-1,1]){
+      tube(curved([v(x+s*.19,-.978,-.66),v(x+s*.199,-.96,-.54),v(x+s*.184,-.96,-.42)]),.005,trim);
+      tube(curved([v(x+s*.14,-.67,.084),v(x+s*.16,-.80,.084),v(x+s*.15,-.92,.101)]),.004,trim);
+    }
+    const shaft=curved([v(x,-1.005,-.62),v(x,-.91,-.66),v(x+.03,-.72,-.73),v(x+.03,-.623,-.721)]);
+    oval(x,-.985,-.62,.075,.045,.072,'#263238');
+    for(let i=0;i<4;i++)oval(x,-.972+i*.013,-.625-i*.007,.051-i*.007,.011,.050-i*.007,'#303c40');
+    tube(shaft,.014,metal);
+    oval(x+.035,-.592,-.714,.041,.071,.041,'#28353b',-.19);
+    oval(x+.03,-.551,-.725,.048,.029,.041,'#354449');
+    oval(x+.058,-.538,-.704,.012,.005,.013,'#c78c64');
+    box(x+.021,-.545,-.689,.018,.009,.006,'#9bac9c');
+    tube([v(x+.007,-.563,-.745),v(x+.005,-.588,-.756)],.008,metal);
+    oval(x+.016,-.531,-.715,.010,.006,.010,'#916458');
+    for(let i=0;i<3;i++)tube([v(x+.009,-.584-i*.014,-.682),v(x+.059,-.584-i*.014,-.682)],.003,grip);
+  }
+  // Door cards and handles keep their shape when the passenger turns to the side.
+  for(const x of [-1.30,.73]){
+    const side=Math.sign(x);
+    quad(v(x,-.61,-.63),v(x,-.62,.46),v(x,-.97,.47),v(x,-.96,-.63),'#4c595b');
+    quad(v(x,-.608,-.63),v(x,-.62,.46),v(x-side*.024,-.68,.46),v(x-side*.024,-.68,-.63),'#596663');
+    tube(curved([v(x-side*.035,-.683,-.62),v(x-side*.035,-.69,-.13),v(x-side*.035,-.68,.44)]),.005,trim);
+    const gripX=x-side*.07;
+    tube(curved([v(x,-.69,-.44),v(gripX,-.67,-.39),v(gripX,-.67,-.23),v(x,-.69,-.19)]),.015,grip);
+    box(x-side*.006,-.72,-.48,.015,.052,.097,'#63716f');
+    box(x-side*.017,-.72,-.48,.014,.018,.065,'#baac88');
+  }
+  boxShape.dispose();roundShape.dispose();smallShape.dispose();fastenerShape.dispose();
   const shellGeo=new T.BufferGeometry();
   shellGeo.setAttribute('position',new T.Float32BufferAttribute(points,3));
   shellGeo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   const shellMat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
-  const shell=new T.Mesh(shellGeo,shellMat);root.add(shell);
+  root.add(new T.Mesh(shellGeo,shellMat));
+  // Laminated glazing has a slight blue edge at grazing angles. The clear centre leaves the island in view.
+  const glassVertices=[],glassIndex=[];
+  for(let row=0;row<=5;row++)for(let col=0;col<=18;col++){
+    const t=col/18,h=row/5,arc=(t-.5)*Math.PI*.81;
+    const width=1.02-.12*h*h;
+    glassVertices.push(-.29+Math.sin(arc)*width,-.53+h*1.08,-.54-Math.cos(arc)*(.73-.35*h*h));
+    if(row&&col){const i=row*19+col;glassIndex.push(i-20,i-1,i,i-20,i,i-19);}
+  }
+  const glassGeo=new T.BufferGeometry();glassGeo.setAttribute('position',new T.Float32BufferAttribute(glassVertices,3));
+  glassGeo.setIndex(glassIndex);glassGeo.computeVertexNormals();
+  const glassMat=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,
+    vertexShader:`varying float glint;
+      void main(){vec4 p=modelViewMatrix*vec4(position,1.0);vec3 n=normalize(normalMatrix*normal);
+        glint=pow(1.0-abs(dot(normalize(-p.xyz),n)),3.0);gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`varying float glint;
+      void main(){gl_FragColor=vec4(.65,.81,.83,.012+.16*glint);
+      #include <colorspace_fragment>
+      }`});
+  const glazing=new T.Mesh(glassGeo,glassMat);glazing.name='ヘリ前席・曲面風防';root.add(glazing);
   const dialGeo=new T.BufferGeometry();
-  dialGeo.setAttribute('position',new T.Float32BufferAttribute([
-    -.695,-.473,-.950, -.13,-.465,-.970, -.13,-.635,-.927,
-    -.695,-.473,-.950, -.13,-.635,-.927, -.695,-.643,-.907
-  ],3));
-  dialGeo.setAttribute('uv',new T.Float32BufferAttribute([0,1,1,1,1,0,0,1,1,0,0,0],2));
-  const texture=instrumentTexture();
-  const dialMat=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide});
-  const dials=new T.Mesh(dialGeo,dialMat);dials.position.x=panelShift;root.add(dials);camera.add(root);
-  return {update(visible,headingOffset=0,pitch=0){
+  dialGeo.setAttribute('position',new T.Float32BufferAttribute(dialVertices,3));
+  dialGeo.setAttribute('uv',new T.Float32BufferAttribute(dialUV,2));
+  const display=flightDisplay(),dialMat=new T.MeshBasicMaterial({map:display.texture,side:T.DoubleSide,toneMapped:false});
+  const dials=new T.Mesh(dialGeo,dialMat);dials.name='ヘリ前席・飛行計器';root.add(dials);camera.add(root);
+  let previous=null;
+  return {update(visible,headingOffset=0,pitch=0,pose=null,seconds=0){
     root.visible=visible;
-    if(visible)root.rotation.set(-pitch,headingOffset,0,'XYZ');
+    if(!visible){if(!pose)previous=null;return;}
+    root.rotation.set(-pitch,headingOffset,0,'XYZ');
+    if(!pose)return;
+    const dt=previous?seconds-previous.seconds:0;
+    if(previous&&dt>=0&&dt<.18)return;
+    const valid=previous&&dt>0&&dt<2;
+    const data={altitude:Math.round(pose.y),speed:valid?Math.round(Math.hypot(pose.x-previous.x,pose.z-previous.z)*3.6/dt):0,
+      vertical:valid?Math.round((pose.y-previous.y)/dt):0,heading:Math.round((450-pose.yaw*180/Math.PI)%360+360)%360,bank:pose.bank||0};
+    display.paint(data.altitude,data.speed,data.vertical,data.heading,data.bank,pose.pitch||0);
+    dials.userData.instruments=data;
+    previous={x:pose.x,y:pose.y,z:pose.z,seconds};
   },dispose(){
-    root.removeFromParent();shellGeo.dispose();dialGeo.dispose();shellMat.dispose();dialMat.dispose();texture.dispose();
+    root.removeFromParent();shellGeo.dispose();dialGeo.dispose();shellMat.dispose();dialMat.dispose();glassGeo.dispose();glassMat.dispose();display.texture.dispose();
   }};
 }

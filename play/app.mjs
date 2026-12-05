@@ -21,7 +21,7 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createIsland} from './island-renderer.mjs?v=glass-lobby-2f-2';
+import {createIsland} from './island-renderer.mjs?v=liner-prom-1';
 import {createGateWalk} from './island-gate-walk.mjs?v=glass-lobby-2f-2';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
@@ -359,7 +359,7 @@ async function boardFlight(name){
   const ticket=++boardingTicket;
   let cabinModule;
   try{
-    const loadingCabin=name==='heli-ride'&&!heliCabin?import('./island-heli-cabin.mjs?v=heli-cabin-1'):null;
+    const loadingCabin=name==='heli-ride'&&!heliCabin?import('./island-heli-cabin.mjs?v=heli-instruments-1'):null;
     [,cabinModule]=await Promise.all([loadVoyage(),loadingCabin]);
   }catch{if(ticket===boardingTicket&&camMode===departure){if(departure==='airport-gate')gateWalk.back();say('遊覧の準備ができませんでした。もう一度乗り口を選んでください。');}return;}
   if(ticket!==boardingTicket||camMode!==departure||islandRenderer!==owner)return;
@@ -1358,7 +1358,7 @@ function heliSeatShot(pose){
     const dx=x-cx,dz=z+185,len=Math.max(1,Math.hypot(dx,dz));
     const rx=cx+245*dx/len-pos.x,rz=-185+245*dz/len-pos.z;
     const glance=T.MathUtils.smoothstep(flightSeconds,4,12)*(1-T.MathUtils.smoothstep(flightSeconds,108,117));
-    yaw=T.MathUtils.clamp(Math.atan2(rx*sin+rz*cos,rx*cos-rz*sin),-.73,.73)*glance;
+    yaw=T.MathUtils.clamp(Math.atan2(rx*sin+rz*cos,rx*cos-rz*sin),-.73,.73)*glance*(camera.aspect<1?.20:.90);
     pitch=T.MathUtils.lerp(pitch,T.MathUtils.clamp(Math.atan2(14-pos.y,Math.hypot(rx,rz)),-.38,0),glance);
   }
   const guide=shipCameraWeight();
@@ -1531,7 +1531,7 @@ function moveCamera(v){camera.far=(onAirportFlight()||onShipDeck())?15500:(isInt
   }
   lastShotTime=autoCamera?scenicNow:null;
   camera.updateProjectionMatrix();
-  heliCabin?.update(insideHeli(),cabinYaw,cabinPitch);
+  heliCabin?.update(insideHeli(),cabinYaw,cabinPitch,camMode==='heli-ride'?flightPose:null,flightSeconds);
   const cabVisible=camMode==='front'&&mode!=='build'&&!paintDraft&&!!route?.length;
   const cabKey=cabVisible&&!loadingModel&&!townSwitchBusy&&!replay?(other?'other:':'main:')+cameraType:null;
   cabHorn.show(cabKey);

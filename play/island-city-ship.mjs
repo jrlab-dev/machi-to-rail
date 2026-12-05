@@ -1148,6 +1148,191 @@ function bowEquipment(out){
 }
 
 // Continuous rails follow the surveyed hull contour, including the narrowing foredeck.
+// Follow the existing aft quarters into a convex transom. Sharing vertices at the
+// mitres keeps the galleries continuous even where the hull turns almost 60°.
+function aftContour(){
+  const rail=[[-965,-234],[-1002,-221],[-1040,-206],[-1100,-105],[-1103,-70],[-1105,0],
+    [-1103,70],[-1100,105],[-1040,206],[-1002,221],[-965,234]];
+  return rail.map(([x,z],i)=>{
+    const outward=(a,b)=>{
+      const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);
+      return new T.Vector2(-dz/l,dx/l);
+    };
+    const before=outward(rail[Math.max(0,i-1)],rail[Math.max(1,i)]);
+    const after=outward(rail[Math.min(i,rail.length-2)],rail[Math.min(i+1,rail.length-1)]);
+    const corner=before.clone().add(after).normalize();
+    corner.multiplyScalar(1/corner.dot(before));
+    // The new overhang tapers into the original side promenade at each end.
+    const taper=Math.min(1,Math.abs(x+965)/104);
+    return (y,offset)=>new T.Vector3(x+corner.x*offset*taper,y,z+corner.y*offset*taper);
+  });
+}
+
+function sternGalleries(group,out,resources,progress){
+  const pos=[],colors=[],contour=aftContour();
+  function quad(a,b,c,d,paint){
+    const color=new T.Color(paint);
+    for(const p of [a,b,c,a,c,d]){pos.push(p.x,p.y,p.z);colors.push(color.r,color.g,color.b);}
+  }
+  function ribbon(a,b,y0,d0,y1,d1,paint){
+    quad(a(y0,d0),b(y0,d0),b(y1,d1),a(y1,d1),paint);
+  }
+  for(let i=1;i<contour.length;i++){
+    const a=contour[i-1],b=contour[i];
+    for(const [y,depth,h] of [[49.0,22,10.5],[63.0,16,9.8],[75.8,10,9.9],[88.4,3.8,.8]]){
+      ribbon(a,b,y-.75,2,y-.75,depth,'#525c58');
+      ribbon(a,b,y-.75,depth,y+1.0,depth,'#d5d3be');
+      ribbon(a,b,y+.62,depth+.04,y+.9,depth+.04,'#ab865c');
+      ribbon(a,b,y+1.0,depth,y+1.0,1.0,'#a68b67');
+      if(h<1)continue;
+      ribbon(a,b,y+1.05,1.15,y+h,1.15,'#254854');
+      ribbon(a,b,y+1.40,1.21,y+2.25,1.21,'#577374');
+      ribbon(a,b,y+h,1.22,y+h+2.1,1.22,'#829795');
+      const count=Math.ceil(a(y,0).distanceTo(b(y,0))/15);
+      for(let k=0;k<count;k++){
+        const t=(k+.5)/count;
+        const p=a(y+1.0,depth-.65).lerp(b(y+1.0,depth-.65),t);
+        const q=a(y+h+2,depth*.61).lerp(b(y+h+2,depth*.61),t);
+        out.beam(p,q,.85,'#cbcbb8');
+      }
+      out.beam(a(y+2.48,depth-.35),b(y+2.48,depth-.35),.33,'#dfd5b7');
+    }
+  }
+  // Three occupied observation decks face the wake. Each curved glass wall
+  // sits behind its balcony; the decks step back and narrow as they rise.
+  const rear=-918,cz=-30;
+  function rim(tier,i,offset=0){
+    const angle=(i/20-.5)*Math.PI,w=96-tier*12;
+    return new T.Vector3(-960+tier*11-(113-tier*11-offset)*Math.cos(angle),0,
+      cz+(w-offset*.53)*Math.sin(angle));
+  }
+  for(let tier=0;tier<3;tier++){
+    const base=deck+tier*8.5,top=base+8.5;
+    const at=(p,y)=>new T.Vector3(p.x,y,p.z);
+    for(let i=0;i<20;i++){
+      const a=rim(tier,i),b=rim(tier,i+1),inner=rim(tier,i,5.5),next=rim(tier,i+1,5.5);
+      const ba=new T.Vector3(rear,top,a.z),bb=new T.Vector3(rear,top,b.z);
+      quad(at(a,top),at(b,top),bb,ba,tier===2?'#adb5a5':'#b3a188');
+      quad(at(a,top-1.18),at(b,top-1.18),at(b,top),at(a,top),'#d1d1bb');
+      quad(at(a,top-1.20),at(inner,top-1.20),at(next,top-1.20),at(b,top-1.20),'#59625b');
+      quad(at(inner,base+.18),at(next,base+.18),at(next,top-1.20),at(inner,top-1.20),i%4===0?'#4d747b':'#365e69');
+      quad(at(inner,base+1.6),at(next,base+1.6),at(next,base+2.18),at(inner,base+2.18),'#829492');
+      out.beam(at(a,top+1.16),at(b,top+1.16),.28,'#d9c5a1');
+      out.box(a.x,top+.57,a.z,.22,1.14,.22,silver);
+      out.box(inner.x,base+3.83,inner.z,.40,7.35,.40,'#bac5bb');
+    }
+    for(const k of [0,20]){
+      const p=rim(tier,k);
+      quad(at(p,base),new T.Vector3(rear,base,p.z),new T.Vector3(rear,top,p.z),at(p,top),'#668087');
+      out.beam(at(p,top+1.16),new T.Vector3(rear,top+1.16,p.z),.28,ivory);
+    }
+    const a=rim(tier,0),b=rim(tier,20);
+    quad(new T.Vector3(rear,base,a.z),new T.Vector3(rear,base,b.z),
+      new T.Vector3(rear,top,b.z),new T.Vector3(rear,top,a.z),'#7a9494');
+  }
+  // An open-sided timber pergola and planted windbreak distinguish the top balcony.
+  for(const z of [-63,-1]){
+    out.box(-957,deck+25.72,z,54,.66,8,'#9a9d87');
+    for(let j=0;j<7;j++)out.put('leaf',-980+j*7.4,deck+27.0,z,8.7,2.9,6.7,j%2?'#527661':'#688268');
+  }
+  for(const x of [-990,-965,-939])for(const z of [-50,-13]){
+    out.box(x,deck+29.35,z,.70,7.7,.70,'#849694');
+  }
+  for(const z of [-50,-13])out.box(-964.5,deck+33.4,z,56,.74,.84,'#987955');
+  for(let x=-992;x<=-937;x+=4.6)out.box(x,deck+33.95,-31.5,1.75,.58,42,'#b49a73');
+  // An exterior stair on each side climbs from the open deck onto all three terraces.
+  for(const side of [-1,1]){
+    for(let tier=0;tier<3;tier++){
+      const x=-934,top=deck+(tier+1)*8.5,end=cz+side*(96-tier*12-.50),run=13.8;
+      const bottom=end+side*run;
+      for(let j=1;j<=18;j++){
+        const z=bottom-side*run*(j-.5)/18,y=top-8.5+j*8.5/18;
+        out.box(x,y-.23,z,4.7,.46,run/18+.08,'#acaa95');
+      }
+      for(const dx of [-2.3,2.3]){
+        const a=new T.Vector3(x+dx,top-7.3,bottom),b=new T.Vector3(x+dx,top+1.2,end);
+        out.beam(a,b,.18,brass);
+        for(const f of [0,.33,.67,1]){
+          const p=a.clone().lerp(b,f);out.box(p.x,p.y-.57,p.z,.14,1.14,.14,silver);
+        }
+      }
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+  const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.76});
+  useDistanceBlend(mat,progress);const mesh=new T.Mesh(geo,mat);mesh.name='船尾を包む三層の遊歩テラス';
+  group.add(mesh);resources.push(geo,mat);
+}
+
+function hullFittings(out){
+  const point=(x,y,z)=>new T.Vector3(x,y,z);
+
+  for(const [y,r,d,paint] of [[15.5,.931,1.32,'#44606b'],[31.5,.956,1.12,'#3b5966'],[43.4,.976,2.05,'#526c72']]){
+    out.beam(point(-1100.4,y,-105*r-.7),point(-1100.4,y,105*r+.7),d,paint);
+  }
+  for(const side of [-1,1]){
+    // High-tensile sheer strakes, a dark rubbing belt and recessed service ports
+    // catch the light as the bow turns. They follow the narrowing hull plating.
+    for(let i=1;i<hullStations.length;i++){
+      const [x0,w0]=hullStations[i-1],[x1,w1]=hullStations[i];
+      for(const [y,r,d,paint] of [[15.5,.931,1.32,'#44606b'],[31.5,.956,1.12,'#3b5966'],[43.4,.976,2.05,'#526c72']]){
+      out.beam(point(x0,y,side*(w0*r+.7)),point(x1,y,side*(w1*r+.7)),d,paint);
+      }
+    }
+    // Compact articulated stores davits and the two foredeck service booths.
+    const x=992,z=side*61;
+    out.round(x,deck+1.05,z,8.4,2.1,8.4,'#6b7977');
+    out.round(x,deck+5.55,z,4.5,8.8,4.5,'#bd9d6c');
+    out.box(x,deck+10.4,z,6.2,2.1,4.2,'#8c7d65');
+    const arm=point(x+7,deck+21.8,z+side*4.5),tip=point(x+19.5,deck+19.0,z+side*9.0);
+    out.beam(point(x,deck+10.6,z),arm,2.65,'#c0a97b');out.beam(arm,tip,1.85,'#b8a179');
+    out.cylinder(point(x+1.1,deck+10,z+side*1.15),point(x+8,deck+19.3,z+side*5.2),.88,'#687875');
+    out.cylinder(tip,point(tip.x,deck+5.6,tip.z),.24,'#404e50');
+    out.box(tip.x,deck+5.25,tip.z,1.25,.96,1.55,'#766a4f');
+    out.box(x-11,deck+3.5,z,13.8,7,7.5,'#75908c');
+    out.box(x-11,deck+5.45,z+side*3.82,11,2.23,.18,'#345860');
+    out.box(x-11,deck+7.19,z,15.3,.55,8.9,ivory);
+    const hatchZ=side*64;
+    out.box(-1100.5,24.5,hatchZ,.65,11.2,22.8,'#49606a');
+    out.box(-1100.9,24.5,hatchZ,.30,9.9,21.5,'#263f4d');
+    out.box(-1101.14,24.35,hatchZ,.25,8.8,20.2,'#38545d');
+    for(const dz of [-7,0,7])out.box(-1101.38,19.85,hatchZ+dz,.8,1.05,1.9,'#86928b');
+  }
+}
+function sternLettering(group,resources,progress){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+  const c=canvas.getContext('2d');c.textAlign='center';c.textBaseline='middle';
+  c.fillStyle='#ded9c2';c.font='bold 70px sans-serif';c.fillText('M I R A I',256,48);
+  c.fillStyle='#b9c6bf';c.font='24px sans-serif';c.fillText('MIRAI ISLAND',256,103);
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const geo=new T.PlaneGeometry(60,15),mat=new T.MeshBasicMaterial({map,alphaTest:.35});
+  useDistanceBlend(mat,progress);const name=new T.Mesh(geo,mat);
+  name.name='船尾の船名';name.position.set(-1101.63,32.9,0);name.rotation.y=-Math.PI/2;
+  group.add(name);resources.push(geo,mat,map);
+}
+
+function galleryRailings(out){
+  const contour=aftContour();
+  // Slender saloon jambs, rail stanchions and concealed lighting complete
+  // each balcony at boarding distance. No new draws at discovery range.
+  for(let j=1;j<contour.length;j++){
+    const a=contour[j-1],b=contour[j],len=a(0,0).distanceTo(b(0,0)),n=Math.ceil(len/4.8);
+    for(const [y,depth,h] of [[49,22,10.5],[63,16,9.8],[75.8,10,9.9]]){
+      for(let k=0;k<n;k++){
+        const f=(k+.5)/n,post=a(y+1.69,depth-.38).lerp(b(y+1.69,depth-.38),f);
+        out.box(post.x,post.y,post.z,.15,1.37,.15,silver);
+        if(k%2===0){
+          const mullion=a(y+h/2+.6,1.32).lerp(b(y+h/2+.6,1.32),f);
+          out.box(mullion.x,mullion.y,mullion.z,.33,h-.65,.33,'#7e9694');
+        }
+      }
+      out.beam(a(y+1.72,depth-.38),b(y+1.72,depth-.38),.095,silver);
+    }
+  }
+}
+
 function maritimeDetails(out){
   for(let i=1;i<hullStations.length;i++){
     const [a,aw]=hullStations[i-1],[b,bw]=hullStations[i];
@@ -1402,7 +1587,8 @@ export function createCityShip(){
     if(t>0&&!city){
       city=new T.Group();city.name='街の窓と展望塔';root.add(city);
       const mid=batch(city,cityKit);
-      basicCity(mid);tower(mid);lattice(mid);airfield(mid);seaTerminal(mid);gardenFurnishings(mid);mid.finish();
+      basicCity(mid);tower(mid);lattice(mid);airfield(mid);seaTerminal(mid);gardenFurnishings(mid);
+      sternGalleries(city,mid,resources,progress);hullFittings(mid);mid.finish();
       towerInterior(city,cityKit,resources,progress);
       gardenSurfaces(city,resources,progress);
       facades(city,resources,progress);
@@ -1410,8 +1596,8 @@ export function createCityShip(){
     if(city)city.visible=t>0;
     if(distance<1950&&!streets){
       streets=new T.Group();streets.name='甲板上の人の縮尺';root.add(streets);
-      const near=batch(streets,cityKit);cityDetails(near);promenade(near);maritimeDetails(near);near.finish();
-      bowPlating(streets,resources,progress);
+      const near=batch(streets,cityKit);cityDetails(near);promenade(near);maritimeDetails(near);galleryRailings(near);near.finish();
+      bowPlating(streets,resources,progress);sternLettering(streets,resources,progress);
       lobbyShipModel(streets,cityKit,resources);
       lobbyDoors=createLobbyDoors(streets,cityKit,resources);lobbyDoors(westDoor,eastDoor);
       transit=pedestrianTransit(streets,cityKit,resources);transit.setHeight(liftHeight,liftDoor);
