@@ -1,6 +1,7 @@
 import {airlinerPose,offshoreFlight} from './island-air-traffic.mjs?v=island-air-1';
 import {createHelicopter} from './island-helicopter.mjs?v=heli-cabin-1';
 import * as T from 'three';
+import {buildAirportLounge} from './island-airport-lounge.mjs?v=departure-hall-1';
 
 import {createAirlinerFactory} from './island-airliner.mjs';
 
@@ -54,14 +55,44 @@ export function createAirport(root,box,round,resources){
   for(const x of [1174,1178])for(let z=35;z<53;z+=3)box(x,14.48,z,.16,3.51,.17,'#6e8686');
   // Airside gate pier, passenger bridges and three occupied stands.
   box(1167,5.9,5,148,8.8,11,'#738e98');box(1167,10.62,5,151,.7,12.5,'#d6ded3');
+  for(const x of [1100,1116,1132,1148,1164,1180,1196,1212,1228]){
+    box(x,7.75,10.56,14.25,2.85,.08,'#547c88');
+    for(const dx of [-4.7,0,4.7])box(x+dx,7.75,10.63,.12,2.9,.12,'#c1cdc7');
+  }
   const makePlane=createAirlinerFactory(resources);
   function aircraft(x,z,yaw){
     const mesh=makePlane();mesh.position.set(x,1.47,z);mesh.rotation.y=yaw;root.add(mesh);return mesh;
   }
   // An open apron beside the pier keeps one aircraft in view from the train.
   box(1070,1.4,-1,57,.13,62,'#aaa99d');
-  aircraft(1070,2,-Math.PI*.32);
-  for(const z of [23,31]){
+  box(1075,2.43,9,58,2.03,48,'#a3a69d');
+  const gatePlane=aircraft(1080,12.5,-.70);
+  gatePlane.name='未来島・搭乗口01の旅客機';gatePlane.position.y=3.45;gatePlane.scale.setScalar(1.52);
+  // Soft contact shadows give the wheels and skids a clear place on the pavement.
+  const shadowCanvas=document.createElement('canvas');shadowCanvas.width=128;shadowCanvas.height=128;
+  const shadowCtx=shadowCanvas.getContext('2d');
+  const shade=shadowCtx.createRadialGradient(64,64,1,64,64,64);
+  shade.addColorStop(0,'rgba(23,39,43,.72)');shade.addColorStop(.50,'rgba(23,39,43,.36)');shade.addColorStop(1,'rgba(23,39,43,0)');
+  shadowCtx.fillStyle=shade;shadowCtx.fillRect(0,0,128,128);
+  const shadowMap=new T.CanvasTexture(shadowCanvas);shadowMap.colorSpace=T.SRGBColorSpace;
+  const shadowMaterial=new T.MeshBasicMaterial({map:shadowMap,transparent:true,depthWrite:false});
+  const shadowGeo=new T.PlaneGeometry();resources.push(shadowMap,shadowMaterial,shadowGeo);
+  function shadow(x,y,z,w,d,yaw){
+    const m=new T.Mesh(shadowGeo,shadowMaterial);m.position.set(x,y,z);
+    m.rotation.set(-Math.PI/2,yaw,0,'YXZ');m.scale.set(w,d,1);root.add(m);return m;
+  }
+  shadow(1080,3.466,12.5,49,12,-.70);
+  shadow(1076.4,3.468,10.3,14,38,-.70);
+  for(const [x,z] of [[9.8,0],[-1.9,1.46],[-1.9,-1.46]]){
+    const point=gatePlane.localToWorld(new T.Vector3(x,0,z));
+    shadow(point.x,3.471,point.z,3.65,2.5,-.70);
+  }
+  for(let x=1049;x<=1100;x+=7.5)box(x,3.451,9,.043,.008,47,'#909a95');
+  for(let z=-12;z<32;z+=7.5)box(1075,3.452,z,56,.008,.043,'#909a95');
+  for(const z of [29,30.2])box(1068,3.456,z,32,.008,.16,'#e1dbbd');
+  for(let x=1054;x<1084;x+=3.8)box(x,3.457,29.6,.16,.008,1.2,'#e1dbbd');
+  const padShadow=shadow(1111,5.615,27,13,5.5,0);
+  for(const z of [-17,-24]){
     box(1083,3.05,z,9.6,2.85,2.7,'#e6e7d4');box(1083,3.62,z,9.15,.98,2.78,'#375864');
     for(const dx of [-3,3])round(1083+dx,1.74,z,1,.54,2.8,'#485258');
   }
@@ -78,19 +109,7 @@ export function createAirport(root,box,round,resources){
   round(1034,35.65,-2,9.6,4.7,9.6,'#30596c');round(1034,38.4,-2,12,.85,12,'#dce3d5');round(1034,41,-2,.3,5,.3,'#a6b4b0');
   for(const x of [1341,1391]){box(x,7.4,-18,41,12,34,'#b4c3c3');box(x,13.9,-18,43,.8,36,'#dae1d8');box(x,6.3,-35.2,32,9.6,.35,'#71848b');}
   for(const x of [1070,1137,1190,1260]){round(x,9,-4,.32,15.5,.32,'#879394');box(x,16.9,-4,3.3,.85,.65,'#e4dfc8');}
-  // Two marked walkways lead from the platform side to the apron and roof deck.
-  for(const [x,z,color] of [[1072,17,'#197a85'],[1110,39,'#c86d36']]){
-    box(x,1.51,z+1,5,.10,9,'#d7cbb0');
-    for(const edge of [-2.4,2.4]){
-      box(x+edge,1.58,z+1,.16,.08,9,color);
-      box(x+edge,3.32,z,.18,3.6,.18,'#748889');
-    }
-    box(x,5.19,z,5.4,.6,.8,color);
-  }
-  for(let step=0;step<12;step++){
-    const h=(step+1)*.34;
-    box(1110,1.46+h/2,42-step*.38,3.4,h,.42,'#c6c6ae');
-  }
+  buildAirportLounge(root,box,round,resources);
   const helicopters=createHelicopter(root,box,round,resources);
   const flyer=aircraft(1130,runwayZ,0);flyer.name='未来島・運航旅客機';
   const offshore=aircraft(0,0,0);offshore.name='未来島・沖合旅客便';
@@ -106,6 +125,11 @@ export function createAirport(root,box,round,resources){
     {kind:'jet',position:offshore.position},{kind:'car',position:shuttle.position}];
   function update(time,body,oppositeBody,flightPose,heliPose,surface=0,hideBoardedHeli=false){
     helicopters.update(time,body,oppositeBody,heliPose,hideBoardedHeli);
+    const cabin=helicopters.aircraft[0];
+    padShadow.visible=cabin.visible&&cabin.position.y<9&&Math.abs(cabin.position.x-1111)<12&&Math.abs(cabin.position.z-27)<12;
+    if(padShadow.visible){
+      padShadow.position.x=cabin.position.x;padShadow.position.z=cabin.position.z;padShadow.rotation.y=cabin.rotation.y;
+    }
     const pose=flightPose??airlinerPose(time);
     flyer.visible=pose.scale>0;
     flyer.userData.animate(time,pose.y-surface);
