@@ -20,7 +20,9 @@ function walkingShot(seconds){
   let x,z,angle;
   if(seconds<35){
     x=westLaneX(seconds);z=25;
-    angle=mix(-.11,-.34,ease((seconds-29)/6));
+    const lobby=ease(seconds/6)*(1-ease((seconds-10)/6));
+    const garden=ease((seconds-16)/5)*(1-ease((seconds-23)/6));
+    angle=mix(-.11,-.34,ease((seconds-29)/6))-.86*lobby+.32*garden;
   }else if(seconds<39){
     const t=(seconds-35)/4,a=t*Math.PI/2;
     x=-130+5*Math.sin(a);z=20+5*Math.cos(a);

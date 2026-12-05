@@ -435,6 +435,17 @@ function towerInterior(city,kit,resources,progress){
       out.beam(vertex(side*2.78,y,0),vertex(side*4.4,y+.8,0),.19,'#939f95');
     }
   }
+  // Fishplates, paired rail clips and survey bands remain attached to the shaft.
+  // Closely spaced details slide past the cab while the horizon stays steady.
+  for(let y=100;y<high-2;y+=5)for(const side of [-1,1]){
+    const x=towerX+side*2.82;
+    out.box(x,y,towerZ,.17,.50,.62,'#778d8b');
+    for(const dz of [-.23,.23])out.box(x-side*.11,y,towerZ+dz,.085,.16,.12,brass);
+    if(y%25===0){
+      out.box(towerX+side*3.55,y,towerZ+1.1,.23,.28,2.55,'#496a70');
+      out.box(towerX+side*3.40,y+.025,towerZ+1.10,.06,.09,2.46,'#dec595');
+    }
+  }
   out.box(towerX,low+5.10,towerZ+18,6.65,.23,12,'#d0bc91');
   for(const [y,side] of [[low,1],[high,-1]]){
     for(const x of [-1.24,1.24]){
@@ -850,6 +861,34 @@ function pedestrianTransit(group,kit,resources){
       [[-862,-480],[-466,-175],[-159,166],[180,494],[508,809]];
     for(const [a,b] of ranges){belt(a,z+3,b,z+3);belt(b,z-3,a,z-3);}
   }
+  // An open timber arcade frames the skybridge, then opens onto the sea garden.
+  // Its feet sit outside both belts and the crosswalk to the west lobby.
+  for(const x of [-332,-326,-320,-314,-308]){
+    const rib=z=>new T.Vector3(x,deck+4.35+3.10*Math.sin(Math.PI*(z-12)/20),z);
+    for(const z of [12,32]){
+      structure.box(x,deck+2.12,z,.32,4.24,.36,'#547878');
+      structure.box(x,deck+.27,z,.76,.54,.79,'#b8b5a6');
+      structure.box(x,deck+3.85,z,.42,.25,.47,brass);
+    }
+    for(let z=12;z<32;z+=2)structure.beam(rib(z),rib(z+2),.30,'#ab825a');
+  }
+  for(const z of [12,13.3,15,17,20,24,27,29,30.7,32]){
+    const y=deck+4.49+3.1*Math.sin(Math.PI*(z-12)/20);
+    structure.box(-320,y,z,26,.18,.20,'#bd9b74');
+  }
+  for(const [x,z,len] of [[-294,32,12],[-271,33,14],[-239,32,12],[-205,31.8,13],[-176,32,12]]){
+    structure.box(x,deck+.43,z,len,.75,3.6,'#899d98');
+    structure.box(x,deck+.84,z,len+.25,.14,3.9,'#d2c4a7');
+    structure.box(x,deck+.92,z,len-.52,.09,3.18,'#586e5a');
+    for(let j=0;j<7;j++){
+      const cx=x+(j-3)*len/8,cz=z+.58*Math.sin(2.4*j);
+      structure.put('leaf',cx,deck+1.27,cz,1.75,.88,1.45,j%2?'#739789':'#5d816d');
+      structure.round(cx,deck+1.62,cz,.09,1.30,.09,'#898957');
+      structure.put('leaf',cx,deck+2.14,cz,.29,.68,.29,j%3?'#c59d6a':'#ad846d');
+    }
+    for(const dz of [-.28,.02,.32])structure.box(x,deck+.60,z-2.22+dz,len*.66,.17,.22,'#a77b51');
+    for(const dx of [-.24,.24])structure.box(x+len*dx,deck+.31,z-2.22,.34,.52,.80,'#607b75');
+  }
   for(const {doorX,z,depth,trim,warm} of skybridgeDistricts){
     const edge=z+(depth+5)/2;
     // Continuous level platform across both directions. The four belt ends have their own comb plates.
@@ -967,14 +1006,31 @@ function pedestrianTransit(group,kit,resources){
     for(const z of [-.044,.016,.073])frame.box(0,.019,side*(2.085+z),4.10,.006,.011,rubber);
   }
   // A compact altimeter sits on the sill, leaving the glazing above the rail clear.
-  for(const z of [.29,.76])frame.box(2.165,.425,z,.095,.36,.065,'#718980');
-  frame.box(2.085,.67,.525,.115,.37,.745,bronze);
-  frame.box(2.02,.67,.525,.030,.345,.718,'#203b3d');
+  for(const z of [.04,.98])frame.box(2.165,.425,z,.095,.36,.065,'#718980');
+  frame.box(2.085,.67,.525,.115,.43,1.29,bronze);
+  frame.box(2.02,.67,.525,.030,.405,1.26,'#203b3d');
+  // A shallow laminated window shelf gives the rider a foreground reference.
+  // Clear copper-trimmed joints and polished end caps remain below the sightline.
+  for(const side of [-1,1]){
+    const ledges=side>0?[[-2.02,-.18],[1.23,2.02]]:[[-2.02,2.02]];
+    for(const [a,b] of ledges){
+      frame.box(side*2.12,.79,(a+b)/2,.24,.09,b-a,'#936d50');
+      frame.box(side*2.01,.78,(a+b)/2,.035,.043,b-a,bronze);
+    }
+    for(const end of [-1,1]){
+      frame.box(side*1.60,.79,end*2.10,1.03,.09,.20,'#936d50');
+      frame.box(side*2.13,2.72,end*2.08,.12,.25,.12,nickel);
+      rail([side*2.13,2.83,end*1.94],[side*2.13,2.83,end*2.08],.065,bronze);
+    }
+  }
+  for(const z of [-1.8,-1.36,1.38,1.82]){
+    frame.box(0,.011,z,3.92,.009,.018,'#c6ab80');
+  }
   frame.finish();
-  const display=document.createElement('canvas');display.width=320;display.height=144;
+  const display=document.createElement('canvas');display.width=472;display.height=144;
   const dial=display.getContext('2d'),dialTexture=new T.CanvasTexture(display);
   dialTexture.colorSpace=T.SRGBColorSpace;dialTexture.anisotropy=4;
-  const dialGeo=new T.PlaneGeometry(.68,.306);
+  const dialGeo=new T.PlaneGeometry(1.21,.37);
   const dialMat=new T.MeshBasicMaterial({map:dialTexture,toneMapped:false});
   const gauge=new T.Mesh(dialGeo,dialMat);
   gauge.name='海面からの高さ';gauge.rotation.y=-Math.PI/2;gauge.position.set(2.001,.67,.525);car.add(gauge);
@@ -985,11 +1041,30 @@ function pedestrianTransit(group,kit,resources){
     const status=height<=low+.01?'甲板':height>=high-.01?'展望台':previous===null||height>previous?'▲':'▼';
     if(lastMetres===metres&&lastStatus===status)return;
     lastMetres=metres;lastStatus=status;
-    dial.fillStyle='#142d30';dial.fillRect(0,0,320,144);
-    dial.textAlign='left';dial.font='bold 32px sans-serif';dial.fillStyle='#bbd7cb';dial.fillText('海面から',13,39);
-    dial.textAlign='right';dial.fillStyle='#eccd8a';dial.fillText(status,305,39);
-    dial.fillStyle='#e3f4de';dial.font='bold 82px sans-serif';dial.fillText(String(metres),245,125);
-    dial.font='38px sans-serif';dial.fillText('m',299,124);
+    dial.fillStyle='#102a32';dial.fillRect(0,0,472,144);
+    dial.save();dial.translate(150,0);
+    dial.textAlign='left';dial.font='bold 25px sans-serif';dial.fillStyle='#c0dbce';dial.fillText('海面から',12,31);
+    dial.textAlign='right';dial.fillStyle='#f1ca84';dial.fillText(status,306,31);
+    dial.fillStyle='#f0f5de';dial.font='bold 72px sans-serif';dial.fillText(String(metres),247,102);
+    dial.font='30px sans-serif';dial.fillText('m',290,101);
+    const fraction=T.MathUtils.clamp((height-low)/(high-low),0,1);
+    dial.fillStyle='#446465';dial.fillRect(14,117,292,8);
+    dial.fillStyle='#d9b776';dial.fillRect(14,117,292*fraction,8);
+    for(let j=0;j<=8;j++){dial.fillStyle='#becfc3';dial.fillRect(14+j*36.4,126,1,5);}
+    dial.restore();
+    // A lit point travels up the same tower profile as the car.
+    dial.strokeStyle='#82aba7';dial.lineWidth=3;dial.beginPath();
+    for(const side of [-1,1]){
+      dial.moveTo(67+side*33,113);dial.quadraticCurveTo(67+side*11,82,67+side*6,48);
+      dial.lineTo(67+side*3,25);dial.lineTo(67,12);
+    }
+    dial.stroke();dial.fillStyle='#a89b70';dial.fillRect(55,43,24,5);
+    dial.fillStyle='#57777b';dial.fillRect(14,113,111,3);
+    const cursor=109-63*fraction;
+    dial.fillStyle='#ffd381';dial.fillRect(54,cursor-1,27,3);
+    dial.beginPath();dial.arc(67,cursor,5,0,Math.PI*2);dial.fill();
+    dial.fillStyle='#c1d5cf';dial.font='17px sans-serif';dial.textAlign='center';dial.fillText('展望塔',67,137);
+    dial.fillStyle='#45646a';dial.fillRect(140,12,2,119);
     dialTexture.needsUpdate=true;
   }
   const glassPos=[];
@@ -1002,6 +1077,24 @@ function pedestrianTransit(group,kit,resources){
   const glassGeo=new T.BufferGeometry();glassGeo.setAttribute('position',new T.Float32BufferAttribute(glassPos,3));
   const glassMat=new T.MeshBasicMaterial({color:'#99d8df',transparent:true,opacity:.065,side:T.DoubleSide,depthWrite:false});
   car.add(new T.Mesh(glassGeo,glassMat));resources.push(glassGeo,glassMat);
+  // Screen-printed ceramic dots at the edges of the laminated side windows.
+  // The clear middle preserves the view down to the roofs and the water.
+  const pane=document.createElement('canvas');pane.width=256;pane.height=128;
+  const pg=pane.getContext('2d');
+  for(let row=0;row<5;row++)for(let x=0;x<256;x+=8){
+    const radius=2.1-.34*row;
+    pg.fillStyle='rgba(67,103,104,.55)';
+    for(const y of [3+row*4,125-row*4]){pg.beginPath();pg.arc(x+4*(row%2),y,radius,0,Math.PI*2);pg.fill();}
+  }
+  const paneMap=new T.CanvasTexture(pane);paneMap.colorSpace=T.SRGBColorSpace;
+  const paneMat=new T.MeshBasicMaterial({map:paneMap,transparent:true,depthWrite:false,side:T.DoubleSide});
+  paneMat.forceSinglePass=true;
+  const paneGeo=new T.PlaneGeometry(4.21,2.58);
+  for(const side of [-1,1]){
+    const band=new T.Mesh(paneGeo,paneMat);band.rotation.y=side*Math.PI/2;
+    band.position.set(side*2.217,1.70,0);car.add(band);
+  }
+  resources.push(paneMap,paneMat,paneGeo);
   car.position.set(liftX,low,liftZ);
   // The two glass leaves pocket behind the fixed sidelights. Board from the deck
   // side at the bottom and exit through the opposite portal onto the gallery.
