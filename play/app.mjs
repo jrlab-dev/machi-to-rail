@@ -21,7 +21,7 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createIsland} from './island-renderer.mjs?v=twin-city-1';
+import {createIsland} from './island-renderer.mjs?v=lobby-stop-1';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
@@ -161,6 +161,12 @@ const onShipDeck=()=>camMode==='ship-deck';
 const deckVisitActive=()=>onShipDeck()&&!!islandRenderer?.visit&&islandRenderer.visit.phase!=='hub';
 const visitLabels={hub:'海上都市・帰りの搭乗口',walk:'塔へ向かう動く歩道',tower:'電波塔・エレベーター乗り場',
   up:'展望エレベーター・上り',observatory:'電波塔・展望台',down:'展望エレベーター・下り'};
+function shipVisitLabel(visit){
+  const name=visit.building==='west'?'西棟':'東棟';
+  if(visit.phase==='walk'&&visit.building)return name+'前で降ります';
+  return visitLabels[visit.phase]||({eastWalk:'東棟へ向かう動く歩道',eastBack:'塔へ戻る動く歩道',alight:name+'前で下車',
+    plaza:name+'・入口広場',enter:name+'・ロビーへ',lobby:name+'・ロビー',leave:'動く歩道に戻る'})[visit.phase];
+}
 const flightKind=()=>camMode==='heli-ride'?'heli':'plane';
 let voyageModule=null,loadingVoyage=null,flightDecision='',returnFlight=false,boardingTicket=0;
 let flightPose=null,manualShipView=false,choiceSeconds=0,deckArrival='plane';
@@ -235,16 +241,21 @@ function shipPoint(x,y,z){
 const shipOffer=document.querySelector('#ship-offer');
 const boardButton=document.querySelector('#flight-board');
 const walkButton=$('#deck-walk'),liftButton=$('#deck-lift');
+const westStop=$('#deck-west'),eastStop=$('#deck-east'),enterLobby=$('#deck-enter'),backToWalk=$('#deck-backwalk');
 function beginVisit(phase){
   const visit=islandRenderer?.visit;
   if(!onShipDeck()||!visit||townBlocked())return;
   boardingTicket++;
   visit.start(phase);
   viewingDeckPark=false;viewAdjustment=neutralAdjustment();
-  if(phase==='walk'||phase==='up'||phase==='down')trainState.playing=true;
-  $('#view-name').textContent=visitLabels[phase];
+  if(phase!=='hub')trainState.playing=true;
+  $('#view-name').textContent=shipVisitLabel(visit);
   syncFlightControls();ui();
 }
+westStop.onclick=()=>beginVisit('west');
+eastStop.onclick=()=>beginVisit('east');
+enterLobby.onclick=()=>beginVisit('enter');
+backToWalk.onclick=()=>beginVisit('leave');
 walkButton.onclick=()=>beginVisit('walk');
 liftButton.onclick=()=>beginVisit(islandRenderer?.visit?.phase==='observatory'?'down':'up');
 function chooseDestination(destination){
@@ -281,6 +292,10 @@ function syncFlightControls(){
   gates.classList.toggle('ship-visit-stop',deck&&!hub);
   for(const [button] of gateAnchors)button.hidden=deck&&!hub;
   walkButton.hidden=!deck||!hub;
+  westStop.hidden=!deck||visit?.offer!=='west';
+  eastStop.hidden=!deck||visit?.offer!=='east';
+  enterLobby.hidden=!deck||phase!=='plaza';
+  backToWalk.hidden=!deck||(phase!=='plaza'&&phase!=='lobby');
   liftButton.hidden=!deck||(!hub&&phase!=='tower'&&phase!=='observatory');
   const liftText=phase==='observatory'?'甲板へ降りる':'エレベーターに乗る';
   if(liftButton.textContent!==liftText)liftButton.textContent=liftText;
@@ -289,7 +304,7 @@ function syncFlightControls(){
     flightSeconds>=timing.offerStart&&flightSeconds<timing.branchAt);
   if(riding||deck){
     canvas.dataset.cityVoyage=JSON.stringify({kind:riding?flightKind():'deck',seconds:Math.floor(flightSeconds),decision:flightDecision,
-      ship:shipFrame?{...shipFrame,seconds:simulationTime}:null,visit:visit?phase:null,visitSeconds:visit?.seconds??0,liftHeight:visit?.liftHeight??null,returning:returnFlight,heliView:camMode==='heli-ride'?(exteriorFlight?'outside':'cabin'):null,limit:timing?endOfFlight(timing):0,offer:!shipOffer.hidden,shipReady:!!islandRenderer?.shipVisible});
+      ship:shipFrame?{...shipFrame,seconds:simulationTime}:null,visit:visit?phase:null,visitBuilding:visit?.building??null,visitOffer:visit?.offer??null,visitSeconds:visit?.seconds??0,liftHeight:visit?.liftHeight??null,returning:returnFlight,heliView:camMode==='heli-ride'?(exteriorFlight?'outside':'cabin'):null,limit:timing?endOfFlight(timing):0,offer:!shipOffer.hidden,shipReady:!!islandRenderer?.shipVisible});
   }else if(canvas.dataset.cityVoyage)delete canvas.dataset.cityVoyage;
   if(!visible)return;
   const label=deck?(hub?'空港駅に戻る':'搭乗口へ戻る'):gate?'モノレールに戻る':riding?(returnFlight?'船の甲板に戻る':'搭乗口に戻る'):atAirport()?'空港駅でおりる':
@@ -1568,7 +1583,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
        const shore=voyageModule.worldToShip({x:-540,y:20,z:-450},shipFrame);
        islandRenderer.visit.faceShore(shore.x+125,shore.z+53);
      }
-     viewAdjustment=neutralAdjustment();$('#view-name').textContent=visitLabels[islandRenderer.visit.phase];
+     viewAdjustment=neutralAdjustment();$('#view-name').textContent=shipVisitLabel(islandRenderer.visit);
    }
  }
  syncFlightControls();
@@ -1607,7 +1622,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
       const service=viewTrain===1?oppositeState:trainState,i=service.station;
       const inner=isIsland(town)?viewTrain===0:viewTrain===1;
       const line=inner?'内回り · ':'外回り · ';
-      $('#service-info').textContent=onShipDeck()?(deckVisitActive()?visitLabels[islandRenderer.visit.phase]:'甲板から未来島空港へ'):camMode==='airport-gate'?'飛行機とヘリの乗り口':onAirportFlight()?
+      $('#service-info').textContent=onShipDeck()?(deckVisitActive()?shipVisitLabel(islandRenderer.visit):'甲板から未来島空港へ'):camMode==='airport-gate'?'飛行機とヘリの乗り口':onAirportFlight()?
         (trainState.playing?(returnFlight?'未来島空港へ':flightDecision==='ship'?'沖の船へ':flightKind()==='plane'?'未来島遊覧便':'線路をめぐるヘリ'):'遊覧を一時停止中')+' · あと'+Math.ceil(endOfFlight(flightTiming())-flightSeconds)+'秒':
         line+(service.stationPhase==='dwell'?stations[i].name+' · 停車中':('次は '+stations[(i+service.dir+stations.length)%stations.length].name+' · '+Math.round(service.speed*3.6)+' km/h'));
     }else if(isMountain(town)){if(clockRunning){const next=advanceMountainPair(trainState,oppositeState,mountainControl,dt,mainLimit,[carLength,oppositeCarLength],otherLimit);trainState=next.main;oppositeState=next.other;mountainControl=next.control;}route=mountainRoute(trainState);oppositeRoute=mountainRoute(oppositeState);const selected=viewTrain===1?oppositeState:trainState;$('#service-info').textContent='列車'+(viewTrain+1)+' · '+(selected.waiting?selected.label+' · 対向列車を待っています':selected.dwell>0?selected.label+' · '+(selected.stopKind==='switch'?'折返し準備':'停車中')+' '+Math.ceil(selected.dwell)+'秒':(selected.trip>0?'山を登っています':'温泉街へ下っています')+' · '+Math.round(selected.speed*3.6)+' km/h');}else if(activeDistrict){trainState=advanceService(route,trainState,effectiveFormation(town),dt,mainLimit,carLength);oppositeState.playing=trainState.playing;oppositeState=advanceService(oppositeRoute,oppositeState,effectiveFormation(town,true),dt,otherLimit,oppositeCarLength);$('#service-info').textContent=trainState.stationPhase==='dwell'?`みどり中央 · 停車中 ${Math.ceil(trainState.dwell)}秒`:`みどり中央ゆき · ${Math.round(trainState.speed*3.6)} km/h`; }else if(freeStops.length){advanceFreeTrain(dt,mainLimit);}else{trainState=(town.intercityStations===1?advanceIntercityService:formationAdvance)(route,trainState,effectiveFormation(town),dt,mainLimit,carLength,.45,cabAcceleration(0));if(isIntercity(town)&&intercityFleet&&!loadingModel&&!paintDraft&&mode!=='build'){intercityFleet.advance(dt,trainState.playing,cabSpeed(oppositeState,1,fullPower(1)?cabTopSpeed(town.oppositeTrain):Infinity,dt),fullPower(1));oppositeState=intercityFleet.states[0];}}for(const s of[trainState,oppositeState])if(s?.dwellDuration===QUICK_DWELL+.3&&s.stationPhase!=='dwell')delete s.dwellDuration;if(wasMoving!==(trainState.speed>.1)){ui();}if(was&&!trainState.playing){finishJourney();say('線路の終わりで停止しました。方向を変えてもどれます。');ui()}

@@ -30,17 +30,139 @@ function saloonFronts(out){
 // Both streets are carved through the liner terraces. Two occupied towers
 // face each other across each street, with a clear gap under their skybridge.
 const skybridgeDistricts=[
-  {xs:[-373,-259],z:-14,width:55,depth:47,heights:[89,82],bridge:63,trim:'#c39458',glazing:'#487a81',warm:true},
-  {xs:[68,184],z:-18,width:51,depth:42,heights:[81,89],bridge:46,trim:'#92babe',glazing:'#507d92',warm:false}
+  {xs:[-373,-259],doorX:-364,z:-14,width:55,depth:47,heights:[89,82],bridge:63,trim:'#c39458',glazing:'#487a81',warm:true},
+  {xs:[68,184],doorX:76,z:-18,width:51,depth:42,heights:[81,89],bridge:46,trim:'#92babe',glazing:'#507d92',warm:false}
 ];
+function twinLobby(out,site){
+  const {xs:[x],z,width:w,depth:d,doorX,trim,warm}=site;
+  const front=z+d/2-1.5,back=front-23,roomHalf=11,opening=3.5,floor=deck+.62;
+  const wall=warm?'#c7bfac':'#bfccc6',frame=warm?'#836e52':'#597f80';
+  // The central room is hollow. Only the two service wings and the rear core are solid.
+  const left=x-(w-3)/2,right=x+(w-3)/2;
+  for(const [a,b] of [[left,doorX-roomHalf],[doorX+roomHalf,right]]){
+    if(b>a)out.box((a+b)/2,deck+3.78,z,b-a,6.96,d-3,'#477078');
+  }
+  const rear=z-d/2+1.5;
+  out.box(doorX,deck+3.75,(back+rear)/2,roomHalf*2,6.9,back-rear,wall);
+  for(const side of [-1,1]){
+    const jamb=doorX+side*(opening+.10);
+    out.box(jamb,floor+2.22,front,.20,4.44,.31,trim);
+    out.box(doorX+side*(roomHalf-.12),floor+3.10,(back+front)/2,.24,6.2,23,wall);
+    out.box(doorX+side*(roomHalf-.29),floor+.46,(back+front)/2,.14,.78,23,frame);
+    // Fixed glazed sidelights and the stacked leaves of the open sliding door.
+    const lightX=doorX+side*(opening+(roomHalf-opening)/2);
+    out.box(lightX,floor+.28,front,roomHalf-opening,.55,.29,frame);
+    out.box(lightX,floor+4.35,front,roomHalf-opening,.15,.29,silver);
+    for(let j=0;j<3;j++)out.box(doorX+side*(opening+.37+j*2.7),floor+2.35,front,.11,4.0,.15,silver);
+    out.box(doorX+side*(opening+.55),floor+1.32,front-.26,.09,.75,.08,trim);
+  }
+  out.box(doorX,floor+5.46,front,roomHalf*2,2.0,.4,wall);
+  out.box(doorX,floor+4.54,front,7.45,.18,.41,trim);
+  out.box(doorX,floor+6.56,(front+back)/2,roomHalf*2,.3,23.25,wall);
+  for(const side of [-1,1]){
+    out.box(doorX+side*5.7,floor+6.36,(front+back)/2,.23,.08,21,'#fff1c7');
+    out.box(doorX+side*9.8,floor+.30,back+6.7,1.1,.55,4.7,frame);
+    out.box(doorX+side*9.8,floor+.63,back+6.7,1.24,.22,4.9,warm?'#b48b66':'#739891');
+  }
+  for(let j=0;j<4;j++){
+    const cz=front-3.5-j*4.6;
+    out.box(doorX,floor+.018,cz,20.6,.027,.045,'#a69f90');
+  }
+  if(warm){
+    // A small scale model of the city ship stands against a timber-lined wall.
+    out.box(doorX,floor+2.45,back+.22,17.4,4.75,.39,'#74644f');
+    for(let i=-8;i<=8;i++)out.box(doorX+i,floor+2.45,back+.46,.075,4.55,.08,'#a68a69');
+    out.box(doorX,floor+.60,back+3.5,8.6,1.2,2.1,'#695e4c');
+    out.box(doorX,floor+1.28,back+3.5,8.95,.16,2.4,'#c4b395');
+
+  }else{
+    // Slatted frames and indoor planting echo the blue-green facade.
+    out.box(doorX,floor+2.38,back+.18,18,4.7,.28,'#456f71');
+    for(let i=-4;i<=4;i++)out.box(doorX+i*1.82,floor+2.45,back+.45,.10,4.4,.14,'#8bada5');
+    // A recessed seat separates two planting beds. Bronze ripples trace the harbour tide on the wall.
+    for(let row=0;row<3;row++)for(let j=0;j<12;j++){
+      const x=doorX-8+j*1.32,y1=floor+2.35+row*.39+Math.sin(j*.58+row*.5)*.52;
+      const y2=floor+2.35+row*.39+Math.sin((j+1)*.58+row*.5)*.52;
+      out.beam(new T.Vector3(x,y1,back+.55),new T.Vector3(x+1.32,y2,back+.55),.052,'#b8c7a6');
+    }
+    out.box(doorX,floor+.65,back+2.4,4.8,.23,1.1,'#ae8862');
+    for(const side of [-1,1]){
+      const cx=doorX+5.4*side;
+      out.box(cx,floor+.36,back+2.75,5.25,.72,2.6,'#a69c84');
+      out.box(cx,floor+.75,back+2.75,4.98,.11,2.35,'#647e57');
+      for(let i=0;i<3;i++){
+        const px=cx+side*(i-1)*1.42,pz=back+2.7+(i%2)*.42;
+        const h=[1.53,2.70,1.95][(i+(side>0?1:0))%3];
+        out.round(px,floor+.77+h*.44,pz,.13,h*.9,.13,'#8e7756');
+        const tips=floor+.78+h;
+        for(let k=0;k<6;k++){
+          const angle=k*Math.PI/3+i*.83;
+          const fx=px+Math.cos(angle)*.45,fz=pz+Math.sin(angle)*.45;
+          out.put('leaf',fx,tips-.12+(k%2)*.11,fz,1.38,.40,.49,k%2?'#749e72':'#588767',-angle);
+        }
+      }
+    }
+  }
+}
+
+function lobbyShipModel(streets,kit,resources){
+  const site=skybridgeDistricts[0],model=new T.Group();
+  model.name='西棟ロビー・海上都市船の展示模型';
+  model.position.set(site.doorX,deck+2.0,site.z+site.depth/2-21);
+  model.rotation.y=.15;model.scale.setScalar(.00377);
+  buildHull(model,resources);
+  model.children[0].name='展示模型の船殻';
+  const details=batch(model,kit);
+  saloonFronts(details);saloonMast(details);tower(details);deckOutline(details);
+  for(let x=-820;x<850;x+=80)details.box(x,deck+1.05,runwayZ,36,.55,2.7,ivory);
+  details.round(330,deck+1,-155,52,1.6,52,'#56857f');
+  details.finish();streets.add(model);
+}
+
+function createLobbyDoors(group,kit,resources){
+  const glassMaterial=new T.MeshBasicMaterial({color:'#94c3c4',transparent:true,opacity:.25,side:T.DoubleSide,depthWrite:false});
+  glassMaterial.forceSinglePass=true;
+  const plane=new T.PlaneGeometry(1,1),glass=new T.InstancedMesh(plane,glassMaterial,4);
+  const frames=new T.InstancedMesh(kit.box,kit.material,16);
+  glass.name='西東ロビーの可動ガラス戸';frames.name='西東ロビーの戸の枠';
+  group.add(glass,frames);resources.push(glassMaterial,plane);
+  const transform=new T.Object3D(),previous=[null,null];
+  function place(mesh,i,x,y,z,w,h,d){
+    transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.updateMatrix();mesh.setMatrixAt(i,transform.matrix);
+  }
+  for(let i=0;i<16;i++)frames.setColorAt(i,new T.Color(i%4===3?'#bad4cc':'#799593'));
+  function update(west,east){
+    let changed=false;
+    for(let i=0;i<2;i++){
+      const openness=T.MathUtils.clamp(i===0?west:east,0,1);if(openness===previous[i])continue;
+      previous[i]=openness;changed=true;
+      const site=skybridgeDistricts[i],z=site.z+site.depth/2-1.5+.14;
+      for(let j=0;j<2;j++){
+        const side=j===0?-1:1,leaf=i*2+j,cx=site.doorX+side*(1.765+openness*3.58);
+        place(glass,leaf,cx,deck+2.88,z,3.5,4.38,1);
+        place(frames,leaf*4,cx-side*1.72,deck+2.85,z,.065,4.45,.08);
+        place(frames,leaf*4+1,cx,deck+.72,z,3.5,.13,.09);
+        place(frames,leaf*4+2,cx,deck+5.03,z,3.5,.11,.085);
+        place(frames,leaf*4+3,cx,deck+1.90,z+.01,3.38,.065,.055);
+      }
+    }
+    if(changed){
+      glass.instanceMatrix.needsUpdate=true;frames.instanceMatrix.needsUpdate=true;
+      glass.computeBoundingSphere();frames.computeBoundingSphere();
+    }
+  }
+  return update;
+}
+
 function pairedTowers(out){
   for(const site of skybridgeDistricts){
     const {xs,z,width:w,depth:d,heights,bridge,trim,glazing,warm}=site;
     for(const [i,x] of xs.entries()){
       const h=heights[i],crown=warm?9:13,body=h-crown,orientation=i===0?1:-1;
       // Independent lobbies and entrance canopies give each tower a street address.
-      out.box(x,deck+.44,z,w+5,.84,d+5,'#c6c6b7');
-      out.box(x,deck+3.95,z,w-3,7,d-3,'#395f67');
+      out.box(x,deck+.31,z,w+5,.62,d+5,'#c6c6b7');
+      if(i===0)twinLobby(out,site);
+      else out.box(x,deck+3.95,z,w-3,7,d-3,'#395f67');
       out.box(x,deck+7.7,z,w+2,1.3,d+2,ivory);
       out.box(x+orientation*w*.16,deck+5.55,z+d*.5+1.9,w*.52,.7,7,trim);
       out.box(x,deck+(body+8)/2,z,w,body-8,d,glazing);
@@ -363,6 +485,13 @@ function facades(root,resources,progress){
       for(const [x,y] of [[a,bottom],[b,bottom],[b,top],[a,bottom],[b,top],[a,top]])glass.push(x,y,f);
     }
   }
+  for(const {doorX,z,depth} of skybridgeDistricts){
+    const front=z+depth*.5-1.5;
+    for(const side of [-1,1]){
+      const a=doorX+side*3.62,b=doorX+side*10.92;
+      for(const [x,y] of [[a,.90],[b,.90],[b,4.91],[a,.90],[b,4.91],[a,4.91]])glass.push(x,deck+y,front+.025);
+    }
+  }
   const glazingGeo=new T.BufferGeometry();glazingGeo.setAttribute('position',new T.Float32BufferAttribute(glass,3));
   const glazingMat=new T.MeshBasicMaterial({color:'#82b7b9',transparent:true,opacity:.29,side:T.DoubleSide,depthWrite:false});
   glazingMat.forceSinglePass=true;useDistanceBlend(glazingMat,progress);root.add(new T.Mesh(glazingGeo,glazingMat));resources.push(glazingGeo,glazingMat);
@@ -586,10 +715,28 @@ function pedestrianTransit(group,kit,resources){
   }
   for(const z of [22,-91,-214]){
     structure.box(-30,deck+.11,z,1740,.18,15.9,'#d3c9ad');
-    const ranges=z===22?[[-882,-422],[-410,-131],[-111,238],[250,561],[573,819]]:
+    const ranges=z===22?[[-882,-422],[-410,-371],[-357,-131],[-111,69],[83,238],[250,561],[573,819]]:
       z===-91?[[-862,-522],[-510,-190],[-65,223],[238,538],[552,808]]:
       [[-862,-480],[-466,-175],[-159,166],[180,494],[508,809]];
     for(const [a,b] of ranges){belt(a,z+3,b,z+3);belt(b,z-3,a,z-3);}
+  }
+  for(const {doorX,z,depth,trim,warm} of skybridgeDistricts){
+    const edge=z+(depth+5)/2;
+    // Continuous level platform across both directions. The four belt ends have their own comb plates.
+    structure.box(doorX,deck+.31,22.5,14,.62,15,'#c6c7b8');
+    structure.box(doorX,deck+.31,(edge+15)/2,20,.62,15-edge,'#d4cbb9');
+    for(const side of [-1,1]){
+      for(const laneZ of [19,25]){
+        const bx=doorX+side*6.48;
+        structure.box(bx,deck+.635,laneZ,.95,.028,2.8,'#b8b09a');
+        structure.box(bx+side*.32,deck+.66,laneZ,.15,.03,2.82,'#d6b765');
+        for(let j=-5;j<=5;j++)structure.box(bx,deck+.655,laneZ+j*.24,.61,.024,.045,'#7c8882');
+      }
+      structure.box(doorX+side*4.4,deck+.647,(edge+25)/2,.19,.05,25-edge,trim);
+      const px=doorX+side*8;
+      structure.box(px,deck+.95,edge+1.25,2.75,.66,1.64,warm?'#a49172':'#819b92');
+      structure.put('leaf',px,deck+1.61,edge+1.25,2.53,1.02,1.48,warm?'#71936a':'#598e78');
+    }
   }
   for(const x of [-920,-665,-407,-125,151,405,660,880]){
     structure.box(x,deck+.12,-92,10,.19,238,'#cfbea1');
@@ -632,9 +779,9 @@ function pedestrianTransit(group,kit,resources){
     structure.box(liftX,y+3.22,-55.7,4.68,.19,.26,brass);
   }
   // Small destination blades face passengers coming along each belt.
-  const labels=document.createElement('canvas');labels.width=512;labels.height=192;
+  const labels=document.createElement('canvas');labels.width=512;labels.height=320;
   const labelG=labels.getContext('2d');
-  for(const [i,title,sub] of [[0,'展望塔  →','OBSERVATION TOWER'],[1,'ターミナル  →','AIR TERMINAL'],[2,'展望エレベーター','OBSERVATORY LIFT']]){
+  for(const [i,title,sub] of [[0,'展望塔  →','OBSERVATION TOWER'],[1,'ターミナル  →','AIR TERMINAL'],[2,'展望エレベーター','OBSERVATORY LIFT'],[3,'西ツインビル','WEST LOBBY'],[4,'東ツインビル','EAST LOBBY']]){
     const y=i*64;labelG.fillStyle='#264f53';labelG.fillRect(0,y,512,64);
     labelG.fillStyle='#cfb978';labelG.fillRect(0,y,11,64);
     labelG.fillStyle='#f7ecd1';labelG.font='bold 34px sans-serif';labelG.fillText(title,24,y+35);
@@ -645,17 +792,22 @@ function pedestrianTransit(group,kit,resources){
     const tangent=new T.Vector3(-Math.sin(yaw),0,Math.cos(yaw));
     for(const [dx,dy] of [[-1,0],[1,0],[-1,1],[-1,1],[1,0],[1,1]]){
       signPos.push(x+dx*width/2*tangent.x,y+dy*.74,z+dx*width/2*tangent.z);
-      signUv.push((dx+1)/2,1-(row+1-dy)/3);
+      signUv.push((dx+1)/2,1-(row+1-dy)/5);
     }
     if(row===2){
       // The lift entrance sign is also readable through the cabin doors on its reverse.
       const normal=new T.Vector3(-tangent.z,0,tangent.x);
       for(const [dx,dy] of [[1,0],[-1,0],[1,1],[1,1],[-1,0],[-1,1]]){
         signPos.push(x+dx*width/2*tangent.x-normal.x*.035,y+dy*.74,z+dx*width/2*tangent.z-normal.z*.035);
-        signUv.push((1-dx)/2,1-(row+1-dy)/3);
+        signUv.push((1-dx)/2,1-(row+1-dy)/5);
       }
     }
     for(const dx of [-1,1])structure.box(x+dx*width*.46*tangent.x,(deck+y)/2,z+dx*width*.46*tangent.z,.12,y-deck,.12,'#71908c');
+  }
+  for(const site of skybridgeDistricts){
+    const row=site.warm?3:4;
+    sign(site.doorX+7.15,13.3,-Math.PI/2,row,3.95,deck+1.80);
+
   }
   sign(-377,28.8,0,0,4.6,deck+1.8);
   sign(-269,15.2,Math.PI,1,4.6,deck+1.8);
@@ -803,7 +955,7 @@ function pedestrianTransit(group,kit,resources){
   personGeo.setAttribute('color',new T.Float32BufferAttribute(personColors,3));personGeo.computeVertexNormals();
   const personMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.95});
   const rides=[];
-  for(const [start,end,z] of [[-131,-410,19],[-422,-882,19],[-111,238,25],[238,-111,19],
+  for(const [start,end,z] of [[-131,-357,19],[-371,-410,19],[-422,-882,19],[-111,69,25],[83,238,25],[238,83,19],[69,-111,19],
     [-862,-522,-88],[-190,-510,-94],[238,538,-88],[-466,-175,-211],[494,180,-217]]){
     const count=Math.ceil(Math.abs(end-start)/57);
     for(let j=0;j<count;j++)rides.push({start,end,z,offset:(j+.37)*(Math.abs(end-start)/count),size:.86+.14*((j+2)%3)/2});
@@ -816,7 +968,7 @@ function pedestrianTransit(group,kit,resources){
     rides.forEach(({start,end,z,offset,size},j)=>{
       const length=Math.abs(end-start),s=(distance+offset)%length,sign=Math.sign(end-start);
       const scale=size*Math.min(1,s/2,(length-s)/2);
-      dummy.position.set(start+s*sign,deck+.62,z+(j%2?.51:-.4));dummy.scale.setScalar(scale);
+      dummy.position.set(start+s*sign,deck+.62,z+(j%2?.82:-.82));dummy.scale.setScalar(scale);
       dummy.rotation.y=sign>0?0:Math.PI;dummy.updateMatrix();people.setMatrixAt(j,dummy.matrix);
     });
     dummy.rotation.y=0;people.instanceMatrix.needsUpdate=true;
@@ -1160,8 +1312,12 @@ export function createCityShip(){
   resources.push(farKit.material);useDistanceBlend(farKit.material,progress,true);
   const far=new T.Group();far.name='客船の四段の船室';root.add(far);
   const outline=batch(far,farKit);saloonFronts(outline);outline.finish();
+  let lobbyDoors=null,westDoor=0,eastDoor=0;
   let city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null;
   function updateVisit(state){
+    westDoor=Number.isFinite(state?.lobbyDoors?.west)?state.lobbyDoors.west:0;
+    eastDoor=Number.isFinite(state?.lobbyDoors?.east)?state.lobbyDoors.east:0;
+    if(lobbyDoors)lobbyDoors(westDoor,eastDoor);
     if(Number.isFinite(state?.liftHeight))liftHeight=T.MathUtils.clamp(state.liftHeight,93.05,324.5);
     liftDoor=Number.isFinite(state?.liftDoor)?state.liftDoor:null;
     beltTravel=Number.isFinite(state?.beltTravel)?state.beltTravel:
@@ -1184,6 +1340,8 @@ export function createCityShip(){
       streets=new T.Group();streets.name='甲板上の人の縮尺';root.add(streets);
       const near=batch(streets,cityKit);cityDetails(near);promenade(near);maritimeDetails(near);near.finish();
       bowPlating(streets,resources,progress);
+      lobbyShipModel(streets,cityKit,resources);
+      lobbyDoors=createLobbyDoors(streets,cityKit,resources);lobbyDoors(westDoor,eastDoor);
       transit=pedestrianTransit(streets,cityKit,resources);transit.setHeight(liftHeight,liftDoor);
     }
     if(streets)streets.visible=distance<2000;
