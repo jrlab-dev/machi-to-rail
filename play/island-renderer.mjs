@@ -230,7 +230,7 @@ export function createIsland(){
     prepareShip(origin){
       if(ship||loadingShip||performance.now()<retryAfter)return;
       loadingShip=true;const ticket=generation;
-      Promise.all([import('./island-city-ship.mjs?v=ship-visit-1'),import('./island-ship-visit.mjs?v=ship-visit-1')])
+      Promise.all([import('./island-city-ship.mjs?v=liner-city-1'),import('./island-ship-visit.mjs?v=ship-visit-1')])
         .then(([{createCityShip},{createShipVisit}])=>{
         if(ticket!==generation)return;
         ship=createCityShip();visit=createShipVisit();ship.root.position.copy(origin);root.add(ship.root);

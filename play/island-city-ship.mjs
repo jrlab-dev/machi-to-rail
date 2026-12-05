@@ -4,16 +4,49 @@ const deck=90, towerX=-125, towerZ=-90, runwayZ=135;
 const ivory='#e5e3ce', silver='#becac4', brass='#d3a86a', ink='#20454e';
 const hullStations=[[-1100,105],[-1040,206],[-925,249],[-780,260],[575,260],[770,252],[890,228],[990,162],[1055,82],[1100,2]];
 const towerLevels=[[0,32],[57,23],[124,14],[195,8.5],[227,7],[287,4.8],[317,3.8]];
-const buildings=[];
-for(let row=0;row<2;row++){
-  for(let col=0;col<14;col++){
-    const x=-855+col*128+(row?22:0),z=row?-152:-20;
-    if(row&&Math.abs(x-330)<104||Math.abs(x-towerX)<70)continue;
-    const height=[66,88,56,112,64,89,125][(col+row*3)%7];
-    buildings.push({x,z,width:col%3===1?59:73,depth:row?42:40,height:height*(row?1:.83),style:(col+row)%4});
+// These are the four saloon decks of the original sea-city silhouette, in metres.
+const saloons=[[0,1760,216,0,26],[-25,1560,196,26,23],[-70,1300,170,49,21],[-105,860,138,70,14]];
+const saloonZ=-82;
+const mast=[[84,214,7.8],[214,308,5.8],[308,371,3.5],[371,408,2]];
+
+function saloonMast(out){
+  for(const [base,top,width] of mast)
+    out.round(towerX,deck+(base+top)/2,towerZ,width,top-base,width,'#889698');
+}
+function saloonFronts(out){
+  for(const [cx,width,depth,base,height] of saloons){
+    out.box(cx,deck+base+height/2,saloonZ,width,height,depth,ivory);
+    out.box(cx,deck+base+height*.54,saloonZ,width+.7,height*.47,depth+1.4,'#3c6575');
+    out.box(cx,deck+base+height-1.15,saloonZ,width+4,2.3,depth+4,'#eae9db');
+    for(let dx=-width/2+14;dx<width/2;dx+=38){
+      for(const side of [-1,1])out.box(cx+dx,deck+base+height*.54,saloonZ+side*(depth/2+.8),4,height*.48,1.1,ivory);
+    }
   }
 }
-const buildingColors=['#63939a','#517e89','#788e97','#659098'];
+
+// Cut actual streets out of the saloon footprint. The street faces, rooflines
+// and 38 m bays of the remaining blocks stay registered with the distant ship.
+function streetBlocks(){
+  const blocks=[];
+  for(const [tier,[cx,width,depth,base,h]] of saloons.entries()){
+    const left=cx-width/2,right=cx+width/2;
+    for(const side of [-1,1]){
+      const outer=saloonZ+side*depth/2;
+      const inner=side===1?-43:-106;
+      const cuts=[[-763,-754],[-670,-659],[-519,-509],[-413,-400],[-280,-268],[-166,-83],
+        [24,35],[145,157],[221,231],[400,411],[549,560],[654,665],[768,778]];
+      if(side<0)cuts.push([245,424]);
+      let a=left;
+      for(const [l,r] of cuts.sort((a,b)=>a[0]-b[0]).concat([[right,right]])){
+        if(r<a||l>right)continue;
+        if(l-a>7)blocks.push({tier,a,b:l,outer,inner,side,base,h,cx,width});
+        a=Math.max(a,r);
+      }
+    }
+  }
+  return blocks;
+}
+const blocks=streetBlocks();
 
 function buildHull(root,resources){
   const pos=[],colors=[];
@@ -81,9 +114,7 @@ function batch(group,kit){
   }
   return {box,round,beam,put,cylinder,finish};
 }
-// The hull, buildings and tower keep their outlines at every distance.
-// Fade in finer surfaces as they become large enough to read.
-function useDistanceBlend(material,progress){
+function useDistanceBlend(material,progress,distant=false){
   material.onBeforeCompile=shader=>{
     shader.uniforms.cityReveal=progress;
     shader.fragmentShader='uniform float cityReveal;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
@@ -93,9 +124,9 @@ function useDistanceBlend(material,progress){
       vec2 high = floor(pixel * .5);
       float threshold = (4. * (2. * low.x + 3. * low.y - 4. * low.x * low.y)
         + 2. * high.x + 3. * high.y - 4. * high.x * high.y + .5) / 16.;
-      if (threshold >= cityReveal) discard;`);
+      if (${distant?'threshold < cityReveal':'threshold >= cityReveal'}) discard;`);
   };
-  material.customProgramCacheKey=()=>'city-reveal';
+  material.customProgramCacheKey=()=>distant?'distant-saloons':'city-reveal';
 }
 
 function towerPoint(leg,y,r){
@@ -118,19 +149,21 @@ function tower(out){
   }
 }
 function basicCity(out){
-  // Pale terrace and roof ribbons sandwich the blue building fronts. In
-  // silhouette the row reads as a long band of passenger windows.
-  for(const rowZ of [-20,-152]){
-    const rows=buildings.filter(b=>b.z===rowZ);
-    for(const b of rows){
-      const {x,z,width:w,depth:d,height:h,style}=b;
-      out.box(x,deck+4,z,w+12,8,d+12,ivory);
-      out.box(x,deck+8+h*.5,z,w,h,d,buildingColors[style]);
-      out.box(x,deck+8+h+.8,z,w+2.8,2,d+3,silver);
-      if(style===1||style===3){
-        out.box(x+3,deck+14+h,z,w*.66,10,d*.7,buildingColors[style]);
-        out.box(x+3,deck+19.7+h,z,w*.67,1.8,d*.72,ivory);
-      }
+  for(const {tier,a,b,outer,inner,side,base,h,cx,width} of blocks){
+    const x=(a+b)/2,w=b-a,z=(outer+inner)/2,d=Math.abs(outer-inner);
+    // Recess the shops below the first gallery so the deck's moving walkways
+    // and passengers pass beside them in an open arcade.
+    const arcade=tier===0?6:0;
+    if(arcade){
+      const wall=side===1?outer-14:outer+4;
+      out.box(x,deck+arcade/2,(wall+inner)/2,w,arcade,Math.abs(wall-inner),'#5f878b');
+    }
+    out.box(x,deck+base+(h+arcade)/2,z,w,h-arcade,d,ivory);
+    out.box(x,deck+base+h*.54,z,w+.7,h*.47,d+1.4,'#3c6575');
+    out.box(x,deck+base+h-1.15,z,w+4,2.3,d+4,'#eae9db');
+    for(let pier=cx-width/2+14;pier<cx+width/2;pier+=38){
+      if(pier<a+2||pier>b-2)continue;
+      out.box(pier,deck+base+h*.54,outer+side*.8,4,h*.48,1.1,ivory);
     }
   }
   // Low bow bridge with wraparound glazing and a floating roof.
@@ -183,22 +216,28 @@ function facades(root,resources,progress){
   g.fillStyle='#889ca0';g.fillRect(29,4,3,46);
   const texture=new T.CanvasTexture(c);texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
   const pos=[],uv=[],colors=[];
-  function wall(a,b,h,tint){
+  function wall(a,b,h,tint,base){
     const w=Math.hypot(b[0]-a[0],b[1]-a[1]),u=Math.max(1,Math.round(w/4)),v=Math.max(1,Math.round(h/4));
     const color=new T.Color(tint);
     for(const [p,y,tx,ty] of [[a,0,0,0],[b,0,u,0],[b,h,u,v],[a,0,0,0],[b,h,u,v],[a,h,0,v]]){
-      pos.push(p[0],deck+8+y,p[1]);uv.push(tx,ty);colors.push(color.r,color.g,color.b);
+      pos.push(p[0],deck+base+y,p[1]);uv.push(tx,ty);colors.push(color.r,color.g,color.b);
     }
   }
-  for(const b of buildings){
-    const {x,z,width,depth,height,style}=b;
-    const w=width/2+.20,d=depth/2+.20,tint=['#e7e0c5','#b1ddde','#c5cadb','#c5e3c9'][style];
-    const pts=[[x-w,z+d],[x+w,z+d],[x+w,z-d],[x-w,z-d]];
-    for(let i=0;i<4;i++)wall(pts[i],pts[(i+1)%4],height,tint);
+  for(const {tier,a,b,outer,inner,side,base,h} of blocks){
+    const low=base+h*.305,height=h*.47;
+    const edge=outer+side*.73,back=inner-side*.73;
+    // Several floors of windows fit within one band of passenger windows.
+    wall([a,edge],[b,edge],height,'#89a8ac',low);
+    wall([b,back],[a,back],height,'#a1c0ba',low);
+    for(const x of [a-.37,b+.37])wall([x,outer],[x,inner],height,'#a1b1ae',low);
+    if(tier===0){
+      const shop=side===1?outer-13.94:outer+3.94;
+      wall([a,shop],[b,shop],5.4,'#b7c7bb',.3);
+    }
   }
   const geom=new T.BufferGeometry();
   geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.computeVertexNormals();
-  const mat=new T.MeshStandardMaterial({map:texture,vertexColors:true,roughness:.66});
+  const mat=new T.MeshStandardMaterial({map:texture,vertexColors:true,roughness:.66,side:T.DoubleSide});
   useDistanceBlend(mat,progress);
   const mesh=new T.Mesh(geom,mat);mesh.name='ビルの各階と窓';root.add(mesh);resources.push(geom,texture,mat);
 }
@@ -607,10 +646,6 @@ function cityDetails(out){
       out.put('leaf',x,deck+6,z,5.7,7,5.7,i%3===0?'#659678':'#527e66');
     }
   }
-  for(const {x,z,width:w,height:h,style} of buildings){
-    for(const side of [-1,1])out.box(x+side*(w/2+.45),deck+8+h*.5,z,1.2,h,2.1,ivory);
-    if(style%2===0)out.box(x+7,deck+h+11,z-3,w*.29,4.2,9,'#a9b8b1');
-  }
 
 }
 
@@ -756,30 +791,40 @@ function maritimeDetails(out){
 }
 
 function promenade(out){
-  for(let i=0;i<buildings.length;i++){
-    const b=buildings[i],{x,z,width:w,depth:d,height:h,style}=b;
-    const streetZ=z+d/2+3;
-    // The ground-floor arcade has colourful awnings and glazed shop fronts.
-    out.box(x,deck+3.2,streetZ,w+8,4.5,2,'#315d69');
-    for(let j=-1;j<=1;j++){
-      const shopX=x+j*(w+6)/3;
-      out.box(shopX,deck+5.2,streetZ+1.2,(w+3)/3,.6,3.6,['#c58c58','#608b85','#c27761','#c1ad75'][(i+j+2)%4]);
-      out.box(shopX,deck+2.3,streetZ+1.2,.26,3.9,.2,ivory);
+  for(const {tier,a,b,outer,side,base,h} of blocks){
+    // The setbacks are occupied roof terraces. Broad exposed roofs carry roof
+    // gardens, skylights and mechanical penthouses at the scale of real buildings.
+    const roof=deck+base+h,middle=(a+b)/2,inner=side===1?-43:-106;
+    const upper=blocks.some(n=>n.tier===tier+1&&n.side===side&&middle>n.a&&middle<n.b);
+    if(!upper&&b-a>23){
+      const width=b-a,cz=(outer+inner)/2,depth=Math.abs(outer-inner);
+      const gx=a+width*.30;
+      out.box(gx,roof+.19,cz,width*.42,.34,depth*.58,'#b8bcb0');
+      out.box(gx,roof+.40,cz,width*.39,.12,depth*.52,'#81a183');
+      out.box(gx,roof+.49,cz,width*.38,.09,1.45,'#d7ceb7');
+      for(let x=a+width*.15;x<a+width*.48;x+=12){
+        out.put('leaf',x,roof+1.05,cz+side*depth*.15,3.4,1.47,2.2,'#699379');
+      }
+      const sx=a+width*.68;
+      out.box(sx,roof+.39,cz,width*.19,.75,depth*.42,'#aab8b3');
+      out.box(sx,roof+.86,cz,width*.17,.21,depth*.38,'#658e99');
+      for(let x=sx-width*.08;x<sx+width*.08;x+=4.2)out.box(x,roof+.99,cz,.22,.15,depth*.38,ivory);
+      const hx=a+width*.89;
+      out.box(hx,roof+.85,cz,width*.115,1.7,depth*.34,'#a3afab');
+      out.box(hx,roof+1.75,cz,width*.126,.17,depth*.36,silver);
     }
-    // Penthouses, rooftop gardens and sun fins vary the skyline even when
-    // the aligned facades still read as the fenestration of an ocean liner.
-    if(style===0){
-      out.box(x,deck+h+9.5,z,w*.8,.7,d*.74,'#789778');
-      for(const side of [-1,1])out.box(x+side*w*.37,deck+h+10.3,z,1.5,1.3,d*.75,ivory);
-    }else if(style===2){
-      for(const side of [-1,1])out.box(x+side*(w*.45),deck+8+h*.53,z+d/2+.8,1.4,h*1.06,2.2,brass);
-      out.beam(new T.Vector3(x-w*.45,deck+h*1.06+8,z+d/2),new T.Vector3(x+w*.45,deck+h+17,z+d/2),1.35,ivory);
-    }
-    const next=buildings[i+1];
-    if(i%4===1&&next&&next.z===z&&next.x-x<150){
-      const l=x+w/2,r=next.x-next.width/2,y=deck+25;
-      out.box((l+r)/2,y,z,r-l,5,8,'#759a9e');
-      for(const k of [-1,1])out.box((l+r)/2,y+k*2.7,z,r-l,.6,9.3,ivory);
+    for(let x=a+8;x<b-6;x+=18){
+      if(tier===0){
+        const shop=outer+(side===1?-13:3);
+        out.box(x,deck+4.46,shop,13,.55,3.1,['#bc8968','#76948a','#bbab7d'][Math.floor((x+1000)/18)%3]);
+        out.box(x,deck+2.2,shop-side*.7,.23,4.1,.22,ivory);
+      }
+      // Low parapets enclose the roof terrace without raising the old skyline.
+      out.box(x,deck+base+h+.45,outer-side*.6,14,.9,.30,silver);
+      if(tier>0&&Math.floor(x)%2===0){
+        out.box(x,deck+base+.83,outer+side*3,6,.9,1.55,'#bba789');
+        out.put('leaf',x,deck+base+1.47,outer+side*3,5.8,1.25,1.45,'#71987c');
+      }
     }
   }
   // Low terraced gardens form a second scale of city blocks, with walkways
@@ -817,11 +862,15 @@ export function createCityShip(){
   resources.push(kit.box,kit.round,kit.leaf,kit.material);
   buildHull(root,resources);
   const base=batch(root,kit);
-  deckOutline(base);basicCity(base);tower(base);base.finish();
+  deckOutline(base);saloonMast(base);base.finish();
   const progress={value:0};
   const cityKit={...kit,material:kit.material.clone()};
   resources.push(cityKit.material);
   useDistanceBlend(cityKit.material,progress);
+  const farKit={...kit,material:kit.material.clone()};
+  resources.push(farKit.material);useDistanceBlend(farKit.material,progress,true);
+  const far=new T.Group();far.name='客船の四段の船室';root.add(far);
+  const outline=batch(far,farKit);saloonFronts(outline);outline.finish();
   let city=null,streets=null,transit=null,liftHeight=93.05,beltTravel=null;
   function updateVisit(state){
     if(Number.isFinite(state?.liftHeight))liftHeight=T.MathUtils.clamp(state.liftHeight,93.05,324.5);
@@ -831,11 +880,11 @@ export function createCityShip(){
   }
   function update(distance){
     const t=T.MathUtils.clamp((2800-distance)/900,0,1);
-    progress.value=t*t*(3-2*t);
+    progress.value=t*t*(3-2*t);far.visible=t<1;
     if(t>0&&!city){
       city=new T.Group();city.name='街の窓と展望塔';root.add(city);
       const mid=batch(city,cityKit);
-      lattice(mid);airfield(mid);seaTerminal(mid);gardenFurnishings(mid);mid.finish();
+      basicCity(mid);tower(mid);lattice(mid);airfield(mid);seaTerminal(mid);gardenFurnishings(mid);mid.finish();
       gardenSurfaces(city,resources,progress);
       facades(city,resources,progress);
     }
