@@ -21,7 +21,7 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createIsland} from './island-renderer.mjs?v=liner-city-bays-1';
+import {createIsland} from './island-renderer.mjs?v=lion-corsair-1';
 import {createGateWalk} from './island-gate-walk.mjs?v=glass-lobby-2f-2';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
@@ -1399,8 +1399,8 @@ function moveCamera(v){camera.far=(onAirportFlight()||onShipDeck())?15500:(isInt
     camera.fov=shot.fov;
   }else if(onShipDeck()&&viewingDeckPark){
     const deckY=voyageModule.shipDeckHeight;
-    pos=shipPoint(1010,deckY+65,137);
-    target=shipPoint(camera.aspect<1?875:835,deckY+3,camera.aspect<1?57:66);
+    pos=shipPoint(1033,deckY+56,149);
+    target=shipPoint(camera.aspect<1?922:897,deckY+7,camera.aspect<1?88:79);
     camera.fov=camera.aspect<1?69:56;
   }else if(onShipDeck()&&isIsland(town)){
     // See the arriving aircraft just behind the rim, with the lifeboats and waterline below it.

@@ -1139,6 +1139,117 @@ function bowPlating(group,resources,progress){
   useDistanceBlend(m,progress);resources.push(g,m);group.add(new T.Mesh(g,m));
 }
 
+function lionCorsair(group,resources,progress){
+  // Local +Z is the bow. Bake the carving, rigging and cloth into one static mesh.
+  const positions=[],colors=[],matrices=new T.Object3D(),box=new T.BoxGeometry(),
+    ball=new T.SphereGeometry(1,14,10),rod=new T.CylinderGeometry(1,1,1,10);
+  function face(a,b,c,color){
+    const tint=new T.Color(color);
+    for(const v of [a,b,c]){positions.push(...v);colors.push(tint.r,tint.g,tint.b);}
+  }
+  function quad(a,b,c,d,color){face(a,b,c,color);face(a,c,d,color);}
+  const parts=[];
+  function solid(shape,at,scale,color,rotation=0,orientation=null){
+    matrices.position.fromArray(at);matrices.rotation.set(0,0,rotation);
+    if(orientation)matrices.quaternion.copy(orientation);
+    matrices.scale.fromArray(scale);matrices.updateMatrix();
+    parts.push([shape,matrices.matrix.clone(),new T.Color(color)]);
+  }
+  function spar(a,b,r,color){
+    const from=new T.Vector3(...a),to=new T.Vector3(...b),dir=to.clone().sub(from);
+    solid(rod,from.lerp(to,.5).toArray(),[r,dir.length(),r],color,0,
+      new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()));
+  }
+  const gold='#cc9d54',wood='#80533a',keel='#253e46',rope='#605449';
+  for(const z of [-7,7]){
+    solid(box,[0,.25,z],[10,.5,1.6],wood);
+    for(const s of [-1,1])spar([s*4.6,.45,z],[s*2.4,2.4,z],.45,wood);
+  }
+  const stations=[[-14,3.7,6],[-11,4.7,5.7],[-5,5.2,4.9],[2,5.25,4.8],[8,4.5,5.3],[13,2.8,6],[16,.12,7.1]];
+  const levels=[[.08,.10],[.34,.52],[.62,.83],[.70,.89],[.92,1],[1,1.01]];
+  function point([z,w,h],i,s){const [v,b]=levels[i];return [s*w*b,1+h*v,z];}
+  for(let n=1;n<stations.length;n++){
+    const a=stations[n-1],b=stations[n];
+    for(const s of [-1,1]){
+      for(let k=1;k<levels.length;k++)quad(point(a,k-1,s),point(b,k-1,s),point(b,k,s),point(a,k,s),
+        [keel,'#734936',gold,'#22575b','#b98755'][k-1]);
+      spar(point(a,5,s),point(b,5,s),.14,gold);
+      const [px,py,pz]=point(a,5,s),[qx,qy,qz]=point(b,5,s);
+      spar([px,py+1,pz],[qx,qy+1,qz],.09,wood);
+      for(const t of [0,.5]){const x=px+(qx-px)*t,y=py+(qy-py)*t,z=pz+(qz-pz)*t;spar([x,y,z],[x,y+1,z],.075,gold);}
+    }
+    quad(point(a,5,-1),point(a,5,1),point(b,5,1),point(b,5,-1),'#bc9367');
+  }
+  for(const a of [stations[0],stations.at(-1)])for(let k=1;k<levels.length;k++)
+    quad(point(a,k-1,-1),point(a,k-1,1),point(a,k,1),point(a,k,-1),wood);
+  solid(box,[0,8,-10],[7.2,2.8,6],'#56686a');
+  for(const x of [-2.5,-1.25,0,1.25,2.5])solid(box,[x,8.3,-6.96],[.92,1.2,.13],'#b4c5b6');
+  solid(box,[0,9.55,-10],[8,.4,6.8],wood);
+  for(const [z,top,width,bottom] of [[-6,23,6.2,12],[4,19,5.3,9.6]]){
+    spar([0,5,z],[0,top+1.8,z],.21,wood);spar([-width,top,z],[width,top,z],.17,wood);
+    for(const s of [-1,1])spar([s*4.55,6,z-1.8],[0,top+.5,z],.055,rope);
+    const cloth=(u,v)=>[u*width*(.87+.13*v),bottom+(top-bottom)*v+.65*u*u*(1-v),
+      z+.22+1.6*(1-u*u)*Math.sin(Math.PI*(.15+.78*v))];
+    for(let col=0;col<12;col++)for(let row=0;row<8;row++){
+      const u=col/6-1,v=row/8;
+      quad(cloth(u,v),cloth(u+1/6,v),cloth(u+1/6,v+.125),cloth(u,v+.125),
+        row===0?'#d7b171':col%3===0?'#287076':'#317d80');
+    }
+    // Eight-point compass rose stitched to the belly of the main sail.
+    for(let i=0;i<16;i++){
+      const star=j=>{const a=j*Math.PI/8,r=j%2?.20:j%4===0?.91:.56;
+        const p=cloth(Math.sin(a)*r*.44,.52+Math.cos(a)*r*.32);p[2]+=.22;return p;};
+      const c=cloth(0,.52);c[2]+=.22;face(c,star(i),star(i+1),i%2?gold:'#fff0c9');
+    }
+    face([0,top+1.7,z],[0,top+.65,z],[-3,top+1.24,z+.38],'#bf6b45');
+  }
+  spar([0,6.8,12],[0,8.4,16],.22,wood);
+  spar([0,8.35,15.9],[0,20.5,4],.055,rope);
+  // A carved lion bust with overlapping copper locks, rounded ears and whisker pads.
+  const head=17.2,y=9.1;
+  for(let i=0;i<16;i++){
+    const a=2*Math.PI*i/16;
+    solid(ball,[2.28*Math.sin(a),y+2.15*Math.cos(a),head],[.78,1.42,.72],
+      ['#985635','#b26b3d','#945033','#bd7848'][i%4],-a);
+  }
+  for(const s of [-1,1]){
+    solid(ball,[s*1.6,y+1.82,head+.49],[.75,.77,.52],gold);
+    solid(ball,[s*1.6,y+1.82,head+.91],[.40,.42,.17],'#985c49');
+  }
+  solid(ball,[0,y,head+.6],[2.24,2.15,1.56],'#d8a254');
+  for(const s of [-1,1]){
+    solid(ball,[s*.85,y+.43,head+1.99],[.30,.37,.22],'#26343a');
+    solid(ball,[s*.84-.06,y+.53,head+2.19],[.085,.09,.035],'#fff7d9');
+    solid(ball,[s*.55,y-.59,head+2.04],[.71,.52,.42],'#f2d293');
+    solid(ball,[s*3.65,7.85,15.65],[1.12,1.9,1.55],wood,-s*.47);
+    solid(ball,[s*4.1,8.98,16.84],[1.19,1.30,.76],'#d9ad71');
+    solid(ball,[s*4.1,8.66,17.52],[.60,.47,.18],'#ad6660');
+    for(let i=0;i<4;i++){
+      const a=(i-1.5)*.58;
+      solid(ball,[s*4.1+.81*Math.sin(a),9.03+.72*Math.cos(a),17.43],[.22,.31,.15],'#b56862',-a);
+    }
+  }
+  solid(ball,[0,y-.24,head+2.4],[.49,.32,.29],'#473a36');
+  const geom=new T.BufferGeometry(),normals=[];
+  geom.setAttribute('position',new T.Float32BufferAttribute(positions,3));geom.computeVertexNormals();
+  normals.push(...geom.attributes.normal.array);
+  const v=new T.Vector3(),n=new T.Vector3(),normalMatrix=new T.Matrix3();
+  for(const [shape,m,tint] of parts){
+    normalMatrix.getNormalMatrix(m);
+    for(const index of shape.index.array){
+      v.fromBufferAttribute(shape.attributes.position,index).applyMatrix4(m);
+      n.fromBufferAttribute(shape.attributes.normal,index).applyNormalMatrix(normalMatrix);
+      positions.push(v.x,v.y,v.z);normals.push(n.x,n.y,n.z);colors.push(tint.r,tint.g,tint.b);
+    }
+  }
+  for(const [name,data] of [['position',positions],['color',colors],['normal',normals]])
+    geom.setAttribute(name,new T.Float32BufferAttribute(data,3));
+  box.dispose();ball.dispose();rod.dispose();
+  const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.78});
+  useDistanceBlend(mat,progress);const ship=new T.Mesh(geom,mat);ship.name='羅針星の帆と獅子の船首像';
+  ship.position.set(945,deck+.18,107);ship.rotation.y=1.12;group.add(ship);resources.push(geom,mat);
+}
+
 function bowEquipment(out){
   const point=(x,y,z)=>new T.Vector3(x,deck+y,z);
   for(const side of [-1,1]){
@@ -1672,6 +1783,7 @@ export function createCityShip(){
     if(distance<1950&&!streets){
       streets=new T.Group();streets.name='甲板上の人の縮尺';root.add(streets);
       const near=batch(streets,cityKit);cityDetails(near);promenade(near);maritimeDetails(near);galleryRailings(near);near.finish();
+      lionCorsair(streets,resources,progress);
       bowPlating(streets,resources,progress);sternLettering(streets,resources,progress);
       lobbyShipModel(streets,cityKit,resources);
       lobbyDoors=createLobbyDoors(streets,cityKit,resources);lobbyDoors(westDoor,eastDoor);
