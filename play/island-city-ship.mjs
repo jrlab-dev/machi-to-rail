@@ -27,6 +27,81 @@ function saloonFronts(out){
 
 // Cut actual streets out of the saloon footprint. The street faces, rooflines
 // and 38 m bays of the remaining blocks stay registered with the distant ship.
+// Both streets are carved through the liner terraces. Two occupied towers
+// face each other across each street, with a clear gap under their skybridge.
+const skybridgeDistricts=[
+  {xs:[-373,-259],z:-14,width:55,depth:47,heights:[89,82],bridge:63,trim:'#c39458',glazing:'#487a81',warm:true},
+  {xs:[68,184],z:-18,width:51,depth:42,heights:[81,89],bridge:46,trim:'#92babe',glazing:'#507d92',warm:false}
+];
+function pairedTowers(out){
+  for(const site of skybridgeDistricts){
+    const {xs,z,width:w,depth:d,heights,bridge,trim,glazing,warm}=site;
+    for(const [i,x] of xs.entries()){
+      const h=heights[i],crown=warm?9:13,body=h-crown,orientation=i===0?1:-1;
+      // Independent lobbies and entrance canopies give each tower a street address.
+      out.box(x,deck+.44,z,w+5,.84,d+5,'#c6c6b7');
+      out.box(x,deck+3.95,z,w-3,7,d-3,'#395f67');
+      out.box(x,deck+7.7,z,w+2,1.3,d+2,ivory);
+      out.box(x+orientation*w*.16,deck+5.55,z+d*.5+1.9,w*.52,.7,7,trim);
+      out.box(x,deck+(body+8)/2,z,w,body-8,d,glazing);
+      // Tinted glazing is recessed behind pale corner piers and fine shade fins.
+      for(const side of [-1,1]){
+        for(const end of [-1,1])out.box(x+side*(w/2-.55),deck+(body+7)/2,z+end*(d/2-.48),1.65,body-7,1.55,ivory);
+        for(let f=12;f<body-1;f+=7.2)
+          out.box(x,deck+f,z+side*(d*.5+.59),w-.9,.38,1.15,'#a6bcba');
+      }
+      if(warm){
+        // Slender bronze chevrons climb the two outer corners, mirrored across the plaza.
+        for(const face of [-1,1]){
+          const front=z+face*(d/2+1.05),outer=x-orientation*(w/2-2);
+          for(let y=9;y<body-4;y+=22){
+            const end=Math.min(body,y+22),mid=(y+end)/2;
+            out.beam(new T.Vector3(outer,deck+y,front),new T.Vector3(outer+orientation*9,deck+mid,front),1.0,trim);
+            out.beam(new T.Vector3(outer+orientation*9,deck+mid,front),new T.Vector3(outer,deck+end,front),1.0,trim);
+          }
+        }
+        out.box(x,deck+body+.35,z,w+1.4,.85,d+1.4,ivory);
+        out.box(x-orientation*2.4,deck+body+crown*.46,z,w*.78,crown*.88,d*.76,'#4e777a');
+        out.box(x-orientation*2.4,deck+h-.30,z,w*.86,.65,d*.84,trim);
+      }else{
+        // An offset upper storey leaves a planted viewing terrace on the inward side.
+        out.box(x,deck+body+.36,z,w+1.7,.88,d+1.6,ivory);
+        out.box(x-orientation*w*.14,deck+body+crown*.49,z,w*.63,crown-.7,d*.8,glazing);
+        out.box(x-orientation*w*.14,deck+h-.20,z,w*.69,.85,d*.86,ivory);
+        for(const dx of [-.38,-.15,.10,.35])out.box(x+dx*w,deck+body*.52,z+d*.5+1.02,.76,body*.94,2.15,trim);
+        out.box(x+orientation*w*.34,deck+body+1.03,z,w*.14,.55,d*.78,'#81a382');
+      }
+    }
+    const a=xs[0]+w/2-.9,b=xs[1]-w/2+.9,cx=(a+b)/2,len=b-a;
+    const floor=deck+bridge,height=warm?6.3:5.1,depth=warm?9.4:10.4;
+    out.box(cx,floor-.63,z,len,1.26,depth+1.3,trim);
+    out.box(cx,floor+height+.22,z,len,.55,depth+1.05,ivory);
+    // Glazed edges leave the silhouettes of the truss, both portals and the sky legible.
+    for(const side of [-1,1]){
+      const f=z+side*depth*.5;
+      out.box(cx,floor+1.06,f,len,1.72,.38,'#609096');
+      out.box(cx,floor+.23,f,len,.25,.64,ivory);
+      if(warm){
+        const bays=7;
+        for(let j=0;j<bays;j++){
+          const x0=a+len*j/bays,x1=a+len*(j+1)/bays;
+          out.beam(new T.Vector3(x0,floor+(j%2?height:.25),f),new T.Vector3(x1,floor+(j%2?.25:height),f),.55,trim);
+        }
+      }else{
+        for(let x=a+4;x<b;x+=5.6)out.box(x,floor+height/2,f,.38,height,.55,ivory);
+        out.box(cx,floor+height-.69,f,len,.56,.46,'#79a6aa');
+      }
+    }
+    for(const edge of [a,b])out.box(edge,floor+height/2,z,1.9,height+1.1,depth+1.65,'#597c80');
+    // Paving and a low planted court are shared at street level; the span above is open.
+    out.box(cx,deck+.13,z,len,.24,depth*2.7,'#b9b8a4');
+    for(const side of [-1,1]){
+      out.box(cx,deck+.48,z+side*9.5,len*.72,.68,2.6,'#a7ba9b');
+      for(let x=a+8;x<b-4;x+=12)out.put('leaf',x,deck+1.34,z+side*9.5,4.6,1.7,1.9,'#709274');
+    }
+  }
+}
+
 function streetBlocks(){
   const blocks=[];
   for(const [tier,[cx,width,depth,base,h]] of saloons.entries()){
@@ -37,6 +112,10 @@ function streetBlocks(){
       const cuts=[[-763,-754],[-670,-659],[-519,-509],[-413,-400],[-280,-268],[-166,-83],
         [24,35],[145,157],[221,231],[400,411],[549,560],[654,665],[768,778]];
       if(side<0)cuts.push([245,424]);
+      for(const {xs,width} of skybridgeDistricts){
+        // Cut out the rear row only along the gap, so it cannot fill the view under the bridge.
+        cuts.push(side>0?[xs[0]-width/2-7,xs[1]+width/2+7]:[xs[0]+width/2-3,xs[1]-width/2+3]);
+      }
       let a=left;
       for(const [l,r] of cuts.sort((a,b)=>a[0]-b[0]).concat([[right,right]])){
         if(r<a||l>right)continue;
@@ -80,6 +159,38 @@ function buildHull(root,resources){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.79});resources.push(g,material);
+  // Welded strakes, drainage streaks and porthole rings only resolve near the hull.
+  // Keep the original paint and deck surface untouched at the discovery distance.
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 platePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nplatePoint=position;');
+    shader.fragmentShader='varying vec3 platePoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float nearSteel=1.-smoothstep(350.,1450.,length(vViewPosition));
+      if(nearSteel>.001 && platePoint.y<48.){
+        float s=platePoint.x+.26*abs(platePoint.z),y=platePoint.y;
+        float course=floor((y+3.)/5.6);
+        vec2 tile=vec2((s+mod(course,2.)*9.)/21.,(y+3.)/5.6);
+        vec2 seam=min(fract(tile),1.-fract(tile))*vec2(21.,5.6);
+        float weld=1.-smoothstep(.025,.12+fwidth(s)*.35,min(seam.x,seam.y));
+        float plate=sin(dot(floor(tile),vec2(2.57,4.29)));
+        float streak=pow(.5+.5*sin(s*.36+sin(s*.09)),7.)*(1.-smoothstep(4.,25.,y));
+        diffuseColor.rgb*=1.+nearSteel*(plate*.026-.12*weld-.065*streak);
+        vec2 port=vec2(mod(s+9.,18.)-9.,y-42.8);
+        float oval=length(port/vec2(.94,.71));
+        float rim=1.-smoothstep(.84,1.04+fwidth(oval)*.5,oval);
+        float glass=1.-smoothstep(.57,.81+fwidth(oval)*.5,oval);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.38,.35),nearSteel*rim);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.049,.102,.13),nearSteel*glass);
+        // Short draft-gauge ticks curve with the bow and stern steel.
+        float station=min(abs(platePoint.x-1034.),abs(platePoint.x+1017.));
+        float band=min(fract((y-1.)/1.8),1.-fract((y-1.)/1.8))*1.8;
+        float tick=1.-smoothstep(.10,.17+fwidth(y)*.45,band);
+        float lengthTick=mix(.61,1.16,mod(floor((y-.1)/1.8),2.));
+        float gauge=tick*(1.-smoothstep(lengthTick,lengthTick+.16,station))*step(1.,y)*(1.-smoothstep(12.,12.4,y));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.74,.65),nearSteel*gauge);
+      }`);
+  };
+  material.customProgramCacheKey=()=>'liner-steel-plates';
   const hull=new T.Mesh(g,material);hull.name='藍色の船殻と甲板';root.add(hull);
 }
 
@@ -150,6 +261,7 @@ function tower(out){
   }
 }
 function basicCity(out){
+  pairedTowers(out);
   for(const {tier,a,b,outer,inner,side,base,h,cx,width} of blocks){
     const x=(a+b)/2,w=b-a,z=(outer+inner)/2,d=Math.abs(outer-inner);
     // Recess the shops below the first gallery so the deck's moving walkways
@@ -236,6 +348,24 @@ function facades(root,resources,progress){
       wall([a,shop],[b,shop],5.4,'#b7c7bb',.3);
     }
   }
+  for(const {xs,z,width,depth,heights,warm} of skybridgeDistricts){
+    for(const [i,x] of xs.entries()){
+      const w=width/2+.085,d=depth/2+.085,h=heights[i]-(warm?9:13)-8;
+      const corners=[[x-w,z+d],[x+w,z+d],[x+w,z-d],[x-w,z-d]];
+      for(let j=0;j<4;j++)wall(corners[j],corners[(j+1)%4],h,warm?'#b0bcb4':'#a8c2cc',8);
+    }
+  }
+  const glass=[];
+  for(const {xs,z,width,bridge,warm} of skybridgeDistricts){
+    const a=xs[0]+width/2,b=xs[1]-width/2,h=warm?6.3:5.1,d=warm?9.4:10.4;
+    for(const side of [-1,1]){
+      const f=z+side*(d/2-.2),bottom=deck+bridge+1.82,top=deck+bridge+h-.15;
+      for(const [x,y] of [[a,bottom],[b,bottom],[b,top],[a,bottom],[b,top],[a,top]])glass.push(x,y,f);
+    }
+  }
+  const glazingGeo=new T.BufferGeometry();glazingGeo.setAttribute('position',new T.Float32BufferAttribute(glass,3));
+  const glazingMat=new T.MeshBasicMaterial({color:'#82b7b9',transparent:true,opacity:.29,side:T.DoubleSide,depthWrite:false});
+  glazingMat.forceSinglePass=true;useDistanceBlend(glazingMat,progress);root.add(new T.Mesh(glazingGeo,glazingMat));resources.push(glazingGeo,glazingMat);
   const geom=new T.BufferGeometry();
   geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.computeVertexNormals();
   const mat=new T.MeshStandardMaterial({map:texture,vertexColors:true,roughness:.66,side:T.DoubleSide});
@@ -517,6 +647,14 @@ function pedestrianTransit(group,kit,resources){
       signPos.push(x+dx*width/2*tangent.x,y+dy*.74,z+dx*width/2*tangent.z);
       signUv.push((dx+1)/2,1-(row+1-dy)/3);
     }
+    if(row===2){
+      // The lift entrance sign is also readable through the cabin doors on its reverse.
+      const normal=new T.Vector3(-tangent.z,0,tangent.x);
+      for(const [dx,dy] of [[1,0],[-1,0],[1,1],[1,1],[-1,0],[-1,1]]){
+        signPos.push(x+dx*width/2*tangent.x-normal.x*.035,y+dy*.74,z+dx*width/2*tangent.z-normal.z*.035);
+        signUv.push((1-dx)/2,1-(row+1-dy)/3);
+      }
+    }
     for(const dx of [-1,1])structure.box(x+dx*width*.46*tangent.x,(deck+y)/2,z+dx*width*.46*tangent.z,.12,y-deck,.12,'#71908c');
   }
   sign(-377,28.8,0,0,4.6,deck+1.8);
@@ -537,22 +675,70 @@ function pedestrianTransit(group,kit,resources){
 
   const car=new T.Group();car.name='塔のガラスエレベーター';group.add(car);
   const frame=batch(car,kit);
-  frame.box(0,-.25,0,4.7,.40,4.65,'#75918e');
-  frame.box(0,-.045,0,4.53,.09,4.45,'#d2c1a1');
+  const bronze='#ba9c65',nickel='#b2c4bd',rubber='#304747';
+  const rail=(a,b,d,color)=>frame.cylinder(new T.Vector3(...a),new T.Vector3(...b),d,color);
+  frame.box(0,-.25,0,4.7,.40,4.65,'#708580');
+  frame.box(0,-.045,0,4.53,.09,4.45,'#ab9275');
+  for(let i=-3;i<=3;i++)frame.box(i*.54,.003,0,.014,.006,4.30,'#7e6b58');
   frame.box(0,3.18,0,4.7,.24,4.65,ivory);
-  frame.box(0,3.02,0,4.52,.07,4.42,'#deceac');
+  frame.box(0,3.03,0,4.52,.07,4.42,'#bbac91');
+  frame.box(0,2.982,0,3.83,.05,3.7,'#e2d4b6');
   for(const side of [-1,1]){
-    for(const end of [-1,1])frame.box(side*2.22,1.54,end*2.16,.12,3.08,.13,'#849793');
-    frame.box(side*2.17,.96,0,.10,.085,4.16,brass);
-    frame.box(side*2.22,.22,0,.12,.42,4.3,'#8ca4a2');
-    frame.box(side*1.56,.96,2.11,1.17,.085,.10,brass);
-    frame.box(side*1.56,.22,2.16,1.28,.42,.13,'#8ca4a2');
-    frame.box(side*1.79,1.47,-2.15,.52,1.72,.16,'#829996');
-    for(let j=0;j<3;j++)frame.box(side*1.8,1.27+j*.13,-2.04,.10,.075,.06,j===2?'#bcd6b9':'#ccb58e');
+    frame.box(side*2.06,2.964,0,.13,.065,3.97,'#796b57');
+    frame.box(side*2.06,2.926,0,.068,.015,3.81,'#fff1c8');
+    frame.box(0,2.959,side*1.99,3.98,.085,.16,'#586a65');
+    frame.box(0,2.909,side*1.99,3.68,.02,.055,'#fff2c9');
+    for(const end of [-1,1]){
+      frame.round(side*1.39,2.945,end*1.36,.24,.043,.24,'#7e7968');
+      frame.round(side*1.39,2.919,end*1.36,.17,.014,.17,'#ffefd0');
+      frame.box(side*2.225,1.51,end*2.17,.14,3.02,.14,rubber);
+      frame.box(side*2.17,1.51,end*2.13,.07,3,.07,nickel);
+      frame.box(side*2.13,1.52,end*2.11,.019,2.92,.022,bronze);
+    }
+    // Brackets keep the circular brass grab rail clear of the glass.
+    rail([side*2.06,.96,-2.03],[side*2.06,.96,2.03],.074,bronze);
+    for(const z of [-1.69,-.58,.58,1.69]){
+      rail([side*2.06,.945,z],[side*2.20,.86,z],.039,nickel);
+      frame.box(side*2.19,.86,z,.035,.13,.10,'#748781');
+    }
+    frame.box(side*2.22,.145,0,.12,.29,4.30,'#728880');
+    frame.box(side*2.17,.28,0,.046,.032,4.22,nickel);
+    for(const end of [-1,1]){
+      frame.box(side*1.58,.15,end*2.16,1.24,.30,.13,'#82968c');
+      rail([side*1.08,.96,end*2.05],[side*2.04,.96,end*2.05],.07,bronze);
+      frame.box(side*1.06,1.52,end*2.16,.045,2.9,.068,nickel);
+    }
+    frame.box(side*1.79,1.47,-2.15,.40,1.1,.13,'#667d78');
+    for(let j=0;j<3;j++)frame.box(side*1.79,1.26+j*.14,-2.075,.058,.058,.018,j===2?'#c2e3c8':bronze);
+    frame.box(0,.009,side*2.085,4.18,.016,.21,nickel);
+    for(const z of [-.044,.016,.073])frame.box(0,.019,side*(2.085+z),4.10,.006,.011,rubber);
   }
-
-  frame.box(0,2.94,-1.88,3.6,.045,.13,'#fff2cc');
+  // A compact altimeter sits on the sill, leaving the glazing above the rail clear.
+  for(const z of [.29,.76])frame.box(2.165,.425,z,.095,.36,.065,'#718980');
+  frame.box(2.085,.67,.525,.115,.37,.745,bronze);
+  frame.box(2.02,.67,.525,.030,.345,.718,'#203b3d');
   frame.finish();
+  const display=document.createElement('canvas');display.width=320;display.height=144;
+  const dial=display.getContext('2d'),dialTexture=new T.CanvasTexture(display);
+  dialTexture.colorSpace=T.SRGBColorSpace;dialTexture.anisotropy=4;
+  const dialGeo=new T.PlaneGeometry(.68,.306);
+  const dialMat=new T.MeshBasicMaterial({map:dialTexture,toneMapped:false});
+  const gauge=new T.Mesh(dialGeo,dialMat);
+  gauge.name='海面からの高さ';gauge.rotation.y=-Math.PI/2;gauge.position.set(2.001,.67,.525);car.add(gauge);
+  resources.push(dialGeo,dialTexture,dialMat);
+  let lastMetres=null,lastStatus='';
+  function showHeight(height,previous){
+    const metres=Math.round(height);
+    const status=height<=low+.01?'甲板':height>=high-.01?'展望台':previous===null||height>previous?'▲':'▼';
+    if(lastMetres===metres&&lastStatus===status)return;
+    lastMetres=metres;lastStatus=status;
+    dial.fillStyle='#142d30';dial.fillRect(0,0,320,144);
+    dial.textAlign='left';dial.font='bold 32px sans-serif';dial.fillStyle='#bbd7cb';dial.fillText('海面から',13,39);
+    dial.textAlign='right';dial.fillStyle='#eccd8a';dial.fillText(status,305,39);
+    dial.fillStyle='#e3f4de';dial.font='bold 82px sans-serif';dial.fillText(String(metres),245,125);
+    dial.font='38px sans-serif';dial.fillText('m',299,124);
+    dialTexture.needsUpdate=true;
+  }
   const glassPos=[];
   function windowPane(x1,z1,x2,z2){
     for(const [x,y,z] of [[x1,.39,z1],[x2,.39,z2],[x2,3.03,z2],[x1,.39,z1],[x2,3.03,z2],[x1,3.03,z1]])glassPos.push(x,y,z);
@@ -570,14 +756,15 @@ function pedestrianTransit(group,kit,resources){
   const trim=new T.InstancedMesh(kit.box,kit.material,8),dummy=new T.Object3D();
   for(let i=0;i<8;i++)trim.setColorAt(i,new T.Color(i%2?'#b3c4b8':'#7c9592'));
   car.add(leaves,trim);leaves.frustumCulled=false;trim.frustumCulled=false;
-  let previousHeight=null;
-  function setHeight(height){
-    if(previousHeight===height)return;
-    previousHeight=height;car.position.y=height;
+  let previousHeight=null,previousDoor=null;
+  function setHeight(height,door=null){
+    if(previousHeight===height&&previousDoor===door)return;
+    if(previousHeight!==height)showHeight(height,previousHeight);
+    previousHeight=height;previousDoor=door;car.position.y=height;
     let i=0;
     for(const end of [1,-1]){
       const distance=end===1?height-low:high-height;
-      const open=1-T.MathUtils.smoothstep(distance,.002,.5);
+      const open=door===null?1-T.MathUtils.smoothstep(distance,.002,.5):Math.max(0,end*door);
       for(const side of [-1,1]){
         const cx=side*(.53+open*1.05);
         function place(mesh,index,x,y,z,w,h,d){
@@ -973,12 +1160,13 @@ export function createCityShip(){
   resources.push(farKit.material);useDistanceBlend(farKit.material,progress,true);
   const far=new T.Group();far.name='客船の四段の船室';root.add(far);
   const outline=batch(far,farKit);saloonFronts(outline);outline.finish();
-  let city=null,streets=null,transit=null,liftHeight=93.05,beltTravel=null;
+  let city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null;
   function updateVisit(state){
     if(Number.isFinite(state?.liftHeight))liftHeight=T.MathUtils.clamp(state.liftHeight,93.05,324.5);
+    liftDoor=Number.isFinite(state?.liftDoor)?state.liftDoor:null;
     beltTravel=Number.isFinite(state?.beltTravel)?state.beltTravel:
       Number.isFinite(state?.seconds)?state.seconds*8:null;
-    if(transit)transit.setHeight(liftHeight);
+    if(transit)transit.setHeight(liftHeight,liftDoor);
   }
   function update(distance,seaSeconds=performance.now()/1000){
     wakeTime.value=seaSeconds;
@@ -996,7 +1184,7 @@ export function createCityShip(){
       streets=new T.Group();streets.name='甲板上の人の縮尺';root.add(streets);
       const near=batch(streets,cityKit);cityDetails(near);promenade(near);maritimeDetails(near);near.finish();
       bowPlating(streets,resources,progress);
-      transit=pedestrianTransit(streets,cityKit,resources);transit.setHeight(liftHeight);
+      transit=pedestrianTransit(streets,cityKit,resources);transit.setHeight(liftHeight,liftDoor);
     }
     if(streets)streets.visible=distance<2000;
     if(transit&&streets.visible)transit.moveBelts(beltTravel??(performance.now()*.008));

@@ -37,13 +37,21 @@ export function createShipVisit(){
     const progress=ease((seconds-1)/20);
     return mix(lowerFloor,upperFloor,phase==='up'?progress:1-progress);
   }
+  function liftDoor(){
+    if(phase==='observatory')return -1;
+    if(phase!=='up'&&phase!=='down')return 1;
+    const open=1-ease(seconds)-ease(seconds-21);
+    return phase==='up'?open:-open;
+  }
   function cameraPose(){
     if(phase==='walk'||phase==='tower')return walkingShot(phase==='walk'?seconds:48);
     if(phase==='up'||phase==='down'){
       const y=liftHeight()+1.58;
       // Face the outer glazing. The deck slides underneath as the cabin rises.
       const rise=(y-1.58-lowerFloor)/(upperFloor-lowerFloor);
-      return {position:[-125,y,-53],target:[-95,y+mix(.5,-11,rise),-48],fov:69};
+      const sideWindow=Math.atan2(5,30),boardingDoor=phase==='up'?1.28:-1.28;
+      const angle=mix(boardingDoor,sideWindow,ease((seconds-.4)/3.7));
+      return {position:[-125,y,-53],target:[-125+30*Math.cos(angle),y+mix(.5,-11,rise),-53+30*Math.sin(angle)],fov:69};
     }
     if(phase==='observatory'){
       return {position:[lookoutX,326.12,lookoutZ],target:[lookoutX+480*Math.cos(lookoutAngle),215,lookoutZ+480*Math.sin(lookoutAngle)],fov:66};
@@ -60,6 +68,6 @@ export function createShipVisit(){
       if(seconds<(phase==='walk'?48:22))return false;
       start(phase==='up'?'observatory':'tower');return true;
     },
-    modelState(){return {liftHeight:liftHeight(),direction:phase==='up'?1:phase==='down'?-1:0,seconds:clock,beltTravel};}
+    modelState(){return {liftHeight:liftHeight(),liftDoor:liftDoor(),direction:phase==='up'?1:phase==='down'?-1:0,seconds:clock,beltTravel};}
   };
 }
