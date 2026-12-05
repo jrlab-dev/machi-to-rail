@@ -1139,6 +1139,44 @@ function bowPlating(group,resources,progress){
   useDistanceBlend(m,progress);resources.push(g,m);group.add(new T.Mesh(g,m));
 }
 
+function corsairFlag(){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+  const g=canvas.getContext('2d'),ink='#1b2631',ivory='#fff2ca',brass='#deb877';
+  function fill(path,color){g.fillStyle=color;g.fill(new Path2D(path));}
+  g.fillStyle=ink;g.fillRect(0,0,512,512);
+  // Woven panels and a double-stitched hem remain subdued behind the device.
+  for(let x=0;x<512;x+=64){
+    g.fillStyle=x%128?'#202e3a':'#24343e';g.fillRect(x,0,63,512);
+  }
+  g.strokeStyle='#927d61';g.lineWidth=2;g.setLineDash([7,6]);g.strokeRect(11,13,490,486);g.setLineDash([]);
+  // Hammer: a squared striking face and a split, curved claw.
+  fill('M143 131 L162 116 L388 371 Q397 383 383 394 L372 398 Z','#c88c51');
+  fill('M81 161 L74 142 L139 81 L156 80 L174 98 Q196 90 206 64 Q210 101 182 133 L165 128 L144 149 L133 142 L97 177 Z','#d3dcda');
+  // The saw runs from the open wooden grip to the broad right-hand tip.
+  fill('M155 346 L177 365 L125 421 Q120 427 111 420 L84 398 Q77 390 86 381 L128 343 Q139 335 155 346 Z','#dbab6e');
+  fill('M132 359 L150 373 L120 402 L102 389 Z',ink);
+  g.save();g.translate(154,361);g.rotate(-Math.PI/4);
+  g.beginPath();g.moveTo(0,-10);g.lineTo(368,-32);g.lineTo(368,20);
+  for(let x=368;x>0;x-=16){g.lineTo(x-8,31);g.lineTo(x-16,18);}
+  g.closePath();g.fillStyle='#d5e0dc';g.fill();
+  // Brass star inlaid directly in the steel, clear of the teeth.
+  g.translate(337,-3);g.rotate(Math.PI/4);g.beginPath();
+  for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?8:20;
+    if(i)g.lineTo(r*Math.cos(a),r*Math.sin(a));else g.moveTo(r*Math.cos(a),r*Math.sin(a));}
+  g.closePath();g.fillStyle='#ffc348';g.fill();g.strokeStyle='#725332';g.lineWidth=3;g.stroke();g.restore();
+  // One temple, one eye socket, a nasal bridge and a stepped jaw in left profile.
+  const skull=new Path2D('M200 152 C222 122 287 120 319 147 C350 171 357 217 343 249 Q336 266 308 277 L297 300 L291 332 Q286 350 264 358 L220 352 L207 337 L194 338 L191 323 L178 324 L175 305 L162 304 L163 287 L148 279 L148 267 L162 246 Q156 233 166 218 L176 204 Q173 176 200 152 Z');
+  g.strokeStyle=ink;g.lineWidth=13;g.lineJoin='round';g.stroke(skull);g.fillStyle=ivory;g.fill(skull);
+  fill('M173 224 Q182 203 205 202 Q220 204 218 217 Q213 237 190 243 L174 239 Z',ink);
+  fill('M163 247 L173 254 L159 268 L155 264 Z',ink);
+  fill('M218 257 Q235 243 261 244 L267 251 Q244 252 232 267 L221 276 Z',brass);
+  fill('M204 296 Q226 308 245 295 L267 269 L278 271 L255 310 Q240 328 215 322 Z',ink);
+  g.strokeStyle='#665e50';g.lineWidth=3;
+  const teeth=new Path2D('M164 285 L198 297 L210 296 M174 289 L173 301 M185 293 L183 305 M198 297 L196 310');
+  g.stroke(teeth);
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
+}
+
 function lionCorsair(group,resources,progress){
   // Local +Z is the bow. Bake the carving, rigging and cloth into one static mesh.
   const positions=[],colors=[],matrices=new T.Object3D(),box=new T.BoxGeometry(),
@@ -1201,6 +1239,7 @@ function lionCorsair(group,resources,progress){
   solid(box,[0,8,-10],[7.2,2.8,6],'#56686a');
   for(const x of [-2.5,-1.25,0,1.25,2.5])solid(box,[x,8.3,-6.96],[.92,1.2,.13],'#b4c5b6');
   solid(box,[0,9.55,-10],[8,.4,6.8],wood);
+  const sailPositions=[],sailUV=[],sailNormals=[];
   for(const [z,top,width,bottom] of [[-6,23,6.2,12],[4,19,5.3,9.6]]){
     spar([0,5,z],[0,top+1.8,z],.21,wood);spar([-width,top,z],[width,top,z],.17,wood);
     for(const s of [-1,1])spar([s*4.55,6,z-1.8],[0,top+.5,z],.055,rope);
@@ -1208,14 +1247,16 @@ function lionCorsair(group,resources,progress){
       z+.20+3.15*(1-u*u)*Math.sin(Math.PI*v)+.32*Math.sin(2*Math.PI*u)*(1-v)];
     for(let col=0;col<12;col++)for(let row=0;row<8;row++){
       const u=col/6-1,v=row/8;
-      quad(cloth(u,v),cloth(u+1/6,v),cloth(u+1/6,v+.125),cloth(u,v+.125),
-        row===0?'#d7b171':col%3===0?'#287076':'#317d80');
-    }
-    // Eight-point compass rose stitched to the belly of the main sail.
-    for(let i=0;i<16;i++){
-      const star=j=>{const a=j*Math.PI/8,r=j%2?.20:j%4===0?.91:.56;
-        const p=cloth(Math.sin(a)*r*.44,.52+Math.cos(a)*r*.32);p[2]+=.22;return p;};
-      const c=cloth(0,.52);c[2]+=.22;face(c,star(i),star(i+1),i%2?gold:'#fff0c9');
+      const corners=[[u,v],[u+1/6,v],[u+1/6,v+.125],[u,v+.125]];
+      // Embroider both sides with the star on the viewer's right.
+      for(const back of [false,true])for(const i of back?[2,1,0,3,2,0]:[0,1,2,0,2,3]){
+        const [x,y]=corners[i];sailPositions.push(...cloth(x,y));
+        const tangent=new T.Vector3(...cloth(x+.001,y)).sub(new T.Vector3(...cloth(x-.001,y)));
+        const up=new T.Vector3(...cloth(x,y+.001)).sub(new T.Vector3(...cloth(x,y-.001)));
+        const normal=tangent.cross(up).normalize().multiplyScalar(back?-1:1);
+        sailNormals.push(normal.x,normal.y,normal.z);
+        sailUV.push(back?(1-x)/2:(1+x)/2,y);
+      }
     }
     quad([0,top+1.7,z],[0,top+.62,z],[.48,top+.82,z-2.7],[.48,top+1.85,z-2.7],'#c7653d');
     face([.48,top+1.85,z-2.7],[.48,top+.82,z-2.7],[-.22,top+1.36,z-6.8],'#d28448');
@@ -1265,7 +1306,15 @@ function lionCorsair(group,resources,progress){
     geom.setAttribute(name,new T.Float32BufferAttribute(data,3));
   box.dispose();ball.dispose();rod.dispose();
   const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.78});
-  useDistanceBlend(mat,progress);const ship=new T.Mesh(geom,mat);ship.name='羅針星の帆と獅子の船首像';
+  useDistanceBlend(mat,progress);const ship=new T.Mesh(geom,mat);ship.name='海賊旗と獅子の船首像';
+  const sailGeo=new T.BufferGeometry();
+  sailGeo.setAttribute('position',new T.Float32BufferAttribute(sailPositions,3));
+  sailGeo.setAttribute('uv',new T.Float32BufferAttribute(sailUV,2));
+  sailGeo.setAttribute('normal',new T.Float32BufferAttribute(sailNormals,3));
+  const map=corsairFlag(),canvasMat=new T.MeshStandardMaterial({map,roughness:1});
+  useDistanceBlend(canvasMat,progress);
+  const sails=new T.Mesh(sailGeo,canvasMat);sails.position.y=2.15;ship.add(sails);
+  resources.push(sailGeo,canvasMat,map);
   ship.position.set(919,deck+.10,26);ship.rotation.y=Math.PI/2;ship.scale.set(1.24,1.16,1.12);group.add(ship);resources.push(geom,mat);
 }
 
