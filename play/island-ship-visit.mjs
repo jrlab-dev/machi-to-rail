@@ -34,12 +34,36 @@ function walkingShot(seconds){
 
 export function createShipVisit(){
   let phase='hub',seconds=0,clock=0,beltTravel=0;
-  let lookoutX=-117,lookoutZ=-57,lookoutAngle=Math.atan2(117,469);
+  const liftX=-125,liftZ=-90,stairsEnd=-83.2;
+  let lookoutAngle=.24,boardAfterEntry=false;
   function faceShore(dx,dz){
-    const side=dx<0?-1:1;
-    lookoutX=-125+side*7.65;lookoutZ=-54;
-    // Looking slightly outboard keeps the tower and car clear of the sightline.
-    lookoutAngle=Math.atan2(dz,side*Math.max(Math.abs(dx),Math.abs(dz)*.45));
+    // Keep this window fixed to the tower during the visit, as the island moves past.
+    const bay=Math.PI/18;
+    lookoutAngle=(Math.floor(Math.atan2(dz,dx)/bay)+.5)*bay;
+  }
+  function shotAt(x,y,z,angle,pitch=0,fov=69){
+    return {position:[x,y,z],target:[x+30*Math.cos(angle),y+30*Math.tan(pitch),z+30*Math.sin(angle)],fov};
+  }
+  function entryShot(t){
+    const z=mix(-36,stairsEnd,ease(t/12));
+    const floor=mix(90.62,lowerFloor,clamp((-45-z)/18));
+    return shotAt(liftX,floor+1.62,z,-Math.PI/2,mix(.282,.045,ease(t/9)));
+  }
+  function galleryTurn(){
+    return Math.atan2(Math.sin(lookoutAngle+Math.PI/2),Math.cos(lookoutAngle+Math.PI/2));
+  }
+  function galleryArcTime(){return Math.max(1.5,16.5*Math.abs(galleryTurn())/4);}
+  function galleryDuration(){return 5+galleryArcTime()+2;}
+  function galleryShot(t,back=false){
+    const turn=galleryTurn(),arc=galleryArcTime(),end=galleryDuration();
+    const time=back?end-clamp((t-1.3)/end)*end:t;
+    const u=ease((time-5)/arc),last=ease((time-5-arc)/2);
+    const angle=-Math.PI/2+turn*u;
+    const radius=16.5*ease(time/5)+7.55*last;
+    const tangentBias=Math.sign(turn)*Math.PI/2*ease((time-3.4)/2.4)*(1-last);
+    const gaze=angle+tangentBias+(back?Math.PI*ease(t/1.3):0);
+    const pitch=mix(0,-.29,last);
+    return shotAt(liftX+radius*Math.cos(angle),upperFloor+1.58,liftZ+radius*Math.sin(angle),gaze,pitch,mix(69,66,last));
   }
   let building=null,booked=null,leaveFromZ=14;
   function move(next,time=0){phase=next;seconds=time;}
@@ -49,6 +73,13 @@ export function createShipVisit(){
     return seconds>=22&&seconds<35?'east':null;
   }
   function start(next){
+    if(next==='ascend'){
+      boardAfterEntry=phase==='hub';
+      move(boardAfterEntry?'towerEntry':'boardLift');
+      return;
+    }
+    if(next==='descend'){move('galleryReturn');return;}
+    boardAfterEntry=false;
     if(next==='west'||next==='east'){
       if(offer()!==next)return;
       building=next;booked=next;
@@ -97,43 +128,54 @@ export function createShipVisit(){
     return 1-ease((distance-2.6)/3.4);
   }
   function liftHeight(){
-    if(phase==='observatory')return upperFloor;
+    if(['galleryWalk','galleryReturn','observatory'].includes(phase))return upperFloor;
     if(phase!=='up'&&phase!=='down')return lowerFloor;
     const progress=ease((seconds-1)/20);
     return mix(lowerFloor,upperFloor,phase==='up'?progress:1-progress);
   }
   function liftDoor(){
-    if(phase==='observatory')return -1;
+    if(['galleryWalk','galleryReturn','observatory'].includes(phase))return -1;
     if(phase!=='up'&&phase!=='down')return 1;
     const open=1-ease(seconds)-ease(seconds-21);
     return phase==='up'?open:-open;
   }
   function cameraPose(){
     if(building&&['eastWalk','eastBack','alight','plaza','enter','lobby','leave'].includes(phase))return branchShot();
-    if(phase==='walk'||phase==='tower')return walkingShot(phase==='walk'?seconds:48);
+    if(phase==='walk')return walkingShot(seconds);
+    if(phase==='towerEntry'||phase==='tower')return entryShot(phase==='tower'?12:seconds);
+    if(phase==='boardLift'||phase==='exitLift'){
+      const entering=phase==='boardLift',step=ease(seconds/3);
+      const z=entering?mix(stairsEnd,liftZ,step):mix(liftZ,stairsEnd,step);
+      const height=entering?mix(1.62,1.58,step):mix(1.58,1.62,step);
+      const angle=entering?-Math.PI/2:Math.PI/2-Math.PI*ease((seconds-3)/1.8);
+      return shotAt(liftX,lowerFloor+height,z,angle,entering?.045*(1-step):.045*ease((seconds-3)/1.8));
+    }
     if(phase==='up'||phase==='down'){
-      const y=liftHeight()+1.58;
-      // Face the outer glazing. The deck slides underneath as the cabin rises.
-      const rise=(y-1.58-lowerFloor)/(upperFloor-lowerFloor);
-      const sideWindow=Math.atan2(5,30),boardingDoor=phase==='up'?1.28:-1.28;
-      const angle=mix(boardingDoor,sideWindow,ease((seconds-.4)/3.7));
-      return {position:[-125,y,-53],target:[-125+30*Math.cos(angle),y+mix(.5,-11,rise),-53+30*Math.sin(angle)],fov:69};
+      const up=phase==='up',y=liftHeight()+1.58,rise=(y-1.58-lowerFloor)/(upperFloor-lowerFloor);
+      const boardingAngle=up?-Math.PI/2:Math.PI/2,sideWindow=.42;
+      const approach=ease((seconds-.35)/3.4),arrive=ease((seconds-19)/3);
+      const angle=mix(mix(boardingAngle,sideWindow,approach),up?-Math.PI/2:Math.PI/2,arrive);
+      return shotAt(liftX,y,liftZ,angle,mix(.017,-.335,rise)*approach*(1-arrive));
     }
-    if(phase==='observatory'){
-      return {position:[lookoutX,326.12,lookoutZ],target:[lookoutX+480*Math.cos(lookoutAngle),215,lookoutZ+480*Math.sin(lookoutAngle)],fov:66};
-    }
+    if(phase==='galleryWalk'||phase==='galleryReturn')return galleryShot(seconds,phase==='galleryReturn');
+    if(phase==='observatory')return galleryShot(galleryDuration());
     return null;
   }
   function nextStop(){
     switch(phase){
-      case 'walk':return booked==='west'?[6,'alight']:booked==='east'?[35,'eastWalk']:[48,'tower'];
+      case 'walk':return booked==='west'?[6,'alight']:booked==='east'?[35,'eastWalk']:[48,'towerEntry'];
       case 'eastWalk':return [26,'alight'];
       case 'alight':return [5,'plaza'];
       case 'enter':return [9,'lobby'];
       case 'leave':return [leaveDuration(),building==='east'?'eastBack':'walk'];
       case 'eastBack':return [27,'walk'];
-      case 'up':return [22,'observatory'];
-      case 'down':return [22,'tower'];
+      case 'towerEntry':return [12,boardAfterEntry?'boardLift':'tower'];
+      case 'boardLift':return [3,'up'];
+      case 'up':return [22,'galleryWalk'];
+      case 'galleryWalk':return [galleryDuration(),'observatory'];
+      case 'galleryReturn':return [galleryDuration()+1.3,'down'];
+      case 'down':return [22,'exitLift'];
+      case 'exitLift':return [4.8,'tower'];
       default:return null;
     }
   }

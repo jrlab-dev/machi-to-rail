@@ -21,7 +21,7 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createIsland} from './island-renderer.mjs?v=lobby-stop-2';
+import {createIsland} from './island-renderer.mjs?v=tower-interior-1';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
@@ -160,7 +160,8 @@ const onAirportFlight=()=>camMode==='airliner'||camMode==='heli-ride';
 const onShipDeck=()=>camMode==='ship-deck';
 const deckVisitActive=()=>onShipDeck()&&!!islandRenderer?.visit&&islandRenderer.visit.phase!=='hub';
 const visitLabels={hub:'海上都市・帰りの搭乗口',walk:'塔へ向かう動く歩道',tower:'電波塔・エレベーター乗り場',
-  up:'展望エレベーター・上り',observatory:'電波塔・展望台',down:'展望エレベーター・下り'};
+  towerEntry:'電波塔の中へ',boardLift:'ガラスかごに乗る',up:'展望エレベーター・上り',galleryWalk:'展望室・窓辺へ',
+  observatory:'電波塔・展望台',galleryReturn:'展望室・帰りの乗り場',down:'展望エレベーター・下り',exitLift:'電波塔・下の乗り場'};
 function shipVisitLabel(visit){
   const name=visit.building==='west'?'西棟':'東棟';
   if(visit.phase==='walk'&&visit.building)return name+'前で降ります';
@@ -246,7 +247,11 @@ function beginVisit(phase){
   const visit=islandRenderer?.visit;
   if(!onShipDeck()||!visit||townBlocked())return;
   boardingTicket++;
-  visit.start(phase);
+  if(phase==='up'){
+    const shore=voyageModule.worldToShip({x:-540,y:20,z:-450},shipFrame);
+    visit.faceShore(shore.x+125,shore.z+90);
+  }
+  visit.start(phase==='up'?'ascend':phase==='down'?'descend':phase);
   viewingDeckPark=false;viewAdjustment=neutralAdjustment();
   if(phase!=='hub')trainState.playing=true;
   $('#view-name').textContent=shipVisitLabel(visit);
@@ -1577,12 +1582,6 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
  if(islandRenderer?.visit&&clockRunning&&trainState.playing&&!replay){
    const changed=islandRenderer.visit.advance(Math.min(.25,elapsed));
    if(changed&&onShipDeck()){
-     if(islandRenderer.visit.phase==='observatory'){
-       // Pick the balcony edge facing the island as the doors open. The view then
-       // stays attached to the ship and the distant shoreline passes the railing.
-       const shore=voyageModule.worldToShip({x:-540,y:20,z:-450},shipFrame);
-       islandRenderer.visit.faceShore(shore.x+125,shore.z+53);
-     }
      viewAdjustment=neutralAdjustment();$('#view-name').textContent=shipVisitLabel(islandRenderer.visit);
    }
  }

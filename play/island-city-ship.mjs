@@ -4,7 +4,7 @@ import {shipPose,shipSpeed,shipToWorld} from './island-voyage.mjs?v=liner-sailin
 const deck=90, towerX=-125, towerZ=-90, runwayZ=135;
 const ivory='#e5e3ce', silver='#becac4', brass='#d3a86a', ink='#20454e';
 const hullStations=[[-1100,105],[-1040,206],[-925,249],[-780,260],[575,260],[770,252],[890,228],[990,162],[1055,82],[1100,2]];
-const towerLevels=[[0,32],[57,23],[124,14],[195,8.5],[227,7],[287,4.8],[317,3.8]];
+const towerLevels=[[0,32],[57,23],[124,16],[195,12],[227,11],[242,10.5],[287,4.8],[317,3.8]];
 // These are the four saloon decks of the original sea-city silhouette, in metres.
 const saloons=[[0,1760,216,0,26],[-25,1560,196,26,23],[-70,1300,170,49,21],[-105,860,138,70,14]];
 const saloonZ=-82;
@@ -364,7 +364,7 @@ function useDistanceBlend(material,progress,distant=false){
 }
 
 function towerPoint(leg,y,r){
-  const a=leg*2*Math.PI/3+.30;
+  const a=leg*2*Math.PI/3;
   return new T.Vector3(towerX+r*Math.cos(a),deck+y,towerZ+r*Math.sin(a));
 }
 function tower(out){
@@ -375,12 +375,104 @@ function tower(out){
       out.beam(a,b,i<3?4.8:3.2,ivory);
     }
   }
+  for(const [base,top,width] of mast){
+    const start=Math.max(244,base);
+    if(top>start)out.round(towerX,deck+(start+top)/2,towerZ,width,top-start,width,'#889698');
+  }
   // Stacked observation galleries give the mast a recognisable outline.
-  for(const [y,w,h,color] of [[218,42,3,brass],[222,49,5,ivory],[228,51,8,'#477381'],[233,53,3,ivory],
-    [288,25,3,ivory],[291.5,27,4,'#4d7886'],[295,28,2,brass],[317,11,8,ivory],
+  for(const [y,w,h,color] of [[288,25,3,ivory],[291.5,27,4,'#4d7886'],[295,28,2,brass],[317,11,8,ivory],
     [337,6,34,silver],[359,4.2,14,ivory],[370,3.9,8,'#bc6248'],[382,3.1,16,ivory],[396,1.8,12,'#cc7750'],[405,1.1,6,ivory]]){
     out.round(towerX,deck+y,towerZ,w,h,w,color);
   }
+}
+// The gallery wraps the open shaft. Its square well matches the car sills;
+// the ship's distant silhouette keeps its original continuous mast.
+function towerInterior(city,kit,resources,progress){
+  const group=new T.Group();group.name='塔内の昇降路と展望室';city.add(group);
+  const out=batch(group,kit),positions=[],colors=[];
+  const low=93.05,high=324.5;
+  const vertex=(x,y,z)=>new T.Vector3(towerX+x,y,towerZ+z);
+  function quad(a,b,c,d,tint){
+    const color=new T.Color(tint);
+    for(const p of [a,b,c,a,c,d]){
+      positions.push(p.x,p.y,p.z);colors.push(color.r,color.g,color.b);
+    }
+  }
+  function ring(inner,outer,top,thick,tint,entry=false,square=false){
+    const n=48;
+    for(let i=0;i<n;i++){
+      const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n;
+      if(entry&&Math.abs((a+b)/2-Math.PI/2)<.40)continue;
+      const point=(angle,r,y,isInner=false)=>{
+        if(square&&isInner)r/=Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle)));
+        return vertex(Math.cos(angle)*r,y,Math.sin(angle)*r);
+      };
+      const ai=point(a,inner,top,true),bi=point(b,inner,top,true);
+      const ao=point(a,outer,top),bo=point(b,outer,top);
+      const down=v=>v.clone().add(new T.Vector3(0,-thick,0));
+      quad(ai,bi,bo,ao,tint);quad(ao,bo,down(bo),down(ao),tint);
+      quad(ai,down(ai),down(bi),bi,tint);quad(down(ai),down(ao),down(bo),down(bi),tint);
+      if(entry){quad(ai,ao,down(ao),down(ai),tint);quad(bi,down(bi),down(bo),bo,tint);}
+    }
+  }
+  ring(7.8,41,92,2,'#b59e7e',true);ring(7.8,33,93.02,1.05,'#d0c9b8',true);
+  const approachTop=vertex(0,low,27),approachBottom=vertex(0,90.62,45);
+  const offset=(p,x,y=0)=>p.clone().add(new T.Vector3(x,y,0));
+  quad(offset(approachTop,-3.3),offset(approachBottom,-3.3),offset(approachBottom,3.3),offset(approachTop,3.3),'#ded1b7');
+  out.box(towerX,low-.2,towerZ+14.72,6.6,.4,24.56,'#ded1b7');
+  for(const side of [-1,1]){
+    out.beam(offset(approachBottom,side*3.18,1.02),offset(approachTop,side*3.18,1.02),.075,brass);
+    for(let j=0;j<=6;j++){
+      const p=approachBottom.clone().lerp(approachTop,j/6);
+      out.box(towerX+side*3.18,p.y+.49,p.z,.10,.98,.10,silver);
+    }
+    for(const z of [13,23])out.box(towerX+side*3.14,low+2.5,towerZ+z,.28,5,.28,ink);
+    out.box(towerX+side*3.16,low+.45,towerZ+17.7,.23,.90,18.5,'#a8b9ad');
+    const x=towerX+side*2.67;
+    out.box(x,(low+high+4)/2,towerZ,.25,high-low+4,.35,ink);
+    out.box(x-side*.15,(low+high+4)/2,towerZ,.10,high-low+4,.50,silver);
+    for(let y=low+10;y<high-5;y+=20){
+      out.beam(vertex(side*2.78,y,0),vertex(side*4.4,y+.8,0),.19,'#939f95');
+    }
+  }
+  out.box(towerX,low+5.10,towerZ+18,6.65,.23,12,'#d0bc91');
+  for(const [y,side] of [[low,1],[high,-1]]){
+    for(const x of [-1.24,1.24]){
+      out.box(towerX+x,y+1.54,towerZ+side*2.56,.16,3.08,.20,'#798e89');
+    }
+    out.box(towerX,y+3.11,towerZ+side*2.56,2.68,.21,.21,brass);
+  }
+  ring(16,21,deck+219.5,3,brass);ring(17,24.5,deck+224.5,5,ivory);
+  ring(19,25.5,deck+232,8,'#477381');
+  ring(2.44,26.5,high,2.5,'#d4c9b0',false,true);
+  ring(2.8,26.5,high+4.15,.38,ivory,false,true);
+  // Brass inlays lead to the panoramic windows; overhead ribs follow the curve.
+  for(const radius of [15.3,18.2,23.2])ring(radius,radius+.075,high+.008,.008,'#ad9874');
+  for(let j=0;j<12;j++){
+    const a=j*Math.PI/6,point=(r,y)=>vertex(r*Math.cos(a),y,r*Math.sin(a));
+    out.beam(point(5.5,high+3.72),point(25.6,high+3.72),.17,'#ad9c80');
+    out.beam(point(13,high+3.62),point(23,high+3.62),.07,'#fff1cd');
+  }
+  const glass=[];
+  for(let i=0;i<36;i++){
+    const point=(j,r,h)=>vertex(r*Math.cos(j*Math.PI/18),high+h,r*Math.sin(j*Math.PI/18));
+    const a=point(i,25.6,.20),b=point(i+1,25.6,.20),c=point(i+1,25.6,3.78),d=point(i,25.6,3.78);
+    for(const v of [a,b,c,a,c,d])glass.push(v.x,v.y,v.z);
+    out.beam(a,d,.095,'#849b94');
+    out.beam(point(i,25.3,.98),point(i+1,25.3,.98),.075,brass);
+    out.beam(point(i,25.6,.19),point(i+1,25.6,.19),.38,'#849b94');
+  }
+  function surface(name,vertices,material,shades){
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    if(shades)geometry.setAttribute('color',new T.Float32BufferAttribute(shades,3));
+    geometry.computeVertexNormals();const mesh=new T.Mesh(geometry,material);mesh.name=name;
+    group.add(mesh);resources.push(geometry,material);useDistanceBlend(material,progress);
+  }
+  out.finish();
+  surface('塔の玄関・中央昇降路を囲む展望床',positions,
+    new T.MeshStandardMaterial({vertexColors:true,roughness:.79,side:T.DoubleSide}),colors);
+  surface('展望回廊の連続窓',glass,new T.MeshBasicMaterial({color:'#badede',transparent:true,opacity:.07,side:T.DoubleSide,depthWrite:false}));
 }
 function basicCity(out){
   pairedTowers(out);
@@ -430,6 +522,8 @@ function lattice(out){
     for(let j=0;j<steps;j++){
       const t=j/steps,u=(j+1)/steps;
       for(let leg=0;leg<3;leg++){
+        const bottom=ay+(by-ay)*t,top=ay+(by-ay)*u;
+        if((leg===0&&bottom<9)||(bottom<242&&top>232))continue;
         const p=towerPoint(leg,ay+(by-ay)*t,ar+(br-ar)*t);
         const q=towerPoint(leg+1,ay+(by-ay)*u,ar+(br-ar)*u);
         const r=towerPoint(leg+1,ay+(by-ay)*t,ar+(br-ar)*t);
@@ -440,8 +534,7 @@ function lattice(out){
       }
     }
   }
-  out.round(towerX,deck+1,towerZ,82,2,82,'#b59e7e');
-  out.round(towerX,deck+2.5,towerZ,66,2,66,'#d0c9b8');
+
 }
 function facades(root,resources,progress){
   const c=document.createElement('canvas');c.width=64;c.height=64;
@@ -747,38 +840,8 @@ function pedestrianTransit(group,kit,resources){
   structure.box(-121,deck+.31,23,20,.62,14,'#d7ccb1');
   structure.box(-122,deck+.15,-16,12,.21,75,'#d7ccb1');
   belt(-125,16,-125,-34);belt(-119,-34,-119,16);
-  structure.box(-122,deck+.24,-40.6,10.6,.36,10.5,'#cec7ad');
-  // South-facing platform outside the steelwork leaves three clear cabin windows.
-  const low=93.05,high=324.5,liftX=-125,liftZ=-53;
-  structure.box(liftX,low-.23,-53.8,10,.46,10.8,ivory);
-  for(let j=0;j<7;j++){
-    const height=low-deck-.38*j;
-    structure.box(liftX,deck+height/2,-48.45+j*.46,5.2,height,.49,'#d5cbb3');
-  }
-  // Fixed rear guide rail pair and cantilever supports tie into the curved tower.
-  for(const side of [-1,1]){
-    const gx=liftX+side*2.32;
-    structure.box(gx,(high+low+4)/2,-56.3,.42,high-low+4,.70,'#758e91');
-    structure.box(gx,(high+low+4)/2,-55.86,.62,high-low+4,.19,silver);
-    for(let y=low+8;y<high;y+=18){
-      const z=-63-(y-low)*.077;
-      structure.beam(new T.Vector3(gx,y,-56.4),new T.Vector3(gx,y,z),.48,silver);
-      structure.beam(new T.Vector3(gx,y,-56.4),new T.Vector3(gx,y-4,z),.36,'#7f9999');
-    }
-  }
-  structure.box(liftX,high-.35,-69.5,17,.7,28,ivory);
-  for(const side of [-1,1])structure.box(liftX+side*5.54,high-.35,-54,5.92,.7,3,ivory);
-  for(const side of [-1,1]){
-    for(const h of [.59,1.13])structure.box(liftX+side*8.35,high+h,-67.9,.14,.12,30,'#a8bab3');
-    for(let z=-81;z<=-53;z+=3.5)structure.box(liftX+side*8.35,high+.55,z,.14,1.1,.14,'#879e9c');
-    structure.box(liftX+side*5.6,high+1.05,-52.6,5.45,.12,.14,silver);
-    structure.box(liftX+side*5.6,high+.53,-52.6,5.45,.1,.14,silver);
-  }
-  // Entrance portal is at the rear of the panoramic lift; no beams across the horizon.
-  for(const y of [low,high]){
-    for(const side of [-1,1])structure.box(liftX+side*2.24,y+1.63,-55.7,.19,3.26,.24,'#809c99');
-    structure.box(liftX,y+3.22,-55.7,4.68,.19,.26,brass);
-  }
+  structure.box(-122,deck+.31,-39.5,11,.62,11,'#cec7ad');
+  const low=93.05,high=324.5,liftX=towerX,liftZ=towerZ;
   // Small destination blades face passengers coming along each belt.
   const labels=document.createElement('canvas');labels.width=512;labels.height=320;
   const labelG=labels.getContext('2d');
@@ -909,6 +972,10 @@ function pedestrianTransit(group,kit,resources){
   const trim=new T.InstancedMesh(kit.box,kit.material,8),dummy=new T.Object3D();
   for(let i=0;i<8;i++)trim.setColorAt(i,new T.Color(i%2?'#b3c4b8':'#7c9592'));
   car.add(leaves,trim);leaves.frustumCulled=false;trim.frustumCulled=false;
+  // A short telescopic sill closes the joint only after the car has levelled.
+  const sills=new T.InstancedMesh(kit.box,kit.material,2);sills.name='上下乗り場の可動敷居';
+  for(let i=0;i<2;i++)sills.setColorAt(i,new T.Color('#b7b9a6'));
+  group.add(sills);sills.frustumCulled=false;
   let previousHeight=null,previousDoor=null;
   function setHeight(height,door=null){
     if(previousHeight===height&&previousDoor===door)return;
@@ -918,6 +985,9 @@ function pedestrianTransit(group,kit,resources){
     for(const end of [1,-1]){
       const distance=end===1?height-low:high-height;
       const open=door===null?1-T.MathUtils.smoothstep(distance,.002,.5):Math.max(0,end*door);
+      const extension=distance<.003?open:0;
+      dummy.position.set(liftX,(end===1?low:high)+.012,liftZ+end*(2.65-.32*extension));
+      dummy.scale.set(2.08,.024,.39);dummy.updateMatrix();sills.setMatrixAt(end===1?0:1,dummy.matrix);
       for(const side of [-1,1]){
         const cx=side*(.53+open*1.05);
         function place(mesh,index,x,y,z,w,h,d){
@@ -928,7 +998,7 @@ function pedestrianTransit(group,kit,resources){
         place(trim,i*2+1,cx,.23,end*2.13,1.05,.13,.052);i++;
       }
     }
-    leaves.instanceMatrix.needsUpdate=true;trim.instanceMatrix.needsUpdate=true;
+    sills.instanceMatrix.needsUpdate=true;leaves.instanceMatrix.needsUpdate=true;trim.instanceMatrix.needsUpdate=true;
   }
   setHeight(low);
   // Opposing passengers make the relative motion visible at eye level. One
@@ -1304,7 +1374,7 @@ export function createCityShip(){
   buildHull(root,resources);
   const wakeTime=shipWake(root,resources);
   const base=batch(root,kit);
-  deckOutline(base);saloonMast(base);base.finish();
+  deckOutline(base);base.finish();
   const progress={value:0};
   const cityKit={...kit,material:kit.material.clone()};
   resources.push(cityKit.material);
@@ -1312,7 +1382,7 @@ export function createCityShip(){
   const farKit={...kit,material:kit.material.clone()};
   resources.push(farKit.material);useDistanceBlend(farKit.material,progress,true);
   const far=new T.Group();far.name='客船の四段の船室';root.add(far);
-  const outline=batch(far,farKit);saloonFronts(outline);outline.finish();
+  const outline=batch(far,farKit);saloonFronts(outline);saloonMast(outline);outline.finish();
   let lobbyDoors=null,westDoor=0,eastDoor=0;
   let city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null;
   function updateVisit(state){
@@ -1333,6 +1403,7 @@ export function createCityShip(){
       city=new T.Group();city.name='街の窓と展望塔';root.add(city);
       const mid=batch(city,cityKit);
       basicCity(mid);tower(mid);lattice(mid);airfield(mid);seaTerminal(mid);gardenFurnishings(mid);mid.finish();
+      towerInterior(city,cityKit,resources,progress);
       gardenSurfaces(city,resources,progress);
       facades(city,resources,progress);
     }
