@@ -1,0 +1,150 @@
+// All coordinates and collision geometry remain in the moving ship's local frame.
+export const eyeHeight=1.55,bodyRadius=.28;
+const cell=12,key=(x,z)=>`${Math.floor(x/cell)},${Math.floor(z/cell)}`;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function heightAt(t,x,z){
+  const [a,b,c]=t,den=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2]);
+  if(Math.abs(den)<1e-8)return null;
+  const u=((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/den;
+  const v=((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/den;
+  return u>=-1e-7&&v>=-1e-7&&u+v<=1+1e-7?u*a[1]+v*b[1]+(1-u-v)*c[1]:null;
+}
+export function createDeckNavigation(root,T,layout,aircraft=[]){
+  // Use the actual visible near geometry, with the root transform cancelled.
+  root.updateMatrixWorld(true);
+  const inverse=root.matrixWorld.clone().invert(),grid=new Map(),solids=[],floors=[];
+  function insert(item,x0,x1,z0,z1){
+    for(let x=Math.floor(x0/cell);x<=Math.floor(x1/cell);x++)for(let z=Math.floor(z0/cell);z<=Math.floor(z1/cell);z++){
+      const k=`${x},${z}`;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(item);
+    }
+  }
+  const instance=new T.Matrix4();
+  root.traverseVisible(mesh=>{
+    if(!mesh.isMesh||/西東ロビーの可動ガラス戸/.test(mesh.name))return;
+    // Moving lift and belt surfaces are visited through the existing guided sequence.
+    let ancestor=mesh;
+    while(ancestor&&ancestor!==root){if(/塔のガラスエレベーター/.test(ancestor.name))return;ancestor=ancestor.parent;}
+    const g=mesh.geometry;g.computeBoundingBox();
+    for(let n=0;n<(mesh.isInstancedMesh?mesh.count:1);n++){
+      const m=inverse.clone().multiply(mesh.matrixWorld);
+      if(mesh.isInstancedMesh){mesh.getMatrixAt(n,instance);m.multiply(instance);}
+      const bounds=g.boundingBox.clone().applyMatrix4(m);
+      if(bounds.max.y<layout.deck-.1||bounds.min.y>layout.deck+5)continue;
+      if(/^(Box|Cylinder|Icosahedron)Geometry$/.test(g.type)){
+        const s={inverse:m.clone().invert(),bounds,local:g.boundingBox.clone(),type:g.type};solids.push(s);
+        insert({solid:s},bounds.min.x-1,bounds.max.x+1,bounds.min.z-1,bounds.max.z+1);
+      }
+      const vertices=g.attributes.position,idx=g.index;
+      for(let i=0;i<(idx?.count??vertices.count);i+=3){
+        const t=[0,1,2].map(j=>new T.Vector3().fromBufferAttribute(vertices,idx?idx.getX(i+j):i+j).applyMatrix4(m).toArray());
+        const ys=t.map(v=>v[1]);
+        if(Math.max(...ys)>layout.deck+3.2||Math.min(...ys)<layout.deck-.1)continue;
+        const normal=new T.Vector3().subVectors(new T.Vector3(...t[1]),new T.Vector3(...t[0])).cross(new T.Vector3().subVectors(new T.Vector3(...t[2]),new T.Vector3(...t[0]))).normalize();
+        if(normal.y<.65)continue;
+        floors.push(t);const xs=t.map(v=>v[0]),zs=t.map(v=>v[2]);
+        insert({floor:t},Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs));
+      }
+    }
+  });
+  const point=new T.Vector3();
+  function insideDeck(x,z){
+    const stations=layout.hull;
+    if(x<stations[0][0]+1||x>stations.at(-1)[0]-1)return false;
+    for(let i=1;i<stations.length;i++)if(x<=stations[i][0]){
+      const [a,aw]=stations[i-1],[b,bw]=stations[i];
+      return Math.abs(z)<aw+(bw-aw)*(x-a)/(b-a)-1;
+    }
+    return false;
+  }
+  function water(x,z){const p=layout.pool;
+    for(const step of layout.poolSteps||[]){const half=Math.sqrt(Math.max(0,1-((step.x-p.x)/p.rx)**2))*p.rz*.83;if(Math.abs(x-step.x)<step.halfWidth-bodyRadius/2&&Math.abs(z-p.z)<half-bodyRadius)return false;}
+    return ((x-p.x)/(p.rx+bodyRadius))**2+((z-p.z)/(p.rz+bodyRadius))**2<1;}
+  function floor(x,z,previous=layout.deck){
+    if(!insideDeck(x,z)||water(x,z))return null;
+    let y=layout.deck;
+    for(const o of grid.get(key(x,z))||[])if(o.floor){const h=heightAt(o.floor,x,z);if(h!==null&&h<=previous+.24&&h>y)y=h;}
+    return Math.abs(y-previous)>.24?null:y;
+  }
+  function blocked(x,z,y){
+    if(!insideDeck(x,z)||water(x,z))return true;
+    for(const o of grid.get(key(x,z))||[]){
+      const s=o.solid;if(!s||s.bounds.max.y<=y+.24||s.bounds.min.y>=y+1.8)continue;
+      // An expanded local box is conservative for curved trunks and sloping beams.
+      const e=s.inverse.elements,r=bodyRadius;
+      for(const h of [.28,.85,1.5]){
+        point.set(x,y+h,z).applyMatrix4(s.inverse);
+        const padding=[Math.hypot(e[0],e[4],e[8])*r,Math.hypot(e[1],e[5],e[9])*r,Math.hypot(e[2],e[6],e[10])*r];
+        if(['x','y','z'].every((k,i)=>point[k]>=s.local.min[k]-padding[i]&&point[k]<=s.local.max[k]+padding[i]))return true;
+      }
+    }
+    for(const a of aircraft)if(Math.abs(x-a.x)<a.rx+bodyRadius&&Math.abs(z-a.z)<a.rz+bodyRadius)return true;
+    return false;
+  }
+  function valid(x,z,y=layout.deck){const h=floor(x,z,y);return h!==null&&!blocked(x,z,h);}
+  return {floor,blocked,valid,layout,stats:{solids:solids.length,floors:floors.length},
+    move(p,dx,dz){
+      const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.10));let out={...p};
+      const tryMove=(x,z)=>{const y=floor(x,z,out.y);if(y!==null&&!blocked(x,z,y)){out={x,y,z};return true;}return false;};
+      for(let i=0;i<steps;i++)if(!tryMove(out.x+dx/steps,out.z+dz/steps)){
+        tryMove(out.x+dx/steps,out.z);tryMove(out.x,out.z+dz/steps);
+      }
+      return out;
+    }};
+}
+// Quick destinations for the free walk. Each spot is searched outward from its
+// nominal point until a floor the walker may stand on is found (never a wall or water).
+export const deckDestinations=[
+  {key:'gate',label:'乗り場',x:-410,z:38,levels:[90.105],yaw:0},
+  {key:'park',label:'公園',x:200,z:80,levels:[90.105,90.3],yaw:-Math.PI/2},
+  {key:'pool',label:'プール',x:900,z:86,levels:[90.105,90.3],yaw:0},
+  {key:'west',label:'西のビル',x:-364,z:17,levels:[90.105,90.62],yaw:0},
+  {key:'east',label:'東のビル',x:76,z:10.5,levels:[90.105,90.62],yaw:0},
+  {key:'tower',label:'塔の乗り場',x:-125,z:-77,levels:[93.05],yaw:0}
+];
+export function findDestination(navigation,key){
+  const spot=deckDestinations.find(d=>d.key===key);if(!spot)return null;
+  const free=(x,z)=>{
+    for(const level of spot.levels){
+      const y=navigation.floor(x,z,level);if(y===null||navigation.blocked(x,z,y))continue;
+      // Leave room to step away in at least two directions (not wedged between walls).
+      const open=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dz])=>{const p=navigation.move({x,y,z},dx*.8,dz*.8);return Math.hypot(p.x-x,p.z-z)>.7;}).length;
+      if(open>=2)return {x,y,z};
+    }
+    return null;
+  };
+  for(let r=0;r<=14;r+=.5)for(let i=0,n=Math.max(1,Math.round(r*2*Math.PI/.5));i<n;i++){
+    const a=i*2*Math.PI/n,p=free(spot.x+r*Math.cos(a),spot.z+r*Math.sin(a));
+    if(p)return {...p,yaw:spot.yaw,label:spot.label};
+  }
+  return null;
+}
+export function createDeckWalk(navigation){
+  let active=false,suspended=false,position=null,yaw=0,pitch=0,running=false,target=null;
+  const keys=new Set();let stick={x:0,z:0};
+  function start(at={x:-410,y:navigation.layout.deck+.105,z:38}){
+    if(!navigation.valid(at.x,at.z,at.y))return false;
+    active=true;suspended=false;position={...at,y:navigation.floor(at.x,at.z,at.y)};target=null;keys.clear();stick={x:0,z:0};return true;
+  }
+  return {start,stop(){active=false;suspended=false;keys.clear();target=null;stick={x:0,z:0};},
+    suspend(){suspended=true;keys.clear();target=null;stick={x:0,z:0};},resume(at){return start(at);},
+    look(dx,dy){yaw-=dx*.004;pitch=clamp(pitch-dy*.003,-1.15,1.15);},
+    key(k,down){down?keys.add(k.toLowerCase()):keys.delete(k.toLowerCase());if(down)target=null;},
+    stick(x,z){stick={x,z};if(x||z)target=null;},clearInput(){keys.clear();stick={x:0,z:0};target=null;},
+    toggleRun(){running=!running;return running;},
+    teleport(at,facing=yaw){if(!active||suspended||!navigation.valid(at.x,at.z,at.y))return false;position={x:at.x,y:navigation.floor(at.x,at.z,at.y),z:at.z};yaw=facing;pitch=0;target=null;keys.clear();stick={x:0,z:0};return true;},
+    goTo(p){if(active&&!suspended&&navigation.valid(p.x,p.z,position.y)){target={x:p.x,z:p.z};return true;}return false;},
+    tick(dt){
+      if(!active||suspended)return;
+      dt=clamp(dt,0,.1);
+      let x=stick.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
+      let z=stick.z+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
+      const l=Math.hypot(x,z);if(l>1){x/=l;z/=l;}
+      // Screen-relative: forward is the view direction (-sin,-cos), right is (cos,-sin).
+      let dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=-x*Math.sin(yaw)+z*Math.cos(yaw),speed=running?6:1.4;
+      if(target){dx=target.x-position.x;dz=target.z-position.z;const distance=Math.hypot(dx,dz);if(distance<.15){target=null;return;}speed=Math.min(speed,distance/dt);dx/=distance;dz/=distance;}
+      const previous=position;position=navigation.move(position,dx*speed*dt,dz*speed*dt);
+      if(target&&Math.hypot(position.x-previous.x,position.z-previous.z)<.001)target=null;
+    },
+    shot(){return {position:[position.x,position.y+eyeHeight,position.z],target:[position.x-Math.sin(yaw)*30*Math.cos(pitch),position.y+eyeHeight+Math.sin(pitch)*30,position.z-Math.cos(yaw)*30*Math.cos(pitch)],fov:69};},
+    get active(){return active&&!suspended;},get suspended(){return active&&suspended;},get position(){return position&&{...position};},get running(){return running;}};
+}

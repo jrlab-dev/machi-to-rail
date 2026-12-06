@@ -4,6 +4,9 @@ import {shipPose,shipSpeed,shipToWorld} from './island-voyage.mjs?v=liner-sailin
 const deck=90, towerX=-125, towerZ=-90, runwayZ=135;
 const ivory='#e5e3ce', silver='#becac4', brass='#d3a86a', ink='#20454e';
 const hullStations=[[-1100,105],[-1040,206],[-925,249],[-780,260],[575,260],[770,252],[890,228],[990,162],[1055,82],[1100,2]];
+const poolWater={x:900,z:65,rx:51.8,rz:16.65};
+const poolSteps=Array.from({length:4},(_,j)=>({x:850+j*1.55,halfWidth:.29}));
+export const deckWalkLayout={deck,hull:hullStations,pool:poolWater,poolSteps};
 const towerLevels=[[0,32],[57,23],[124,16],[195,12],[227,11],[242,10.5],[287,4.8],[317,3.8]];
 // These are the four saloon decks of the original sea-city silhouette, in metres.
 const saloons=[[0,1760,216,0,26],[-25,1560,196,26,23],[-70,1300,170,49,21],[-105,860,138,70,14]];
@@ -446,6 +449,23 @@ function towerInterior(city,kit,resources,progress){
       out.box(towerX+side*3.40,y+.025,towerZ+1.10,.06,.09,2.46,'#dec595');
     }
   }
+  // The gallery floor ends in a visible handrail (same brass rail and nickel
+  // posts as the entrance ramp) along its outer rim and both open stair-well edges.
+  const floorTop=93.02,gap=[9*Math.PI/24,15*Math.PI/24];
+  const railRun=(a,b)=>{
+    const n=Math.max(1,Math.round(a.distanceTo(b)/2.15));
+    out.beam(offset(a,0,1.02),offset(b,0,1.02),.075,brass);
+    for(let j=0;j<=n;j++){const p=a.clone().lerp(b,j/n);out.box(p.x,floorTop+.49,p.z,.10,.98,.10,silver);}
+  };
+  for(let i=15;i<57;i++){
+    const at=a=>vertex(32.7*Math.cos(a),floorTop,32.7*Math.sin(a));
+    railRun(at(i*Math.PI/24),at((i+1)*Math.PI/24));
+  }
+  for(const [angle,side] of [[gap[0],-1],[gap[1],1]]){
+    const n=new T.Vector3(-Math.sin(angle)*side*.2,0,Math.cos(angle)*side*.2);
+    const at=r=>vertex(r*Math.cos(angle),floorTop,r*Math.sin(angle)).add(n);
+    railRun(at(9.4),at(32.7));
+  }
   out.box(towerX,low+5.10,towerZ+18,6.65,.23,12,'#d0bc91');
   for(const [y,side] of [[low,1],[high,-1]]){
     for(const x of [-1.24,1.24]){
@@ -770,7 +790,7 @@ function gardenSurfaces(group,resources,progress){
   oval(900,65,54,18.8,.32,'#8f9c97');
   oval(900,65,53.6,18.5,.36,'#f3f0de');
   // The shelf deepens to the east. Interpolated colours keep the water continuous.
-  const waterRings=[[900,51.8,16.65,'#a6e0d3'],[902,48,14.9,'#72d1c7'],
+  const waterRings=[[poolWater.x,poolWater.rx,poolWater.rz,'#a6e0d3'],[902,48,14.9,'#72d1c7'],
     [904,42.6,12.85,'#43bec0'],[911,28,8.9,'#29a7b2'],[913,0,0,'#239ead']];
   function waterPoint(r,i){
     const [cx,rx,rz,tint]=r,a=i*Math.PI/24;
@@ -784,9 +804,9 @@ function gardenSurfaces(group,resources,progress){
       if(inner[1]){waterPoint(inner,i);waterPoint(inner,i+1);waterPoint(outer,i+1);}
     }
   }
-  for(let j=0;j<4;j++){
-    const x=850+j*1.55,half=Math.sqrt(Math.max(0,1-((x-900)/51.8)**2))*16.65;
-    strip([x,65-half*.83],[x,65+half*.83],.29,.415,'#b6e2d5');
+  for(const {x,halfWidth} of poolSteps){
+    const half=Math.sqrt(Math.max(0,1-((x-900)/51.8)**2))*16.65;
+    strip([x,poolWater.z-half*.83],[x,poolWater.z+half*.83],halfWidth,.415,'#b6e2d5');
   }
   for(let i=0;i<49;i++){
     const x=853+(i*23.4)%94,z=51+(i*11.36)%28;
@@ -920,6 +940,17 @@ function pedestrianTransit(group,kit,resources){
   const low=93.05,high=324.5,liftX=towerX,liftZ=towerZ;
   // Small destination blades face passengers coming along each belt.
   const labels=document.createElement('canvas');labels.width=512;labels.height=320;
+  // Walkable slopes from existing paving into the raised boarding/entrance floors.
+  const rampVertices=[];
+  function ramp(a,b,width){
+    const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz),ox=-dz/length*width/2,oz=dx/length*width/2;
+    const points=[[a[0]-ox,a[1],a[2]-oz],[a[0]+ox,a[1],a[2]+oz],[b[0]+ox,b[1],b[2]+oz],[b[0]-ox,b[1],b[2]-oz]];
+    for(const i of [0,1,2,0,2,3])rampVertices.push(...points[i]);
+  }
+  ramp([-414,deck+.265,25],[-410,deck+.62,25],2.55);
+  for(const {doorX} of skybridgeDistricts)ramp([doorX,deck+.105,33],[doorX,deck+.62,30],6);
+  const rampGeometry=new T.BufferGeometry();rampGeometry.setAttribute('position',new T.Float32BufferAttribute(rampVertices,3));rampGeometry.computeVertexNormals();
+  const rampMesh=new T.Mesh(rampGeometry,kit.material);rampMesh.name='甲板と入口広場の歩行坂';group.add(rampMesh);resources.push(rampGeometry);
   const labelG=labels.getContext('2d');
   for(const [i,title,sub] of [[0,'展望塔  →','OBSERVATION TOWER'],[1,'ターミナル  →','AIR TERMINAL'],[2,'展望エレベーター','OBSERVATORY LIFT'],[3,'西ツインビル','WEST LOBBY'],[4,'東ツインビル','EAST LOBBY']]){
     const y=i*64;labelG.fillStyle='#264f53';labelG.fillRect(0,y,512,64);

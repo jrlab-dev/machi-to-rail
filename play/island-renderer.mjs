@@ -1,4 +1,4 @@
-import {createAirport} from './island-airport.mjs?v=glass-lobby-2f-2';
+import {createAirport} from './island-airport.mjs?v=deck-walk-1';
 import * as T from 'three';
 import {createSeascape} from './island-seascape.mjs?v=offshore-city-1';
 import {islandRoute,islandStations,islandOuterRoute,islandOuterStations,islandTrackSpacing} from './island-route.mjs?v=rail-90';
@@ -247,20 +247,26 @@ export function createIsland(){
     prepareShip(){
       if(ship||loadingShip||performance.now()<retryAfter)return;
       loadingShip=true;const ticket=generation;
-      Promise.all([import('./island-city-ship.mjs?v=deck-gallery-1'),import('./island-ship-visit.mjs?v=deck-gallery-1')])
+      Promise.all([import('./island-city-ship.mjs?v=deck-walk-1'),import('./island-ship-visit.mjs?v=deck-walk-1')])
         .then(([{createCityShip},{createShipVisit}])=>{
         if(ticket!==generation)return;
         ship=createCityShip();visit=createShipVisit();marks=offshoreBuoys();root.add(ship.root,marks);
       }).catch(()=>{if(ticket===generation)retryAfter=performance.now()+2500;})
         .finally(()=>{if(ticket===generation)loadingShip=false;});
     },
+    get shipRoot(){return ship?.root;},get deckAircraft(){return airport.deckAircraft;},
     releaseShip,get visit(){return visit;},get shipVisible(){return !!ship;},
     updateShip(cameraPosition,frame,seaSeconds){
       if(!ship||!frame)return;
       ship.root.position.set(frame.x,frame.y,frame.z);
       ship.root.rotation.y=frame.yaw;
       ship.update(cameraPosition.distanceTo(ship.root.position),seaSeconds);
-      ship.updateVisit(visit.modelState());
+      const state=visit.modelState();
+      if(visit.freePosition){
+        const p=visit.freePosition;
+        state.lobbyDoors={west:Math.abs(p.x+364)<8&&Math.abs(p.z-8)<9?1:0,east:Math.abs(p.x-76)<8&&Math.abs(p.z-1.5)<9?1:0};
+      }
+      ship.updateVisit(state);
     },
     update(t,body,oppositeBody,flight,heli,surface,hideBoardedHeli){updateSea(t);airport.update(t,body,oppositeBody,flight,heli,surface,hideBoardedHeli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
 }

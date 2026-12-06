@@ -145,5 +145,5 @@ export function createAirport(root,box,round,resources){
     else{heading=Math.PI+(d-2*lane-arc)/radius;x=1096+radius*Math.sin(heading);z=43+radius*Math.cos(heading);}
     shuttle.position.set(x,1.44,z);shuttle.rotation.y=heading;
   }
-  return {update,emitters};
+  return {update,emitters,get deckAircraft(){return [flyer,helicopters.aircraft[0]];}};
 }
