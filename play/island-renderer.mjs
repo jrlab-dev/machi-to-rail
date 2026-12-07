@@ -247,7 +247,7 @@ export function createIsland(){
     prepareShip(){
       if(ship||loadingShip||performance.now()<retryAfter)return;
       loadingShip=true;const ticket=generation;
-      Promise.all([import('./island-city-ship.mjs?v=deck-walk-1'),import('./island-ship-visit.mjs?v=deck-walk-1')])
+      Promise.all([import('./island-city-ship.mjs?v=lift-view-2'),import('./island-ship-visit.mjs?v=lift-view-2')])
         .then(([{createCityShip},{createShipVisit}])=>{
         if(ticket!==generation)return;
         ship=createCityShip();visit=createShipVisit();marks=offshoreBuoys();root.add(ship.root,marks);

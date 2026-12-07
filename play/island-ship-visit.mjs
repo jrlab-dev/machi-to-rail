@@ -37,7 +37,11 @@ function walkingShot(seconds){
 export function createShipVisit(){
   let phase='hub',seconds=0,clock=0,beltTravel=0;
   const liftX=-125,liftZ=-90,stairsEnd=-83.2;
-  let lookoutAngle=.24,boardAfterEntry=false;
+  let lookoutAngle=.24,boardAfterEntry=false,outsideWanted=false;
+  // While the lift carries the rider, a second shot watches the glass car from
+  // beyond the tower. It follows the car height only, so the ride keeps its pace.
+  const liftPhases=['boardLift','up','galleryWalk','observatory','galleryReturn','down','exitLift'];
+  const outsideAngle=Math.PI/2;
   function faceShore(dx,dz){
     // Keep this window fixed to the tower during the visit, as the island moves past.
     const bay=Math.PI/18;
@@ -68,7 +72,7 @@ export function createShipVisit(){
     return shotAt(liftX+radius*Math.cos(angle),upperFloor+1.58,liftZ+radius*Math.sin(angle),gaze,pitch,mix(69,66,last));
   }
   let building=null,booked=null,leaveFromZ=14;
-  function move(next,time=0){phase=next;seconds=time;}
+  function move(next,time=0){phase=next;seconds=time;if(!liftPhases.includes(next))outsideWanted=false;}
   function offer(){
     if(phase!=='walk'||booked)return null;
     if(seconds<12)return 'west';
@@ -165,6 +169,23 @@ export function createShipVisit(){
     if(phase==='observatory')return galleryShot(galleryDuration());
     return null;
   }
+  // Looks through the entrance-side notch of the tower galleries, slightly
+  // below the car while it travels and level with it at both landings.
+  function outsidePose(aspect=1.5){
+    const height=liftHeight(),center=height+1.6;
+    const drop=8*ease((height-lowerFloor)/16)*(1-ease((height-(upperFloor-26))/22));
+    // Far enough that one lattice girder never covers the whole car height.
+    const distance=aspect<1?38:34;
+    return {position:[liftX+distance*Math.cos(outsideAngle),center-drop,liftZ+distance*Math.sin(outsideAngle)],
+      target:[liftX,center+.15,liftZ],fov:aspect<1?40:30};
+  }
+  function riderPose(){
+    // Riding, the player stands at the glass beside the others, clear of the door joint.
+    if(phase==='up'||phase==='down')return {x:liftX+.5,y:liftHeight(),z:liftZ+1.3,yaw:Math.PI/2};
+    const shot=cameraPose();if(!shot)return null;
+    const [x,y,z]=shot.position,eye=phase==='galleryWalk'||phase==='galleryReturn'||phase==='observatory'?1.58:y-liftHeight();
+    return {x,y:y-Math.min(1.62,Math.max(1.5,eye)),z,yaw:Math.atan2(shot.target[2]-z,shot.target[0]-x)};
+  }
   function nextStop(){
     switch(phase){
       case 'walk':return booked==='west'?[6,'alight']:booked==='east'?[35,'eastWalk']:[48,'towerEntry'];
@@ -207,7 +228,10 @@ export function createShipVisit(){
     }
     return changed;
   }
-  return {start,cameraPose,faceShore,advance,
+  return {start,cameraPose,outsidePose,faceShore,advance,
+    get liftRide(){return liftPhases.includes(phase);},
+    get outside(){return outsideWanted&&liftPhases.includes(phase);},
+    setOutside(on){outsideWanted=!!on&&liftPhases.includes(phase);},
     freeStart(){return {x:-410,y:deckEye-1.62-.515,z:38};},
     freeConnections(position){
       const walk=walkingShot(0).position,entrance=entryShot(12).position;
@@ -219,7 +243,7 @@ export function createShipVisit(){
     modelState(){
       const door=openLobbyDoor();
       return {liftHeight:liftHeight(),liftDoor:liftDoor(),direction:phase==='up'?1:phase==='down'?-1:0,
-        seconds:clock,beltTravel,lobbyDoors:{west:building==='west'?door:0,east:building==='east'?door:0}};
+        seconds:clock,beltTravel,rider:outsideWanted&&liftPhases.includes(phase)?riderPose():null,lobbyDoors:{west:building==='west'?door:0,east:building==='east'?door:0}};
     }
   };
 }

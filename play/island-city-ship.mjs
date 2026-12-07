@@ -401,11 +401,12 @@ function towerInterior(city,kit,resources,progress){
       positions.push(p.x,p.y,p.z);colors.push(color.r,color.g,color.b);
     }
   }
+  // entry: true for the boarding opening, or a half-angle for a narrower sight slot.
   function ring(inner,outer,top,thick,tint,entry=false,square=false){
-    const n=48;
+    const n=48,gap=entry===true?.40:entry||0;
     for(let i=0;i<n;i++){
       const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n;
-      if(entry&&Math.abs((a+b)/2-Math.PI/2)<.40)continue;
+      if(gap&&Math.abs((a+b)/2-Math.PI/2)<gap)continue;
       const point=(angle,r,y,isInner=false)=>{
         if(square&&isInner)r/=Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle)));
         return vertex(Math.cos(angle)*r,y,Math.sin(angle)*r);
@@ -415,7 +416,7 @@ function towerInterior(city,kit,resources,progress){
       const down=v=>v.clone().add(new T.Vector3(0,-thick,0));
       quad(ai,bi,bo,ao,tint);quad(ao,bo,down(bo),down(ao),tint);
       quad(ai,down(ai),down(bi),bi,tint);quad(down(ai),down(ao),down(bo),down(bi),tint);
-      if(entry){quad(ai,ao,down(ao),down(ai),tint);quad(bi,down(bi),down(bo),bo,tint);}
+      if(gap){quad(ai,ao,down(ao),down(ai),tint);quad(bi,down(bi),down(bo),bo,tint);}
     }
   }
   ring(7.8,41,92,2,'#b59e7e',true);ring(7.8,33,93.02,1.05,'#d0c9b8',true);
@@ -473,9 +474,11 @@ function towerInterior(city,kit,resources,progress){
     }
     out.box(towerX,y+3.11,towerZ+side*2.56,2.68,.21,.21,brass);
   }
-  ring(16,21,deck+219.5,3,brass);ring(17,24.5,deck+224.5,5,ivory);
-  ring(19,25.5,deck+232,8,'#477381');
-  ring(2.44,26.5,high,2.5,'#d4c9b0',false,true);
+  // A two-bay glazed slot on the entrance side keeps the car in sight from
+  // outside as it passes through the galleries below the observatory.
+  ring(16,21,deck+219.5,3,brass,.14);ring(17,24.5,deck+224.5,5,ivory,.14);
+  ring(19,25.5,deck+232,8,'#477381',.14);
+  ring(2.44,26.5,high,2.5,'#d4c9b0',.14,true);
   ring(2.8,26.5,high+4.15,.38,ivory,false,true);
   // Brass inlays lead to the panoramic windows; overhead ribs follow the curve.
   for(const radius of [15.3,18.2,23.2])ring(radius,radius+.075,high+.008,.008,'#ad9874');
@@ -484,7 +487,15 @@ function towerInterior(city,kit,resources,progress){
     out.beam(point(5.5,high+3.72),point(25.6,high+3.72),.17,'#ad9c80');
     out.beam(point(13,high+3.62),point(23,high+3.62),.07,'#fff1cd');
   }
-  const glass=[];
+  const glass=[],slotGlass=[];
+  // The same slot crosses the observatory floor as a laminated glass strip.
+  for(let i=11;i<13;i++)for(const y of [high,high-2.5]){
+    const a=i*Math.PI/24,b=(i+1)*Math.PI/24,at=(angle,r)=>{
+      const square=r<3?r/Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle))):r;
+      return vertex(square*Math.cos(angle),y,square*Math.sin(angle));
+    };
+    for(const v of [at(a,2.44),at(b,2.44),at(b,26.5),at(a,2.44),at(b,26.5),at(a,26.5)])slotGlass.push(v.x,v.y,v.z);
+  }
   for(let i=0;i<36;i++){
     const point=(j,r,h)=>vertex(r*Math.cos(j*Math.PI/18),high+h,r*Math.sin(j*Math.PI/18));
     const a=point(i,25.6,.20),b=point(i+1,25.6,.20),c=point(i+1,25.6,3.78),d=point(i,25.6,3.78);
@@ -504,6 +515,7 @@ function towerInterior(city,kit,resources,progress){
   surface('塔の玄関・中央昇降路を囲む展望床',positions,
     new T.MeshStandardMaterial({vertexColors:true,roughness:.79,side:T.DoubleSide}),colors);
   surface('展望回廊の連続窓',glass,new T.MeshBasicMaterial({color:'#badede',transparent:true,opacity:.07,side:T.DoubleSide,depthWrite:false}));
+  surface('展望床のガラス帯',slotGlass,new T.MeshBasicMaterial({color:'#a9d6d8',transparent:true,opacity:.26,side:T.DoubleSide,depthWrite:false}));
 }
 function basicCity(out){
   pairedTowers(out);
@@ -546,7 +558,22 @@ function deckOutline(out){
   }
   out.box(0,deck+.26,runwayZ,1790,.42,64,'#495862');
 }
+// The entrance face keeps a narrow framed slot in line with the shaft, so the
+// glass car can be watched from outside the tower all the way up.
+const sightSlot=2.5;
+function faceX(y,r,x){
+  // Point on the leg 0–1 face at height y whose x offset from the shaft is x.
+  const t=(r-x)/(1.5*r);
+  return new T.Vector3(towerX+x,deck+y,towerZ+r*Math.sqrt(3)/2*t);
+}
 function lattice(out){
+  function slotted(a,b,width,color,cut){
+    const ax=a.x-towerX,bx=b.x-towerX,h=sightSlot+width/2;
+    if(!cut||Math.min(ax,bx)>=h||Math.max(ax,bx)<=-h||Math.abs(ax-bx)<1e-6){out.beam(a,b,width,color);return;}
+    const at=x=>a.clone().lerp(b,(x-ax)/(bx-ax));
+    if(Math.min(ax,bx)<-h)out.beam(ax<bx?a:b,at(-h),width,color);
+    if(Math.max(ax,bx)>h)out.beam(at(h),ax<bx?b:a,width,color);
+  }
   for(let i=1;i<towerLevels.length;i++){
     const [ay,ar]=towerLevels[i-1],[by,br]=towerLevels[i];
     const steps=i<4?5:3;
@@ -559,10 +586,16 @@ function lattice(out){
         const q=towerPoint(leg+1,ay+(by-ay)*u,ar+(br-ar)*u);
         const r=towerPoint(leg+1,ay+(by-ay)*t,ar+(br-ar)*t);
         const s=towerPoint(leg,ay+(by-ay)*u,ar+(br-ar)*u);
-        out.beam(p,q,i<3?1.45:.85,silver);
-        out.beam(r,s,i<3?1.45:.85,ivory);
-        out.beam(p,r,i<3?1.5:1,brass);
+        const cut=leg===0&&bottom<242;
+        slotted(p,q,i<3?1.45:.85,silver,cut);
+        slotted(r,s,i<3?1.45:.85,ivory,cut);
+        slotted(p,r,i<3?1.5:1,brass,cut);
       }
+    }
+    // Slim mullions frame both edges of the slot up to the observatory.
+    if(ay<242)for(const side of [-1,1]){
+      const x=side*(sightSlot+.35),top=Math.min(by,242),rt=ar+(br-ar)*(top-ay)/(by-ay);
+      out.beam(faceX(Math.max(ay,9),ay===0?ar+(br-ar)*9/by:ar,x),faceX(top,rt,x),.5,silver);
     }
   }
 
@@ -1126,6 +1159,13 @@ function pedestrianTransit(group,kit,resources){
     band.position.set(side*2.217,1.70,0);car.add(band);
   }
   resources.push(paneMap,paneMat,paneGeo);
+  // Warm cabin light: a lit ceiling inside, and a faint glow volume that only
+  // shows from outside (its faces point outwards), so the car reads by day.
+  const lampGeo=new T.PlaneGeometry(3.6,3.45),lampMat=new T.MeshBasicMaterial({color:'#fff3d2'});
+  const lamp=new T.Mesh(lampGeo,lampMat);lamp.rotation.x=Math.PI/2;lamp.position.y=2.955;lamp.name='かごの天井照明';car.add(lamp);
+  const glowMat=new T.MeshBasicMaterial({color:'#ffd894',transparent:true,opacity:.08,depthWrite:false});
+  const glow=new T.Mesh(kit.box,glowMat);glow.scale.set(4.38,2.62,4.26);glow.position.y=1.71;glow.name='かごの明かり';car.add(glow);
+  resources.push(lampGeo,lampMat,glowMat);
   car.position.set(liftX,low,liftZ);
   // The two glass leaves pocket behind the fixed sidelights. Board from the deck
   // side at the bottom and exit through the opposite portal onto the gallery.
@@ -1164,28 +1204,54 @@ function pedestrianTransit(group,kit,resources){
   setHeight(low);
   // Opposing passengers make the relative motion visible at eye level. One
   // instanced mesh carries all figures, with no per-person scene objects.
-  const personPos=[],personColors=[];
-  function part(geometry,x,y,z,w,h,d,tint){
-    const source=geometry.index?geometry.toNonIndexed():geometry;
-    const verts=source.getAttribute('position'),color=new T.Color(tint);
-    for(let j=0;j<verts.count;j++){
-      personPos.push(x+verts.getX(j)*w,y+verts.getY(j)*h,z+verts.getZ(j)*d);
-      personColors.push(color.r,color.g,color.b);
+  // figure(): the same box-and-leaf passenger, in any clothes, placed facing
+  // `yaw` (0 = +x) and scaled; several figures can share one geometry.
+  function figure(out,{shirt='#75a6a2',pants='#495662',shoes='#424845',hair='#514940',skin='#ddb292',hand='#d9af90',x:ox=0,z:oz=0,yaw=0,size=1}={}){
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    function part(geometry,x,y,z,w,h,d,tint){
+      const source=geometry.index?geometry.toNonIndexed():geometry;
+      const verts=source.getAttribute('position'),color=new T.Color(tint);
+      for(let j=0;j<verts.count;j++){
+        const px=(x+verts.getX(j)*w)*size,pz=(z+verts.getZ(j)*d)*size;
+        out.pos.push(ox+px*c-pz*s,(y+verts.getY(j)*h)*size,oz+px*s+pz*c);
+        out.colors.push(color.r,color.g,color.b);
+      }
+      if(source!==geometry)source.dispose();
     }
-    if(source!==geometry)source.dispose();
+    part(kit.leaf,0,1.53,0,.23,.31,.25,skin);
+    part(kit.leaf,-.019,1.65,0,.24,.14,.26,hair);
+    part(kit.box,0,1.08,0,.27,.63,.41,shirt);
+    for(const side of [-1,1]){
+      part(kit.box,0,.43,side*.109,.16,.69,.14,pants);
+      part(kit.box,.045,.077,side*.109,.27,.14,.15,shoes);
+      part(kit.box,0,1.06,side*.246,.15,.42,.11,shirt);
+      part(kit.box,.013,.79,side*.246,.11,.16,.09,hand);
+    }
+    return out;
   }
-  part(kit.leaf,0,1.53,0,.23,.31,.25,'#ddb292');
-  part(kit.leaf,-.019,1.65,0,.24,.14,.26,'#514940');
-  part(kit.box,0,1.08,0,.27,.63,.41,'#75a6a2');
-  for(const side of [-1,1]){
-    part(kit.box,0,.43,side*.109,.16,.69,.14,'#495662');
-    part(kit.box,.045,.077,side*.109,.27,.14,.15,'#424845');
-    part(kit.box,0,1.06,side*.246,.15,.42,.11,'#75a6a2');
-    part(kit.box,.013,.79,side*.246,.11,.16,.09,'#d9af90');
+  function figureGeometry(out){
+    const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(out.pos,3));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(out.colors,3));geometry.computeVertexNormals();return geometry;
   }
-  const personGeo=new T.BufferGeometry();personGeo.setAttribute('position',new T.Float32BufferAttribute(personPos,3));
-  personGeo.setAttribute('color',new T.Float32BufferAttribute(personColors,3));personGeo.computeVertexNormals();
+  const personGeo=figureGeometry(figure({pos:[],colors:[]}));
   const personMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.95});
+  // While the lift is watched from outside, the player (red shirt) and three
+  // other riders stand at the glass. Unlit colours keep them readable against
+  // the sky and the steel; they are hidden for the view from inside the car.
+  const riderMat=new T.MeshBasicMaterial({vertexColors:true});
+  const riderGeo=figureGeometry(figure({pos:[],colors:[]},{shirt:'#e5412f',pants:'#23345c',hair:'#2b211c',size:1.04}));
+  const rider=new T.Mesh(riderGeo,riderMat);rider.name='かごの乗客（主人公）';rider.visible=false;group.add(rider);
+  const others={pos:[],colors:[]},face=Math.PI/2;
+  figure(others,{shirt:'#f4c21d',pants:'#3b3f46',hair:'#3a2a1d',x:-1.38,z:1.28,yaw:face,size:1.02});
+  figure(others,{shirt:'#ff79b4',pants:'#f4f1e6',hair:'#5a3a22',x:-.62,z:1.62,yaw:face,size:.7});
+  figure(others,{shirt:'#2f8be0',pants:'#2c2c30',hair:'#1d1d1f',x:1.4,z:1.22,yaw:face+.35,size:1});
+  const othersGeo=figureGeometry(others),riders=new T.Mesh(othersGeo,riderMat);
+  riders.name='かごの乗客（ほかの人）';riders.visible=false;car.add(riders);
+  resources.push(riderMat,riderGeo,othersGeo);
+  function setRider(pose){
+    rider.visible=riders.visible=!!pose;if(!pose)return;
+    rider.position.set(pose.x,pose.y,pose.z);rider.rotation.y=-pose.yaw;
+  }
   const rides=[];
   for(const [start,end,z] of [[-131,-357,19],[-371,-410,19],[-422,-882,19],[-111,69,25],[83,238,25],[238,83,19],[69,-111,19],
     [-862,-522,-88],[-190,-510,-94],[238,538,-88],[-466,-175,-211],[494,180,-217]]){
@@ -1205,7 +1271,7 @@ function pedestrianTransit(group,kit,resources){
     });
     dummy.rotation.y=0;people.instanceMatrix.needsUpdate=true;
   }
-  return {setHeight,moveBelts};
+  return {setHeight,moveBelts,setRider};
 
 }
 
@@ -1947,7 +2013,7 @@ export function createCityShip(){
   const far=new T.Group();far.name='客船の四段の船室';root.add(far);
   const outline=batch(far,farKit);saloonFronts(outline);saloonMast(outline);outline.finish();
   let lobbyDoors=null,westDoor=0,eastDoor=0;
-  let city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null;
+  let city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null;
   function updateVisit(state){
     westDoor=Number.isFinite(state?.lobbyDoors?.west)?state.lobbyDoors.west:0;
     eastDoor=Number.isFinite(state?.lobbyDoors?.east)?state.lobbyDoors.east:0;
@@ -1956,7 +2022,8 @@ export function createCityShip(){
     liftDoor=Number.isFinite(state?.liftDoor)?state.liftDoor:null;
     beltTravel=Number.isFinite(state?.beltTravel)?state.beltTravel:
       Number.isFinite(state?.seconds)?state.seconds*8:null;
-    if(transit)transit.setHeight(liftHeight,liftDoor);
+    rider=state?.rider||null;
+    if(transit){transit.setHeight(liftHeight,liftDoor);transit.setRider(rider);}
   }
   function update(distance,seaSeconds=performance.now()/1000){
     wakeTime.value=seaSeconds;
@@ -1979,7 +2046,7 @@ export function createCityShip(){
       bowPlating(streets,resources,progress);sternLettering(streets,resources,progress);
       lobbyShipModel(streets,cityKit,resources);
       lobbyDoors=createLobbyDoors(streets,cityKit,resources);lobbyDoors(westDoor,eastDoor);
-      transit=pedestrianTransit(streets,cityKit,resources);transit.setHeight(liftHeight,liftDoor);
+      transit=pedestrianTransit(streets,cityKit,resources);transit.setHeight(liftHeight,liftDoor);transit.setRider(rider);
     }
     if(streets)streets.visible=distance<2000;
     if(transit&&streets.visible)transit.moveBelts(beltTravel??(performance.now()*.008));
