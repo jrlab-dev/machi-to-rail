@@ -1,8 +1,10 @@
-import {MOUNTAIN_MUSEUM,museumPoint,mountainSurfaceHeight} from './mountain-data.mjs?v=rail-90';
+import {MOUNTAIN_MUSEUM,museumPoint,mountainSurfaceHeight} from './mountain-data.mjs?v=cable-1';
 import {mountainSceneryCamera,mountainExteriorCamera,clearMountainTerrain} from './mountain-camera.mjs?v=rail-90';
 import {cameraBasis} from './camera-composition.mjs?v=rail-90';
+import {cableCarShot,cableRideCar} from './cable-car-camera.mjs?v=cable-1';
 const center=v=>{const cars=v.cars||[{body:v.body}],n=cars.length;return cars.reduce((a,c)=>a.map((x,i)=>x+c.body[[0,3,1][i]]*(i===2?-1:1)/n),[0,0,0]);};
-export function mountainFeatureCamera(v,kind,{aspect=1.6,carLength=20.9,traffic=[],height=mountainSurfaceHeight}={}){
+export function mountainFeatureCamera(v,kind,{aspect=1.6,carLength=20.9,traffic=[],height=mountainSurfaceHeight,cableTime=0}={}){
+ if(kind==='cable'){const shot=cableCarShot('cable-view',cableTime,{car:cableRideCar(cableTime),aspect,height});return {position:shot.position,target:shot.target,fov:shot.fov};}
  if(kind==='scenery')return mountainSceneryCamera(v,{aspect,carLength,height});
  if(kind==='train')return mountainExteriorCamera(v,'front-exterior',{aspect,carLength,height});
  const train=center(v),points=(v.cars||[]).flatMap(({body:p})=>[-1,1].flatMap(end=>[-1,1].flatMap(side=>[0,5].map(h=>[p[0]+Math.cos(p[2])*end*carLength/2-Math.sin(p[2])*side*1.8,p[3]+h,-p[1]-Math.sin(p[2])*end*carLength/2-Math.cos(p[2])*side*1.8]))));
@@ -20,17 +22,17 @@ export function mountainFeatureCamera(v,kind,{aspect=1.6,carLength=20.9,traffic=
  }
  return {position,target,fov};
 }
-export function stepMountainDirector(previous,{v,time,identity,aspect,carLength,traffic=[],height=mountainSurfaceHeight,loading=false}={}){
+export function stepMountainDirector(previous,{v,time,identity,aspect,carLength,traffic=[],height=mountainSurfaceHeight,loading=false,cableTime=null}={}){
  if(loading)return {...previous,reason:'model-loading-hold'};
  const reset=previous.identity!==identity||time<(previous.time??time),dt=reset?0:Math.max(0,time-(previous.time??time)),held=reset?0:(previous.held||0)+dt,p=center(v),service=v.service||{};
  let kind='scenery';
  if(service.stationPhase==='dwell')kind='doors';
  else if(Math.abs(p[0]-485)<85&&Math.abs(-p[2]-723)<35)kind='crossing';
  else if(Math.hypot(p[0]-MOUNTAIN_MUSEUM.pose[0],-p[2]-MOUNTAIN_MUSEUM.pose[1])<155)kind='museum';
- else if(p[0]>410&&-p[2]>680)kind='summit';
+ else if(p[0]>410&&-p[2]>680)kind=cableTime!==null&&Math.floor(time/12)%2?'cable':'summit';
  else {const bus=traffic.find(t=>t.id==='mountain-tour-bus'),near=bus&&Math.hypot(bus.body[0]-p[0],bus.body[1]+p[2],bus.body[3]-p[1])<140,slot=Math.floor(time/10)%5;kind=near&&slot===1?'bus':slot===0||slot===3?'train':'scenery';}
  const old=previous.candidate?.mountainKind;
  if(old&&kind!==old&&!reset&&held<8&&kind!=='doors'&&old!=='doors')kind=old;
- const id='mountain-'+kind,changed=reset||previous.shotId!==id,pose=kind==='doors'?null:mountainFeatureCamera(v,kind,{aspect,carLength,traffic,height});
+ const id='mountain-'+kind,changed=reset||previous.shotId!==id,pose=kind==='doors'?null:mountainFeatureCamera(v,kind,{aspect,carLength,traffic,height,cableTime:cableTime??0});
  return {...previous,identity,time,held:changed?0:held,shotId:id,mode:kind==='doors'?'station-doors':'bridge-town',reason:'mountain-'+kind,candidate:{id,mountainKind:kind},cut:(previous.cut||0)+(changed?1:0),history:changed?[...(previous.history||[]),{shotId:id,time,reason:'mountain-location'}].slice(-30):previous.history,pose};
 }

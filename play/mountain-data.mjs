@@ -1,6 +1,7 @@
 import {isHighSpeed} from './train-types.mjs?v=rail-90';
 import {fullPowerLimit} from './cab-power.mjs?v=rail-90';
 import {nearestMountainRoad} from './mountain-road.mjs?v=rail-90';
+import {CABLE_PEAK,CABLE_RUN,CABLE_SPAN,CABLE_UPPER,cableCoordinates,cableRailHeight,cableNearest} from './cable-car-data.mjs?v=cable-1';
 export const MOUNTAIN_ID='onsen-mountain-v1';
 export const isMountain=scene=>scene?.mountain===MOUNTAIN_ID;
 export const mountainTypeAllowed=type=>!isHighSpeed(type);
@@ -100,13 +101,27 @@ export function naturalMountainHeight(x,y,river=riverNearest(x,y)){
  const opening=smooth((x+500)/180)*(1-smooth((x-170)/180))*(1-smooth((y-690)/140))*smooth((y-70)/80);
  const valleySlope=4+Math.max(0,y-100)*.095-2*noise(x/100,y/120);
  h+=(Math.min(h,valleySlope)-h)*opening;
- return mountainElevation(h);
+ return summitShape(x,y,mountainElevation(h));
+}
+// The summit: a free-standing peak north-east of the upper station, with the funicular on its ridge.
+export function summitRidgeHeight(u){return u<=CABLE_RUN?cableRailHeight(u)-1:u<=CABLE_SPAN?CABLE_UPPER[2]-1+(CABLE_PEAK[2]-CABLE_UPPER[2]+1)*smooth((u-CABLE_RUN-12)/(CABLE_SPAN-CABLE_RUN-16)):CABLE_PEAK[2];}
+function summitShape(x,y,e){
+ const sector=smooth((x-380)/200)*smooth((y-500)/200);if(sector<=0)return e;
+ const peakDistance=Math.hypot(x-CABLE_PEAK[0],y-CABLE_PEAK[1]),lift=Math.max(0,peakDistance-1100)*.9,knee=CABLE_PEAK[2]-220+lift,cap=CABLE_PEAK[2]-105+lift;
+ // Nothing near the peak may stand taller than it; higher ground is squeezed under a soft ceiling, keeping its relief.
+ if(e>knee)e+=(knee+(cap-knee)*(1-Math.exp(-(e-knee)/(cap-knee)))-e)*sector;
+ const [u,q]=cableCoordinates(x,y),along=Math.max(0,Math.min(CABLE_SPAN,u)),away=Math.hypot(u-along,q);
+ const weight=(1-smooth((away-70)/170))*smooth((u+10)/50);if(weight<=0)return e;
+ const rough=(noise(x/60,y/66)-.5)*14*smooth(away/60)+(noise(x/19,y/23)-.5)*3*smooth(away/25);
+ const target=summitRidgeHeight(along)-.42*away-30*smooth((away-150)/250)+rough;
+ return e+(target-e)*weight;
 }
 export function mountainHeight(x,y,river=riverNearest(x,y),near=mountainTrackNearest(x,y),road=nearestMountainRoad(x,y)){
  const natural=naturalMountainHeight(x,y,river);let h=natural;
  for(const hotel of MOUNTAIN_HOTELS){const t=(1-smooth((Math.abs(x-hotel.x)-hotel.width/2-2)/8))*(1-smooth((Math.abs(y-hotel.y)-hotel.depth/2-2)/8));h+=(hotel.base-h)*t;}
  const [museumAlong,museumSide]=museumCoordinates(x,y),museumBlend=(1-smooth((Math.abs(museumAlong)-50)/18))*smooth((museumSide+100)/15)*(1-smooth((museumSide+15)/10));h+=(MOUNTAIN_MUSEUM.pose[3]-1.1-h)*museumBlend;
  const terrace=smooth((x-400)/30)*(1-smooth((x-650)/70))*smooth((y-630)/30)*(1-smooth((y-815)/65));h+=(170.032-h)*terrace;
+ const [cableU,cableQ]=cableCoordinates(x,y),apron=smooth((cableU-CABLE_RUN+8)/8)*(1-smooth((cableU-CABLE_RUN-16)/8))*(1-smooth((Math.abs(cableQ)-24)/8));h+=(CABLE_UPPER[2]-.5-h)*apron;
  // Narrow the valley-facing embankment below the upper hillside viewing section.
  const valleyBank=smooth((x+260)/40)*(1-smooth((x+80)/40))*smooth((y-480)/30)*(1-smooth((y-565)/30));
  const broadWidth=Number.isFinite(near.distance)&&!(y>680&&x>100)?Math.max(24,Math.min(75,(near.height-h)*1.6+12)):24,width=broadWidth+(24-broadWidth)*valleyBank;
@@ -114,6 +129,7 @@ export function mountainHeight(x,y,river=riverNearest(x,y),near=mountainTrackNea
  h=Math.min(h,near.floor-1.2);
  if(y>708&&y<732&&x>=138&&x<=402)h=Math.min(h,MOUNTAIN_ROUTES[3].sample(MOUNTAIN_ROUTES[3].length)[3]-3.2);
  if(near.distance>12)h+=(MOUNTAIN_MUSEUM.pose[3]-1.1-h)*museumBlend;
+ const cable=cableNearest(x,y);if(cable.distance<16){const t=smooth((cable.distance-5)/11);h=(cable.height-.9)*(1-t)+h*t;}
  const bankBlend=smooth((river.distance-riverWidth(river.y)/2-5)/12);
  h=natural+(h-natural)*bankBlend;if(road.distance<26&&river.distance>riverWidth(river.y)/2+8&&near.distance>10){const weight=1-smooth((road.distance-14)/12);h+=(road.height-.5-h)*weight;}return h;
 }

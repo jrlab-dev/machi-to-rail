@@ -1,4 +1,4 @@
-import {riverNearest,riverWidth,mountainSurfaceHeight} from './mountain-data.mjs?v=rail-90';
+import {riverNearest,riverWidth,mountainSurfaceHeight} from './mountain-data.mjs?v=cable-1';
 export const onMainMountainBridge=(x,y)=>y>710&&x>140&&x<405;
 export function onMountainRiverBridge(x,y,railHeight){
  if(onMainMountainBridge(x,y))return true;
