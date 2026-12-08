@@ -1,20 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://rail.jr-genius.jp/</loc><lastmod>2026-12-02</lastmod></url>
+<url><loc>https://rail.jr-genius.jp/</loc><lastmod>2026-12-08</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/play/</loc><lastmod>2026-12-01</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/about</loc><lastmod>2026-11-26</lastmod></url>
-<url><loc>https://rail.jr-genius.jp/guide/</loc><lastmod>2026-12-02</lastmod></url>
+<url><loc>https://rail.jr-genius.jp/guide/</loc><lastmod>2026-12-08</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/design/</loc><lastmod>2026-12-02</lastmod></url>
+<url><loc>https://rail.jr-genius.jp/guide/my-railway/</loc><lastmod>2026-12-08</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/wrapping/</loc><lastmod>2026-12-02</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/shinkansen/</loc><lastmod>2026-12-02</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/drive/</loc><lastmod>2026-12-02</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/subway/</loc><lastmod>2026-12-02</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/steam/</loc><lastmod>2026-12-02</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/express/</loc><lastmod>2026-12-02</lastmod></url>
+<url><loc>https://rail.jr-genius.jp/guide/tram/</loc><lastmod>2026-12-08</lastmod></url>
+<url><loc>https://rail.jr-genius.jp/guide/freight/</loc><lastmod>2026-12-08</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/monorail/</loc><lastmod>2026-12-02</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/crossing/</loc><lastmod>2026-12-02</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/mountain/</loc><lastmod>2026-12-02</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/track/</loc><lastmod>2026-12-02</lastmod></url>
+<url><loc>https://rail.jr-genius.jp/guide/station/</loc><lastmod>2026-12-08</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/town/</loc><lastmod>2026-12-02</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/kids/</loc><lastmod>2026-12-02</lastmod></url>
 </urlset>
