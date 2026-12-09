@@ -1252,24 +1252,83 @@ function pedestrianTransit(group,kit,resources){
     rider.visible=riders.visible=!!pose;if(!pose)return;
     rider.position.set(pose.x,pose.y,pose.z);rider.rotation.y=-pose.yaw;
   }
-  const rides=[];
-  for(const [start,end,z] of [[-131,-357,19],[-371,-410,19],[-422,-882,19],[-111,69,25],[83,238,25],[238,83,19],[69,-111,19],
-    [-862,-522,-88],[-190,-510,-94],[238,538,-88],[-466,-175,-211],[494,180,-217]]){
-    const count=Math.ceil(Math.abs(end-start)/57);
-    for(let j=0;j<count;j++)rides.push({start,end,z,offset:(j+.37)*(Math.abs(end-start)/count),size:.86+.14*((j+2)%3)/2});
+  // Each passenger loops one pair of opposing belts. At a belt end they step
+  // off over the comb plate, slow to a walk, turn across the landing and step
+  // onto the returning belt, so nobody appears or vanishes at an end.
+  // Positions are in belt-travel units; walkers move at walkRate of the belt.
+  const walkRate=.24,easeOff=1,stepOff=1.8,landingFlush=new Set([-371,-357,-131,-111,69,83]);
+  function landingY(endX,along,x,z){
+    if(landingFlush.has(endX))return .62;
+    // Comb plate (to 1.3 m) and the step down onto the paving.
+    let floor=.2;
+    if(endX===-410&&z>20)floor=z>23.7&&z<26.3?Math.max(.265,.62-.355*Math.max(0,-410-x)/4):.265;
+    else if((endX===-422||endX===238)&&z>25.45)floor=.25;
+    const comb=.62-.09*Math.min(1,along/1.3);
+    const t=Math.min(1,Math.max(0,(along-1.3)/.3)),u=t*t*(3-2*t);
+    return comb+(floor-comb)*u;
   }
+  function uTurn(endX,out,lane,r){
+    // From the belt at z=lane+out*r... out=+1 at an east end (east belt in, west belt back).
+    const zIn=out>0?lane+r:lane-r,zOut=out>0?lane-r:lane+r,cx=endX+out*stepOff;
+    const length=2*stepOff+Math.PI*r;
+    const slow=2*easeOff/(1+walkRate),time=2*slow+(length-2*easeOff)/walkRate;
+    function point(d){
+      let x,z,dx,dz;
+      if(d<stepOff){x=endX+out*d;z=zIn;dx=out;dz=0;}
+      else if(d<stepOff+Math.PI*r){
+        const a=(d-stepOff)/r,sz=zIn>zOut?1:-1;
+        x=cx+out*r*Math.sin(a);z=lane+sz*r*Math.cos(a);dx=out*Math.cos(a);dz=-sz*Math.sin(a);
+      }else{const back=length-d;x=endX+out*back;z=zOut;dx=-out;dz=0;}
+      return {x,z,dx,dz,y:landingY(endX,Math.abs(x-endX),x,z)};
+    }
+    function at(t){
+      // Constant deceleration from belt speed to a walk, then the reverse on boarding.
+      const accel=(1-walkRate)/slow;
+      let d;
+      if(t<slow)d=t-accel*t*t/2;
+      else if(t<time-slow)d=easeOff+(t-slow)*walkRate;
+      else{const u=time-t;d=length-(u-accel*u*u/2);}
+      return point(Math.min(length,Math.max(0,d)));
+    }
+    return {time,at};
+  }
+  const loops=[];
+  for(const [a,b,lane] of [[-357,-131,22],[-410,-371,22],[-882,-422,22],[-111,69,22],[83,238,22],
+    [-862,-522,-91],[-510,-190,-91],[238,538,-91],[-466,-175,-214],[180,494,-214]]){
+    const length=b-a,count=2*Math.ceil(length/57);
+    for(const r of [3.82,2.18]){
+      const east=uTurn(b,1,lane,r),west=uTurn(a,-1,lane,r);
+      const legs=[
+        {time:length,at:t=>({x:a+t,z:lane+r,dx:1,dz:0,y:.62})},east,
+        {time:length,at:t=>({x:b-t,z:lane-r,dx:-1,dz:0,y:.62})},west];
+      loops.push({legs,cycle:legs.reduce((sum,leg)=>sum+leg.time,0),count:count/2,inner:r<3});
+    }
+  }
+  const rides=[];
+  for(const loop of loops)for(let j=0;j<loop.count;j++)
+    rides.push({loop,offset:loop.cycle*(j+.37+(loop.inner?.5:0)+.21*(rides.length%3))/loop.count,size:.86+.14*((j+2)%3)/2});
   const people=new T.InstancedMesh(personGeo,personMat,rides.length);people.frustumCulled=false;
   rides.forEach((ride,j)=>people.setColorAt(j,new T.Color(['#ffdbbb','#eff4dc','#d1e2ed','#e9d1ce'][j%4])));
   group.add(people);resources.push(personGeo,personMat);
-  function moveBelts(distance){
+  // Passengers step around the player's own position instead of through it.
+  const keepClear=.9;
+  function moveBelts(distance,walker=null){
     texture.offset.x=-(distance/4%1);
-    rides.forEach(({start,end,z,offset,size},j)=>{
-      const length=Math.abs(end-start),s=(distance+offset)%length,sign=Math.sign(end-start);
-      const scale=size*Math.min(1,s/2,(length-s)/2);
-      dummy.position.set(start+s*sign,deck+.62,z+(j%2?.82:-.82));dummy.scale.setScalar(scale);
-      dummy.rotation.y=sign>0?0:Math.PI;dummy.updateMatrix();people.setMatrixAt(j,dummy.matrix);
+    rides.forEach(({loop,offset,size},j)=>{
+      let t=((distance+offset)%loop.cycle+loop.cycle)%loop.cycle,leg=loop.legs[0];
+      for(leg of loop.legs){if(t<leg.time)break;t-=leg.time;}
+      let {x,y,z,dx,dz}=leg.at(Math.min(t,leg.time));
+      if(walker){
+        const ox=x-walker.x,oz=z-walker.z,d=Math.hypot(ox,oz);
+        if(d<keepClear){
+          const nx=d>1e-4?ox/d:-dz,nz=d>1e-4?oz/d:dx;
+          x=walker.x+nx*keepClear;z=walker.z+nz*keepClear;
+        }
+      }
+      dummy.position.set(x,deck+y,z);dummy.scale.setScalar(size);
+      dummy.rotation.y=-Math.atan2(dz,dx);dummy.updateMatrix();people.setMatrixAt(j,dummy.matrix);
     });
-    dummy.rotation.y=0;people.instanceMatrix.needsUpdate=true;
+    dummy.rotation.y=0;dummy.scale.setScalar(1);people.instanceMatrix.needsUpdate=true;
   }
   return {setHeight,moveBelts,setRider};
 
@@ -2013,7 +2072,7 @@ export function createCityShip(){
   const far=new T.Group();far.name='客船の四段の船室';root.add(far);
   const outline=batch(far,farKit);saloonFronts(outline);saloonMast(outline);outline.finish();
   let lobbyDoors=null,westDoor=0,eastDoor=0;
-  let city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null;
+  let city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null,walker=null;
   function updateVisit(state){
     westDoor=Number.isFinite(state?.lobbyDoors?.west)?state.lobbyDoors.west:0;
     eastDoor=Number.isFinite(state?.lobbyDoors?.east)?state.lobbyDoors.east:0;
@@ -2023,6 +2082,7 @@ export function createCityShip(){
     beltTravel=Number.isFinite(state?.beltTravel)?state.beltTravel:
       Number.isFinite(state?.seconds)?state.seconds*8:null;
     rider=state?.rider||null;
+    walker=Number.isFinite(state?.walker?.x)&&Number.isFinite(state?.walker?.z)?state.walker:null;
     if(transit){transit.setHeight(liftHeight,liftDoor);transit.setRider(rider);}
   }
   function update(distance,seaSeconds=performance.now()/1000){
@@ -2049,7 +2109,7 @@ export function createCityShip(){
       transit=pedestrianTransit(streets,cityKit,resources);transit.setHeight(liftHeight,liftDoor);transit.setRider(rider);
     }
     if(streets)streets.visible=distance<2000;
-    if(transit&&streets.visible)transit.moveBelts(beltTravel??(performance.now()*.008));
+    if(transit&&streets.visible)transit.moveBelts(beltTravel??(performance.now()*.008),walker);
   }
   return {root,update,updateVisit,dispose(){
     root.traverse(object=>{if(object.isInstancedMesh)object.dispose();});

@@ -242,7 +242,10 @@ export function createShipVisit(){
     get building(){return building;},get offer(){return offer();},get liftHeight(){return liftHeight();},
     modelState(){
       const door=openLobbyDoor();
-      return {liftHeight:liftHeight(),liftDoor:liftDoor(),direction:phase==='up'?1:phase==='down'?-1:0,
+      // Where the player stands on the deck, so belt passengers step around them.
+      const pose=this.freePosition?null:cameraPose(),free=this.freePosition;
+      const walker=free?{x:free.x,z:free.z}:pose&&pose.position[1]<lowerFloor+2.5?{x:pose.position[0],z:pose.position[2]}:null;
+      return {walker,liftHeight:liftHeight(),liftDoor:liftDoor(),direction:phase==='up'?1:phase==='down'?-1:0,
         seconds:clock,beltTravel,rider:outsideWanted&&liftPhases.includes(phase)?riderPose():null,lobbyDoors:{west:building==='west'?door:0,east:building==='east'?door:0}};
     }
   };

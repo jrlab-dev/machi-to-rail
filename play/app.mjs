@@ -336,7 +336,7 @@ async function startFreeWalk(){
   if(!onShipDeck()||islandRenderer?.visit?.phase!=='hub'||freeLoading)return;
   const owner=islandRenderer;freeLoading=true;
   try{
-    const [walkModule,{deckWalkLayout}]=await Promise.all([import('./island-deck-walk.mjs?v=deck-walk-1'),import('./island-city-ship.mjs?v=lift-view-2')]);
+    const [walkModule,{deckWalkLayout}]=await Promise.all([import('./island-deck-walk.mjs?v=deck-walk-1'),import('./island-city-ship.mjs?v=belt-loop-1')]);
     const {createDeckNavigation,createDeckWalk}=walkModule;deckWalkModule=walkModule;
     if(owner!==islandRenderer||!onShipDeck())return;
     if(!deckWalker){
