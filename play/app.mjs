@@ -580,6 +580,19 @@ let town,route,mode='watch',camMode='orbit',category='rails',railLayer='ground',
 let troubleSpots=[],troubleText='',orbitGoal=null,lastEditDrag=-1e9,bootFrames=-1;
 const QUICK_DWELL=3.2;
 let trafficAmbience=null;
+// The tower lift's synthesised sounds load only once a ride has begun.
+let liftAudio=null,liftAudioLoading=false;
+function updateLiftAudio(){
+  const riding=liftRiding();
+  if(riding&&!liftAudio&&!liftAudioLoading){
+    liftAudioLoading=true;
+    import('./island-lift-audio.mjs?v=lift-sound-2').then(({createLiftAudio})=>{liftAudio=createLiftAudio(audioContext,audioGain);})
+      .catch(()=>{}).finally(()=>{liftAudioLoading=false;});
+  }
+  if(!liftAudio)return;
+  const visit=islandRenderer.visit;
+  if(riding)liftAudio.update({phase:visit.phase,seconds:visit.seconds,outside:liftOutside()});else liftAudio.reset();
+}
 let recording=null,recordStart=0,recordTimer=null,videoURL=null,audioContext=null,audioGain=null,audioDestination=null,audioEnabled=false,nextBell=0,soundscape=null,lastAudioTime=0,audioLoadPromise=null;
 let journeyCapturing=false,journey=null,replay=null,replayTime=0,replayPlaying=false,liveBackup=null,captureElapsed=0,nextCapture=0;
 let soundStationPreview=null;
@@ -1290,7 +1303,7 @@ function setGameSound(on){
   $('#sound').setAttribute('aria-pressed',String(on));
   audioGain.gain.cancelScheduledValues(audioContext.currentTime);
   audioGain.gain.setTargetAtTime(on?.22:0,audioContext.currentTime,.025);
-  if(!on){cabHorn.release();trafficAmbience?.reset();}
+  if(!on){cabHorn.release();trafficAmbience?.reset();liftAudio?.reset();}
 }
 const cabHorn=bindHorn($('#cab-horn'),async()=>{
   const ready=ensureAudio(false);
@@ -1309,7 +1322,8 @@ function updateTrainSound(){
     trafficAmbience.update(camera.position,right,islandMoving?islandRenderer.emitters:null,
       trafficEnabled?traffic.frame:null,['left','right','front','panorama'].includes(camMode),
       islandMoving&&camMode==='airliner'?{seconds:90*flightSeconds/endOfFlight(flightTiming()),cabin:!exteriorFlight&&!shipCameraWeight()}:null);
-  }else trafficAmbience.reset();
+    updateLiftAudio();
+  }else{trafficAmbience.reset();liftAudio?.reset();}
   const guidewaySound=isIsland(town)?'monorail':isSuspended(town)?'suspended-monorail':null;
   const trains=[lastVisual,lastVisual?.opposite,...(lastVisual?.returnTrains||[])].filter(Boolean).map((v,i)=>{
     const cars=v.cars||[{body:v.body}],nearest=cars.reduce((best,c)=>{const d=Math.hypot(c.body[0]-camera.position.x,c.body[1]+camera.position.z,(c.body[3]||0)+2-camera.position.y);return !best||d<best.d?{d,p:c.body}:best;},null);
@@ -1327,7 +1341,7 @@ function updateTrainSound(){
 }
 const crossingSounds=new Set();
 function stopSceneAudio(){
- trafficAmbience?.reset();
+ trafficAmbience?.reset();liftAudio?.reset();
  cabHorn.release();
  soundscape?.reset();nextBell=0;
  for(const entry of crossingSounds){clearTimeout(entry.timer);for(const osc of entry.sources){osc.onended=null;try{osc.stop();}catch{}osc.disconnect();}entry.gain.disconnect();}
