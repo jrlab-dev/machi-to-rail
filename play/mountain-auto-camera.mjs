@@ -1,7 +1,7 @@
 import {MOUNTAIN_MUSEUM,museumPoint,mountainSurfaceHeight} from './mountain-data.mjs?v=cable-1';
 import {mountainSceneryCamera,mountainExteriorCamera,clearMountainTerrain} from './mountain-camera.mjs?v=rail-90';
 import {cameraBasis} from './camera-composition.mjs?v=rail-90';
-import {cableCarShot,cableRideCar} from './cable-car-camera.mjs?v=cable-1';
+import {cableCarShot,cableRideCar} from './cable-car-camera.mjs?v=cable-2';
 const center=v=>{const cars=v.cars||[{body:v.body}],n=cars.length;return cars.reduce((a,c)=>a.map((x,i)=>x+c.body[[0,3,1][i]]*(i===2?-1:1)/n),[0,0,0]);};
 export function mountainFeatureCamera(v,kind,{aspect=1.6,carLength=20.9,traffic=[],height=mountainSurfaceHeight,cableTime=0}={}){
  if(kind==='cable'){const shot=cableCarShot('cable-view',cableTime,{car:cableRideCar(cableTime),aspect,height});return {position:shot.position,target:shot.target,fov:shot.fov};}

@@ -2,26 +2,28 @@ import * as T from 'three';
 import {batchMountainBoxes} from './mountain-batching.mjs?v=rail-90';
 import {mountainSurfaceHeight} from './mountain-data.mjs?v=cable-1';
 import {CABLE_LOWER,CABLE_UPPER,CABLE_PEAK,CABLE_DIRECTION,CABLE_YAW,CABLE_RUN,CABLE_SPAN,CABLE_LENGTH,CABLE_LOOP,CABLE_CARS,CABLE_STOP,cableSample,cableRun,cableLaneOffset,cableRailHeight,cableCarFrame} from './cable-car-data.mjs?v=cable-1';
-export const CABLE_CAR_SLOPE=Math.atan(.5);// the stepped body is built for this gradient
-const COLORS={'cable-1':['#c8452f','#f1e6c8'],'cable-2':['#2f7d5b','#f1e6c8']};
-// Funicular track, rope, two cars and both stations. Everything is drawn from boxes and ribbons.
+export const CABLE_CAR_SLOPE=Math.atan(.5);// the car body is built for this gradient
+// Funicular track, rope, two cars and both stations.
 export function createCableCarRenderer(){
  const root=new T.Group();root.name='cable-car';const mats=[],geos=[],textures=[],obj=new T.Object3D();
  const mat=(color,extra={})=>{const m=new T.MeshStandardMaterial({color,roughness:.85,...extra});mats.push(m);return m;};
  const geo=g=>(geos.push(g),g),cube=geo(new T.BoxGeometry(1,1,1));
- const ballast=mat('#77756a'),tieMat=mat('#5b4a3c'),steel=mat('#7f8d90',{metalness:.6,roughness:.35}),ropeMat=mat('#2c3033',{metalness:.5,roughness:.5}),stone=mat('#a3a393'),wood=mat('#6a503b'),roofMat=mat('#7b3f33'),cream=mat('#eadfc4'),dark=mat('#30363a'),paving=mat('#c4c1ae'),white=mat('#f2efe2'),redMat=mat('#b5402f');
+ const ballast=mat('#b4b2a6'),tieMat=mat('#9d9b90'),trough=mat('#85847b'),steel=mat('#8f9a9d',{metalness:.7,roughness:.3}),ropeMat=mat('#2c3033',{metalness:.5,roughness:.5}),stone=mat('#a3a393'),wood=mat('#6a503b'),roofMat=mat('#7b3f33'),cream=mat('#eadfc4'),dark=mat('#30363a'),paving=mat('#c4c1ae'),white=mat('#f2efe2'),redMat=mat('#b5402f');
  const glass=mat('#9cc4cf',{transparent:true,opacity:.32,roughness:.2,depthWrite:false});
  function ribbon(points,width,lift,m,parent=root){const vs=[],ix=[];for(let i=0;i<points.length;i++){const p=points[i],q=points[Math.min(i+1,points.length-1)],a=points[Math.max(0,i-1)],yaw=Math.atan2(q[1]-a[1],q[0]-a[0]),w=(typeof width==='function'?width(i):width)/2;for(const side of[-1,1])vs.push(p[0]-Math.sin(yaw)*side*w,p[2]+lift,-p[1]-Math.cos(yaw)*side*w);if(i){const k=2*i;ix.push(k-2,k,k-1,k-1,k,k+1);}}const g=geo(new T.BufferGeometry());g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setIndex(ix);g.computeVertexNormals();const o=new T.Mesh(g,m);o.receiveShadow=true;parent.add(o);return o;}
+ // Like ribbon, but with both side faces as well: a raised strip `depth` tall whose top sits at `top`.
+ function bar(points,width,top,depth,m){const vs=[],ix=[];points.forEach((p,i)=>{const q=points[Math.min(i+1,points.length-1)],a=points[Math.max(0,i-1)],yaw=Math.atan2(q[1]-a[1],q[0]-a[0]),w=(typeof width==='function'?width(i):width)/2,L=[p[0]+Math.sin(yaw)*w,-p[1]+Math.cos(yaw)*w],R=[p[0]-Math.sin(yaw)*w,-p[1]-Math.cos(yaw)*w],y=p[2]+top;vs.push(L[0],y,L[1],R[0],y,R[1],L[0],y,L[1],L[0],y-depth,L[1],R[0],y,R[1],R[0],y-depth,R[1]);if(i){const k=6*i;ix.push(k-6,k,k-5,k-5,k,k+1,k-3,k+3,k-4,k-4,k+3,k+2,k-1,k-2,k+5,k-2,k+4,k+5);}});const g=geo(new T.BufferGeometry());g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setIndex(ix);g.computeVertexNormals();const o=new T.Mesh(g,m);o.receiveShadow=true;root.add(o);return o;}
  const lanePoints=(lane,step,from=0,to=CABLE_LENGTH)=>{const out=[];for(let s=from;s<to;s+=step){const p=cableSample(s,lane);out.push([p[0],p[1],p[3],s]);}const p=cableSample(to,lane);out.push([p[0],p[1],p[3],to]);return out;};
- // Ballast widens with the passing loop.
- const centre=lanePoints(0,2);ribbon(centre,i=>3+2*cableLaneOffset(centre[i][3]),-.32,ballast);
+ // A concrete bed that widens with the passing loop, a shallow rope trough per track and two raised rails.
+ const centre=lanePoints(0,2);bar(centre,i=>3.1+2*cableLaneOffset(centre[i][3]),-.17,1.5,ballast);
  const loopFrom=CABLE_LOOP.center-CABLE_LOOP.half,loopTo=CABLE_LOOP.center+CABLE_LOOP.half,tiePoses=[];
  for(const lane of[1,-1]){
   const from=lane>0?0:loopFrom+1,to=lane>0?CABLE_LENGTH:loopTo-1,points=lanePoints(lane,2,from,to);
-  for(const side of[-1,1])ribbon(points.map(p=>{const pose=cableSample(p[3],lane);return [p[0]-Math.sin(pose[2])*side*.53,p[1]+Math.cos(pose[2])*side*.53,p[2]];}),.075,.02,steel);
+  ribbon(points,.42,-.155,trough);
+  for(const side of[-1,1])bar(points.map(p=>{const pose=cableSample(p[3],lane);return [p[0]-Math.sin(pose[2])*side*.53,p[1]+Math.cos(pose[2])*side*.53,p[2]];}),.08,.02,.19,steel);
   for(let s=from+.5;s<to;s+=1.1)tiePoses.push(cableSample(s,lane));
  }
- const ties=new T.InstancedMesh(cube,tieMat,tiePoses.length);tiePoses.forEach((p,i)=>{obj.position.set(p[0],p[3]-.12,-p[1]);obj.rotation.set(0,p[2],p[4]);obj.scale.set(.2,.13,1.9);obj.updateMatrix();ties.setMatrixAt(i,obj.matrix);});ties.instanceMatrix.needsUpdate=true;root.add(ties);
+ const ties=new T.InstancedMesh(cube,tieMat,tiePoses.length);tiePoses.forEach((p,i)=>{obj.position.set(p[0],p[3]-.15,-p[1]);obj.rotation.set(0,p[2],p[4]);obj.scale.set(.24,.1,1.5);obj.updateMatrix();ties.setMatrixAt(i,obj.matrix);});ties.instanceMatrix.needsUpdate=true;ties.receiveShadow=true;root.add(ties);
  // Rope rollers sit between the rails all the way up.
  const rollerGeo=geo(new T.CylinderGeometry(.11,.11,.34,8));rollerGeo.rotateX(Math.PI/2);const rollerPoses=[];for(const lane of[1,-1])for(let s=lane>0?6:loopFrom+6;s<(lane>0?CABLE_LENGTH-4:loopTo-4);s+=9)rollerPoses.push(cableSample(s,lane));
  const rollers=new T.InstancedMesh(rollerGeo,steel,rollerPoses.length);rollerPoses.forEach((p,i)=>{obj.position.set(p[0],p[3]-.02,-p[1]);obj.rotation.set(0,p[2],p[4]);obj.scale.set(1,1,1);obj.updateMatrix();rollers.setMatrixAt(i,obj.matrix);});rollers.instanceMatrix.needsUpdate=true;root.add(rollers);
@@ -32,9 +34,9 @@ export function createCableCarRenderer(){
  function sign(g,text,x,y,z,width,yaw=0,color='#294b3e'){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#f5ebcf';ctx.fillRect(0,0,512,128);ctx.strokeStyle=color;ctx.lineWidth=8;ctx.strokeRect(6,6,500,116);ctx.fillStyle=color;ctx.font='bold 64px sans-serif';ctx.textAlign='center';ctx.fillText(text,256,86,480);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;textures.push(tex);const m=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide});mats.push(m);const o=new T.Mesh(geo(new T.PlaneGeometry(width,width/4)),m);o.position.set(x,y,z);o.rotation.y=yaw;g.add(o);return o;}
  // Stepped platforms on both sides and a roof that follows the slope.
  function platforms(f,base,from,to,stop){const rel=u=>cableRailHeight(base+u)-cableRailHeight(base),mid=(from+to)/2,pitch=Math.atan2(rel(to)-rel(from),to-from),length=Math.hypot(to-from,rel(to)-rel(from));
-  // Landings sit exactly at the floor of each compartment of the stopped car, with a half step between them.
-  const pose=cableSample(stop,0),tilt=pose[4]-CABLE_CAR_SLOPE,centre=cableRun(stop)-base,floorAt=i=>{const x=i*3.5,y=i*1.75+1;return [centre+x*Math.cos(tilt)-y*Math.sin(tilt),pose[3]-cableRailHeight(base)+x*Math.sin(tilt)+y*Math.cos(tilt)];};
-  for(let i=-3;i<=3;i++){const [u,h]=floorAt(i),[u2,h2]=floorAt(i+1);for(const side of[-1,1]){if(u>from-1&&u<to+1)f.put(u,h-.06-1.3,side*2.55,2.1,2.6,2.3,stone);const um=(u+u2)/2;if(um>from&&um<to)f.put(um,(h+h2)/2-.06-1.3,side*2.55,1.5,2.6,2.3,stone);}}
+  // One landing per level floor of the stopped car (six floors, 1.75 m apart), carried on past both ends as stairs.
+  const pose=cableSample(stop,0),tilt=pose[4]-CABLE_CAR_SLOPE,centre=cableRun(stop)-base,floorAt=j=>{const x=(j+.5)*1.75,y=cableCarFloor(x);return [centre+x*Math.cos(tilt)-y*Math.sin(tilt),pose[3]-cableRailHeight(base)+x*Math.sin(tilt)+y*Math.cos(tilt)];};
+  for(let j=-9;j<=8;j++){const [u,h]=floorAt(j);if(u>from-.9&&u<to+.9)for(const side of[-1,1])f.put(u,h-.06-1.3,side*2.55,1.78,2.6,2.3,stone);}
   f.put(mid,rel(mid)+5.1,0,length+2,.22,8.6,roofMat,pitch);f.put(mid,rel(mid)+5.28,0,length+2.4,.1,1.2,dark,pitch);
   for(let u=from+1;u<=to;u+=4.4)for(const side of[-1,1])f.put(u,rel(u)+3,side*3.55,.2,4.3,.2,wood);
   for(const side of[-1,1])for(let u=from+.7;u<to;u+=2.8)f.put(u,rel(u)+1.55,side*3.6,.08,1.1,.08,dark);
@@ -71,38 +73,117 @@ export function createCableCarRenderer(){
  sign(upper.g,'頂上',top-.2,peakY+2.5,0,2.4,-Math.PI/2,'#7b3f33');
  const pole=upper.put(top-1.6,peakY+3.2,-1.8,.1,6,.1,steel),flag=new T.Mesh(cube,redMat);flag.position.set(top-1.6,peakY+5.7,-2.55);flag.scale.set(.04,.9,1.4);upper.g.add(flag);
  const batches=[...batchMountainBoxes(lower.g,cube),...batchMountainBoxes(upper.g,cube)];
- // Cars: three level compartments stepped along a sloped underframe.
- // All boxes of one material become a single instanced mesh, so a car costs a handful of draw calls.
- function instanced(parent,rows,m){const mesh=new T.InstancedMesh(cube,m,rows.length);rows.forEach((r,i)=>{obj.position.set(r[0],r[1],r[2]);obj.rotation.set(0,0,r[6]||0);obj.scale.set(r[3],r[4],r[5]);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=!m.transparent;mesh.receiveShadow=true;mesh.frustumCulled=false;parent.add(mesh);instances.push(mesh);return mesh;}
- const lampMat=mat('#fff3c4',{emissive:'#ffe9a3',emissiveIntensity:.8}),lampGeo=geo(new T.SphereGeometry(.13,10,8)),instances=[];
- function buildCar(id){
-  const [bodyColor,bandColor]=COLORS[id],body=mat(bodyColor),band=mat(bandColor),g=new T.Group(),parts=new Map(),doorRows=[],doorGlassRows=[];
-  const put=(x,y,z,w,h,d,m,tilt=0)=>{if(!parts.has(m))parts.set(m,[]);parts.get(m).push([x,y,z,w,h,d,tilt]);};
-  put(0,.38,0,12.6,.5,1.9,dark,CABLE_CAR_SLOPE);
-  for(const i of[-1,0,1]){const x=i*3.5,floor=i*1.75+1;
-   put(x,floor-.45,0,3.5,1.1,2.1,dark);put(x,floor+.45,0,3.5,.9,2.4,body);put(x,floor+.98,0,3.52,.22,2.42,band);put(x,floor+2.15,0,3.5,.5,2.4,body);put(x,floor+2.5,0,3.7,.2,2.56,band);
-   for(const side of[-1,1]){for(const dx of[-1.2,1.2]){put(x+dx,floor+1.5,side*1.19,.95,.85,.05,glass);put(x+dx+Math.sign(dx)*.52,floor+1.5,side*1.17,.12,.85,.06,body);}
-    doorRows.push([x,floor+1.02,side*1.21,1.25,2.02,.06]);doorGlassRows.push([x,floor+1.45,side*1.245,.8,.8,.02]);put(x-.68,floor+1.5,side*1.17,.1,.85,.06,body);put(x+.68,floor+1.5,side*1.17,.1,.85,.06,body);}
-   if(i<1)put(x+1.72,floor+1.9,0,.06,.75,2.4,body);
-  }
-  const lamps=[];
-  for(const end of[-1,1]){const x=end*5.27,floor=end*1.75+1;put(x,floor+.45,0,.06,.9,2.4,body);put(x,floor+1.5,0,.05,.85,2.0,glass);for(const z of[-1.1,1.1])put(x,floor+1.5,z,.08,.85,.2,body);
-   for(const z of[-.75,.75])lamps.push([x+end*.04,floor+.55,z]);
-   put(x-end*.9,floor+1.05,-.55,.5,.5,.6,dark);// driver's desk
-  }
-  for(const [m,rows] of parts)instanced(g,rows,m);
-  const lampMesh=new T.InstancedMesh(lampGeo,lampMat,lamps.length);lamps.forEach((p,i)=>{obj.position.set(...p);obj.rotation.set(0,0,0);obj.scale.set(1,1,1);obj.updateMatrix();lampMesh.setMatrixAt(i,obj.matrix);});lampMesh.frustumCulled=false;g.add(lampMesh);instances.push(lampMesh);
-  const doorMesh=instanced(g,doorRows,band),doorGlass=instanced(g,doorGlassRows,glass);let shown=-1;
-  const setDoors=open=>{if(open===shown)return;shown=open;for(const [mesh,rows] of [[doorMesh,doorRows],[doorGlass,doorGlassRows]]){rows.forEach((r,i)=>{obj.position.set(r[0]+1.05*open,r[1],r[2]);obj.rotation.set(0,0,0);obj.scale.set(r[3],r[4],r[5]);obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);});mesh.instanceMatrix.needsUpdate=true;}};
-  root.add(g);return {g,setDoors};
- }
- const cars=CABLE_CARS.map(car=>({...car,...buildCar(car.id)}));
+ // Cars: see buildCableCar below. Each car is four meshes (paint, glass, doors, lamps).
+ const carMats=cableCarMaterials();mats.push(...Object.values(carMats));
+ const cars=CABLE_CARS.map(car=>{const built=buildCableCar(car.id,carMats);root.add(built.g);geos.push(...built.geometries);return {...car,...built};});
  function update(time){
   const state=cableCarFrame(time);
   state.cars.forEach((c,i)=>{const car=cars[i],p=c.pose;car.g.position.set(p[0],p[3],-p[1]);car.g.rotation.set(0,p[2],p[4]-CABLE_CAR_SLOPE);car.setDoors(c.doors);
-   const rope=ropes[i],first=Math.min(rope.segments,Math.ceil((c.s+5.6)/ROPE_STEP));rope.mesh.geometry.setDrawRange(first*6,(rope.segments-first)*6);});
+   const rope=ropes[i],first=Math.min(rope.segments,Math.floor((c.s+5.9)/ROPE_STEP));rope.mesh.geometry.setDrawRange(first*6,(rope.segments-first)*6);});
   wheel.rotation.z=-state.rope/1.75;return state;
  }
  update(0);
- return {root,update,cars,dispose(){for(const b of batches)b.dispose();for(const b of instances)b.dispose();ties.dispose();rollers.dispose();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();}};
+ return {root,update,cars,dispose(){for(const b of batches)b.dispose();ties.dispose();rollers.dispose();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();}};
+}
+
+// ---- The car ----------------------------------------------------------------------------------------------
+// Two bodies joined in the middle. Seen from the side the whole car is one parallelogram: it is modelled as a
+// level railcar and then sheared by the gradient (y += K·x), so roof and skirt run parallel to the rails while
+// both end faces stay upright. Inside, six level floors step up the car. x = up the line, y = up, z = right.
+const K=.5,CAR_W=1.25,CAR_L=5.2,CAR_GAP=.1,CAR_R=.22;
+export const CABLE_CAR_BAYS=[-2.5,-1.5,-.5,.5,1.5,2.5].map(k=>k*1.75);// centres of the six floors
+export const cableCarFloor=x=>K*x+1;// height of the floor of the bay centred at x
+const CAR_PAINT={'cable-1':'#c1121c','cable-2':'#1e7550'};
+// Heights above the rail line where the paint changes, then three rows that round the roof edge.
+const CAR_ROWS=[[.42,0,0],[.66,0,0],[.9,0,0],[1.1,0,0],[1.5,0,0],[2.68,0,0],[3,0,0],[3.2,0,0],[3.3,.027,30],[3.373,.1,60],[3.4,.2,90]];
+const DOOR=[1.78,3.28],DOOR_SLIDE=.73;
+// How far the nose leans back at each height: tucked under at the bottom, upright to the sill, raked above it.
+const noseRake=o=>o<.66?.02+.05*(.66-o)/.24:o<.9?.02*(.9-o)/.24:o<1.1?0:o<2.68?.22*(o-1.1)/1.58:.22+.35*(o-2.68);
+const lin=hex=>new T.Color(hex).toArray();
+function mesher(){
+ const P=[],N=[],C=[];
+ const tri=(a,b,c,col,out,norms)=>{const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];const l=Math.hypot(...n);if(l<1e-9)return;n=n.map(v=>v/l);const flip=n[0]*out[0]+n[1]*out[1]+n[2]*out[2]<0,pts=flip?[a,c,b]:[a,b,c],ns=norms?(flip?[norms[0],norms[2],norms[1]]:norms):null,cs=Array.isArray(col[0])?(flip?[col[0],col[2],col[1]]:col):[col,col,col];if(flip)n=n.map(v=>-v);for(let i=0;i<3;i++){P.push(...pts[i]);N.push(...(ns?ns[i]:n));C.push(...cs[i]);}};
+ const quad=(p,col,out,norms)=>{const cs=Array.isArray(col[0])?col:[col,col,col,col];tri(p[0],p[1],p[2],[cs[0],cs[1],cs[2]],out,norms&&[norms[0],norms[1],norms[2]]);tri(p[0],p[2],p[3],[cs[0],cs[2],cs[3]],out,norms&&[norms[0],norms[2],norms[3]]);};
+ // A box; with shear its floor and roof follow the gradient (y is then measured from the rail line).
+ const box=(x0,x1,y0,y1,z0,z1,col,shear=false)=>{const v=(x,y,z)=>[x,y+(shear?K*x:0),z],c=[v(x0,y0,z0),v(x1,y0,z0),v(x1,y1,z0),v(x0,y1,z0),v(x0,y0,z1),v(x1,y0,z1),v(x1,y1,z1),v(x0,y1,z1)];
+  quad([c[0],c[1],c[2],c[3]],col,[0,0,z0-z1]);quad([c[4],c[5],c[6],c[7]],col,[0,0,z1-z0]);quad([c[0],c[3],c[7],c[4]],col,[x0-x1,0,0]);quad([c[1],c[2],c[6],c[5]],col,[x1-x0,0,0]);quad([c[3],c[2],c[6],c[7]],col,[0,1,0]);quad([c[0],c[1],c[5],c[4]],col,[0,-1,0]);};
+ const wheel=(x,y,z,r,w,col)=>{const n=14;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b=(i+1)/n*Math.PI*2,pa=[x+Math.cos(a)*r,y+Math.sin(a)*r],pb=[x+Math.cos(b)*r,y+Math.sin(b)*r];quad([[pa[0],pa[1],z-w],[pb[0],pb[1],z-w],[pb[0],pb[1],z+w],[pa[0],pa[1],z+w]],col,[Math.cos((a+b)/2),Math.sin((a+b)/2),0]);for(const s of[-1,1])tri([x,y,z+s*w],[pa[0],pa[1],z+s*w],[pb[0],pb[1],z+s*w],col,[0,0,s]);}};
+ const geometry=size=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('color',new T.Float32BufferAttribute(C,size));return g;};
+ return {P,tri,quad,box,wheel,geometry};
+}
+export function cableCarMaterials(){return {
+ paint:new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.12}),
+ glass:new T.MeshStandardMaterial({vertexColors:true,transparent:true,roughness:.06,metalness:.35,depthWrite:false}),
+ lamp:new T.MeshBasicMaterial({vertexColors:true})};}
+// Dark glass that catches a little sky towards the top.
+const glassAt=o=>{const t=Math.max(0,Math.min(1,(o-.6)/2.5))**1.6;return [.006+.045*t,.008+.06*t,.01+.075*t,.9];};
+export function buildCableCar(id,materials=cableCarMaterials()){
+ const red=lin(CAR_PAINT[id]),roofRed=red.map(v=>v*.6),white=lin('#e9ecec'),dark=lin('#141618'),under=lin('#26292c'),lining=lin('#565c5f'),floorCol=lin('#7f837f'),seat=lin('#d8b36a'),seatBack=lin('#e7cf9a'),rail=lin('#d5dadb');
+ const op=mesher(),gl=mesher(),lamp=mesher();
+ // What each strip of the skin is, by its place along the body (tag) and its height band.
+ const paint=(tag,o)=>{
+  if(tag==='inner')return dark;if(o>=3.1)return red;
+  if(tag==='white')return white;
+  if(tag==='pillar')return o<.66?white:red;
+  if(tag==='front')return o<.66?white:o>=1.1&&o<2.68?'glass':red;
+  if(tag==='cab')return o<.66?white:o>=3?red:'glass';
+  if(o<.9||o>=3)return red;
+  return tag==='side'?'glass':tag==='door'?null:dark;};
+ for(const sx of[-1,1]){
+  // Plan outline of one body: the right-hand side from the joint to the nose, round the nose, and back.
+  const first=[[0,'post'],[.1,'side'],[.89,'mull'],[.93,'side'],[DOOR[0]-.06,'mull'],[DOOR[0],'door'],[DOOR[1],'mull'],[DOOR[1]+.06,'side'],[3.96,'white'],[4.26,'cab'],[CAR_L-CAR_R,'pillar']].map(([t,tag])=>({t,z:CAR_W,nt:0,nz:1,tag,skew:t===3.96||t===4.26,arc:t===CAR_L-CAR_R}));
+  for(const deg of[30,60,90]){const a=deg*Math.PI/180;first.push({t:CAR_L-CAR_R+CAR_R*Math.sin(a),z:CAR_W-CAR_R+CAR_R*Math.cos(a),nt:Math.sin(a),nz:Math.cos(a),arc:true,tag:deg<90?'pillar':'front'});}
+  const cols=[...first];for(let i=first.length-1;i>=0;i--)cols.push({...first[i],z:-first[i].z,nz:-first[i].nz,tag:i?first[i-1].tag:'inner'});
+  // Insetting (roof edge, inner lining) shrinks the corner radius; past the radius the corner becomes a point.
+  const at=(c,row,inset=0)=>{const [o,roofIn]=row,inn=roofIn+inset,rr=Math.max(0,CAR_R-inn),side=Math.sign(c.z);let t,z;
+   if(c.arc){t=CAR_L-inn-rr+rr*c.nt-noseRake(o);z=side*(CAR_W-inn-rr+rr*Math.abs(c.nz));}
+   else{t=c.t+(c.skew?.6*Math.max(0,Math.min(1,(1.5-o)/.84)):0);z=c.z-c.nz*inn;}
+   const x=sx*(CAR_GAP+t);return [x,o+K*x,z];};
+  const normal=(c,row)=>{const a=row[2]*Math.PI/180,m=[sx*c.nt*Math.cos(a),Math.sin(a),c.nz*Math.cos(a)],n=[m[0]-K*m[1],m[1],m[2]],l=Math.hypot(...n);return n.map(v=>v/l);};
+  cols.forEach((c,i)=>{const d=cols[(i+1)%cols.length];for(let b=0;b<CAR_ROWS.length-1;b++){const lo=CAR_ROWS[b],hi=CAR_ROWS[b+1],kind=paint(c.tag,lo[0]);if(!kind)continue;
+   const pts=[at(c,lo),at(d,lo),at(d,hi),at(c,hi)],flat=c.tag==='inner',ns=flat?null:[normal(c,lo),normal(d,lo),normal(d,hi),normal(c,hi)],out=flat?[-sx,0,0]:ns[0].map((v,k)=>v+ns[2][k]);
+   if(kind==='glass'){gl.quad(pts,[glassAt(lo[0]),glassAt(lo[0]),glassAt(hi[0]),glassAt(hi[0])],out,ns);continue;}
+   op.quad(pts,kind,out,ns);
+   if(!flat)op.quad([at(c,lo,.05),at(d,lo,.05),at(d,hi,.05),at(c,hi,.05)],lining,out.map(v=>-v),ns.map(n=>n.map(v=>-v)));}});
+  // Roof panel and the ceiling under it.
+  const top=CAR_ROWS.at(-1),ring=cols.map(c=>at(c,top)),up=[-K,1,0].map(v=>v/Math.hypot(K,1));
+  for(const f of T.ShapeUtils.triangulateShape(ring.map(p=>new T.Vector2(p[0],p[2])),[])){op.tri(ring[f[0]],ring[f[1]],ring[f[2]],roofRed,up,[up,up,up]);const low=f.map(i=>[ring[i][0],ring[i][1]-.1,ring[i][2]]);op.tri(low[0],low[1],low[2],lining,[0,-1,0]);}
+  const X=(t0,t1)=>[sx*(CAR_GAP+t0),sx*(CAR_GAP+t1)].sort((a,b)=>a-b);
+  op.box(...X(1,3.7),3.4,3.5,-.74,.74,roofRed.map(v=>v*.8),true);// cooler on the roof
+  op.box(...X(0,CAR_L-.12),.4,.43,-1.2,1.2,under,true);// belly pan
+  // Nose: grille in the lower panel, coupler, and two headlights in the pale band.
+  const nose=o=>sx*(CAR_GAP+CAR_L-noseRake(o)+.012);
+  op.quad([[nose(.7),.7+K*nose(.7),sx*.2],[nose(.7),.7+K*nose(.7),sx*.82],[nose(1.02),1.02+K*nose(1.02),sx*.82],[nose(1.02),1.02+K*nose(1.02),sx*.2]],dark,[sx,0,0]);
+  for(let i=0;i<4;i++){const o=.75+i*.075;op.quad([[nose(o)+sx*.004,o+K*nose(o),sx*.23],[nose(o)+sx*.004,o+K*nose(o),sx*.79],[nose(o)+sx*.004,o+.02+K*nose(o),sx*.79],[nose(o)+sx*.004,o+.02+K*nose(o),sx*.23]],under.map(v=>v*2.2),[sx,0,0]);}
+  op.box(...X(CAR_L-.15,CAR_L+.14),.2,.36,-.1,.1,under,true);
+  for(const z of[-.8,.8]){const a=nose(.48),b=nose(.62);lamp.quad([[a,.48+K*a,z-.2],[a,.48+K*a,z+.2],[b,.62+K*b,z+.2],[b,.62+K*b,z-.2]],[1,.96,.82],[sx,0,0]);}
+ }
+ // Gangway bellows between the bodies, underframe, bogies and wheels.
+ op.box(-CAR_GAP-.01,CAR_GAP+.01,.5,3.32,-1.14,1.14,dark,true);
+ op.box(-5.05,5.05,.13,.41,-.98,.98,under,true);
+ for(const c of[-2.7,2.7]){for(const z of[-1,1])op.box(c-1.5,c+1.5,.08,.3,z*.6-.05,z*.6+.05,dark,true);for(const dx of[-1.05,1.05])for(const z of[-.53,.53])op.wheel(c+dx,K*(c+dx)+.27,z,.27,.06,lin('#4a4f52'));}
+ // Inside: stepped floors, benches facing the valley, grab poles by the doors, a desk at each end.
+ CABLE_CAR_BAYS.forEach((c,k)=>{const f=cableCarFloor(c),x0=Math.max(c-.875,-5.02),x1=Math.min(c+.875,5.02),pit=k===0?.45:0;
+  op.box(k===0?-4.5:x0,x1,f-.1,f,-1.17,1.17,floorCol);op.box((k===0?-4.5:x0),(k===0?-4.5:x0)+.04,f-.875,f,-1.17,1.17,floorCol);
+  if(k===0){op.box(x0,-4.5,f-pit-.1,f-pit,-1.17,1.17,floorCol);op.box(-5.06,-4.9,f-pit+.4,f-pit+.62,-.95,.95,under);}
+  if(k===5)op.box(4.86,5.04,f+.55,f+.8,-.95,.95,under);
+  const rows=k===0?[.35]:k===5?[-.45]:k===1||k===4?[]:[-.45,.35];
+  for(const dx of rows)for(const z of[-1,1]){op.box(c+dx-.22,c+dx+.22,f+.36,f+.45,z*.3,z*1.13,seat);op.box(c+dx+.17,c+dx+.24,f+.45,f+.95,z*.3,z*1.13,seatBack);op.box(c+dx-.16,c+dx+.16,f,f+.36,z*.4,z*1.1,under);}
+  if(k===1||k===4)for(const dx of[-.82,.82])for(const z of[-.48,.48])op.box(c+dx-.02,c+dx+.02,f,K*(c+dx)+3.3,z-.02,z+.02,rail);
+  lamp.box(Math.max(c-.6,-4.3),Math.min(c+.6,4.3),3.3,3.33,-.1,.1,[1,.93,.74],true);});
+ // Door leaves: glass panels that slide apart along the body. Kept as records so setDoors can move them.
+ const leafVerts=[],leafCols=[];
+ const leafQuad=(sx,zs,t0,t1,o0,o1,dir,cols,lift=0)=>{const v=[[t0,o0],[t1,o0],[t1,o1],[t0,o1]],order=sx*zs>0?[0,1,2,0,2,3]:[0,2,1,0,3,2];for(const i of order){leafVerts.push({sx,zs,t:v[i][0],o:v[i][1],dir,lift});leafCols.push(...(Array.isArray(cols[0])?cols[i]:cols));}};
+ const frame=[.02,.022,.026,1];
+ for(const sx of[-1,1])for(const zs of[-1,1])for(const dir of[-1,1]){const mid=(DOOR[0]+DOOR[1])/2,t0=dir<0?DOOR[0]:mid,t1=dir<0?mid:DOOR[1],a=glassAt(.9),b=glassAt(3);
+  leafQuad(sx,zs,t0,t1,.9,3,dir,[a,a,b,b]);
+  for(const [u0,u1,o0,o1] of[[t0,t0+.035,.9,3],[t1-.035,t1,.9,3],[t0,t1,.9,.96],[t0,t1,2.95,3]])leafQuad(sx,zs,u0,u1,o0,o1,dir,frame,.004);}
+ const doorGeo=new T.BufferGeometry(),doorPos=new Float32Array(leafVerts.length*3),doorNormal=new Float32Array(leafVerts.length*3);leafVerts.forEach((v,i)=>doorNormal[i*3+2]=v.zs);
+ doorGeo.setAttribute('position',new T.BufferAttribute(doorPos,3));doorGeo.setAttribute('normal',new T.BufferAttribute(doorNormal,3));doorGeo.setAttribute('color',new T.Float32BufferAttribute(leafCols,4));
+ let shown=-1;
+ const setDoors=open=>{if(open===shown)return;shown=open;const out=.014+.05*Math.min(1,open*5);leafVerts.forEach((v,i)=>{const x=v.sx*(CAR_GAP+v.t+v.dir*DOOR_SLIDE*open);doorPos[i*3]=x;doorPos[i*3+1]=v.o+K*x;doorPos[i*3+2]=v.zs*(CAR_W+out+v.lift);});doorGeo.attributes.position.needsUpdate=true;};
+ setDoors(0);
+ const g=new T.Group(),geometries=[op.geometry(3),gl.geometry(4),doorGeo,lamp.geometry(3)],[body,glass,doors,lamps]=[materials.paint,materials.glass,materials.glass,materials.lamp].map((m,i)=>{const mesh=new T.Mesh(geometries[i],m);mesh.frustumCulled=false;g.add(mesh);return mesh;});
+ body.castShadow=true;body.receiveShadow=true;glass.renderOrder=2;doors.renderOrder=3;
+ return {g,setDoors,geometries,triangles:geometries.reduce((n,x)=>n+x.attributes.position.count/3,0)};
 }

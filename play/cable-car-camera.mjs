@@ -11,7 +11,8 @@ export function cableCarShot(mode,time,{car=0,aspect=1.6,height=()=>0}={}){
  const state=cableCarFrame(time),c=state.cars[car]||state.cars[0],pose=c.pose,up=c.dir>0;
  if(mode==='cable-ride'){
   if(c.station==='頂上')return {position:[CABLE_LOOKOUT[0],CABLE_LOOKOUT[2],-CABLE_LOOKOUT[1]],target:[CABLE_LOWER[0]-100,CABLE_LOWER[2]+4,-CABLE_LOWER[1]],fov:aspect<1?78:62,label:'頂上 · 見晴らし台',station:c.station,car:c};
-  const position=up?carPoint(pose,5.13,4.3,0):carPoint(pose,-5.13,.8,0),ahead=cableSample(Math.max(0,Math.min(CABLE_LENGTH,c.s+(up?46:-70))),c.lane);
+  // The driver's seat just inside the end window: the top end going up, the bottom end going down.
+  const position=up?carPoint(pose,4.65,4.3,0):carPoint(pose,-4.6,-.45,0),ahead=cableSample(Math.max(0,Math.min(CABLE_LENGTH,c.s+(up?46:-70))),c.lane);
   // Going down, look out over the valley rather than straight down the rails; level off into the lower station.
   const drop=70*(.12+.2*Math.max(0,Math.min(1,(c.s-40)/120)));
   const target=up?[ahead[0],ahead[3]+2.4,-ahead[1]]:[position[0]-Math.cos(pose[2])*70,position[1]-drop,position[2]+Math.sin(pose[2])*70];

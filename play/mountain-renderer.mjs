@@ -3,7 +3,7 @@ import {mountainBedSection,mountainRiverSpans} from './mountain-rail-bed.mjs?v=r
 import {batchMountainBoxes} from './mountain-batching.mjs?v=rail-90';
 import {MOUNTAIN_ROAD,MOUNTAIN_MUSEUM_ROAD,MOUNTAIN_BUS_SPUR,MOUNTAIN_BUS_MERGE,MOUNTAIN_MUSEUM_TURN,museumRoadWidth,MOUNTAIN_ROAD_WIDTH,MOUNTAIN_LOWER_APRON,nearestMountainRoad,MOUNTAIN_TURNTABLE,mountainTurntableState} from './mountain-road.mjs?v=rail-90';
 import * as T from 'three';
-import {createCableCarRenderer} from './cable-car-renderer.mjs?v=cable-1';
+import {createCableCarRenderer} from './cable-car-renderer.mjs?v=cable-2';
 import {cableCoordinates,CABLE_SPAN,CABLE_RUN,CABLE_LOWER,CABLE_DIRECTION} from './cable-car-data.mjs?v=cable-1';
 const cablePoint=(u,q)=>[CABLE_LOWER[0]+CABLE_DIRECTION[0]*u-CABLE_DIRECTION[1]*q,CABLE_LOWER[1]+CABLE_DIRECTION[1]*u+CABLE_DIRECTION[0]*q];
 import {summitCrossingState,SUMMIT_CROSSING,inSummitCrossingSpace} from './mountain-crossing.mjs?v=rail-90';

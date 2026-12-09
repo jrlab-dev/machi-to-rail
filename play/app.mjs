@@ -1,4 +1,4 @@
-import {cableCarShot,cableRideCar} from './cable-car-camera.mjs?v=cable-1';
+import {cableCarShot,cableRideCar} from './cable-car-camera.mjs?v=cable-2';
 import {readPackedModel} from './packed-model.mjs';
 import {createTripSky} from './san-kai-daylight.mjs?v=moon-1';
 import {lanes as tripLanes,newService,advanceTrip,tripLabel,tripStation} from './san-kai-service.mjs?v=rail-97';
@@ -28,7 +28,7 @@ import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
 import {createTokyoRenderer} from './tokyo-renderer.mjs?v=rail-97';
-import {stepMountainDirector} from './mountain-auto-camera.mjs?v=cable-1';
+import {stepMountainDirector} from './mountain-auto-camera.mjs?v=cable-2';
 import {crossingAudibility} from './crossing-audibility.mjs?v=rail-90';
 import {windowMode,adjustableMode,neutralAdjustment,dragAdjustment,zoomAdjustment,passengerView,hideViewedTrain,adjustedCamera,bindViewGestures} from './camera-adjustment.mjs?v=island-tour-1';
 import {connectRailPorts} from './rail-connector.mjs?v=rail-90';
@@ -53,7 +53,7 @@ import {prepareSteamMotion,animateSteamMotion} from './steam-motion.mjs?v=rail-9
 import {mountainExteriorCamera,clearMountainTerrain,smoothMountainCamera,mountainSceneryCamera} from './mountain-camera.mjs?v=rail-90';
 import {isMountain,mountainTown,mountainTypeAllowed,mountainRoute,initialMountainState,advanceMountain,mountainPoses,mountainLead,mountainPlatformCenter,mountainHeight,mountainSurfaceHeight} from './mountain-data.mjs?v=cable-1';
 import {initialMountainOpponent,advanceMountainPair} from './mountain-traffic.mjs?v=rail-90';
-import {createMountainRenderer} from './mountain-renderer.mjs?v=cable-1';
+import {createMountainRenderer} from './mountain-renderer.mjs?v=cable-2';
 import {STATIONS,stationAt,platformZ,stationCamera,initialIntercityService,advanceIntercityService,reverseIntercityService} from './intercity-stations.mjs?v=rail-97';
 import {createIntercityTraffic} from './intercity-traffic.mjs?v=rail-97';
 import {createTrainPreview} from './train-preview.mjs?v=clock-depot-2';
