@@ -4,6 +4,10 @@ import {batchMountainBoxes} from './mountain-batching.mjs?v=rail-90';
 import {MOUNTAIN_ROAD,MOUNTAIN_MUSEUM_ROAD,MOUNTAIN_BUS_SPUR,MOUNTAIN_BUS_MERGE,MOUNTAIN_MUSEUM_TURN,museumRoadWidth,MOUNTAIN_ROAD_WIDTH,MOUNTAIN_LOWER_APRON,nearestMountainRoad,MOUNTAIN_TURNTABLE,mountainTurntableState} from './mountain-road.mjs?v=rail-90';
 import * as T from 'three';
 import {createCableCarRenderer} from './cable-car-renderer.mjs?v=cable-2';
+import {createRopewayRenderer} from './ropeway-renderer.mjs?v=ropeway-1';
+import {ROPEWAY_SPAN,ROPEWAY_TOWERS,ropewayCoordinates,ropewayRopeHeight} from './ropeway-data.mjs?v=ropeway-1';
+// Ground the ropeway needs clear of trees: both stations, the tower feet, and wherever a cabin passes low.
+const ropewayClear=(x,y,h)=>{const [d,q]=ropewayCoordinates(x,y),a=Math.abs(q);return a<18&&((d>-14&&d<21)||(d>ROPEWAY_SPAN-21&&d<ROPEWAY_SPAN+11))||ROPEWAY_TOWERS.some(t=>Math.abs(d-t.d)<8&&a<8)||(a<9&&d>0&&d<ROPEWAY_SPAN&&ropewayRopeHeight(d)-h<24);};
 import {cableCoordinates,CABLE_SPAN,CABLE_RUN,CABLE_LOWER,CABLE_DIRECTION} from './cable-car-data.mjs?v=cable-1';
 const cablePoint=(u,q)=>[CABLE_LOWER[0]+CABLE_DIRECTION[0]*u-CABLE_DIRECTION[1]*q,CABLE_LOWER[1]+CABLE_DIRECTION[1]*u+CABLE_DIRECTION[0]*q];
 import {summitCrossingState,SUMMIT_CROSSING,inSummitCrossingSpace} from './mountain-crossing.mjs?v=rail-90';
@@ -189,13 +193,14 @@ export function createMountainRenderer(){
  }
  for(let i=0;i<14000&&ti<1400;i++){
   const x=-510+terrainRandom(i*5+13)*850,y=-100+terrainRandom(i*5+71)*1000,near=mountainTrackNearest(x,y),river=riverNearest(x,y);if(inMuseumPlaza(x,y,5)||nearestMountainRoad(x,y).distance<14||inSummitCrossingSpace(x,y,4)||near.distance>175||near.distance<8||river.side<0||river.distance<riverWidth(river.y)/2+27||plots.some(p=>Math.hypot(x-p.x,y-p.y)<p.r+6))continue;
-  const h=mountainSurfaceHeight(x,y),valleySide=h<near.height&&y<near.y+25,townView=y>-10&&y<710&&Math.abs(x-(200+(y-100)*70/620))<55,low=near.distance<45||valleySide||townView||(x>-350&&x<350&&y>80&&y<650);plant(i,x,y,h,low);
+  const h=mountainSurfaceHeight(x,y);if(ropewayClear(x,y,h)){ti++;continue;}const valleySide=h<near.height&&y<near.y+25,townView=y>-10&&y<710&&Math.abs(x-(200+(y-100)*70/620))<55,low=near.distance<45||valleySide||townView||(x>-350&&x<350&&y>80&&y<650);plant(i,x,y,h,low);
   ti++;
  }
  // Woods beside the funicular; they thin out towards the bare summit.
- for(let i=0,n=0;i<5000&&n<260;i++){const u=46+terrainRandom(i*7+3001)*(CABLE_RUN-52),q=(terrainRandom(i*7+3002)<.5?-1:1)*(11+terrainRandom(i*7+3003)**1.6*80),[x,y]=cablePoint(u,q),h=mountainSurfaceHeight(x,y);if(h>400+terrainRandom(i*7+3004)*25||x>1085||y>1480||(x<672&&y<830))continue;plant(20000+i,x,y,h,Math.abs(q)<16);n++;ti++;}
+ for(let i=0,n=0;i<5000&&n<260;i++){const u=46+terrainRandom(i*7+3001)*(CABLE_RUN-52),q=(terrainRandom(i*7+3002)<.5?-1:1)*(11+terrainRandom(i*7+3003)**1.6*80),[x,y]=cablePoint(u,q),h=mountainSurfaceHeight(x,y);if(h>400+terrainRandom(i*7+3004)*25||x>1085||y>1480||(x<672&&y<830))continue;if(ropewayClear(x,y,h)){n++;ti++;continue;}plant(20000+i,x,y,h,Math.abs(q)<16);n++;ti++;}
  leaves.count=li;stems.count=si;leaves.instanceMatrix.needsUpdate=stems.instanceMatrix.needsUpdate=true;
  const staticBatches=batchMountainBoxes(root,cube);
  const cable=createCableCarRenderer();root.add(cable.root);
- return {root,ready:Promise.all(textureLoads),cable,update(mode,control,states,visual,time=0,cableTime=time){cable.update(cableTime);turntable.rotation.y=mountainTurntableState(visual?.trafficTime??0).angle;const crossing=summitCrossingState(visual);crossingArms.forEach(p=>p.rotation.z=-p.userData.side*(1-crossing.close)*Math.PI/2);crossingLights.forEach((m,i)=>m.emissiveIntensity=crossing.alarm&&Math.floor(time*2)%2===i%2?2:.05);for(const label of labels)label.visible=mode==='orbit';if(states)signals.forEach((m,j)=>{const block=[0,1,1,0][j],owner=Array.isArray(control?.owners)?control.owners[block]:control?.owner,s=owner===null||owner===undefined?null:states[owner],direction=visual?.mountainSignals?.[block]??s?.trip,green=direction===(j===0||j===2?1:-1),color=green?'#40c96b':'#bb3028';m.color.set(color);m.emissive.set(color);});},dispose(){for(const b of staticBatches)b.dispose();cable.dispose();leaves.dispose();stems.dispose();ties.dispose();rocks.dispose();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();},treeCount:ti};
+ const ropeway=createRopewayRenderer();root.add(ropeway.root);
+ return {root,ready:Promise.all(textureLoads),cable,ropeway,update(mode,control,states,visual,time=0,cableTime=time){cable.update(cableTime);ropeway.update(cableTime);turntable.rotation.y=mountainTurntableState(visual?.trafficTime??0).angle;const crossing=summitCrossingState(visual);crossingArms.forEach(p=>p.rotation.z=-p.userData.side*(1-crossing.close)*Math.PI/2);crossingLights.forEach((m,i)=>m.emissiveIntensity=crossing.alarm&&Math.floor(time*2)%2===i%2?2:.05);for(const label of labels)label.visible=mode==='orbit';if(states)signals.forEach((m,j)=>{const block=[0,1,1,0][j],owner=Array.isArray(control?.owners)?control.owners[block]:control?.owner,s=owner===null||owner===undefined?null:states[owner],direction=visual?.mountainSignals?.[block]??s?.trip,green=direction===(j===0||j===2?1:-1),color=green?'#40c96b':'#bb3028';m.color.set(color);m.emissive.set(color);});},dispose(){for(const b of staticBatches)b.dispose();cable.dispose();ropeway.dispose();leaves.dispose();stems.dispose();ties.dispose();rocks.dispose();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();},treeCount:ti};
 }
