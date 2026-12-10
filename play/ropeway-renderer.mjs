@@ -2,14 +2,14 @@ import * as T from 'three';
 import {createLightKit,setGlassGlow,LAMP_WARM,LAMP_RED} from './cableway-lights.mjs?v=cableway-1';
 import {mountainSurfaceHeight} from './mountain-data.mjs?v=drive-view-1';
 import {CABLE_UPPER,CABLE_DIRECTION} from './cable-car-data.mjs?v=cable-1';
-import {ROPEWAY_LOWER,ROPEWAY_UPPER,ROPEWAY_SPAN,ROPEWAY_YAW,ROPEWAY_GAUGE,ROPEWAY_HANG,ROPEWAY_STATION,ROPEWAY_FLOOR,ROPEWAY_TOWERS,ROPEWAY_SADDLE,ROPEWAY_CABINS,ropewayRopeHeight,ropewayPoint,ropewayCoordinates,ropewayFrame} from './ropeway-data.mjs?v=ropeway-1';
+import {ROPEWAY_LOWER,ROPEWAY_UPPER,ROPEWAY_SPAN,ROPEWAY_YAW,ROPEWAY_GAUGE,ROPEWAY_HANG,ROPEWAY_STATION,ROPEWAY_FLOOR,ROPEWAY_TOWERS,ROPEWAY_SADDLE,ROPEWAY_CABINS,ropewayRopeHeight,ropewayPoint,ropewayCoordinates,ropewayFrame} from './ropeway-data.mjs?v=lakeway-1';
 // Aerial ropeway: sagging ropes, two lattice towers, both stations and the two cabins.
 // Everything static is one vertex-coloured mesh; each cabin is four meshes (carriage, body, glass, doors).
 const lin=hex=>new T.Color(hex).toArray();
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l];};
 // Collects triangles with a colour per corner. `out` tells each face which way is outside.
-function mesher(size=3){
+export function mesher(size=3){
  const P=[],N=[],C=[],m={xf:null};
  const put=(p,n,c)=>{if(m.xf){p=m.xf.p(p);n=m.xf.n(n);}P.push(p[0],p[1],p[2]);N.push(n[0],n[1],n[2]);for(let i=0;i<size;i++)C.push(c[i]??1);};
  const tri=(a,b,c,col,out,norms)=>{let n=cross([b[0]-a[0],b[1]-a[1],b[2]-a[2]],[c[0]-a[0],c[1]-a[1],c[2]-a[2]]);const l=Math.hypot(n[0],n[1],n[2]);if(l<1e-10)return;n=[n[0]/l,n[1]/l,n[2]/l];
@@ -41,7 +41,7 @@ function mesher(size=3){
 // The carriage follows the ropes; the hanger and the cabin below it hang plumb, so the floor stays level.
 const CAB_A=2.5,CAB_B=1.3,CAB_R=.38,DOOR_HALF=.66,DOOR_SLIDE=.64;
 export const ROPEWAY_CABIN_SIZE={length:CAB_A*2,width:CAB_B*2,height:2.7};
-const CABIN_PAINT={'ropeway-1':'#c1121c','ropeway-2':'#1e7550'};
+const CABIN_PAINT={'ropeway-1':'#c1121c','ropeway-2':'#1e7550','lake-blue':'#1f63a8','lake-yellow':'#e0a21b','lake-orange':'#d8582b'};
 // Height above the floor, how far the skin steps in there, and how far the surface tips up (degrees).
 const CAB_ROWS=[[-.25,.34,-70],[-.2,.2,-45],[-.08,.07,-20],[.1,0,0],[.7,0,0],[.78,0,0],[.85,0,0],[2.05,.07,3],[2.2,.08,3],[2.31,.11,30],[2.4,.2,60],[2.45,.36,85]];
 const glassAt=o=>{const t=Math.max(0,Math.min(1,(o-.85)/1.2));return [.02+.07*t,.035+.1*t,.05+.13*t,.62-.14*t];};
@@ -111,7 +111,7 @@ export function buildRopewayCabin(id,materials=ropewayCabinMaterials()){
 
 // ---- Line, towers, stations -------------------------------------------------------------------------------
 const WHEEL_BACK=3.6,WHEEL_DROP=.3,ROPE_SIDE=.45,SHOE=.52;
-const SIGN_TEXT=['ロープウェイ のりば','頂上','森の美術館前','ロープをまわす 大きなくるま','おもりで ロープを ぴんとはる','ロープウェイ'];
+const SIGN_TEXT=['ロープウェイ のりば','山頂','森の美術館前','ロープをまわす 大きなくるま','おもりで ロープを ぴんとはる','ロープウェイ'];
 export function createRopewayRenderer(){
  const root=new T.Group();root.name='ropeway';const geos=[],mats=[],textures=[];
  const line=new T.Group();line.position.set(ROPEWAY_LOWER[0],0,-ROPEWAY_LOWER[1]);line.rotation.y=ROPEWAY_YAW;root.add(line);

@@ -2,7 +2,7 @@
 // Everything follows the two timetables (cableCarFrame / ropewayFrame), so the sounds come from the clock alone:
 // a bell before the funicular leaves, a chime before the ropeway leaves, doors, the running noise and the arrival.
 import {cableCarFrame,CABLE_TIMING} from './cable-car-data.mjs?v=cable-1';
-import {ropewayFrame,ROPEWAY_TIMING,ROPEWAY_TOWERS,ROPEWAY_HANG,ropewayArc} from './ropeway-data.mjs?v=ropeway-1';
+import {ropewayFrame,ROPEWAY_TIMING,ROPEWAY_TOWERS,ROPEWAY_HANG,ropewayArc} from './ropeway-data.mjs?v=lakeway-1';
 const clamp=v=>Math.max(0,Math.min(1,v));
 // Moments within each half round trip (one stop and one run), in seconds after the car or cabin has stopped.
 const CD=CABLE_TIMING.dwell,RD=ROPEWAY_TIMING.dwell;

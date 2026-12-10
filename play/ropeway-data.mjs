@@ -70,6 +70,6 @@ export function ropewayFrame(time){
  const doors=moving?0:Math.max(0,Math.min(1,(local-1)/2.5,(dwell-1-local)/2.5));
  const cabins=ROPEWAY_CABINS.map((cabin,i)=>{const s=i?ROPEWAY_LENGTH-s1:s1,way=i?-dir:dir,lower=s<ROPEWAY_LENGTH/2;
   // While it waits, a cabin already faces the way it will leave: out of the station.
-  return {...cabin,s,dir:moving?way:(lower?1:-1),speed:v,doors,station:moving?null:(lower?'森の美術館前':'頂上'),swing:ropewaySwing(s,way,v,accel),pose:ropewaySample(s,cabin.lane)};});
+  return {...cabin,s,dir:moving?way:(lower?1:-1),speed:v,doors,station:moving?null:(lower?'森の美術館前':'山頂'),swing:ropewaySwing(s,way,v,accel),pose:ropewaySample(s,cabin.lane)};});
  return {cabins,rope:s1,speed:v,moving,phase:moving?'run':'dwell',elapsed:moving?run:local,remaining:moving?runTime-run:dwell-local};
 }

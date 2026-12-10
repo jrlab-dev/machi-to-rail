@@ -1,4 +1,4 @@
-import {ROPEWAY_LENGTH,ROPEWAY_HANG,ROPEWAY_SPAN,ROPEWAY_STATION,ROPEWAY_FLOOR,ROPEWAY_YAW,ROPEWAY_TIMING,ropewayFrame,ropewaySample,ropewayPoint,ropewayRun} from './ropeway-data.mjs?v=ropeway-1';
+import {ROPEWAY_LENGTH,ROPEWAY_HANG,ROPEWAY_SPAN,ROPEWAY_STATION,ROPEWAY_FLOOR,ROPEWAY_YAW,ROPEWAY_TIMING,ropewayFrame,ropewaySample,ropewayPoint,ropewayRun} from './ropeway-data.mjs?v=lakeway-1';
 const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
 export const ROPEWAY_EYE=1.5;// eye height above the cabin floor
 // How far forward of the cabin centre the rider stands: right up against the end window (its glass is 2.5 m out),
@@ -17,7 +17,7 @@ export function ropewayShot(mode,time,{car=0,aspect=1.6,height=()=>0}={}){
   const turn=state.moving?1:smooth(state.elapsed/3.5),a=(1-turn)*Math.PI,fx=c.dir*Math.cos(a),fz=Math.sin(a);
   const position=ropewayCabinPoint(c,ROPEWAY_WINDOW*fx,ROPEWAY_EYE-ROPEWAY_HANG,.75*fz),ahead=ropewaySample(Math.max(0,Math.min(ROPEWAY_LENGTH,c.s+c.dir*95)),c.lane),level=ahead[3]-ROPEWAY_HANG+1.2;
   const target=[position[0]+95*(fx*cos+fz*sin),position[1]+(level-position[1])*turn,position[2]+95*(-fx*sin+fz*cos)];
-  return {position,target,fov:aspect<1?80:66,label:c.station?'ロープウェイ · '+c.station:c.dir>0?'ロープウェイ · 頂上へ':'ロープウェイ · 森の美術館前へ',station:c.station,car:c};
+  return {position,target,fov:aspect<1?80:66,label:c.station?'ロープウェイ · '+c.station:c.dir>0?'ロープウェイ · 山頂へ':'ロープウェイ · 森の美術館前へ',station:c.station,car:c};
  }
  const target=ropewayCabinPoint(c,0,2.6-ROPEWAY_HANG,0),d=ropewayRun(c.s),lower=c.s<ROPEWAY_LENGTH/2,inside=smooth(((lower?c.s:ROPEWAY_LENGTH-c.s)-40)/70);
  const at=(along,side,h)=>{const [x,y]=ropewayPoint(along,side);return [x,Math.max(h,height(x,y)+3),-y];};
@@ -31,8 +31,8 @@ export function ropewayArrivalShift(time,before=ROPEWAY_TRANSFER_BEFORE){const {
 // Waiting on the outer platform beside the cabin's berth, eye height, watching it come in under the roof.
 // `boarded` turns true once its doors have stood open for a moment; then the rider steps in (the 'ropeway-ride' shot).
 export function ropewayPlatformShot(time,{car=0,aspect=1.6}={}){
- const state=ropewayFrame(time),c=state.cabins[car]||state.cabins[0],top=state.moving?c.dir>0:c.station==='頂上';
+ const state=ropewayFrame(time),c=state.cabins[car]||state.cabins[0],top=state.moving?c.dir>0:c.station==='山頂';
  const [x,y]=ropewayPoint(top?ROPEWAY_SPAN-4:4,c.lane*6.6),position=[x,ROPEWAY_FLOOR[top?1:0]+1.6,-y],target=ropewayCabinPoint(c,0,1.35-ROPEWAY_HANG,0);
  const opened=!state.moving&&state.elapsed>=3.5+.7;
- return {position,target,fov:aspect<1?74:58,label:(top?'頂上':'森の美術館前')+' · ロープウェイを待つ',station:null,car:c,boarded:opened};
+ return {position,target,fov:aspect<1?74:58,label:(top?'山頂':'森の美術館前')+' · ロープウェイを待つ',station:null,car:c,boarded:opened};
 }
