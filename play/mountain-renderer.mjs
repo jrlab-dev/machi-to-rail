@@ -1,7 +1,7 @@
 import {MOUNTAIN_HOTELS} from './mountain-data.mjs?v=drive-view-1';
 import {mountainBedSection,mountainRiverSpans} from './mountain-rail-bed.mjs?v=rail-90';
 import {batchMountainBoxes} from './mountain-batching.mjs?v=rail-90';
-import {MUSEUM_FRONT_ROAD_SIDE,MOUNTAIN_ROAD,MOUNTAIN_MUSEUM_ROAD,MOUNTAIN_BUS_SPUR,MOUNTAIN_BUS_MERGE,MOUNTAIN_MUSEUM_TURN,museumRoadWidth,MOUNTAIN_ROAD_WIDTH,MOUNTAIN_LOWER_APRON,nearestMountainRoad,MOUNTAIN_TURNTABLE,mountainTurntableState} from './mountain-road.mjs?v=drive-view-1';
+import {MUSEUM_FRONT_ROAD_SIDE,MOUNTAIN_ROAD,MOUNTAIN_MUSEUM_ROAD,MOUNTAIN_BUS_SPUR,MOUNTAIN_BUS_MERGE,MOUNTAIN_MUSEUM_TURN,museumRoadWidth,MOUNTAIN_ROAD_WIDTH,MOUNTAIN_LOWER_APRON,nearestMountainRoad,MOUNTAIN_TURNTABLE,mountainTurntableState} from './mountain-road.mjs?v=drive-view-2';
 import * as T from 'three';
 import {createCableCarRenderer} from './cable-car-renderer.mjs?v=cableway-1';
 import {createRopewayRenderer} from './ropeway-renderer.mjs?v=cableway-1';

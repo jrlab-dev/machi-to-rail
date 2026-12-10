@@ -1,6 +1,6 @@
 import {isHighSpeed} from './train-types.mjs?v=rail-90';
 import {fullPowerLimit} from './cab-power.mjs?v=rail-90';
-import {nearestMountainRoad} from './mountain-road.mjs?v=drive-view-1';
+import {nearestMountainRoad} from './mountain-road.mjs?v=drive-view-2';
 import {CABLE_PEAK,CABLE_RUN,CABLE_SPAN,CABLE_UPPER,cableCoordinates,cableRailHeight,cableNearest} from './cable-car-data.mjs?v=cable-1';
 export const MOUNTAIN_ID='onsen-mountain-v1';
 export const isMountain=scene=>scene?.mountain===MOUNTAIN_ID;

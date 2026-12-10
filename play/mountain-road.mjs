@@ -117,8 +117,9 @@ const stationDistance=38,spurLength=MOUNTAIN_BUS_SPUR.at(-1).d;
 for(let d=stationDistance;d<MOUNTAIN_ROAD[lowerCount-1].d;d+=.5)busPoint(lanePoint(roadSample(d),1.6));
 for(let d=0;d<=spurLength;d+=.5){const p=samplePath(MOUNTAIN_BUS_SPUR,d),lane=1.6+7.4*ease((d-(spurLength-32))/32);busPoint(lanePoint(p,lane));}
 const stopPoint=samplePath(MOUNTAIN_BUS_SPUR,spurLength);busPoint(lanePoint(stopPoint,9));
-export const MOUNTAIN_BUS_MUSEUM_ARRIVAL=busPrelude.at(-1).d/speed;
 for(let i=1;i<=180;i++){const angle=Math.PI*i/180,forward=9*Math.sin(angle),side=9*Math.cos(angle);busPoint([stopPoint[0]+Math.cos(stopPoint[2])*forward-Math.sin(stopPoint[2])*side,stopPoint[1]+Math.sin(stopPoint[2])*forward+Math.cos(stopPoint[2])*side,stopPoint[3]]);}
+// 2026-12-10: turn first, then wait at the stop facing the garden and plaza (not the hillside).
+export const MOUNTAIN_BUS_MUSEUM_ARRIVAL=busPrelude.at(-1).d/speed;
 for(let d=spurLength-.5;d>MOUNTAIN_MUSEUM_ROAD[40].d;d-=.5){const p=samplePath(MOUNTAIN_BUS_SPUR,d),lane=1.6+7.4*ease((d-(spurLength-32))/32);busPoint(lanePoint(p,-lane));}
 for(let d=0;d<=mergeDistance;d+=.5)busPoint(lanePoint(samplePath(MOUNTAIN_BUS_MERGE,d),1.6));
 busPoint(lanePoint(roadSample(mergeEnd.d),1.6));
