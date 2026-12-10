@@ -1,6 +1,9 @@
-import {ROPEWAY_LENGTH,ROPEWAY_HANG,ROPEWAY_SPAN,ROPEWAY_STATION,ROPEWAY_FLOOR,ROPEWAY_YAW,ropewayFrame,ropewaySample,ropewayPoint,ropewayRun} from './ropeway-data.mjs?v=ropeway-1';
+import {ROPEWAY_LENGTH,ROPEWAY_HANG,ROPEWAY_SPAN,ROPEWAY_STATION,ROPEWAY_FLOOR,ROPEWAY_YAW,ROPEWAY_TIMING,ropewayFrame,ropewaySample,ropewayPoint,ropewayRun} from './ropeway-data.mjs?v=ropeway-1';
 const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
 export const ROPEWAY_EYE=1.5;// eye height above the cabin floor
+// How far forward of the cabin centre the rider stands: right up against the end window (its glass is 2.5 m out),
+// so the corner pillars, the rail across the window and the attendant's desk all fall outside the picture.
+export const ROPEWAY_WINDOW=2.17;
 // The cabin a rider boards: the one nearer the summit ('upper') or nearer the museum station ('lower').
 export function ropewayRideCabin(time,end='upper'){const {cabins}=ropewayFrame(time),top=cabins[0].s>=cabins[1].s?0:1;return end==='lower'?1-top:top;}
 // A point given in the cabin's own frame (x up the line, y up from the hanger pivot, z to the right), as three.js world coordinates.
@@ -12,7 +15,7 @@ export function ropewayShot(mode,time,{car=0,aspect=1.6,height=()=>0}={}){
  if(mode==='ropeway-ride'){
   // On arrival the rider turns round inside the cabin to face the open end again.
   const turn=state.moving?1:smooth(state.elapsed/3.5),a=(1-turn)*Math.PI,fx=c.dir*Math.cos(a),fz=Math.sin(a);
-  const position=ropewayCabinPoint(c,1.7*fx,ROPEWAY_EYE-ROPEWAY_HANG,.75*fz-.25*c.dir*Math.cos(a)),ahead=ropewaySample(Math.max(0,Math.min(ROPEWAY_LENGTH,c.s+c.dir*95)),c.lane),level=ahead[3]-ROPEWAY_HANG+1.2;
+  const position=ropewayCabinPoint(c,ROPEWAY_WINDOW*fx,ROPEWAY_EYE-ROPEWAY_HANG,.75*fz),ahead=ropewaySample(Math.max(0,Math.min(ROPEWAY_LENGTH,c.s+c.dir*95)),c.lane),level=ahead[3]-ROPEWAY_HANG+1.2;
   const target=[position[0]+95*(fx*cos+fz*sin),position[1]+(level-position[1])*turn,position[2]+95*(-fx*sin+fz*cos)];
   return {position,target,fov:aspect<1?80:66,label:c.station?'ロープウェイ · '+c.station:c.dir>0?'ロープウェイ · 頂上へ':'ロープウェイ · 森の美術館前へ',station:c.station,car:c};
  }
@@ -20,4 +23,16 @@ export function ropewayShot(mode,time,{car=0,aspect=1.6,height=()=>0}={}){
  const at=(along,side,h)=>{const [x,y]=ropewayPoint(along,side);return [x,Math.max(h,height(x,y)+3),-y];};
  const mouth=lower?at(ROPEWAY_STATION+34,-15,ROPEWAY_FLOOR[0]+4.5):at(ROPEWAY_SPAN-ROPEWAY_STATION-34,-15,ROPEWAY_FLOOR[1]+4.5),beside=at(d-16,aspect<1?-40:-30,target[1]+5);
  return {position:mouth.map((v,i)=>v+(beside[i]-v)*inside),target,fov:aspect<1?60:46,label:'ロープウェイを見る',station:c.station,car:c};
+}
+// Transfers start on the platform: the ropeway's clock is moved on so a cabin pulls in this many seconds after the button.
+export const ROPEWAY_TRANSFER_BEFORE=6;
+// How far to move the clock (0 up to half a round trip) so that both cabins reach their stations `before` seconds after `time`.
+export function ropewayArrivalShift(time,before=ROPEWAY_TRANSFER_BEFORE){const {cycle,lead,dwell}=ROPEWAY_TIMING,half=cycle/2;return (((lead-dwell-time-before)%half)+half)%half;}
+// Waiting on the outer platform beside the cabin's berth, eye height, watching it come in under the roof.
+// `boarded` turns true once its doors have stood open for a moment; then the rider steps in (the 'ropeway-ride' shot).
+export function ropewayPlatformShot(time,{car=0,aspect=1.6}={}){
+ const state=ropewayFrame(time),c=state.cabins[car]||state.cabins[0],top=state.moving?c.dir>0:c.station==='頂上';
+ const [x,y]=ropewayPoint(top?ROPEWAY_SPAN-4:4,c.lane*6.6),position=[x,ROPEWAY_FLOOR[top?1:0]+1.6,-y],target=ropewayCabinPoint(c,0,1.35-ROPEWAY_HANG,0);
+ const opened=!state.moving&&state.elapsed>=3.5+.7;
+ return {position,target,fov:aspect<1?74:58,label:(top?'頂上':'森の美術館前')+' · ロープウェイを待つ',station:null,car:c,boarded:opened};
 }
