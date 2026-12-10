@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {batchMountainBoxes} from './mountain-batching.mjs?v=rail-90';
+import {createLightKit,setGlassGlow,LAMP_WARM,LAMP_WHITE,LAMP_RED} from './cableway-lights.mjs?v=cableway-1';
 import {mountainSurfaceHeight} from './mountain-data.mjs?v=cable-1';
 import {CABLE_LOWER,CABLE_UPPER,CABLE_PEAK,CABLE_DIRECTION,CABLE_YAW,CABLE_RUN,CABLE_SPAN,CABLE_LENGTH,CABLE_LOOP,CABLE_CARS,CABLE_STOP,cableSample,cableRun,cableLaneOffset,cableRailHeight,cableCarFrame} from './cable-car-data.mjs?v=cable-1';
 export const CABLE_CAR_SLOPE=Math.atan(.5);// the car body is built for this gradient
@@ -10,6 +11,8 @@ export function createCableCarRenderer(){
  const geo=g=>(geos.push(g),g),cube=geo(new T.BoxGeometry(1,1,1));
  const ballast=mat('#b4b2a6'),tieMat=mat('#9d9b90'),trough=mat('#85847b'),steel=mat('#8f9a9d',{metalness:.7,roughness:.3}),ropeMat=mat('#2c3033',{metalness:.5,roughness:.5}),stone=mat('#a3a393'),wood=mat('#6a503b'),roofMat=mat('#7b3f33'),cream=mat('#eadfc4'),dark=mat('#30363a'),paving=mat('#c4c1ae'),white=mat('#f2efe2'),redMat=mat('#b5402f');
  const glass=mat('#9cc4cf',{transparent:true,opacity:.32,roughness:.2,depthWrite:false});
+ // Lamps for dusk and night (hidden by day): see cableway-lights.mjs.
+ const kit=createLightKit(),lights=kit.builder();
  function ribbon(points,width,lift,m,parent=root){const vs=[],ix=[];for(let i=0;i<points.length;i++){const p=points[i],q=points[Math.min(i+1,points.length-1)],a=points[Math.max(0,i-1)],yaw=Math.atan2(q[1]-a[1],q[0]-a[0]),w=(typeof width==='function'?width(i):width)/2;for(const side of[-1,1])vs.push(p[0]-Math.sin(yaw)*side*w,p[2]+lift,-p[1]-Math.cos(yaw)*side*w);if(i){const k=2*i;ix.push(k-2,k,k-1,k-1,k,k+1);}}const g=geo(new T.BufferGeometry());g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setIndex(ix);g.computeVertexNormals();const o=new T.Mesh(g,m);o.receiveShadow=true;parent.add(o);return o;}
  // Like ribbon, but with both side faces as well: a raised strip `depth` tall whose top sits at `top`.
  function bar(points,width,top,depth,m){const vs=[],ix=[];points.forEach((p,i)=>{const q=points[Math.min(i+1,points.length-1)],a=points[Math.max(0,i-1)],yaw=Math.atan2(q[1]-a[1],q[0]-a[0]),w=(typeof width==='function'?width(i):width)/2,L=[p[0]+Math.sin(yaw)*w,-p[1]+Math.cos(yaw)*w],R=[p[0]-Math.sin(yaw)*w,-p[1]-Math.cos(yaw)*w],y=p[2]+top;vs.push(L[0],y,L[1],R[0],y,R[1],L[0],y,L[1],L[0],y-depth,L[1],R[0],y,R[1],R[0],y-depth,R[1]);if(i){const k=6*i;ix.push(k-6,k,k-5,k-5,k,k+1,k-3,k+3,k-4,k-4,k+3,k+2,k-1,k-2,k+5,k-2,k+4,k+5);}});const g=geo(new T.BufferGeometry());g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setIndex(ix);g.computeVertexNormals();const o=new T.Mesh(g,m);o.receiveShadow=true;root.add(o);return o;}
@@ -30,7 +33,7 @@ export function createCableCarRenderer(){
  // One rope per car, drawn only from the car up to the summit wheel.
  const ROPE_STEP=1.5,ropes=CABLE_CARS.map(car=>{const points=lanePoints(car.lane,ROPE_STEP).map(p=>{const pose=cableSample(p[3],car.lane),shift=car.lane*.1*(1-cableLaneOffset(p[3])/CABLE_LOOP.offset);return [p[0]-Math.sin(pose[2])*shift,p[1]+Math.cos(pose[2])*shift,p[2]];});const mesh=ribbon(points,.06,.13,ropeMat);mesh.frustumCulled=false;return {mesh,segments:points.length-1};});
  // Stations are built in a frame that looks up the line: x = along the run, z = to the right.
- function frame(origin){const g=new T.Group();g.position.set(origin[0],origin[2],-origin[1]);g.rotation.y=CABLE_YAW;root.add(g);const put=(x,y,z,w,h,d,m,tilt=0)=>{const o=new T.Mesh(cube,m);o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.z=tilt;o.receiveShadow=true;g.add(o);return o;};return {g,put};}
+ function frame(origin){const g=new T.Group();g.position.set(origin[0],origin[2],-origin[1]);g.rotation.y=CABLE_YAW;g.updateMatrix();root.add(g);const xf=p=>new T.Vector3(...p).applyMatrix4(g.matrix).toArray();const put=(x,y,z,w,h,d,m,tilt=0)=>{const o=new T.Mesh(cube,m);o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.z=tilt;o.receiveShadow=true;g.add(o);return o;};return {g,put,xf};}
  function sign(g,text,x,y,z,width,yaw=0,color='#294b3e'){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#f5ebcf';ctx.fillRect(0,0,512,128);ctx.strokeStyle=color;ctx.lineWidth=8;ctx.strokeRect(6,6,500,116);ctx.fillStyle=color;ctx.font='bold 64px sans-serif';ctx.textAlign='center';ctx.fillText(text,256,86,480);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;textures.push(tex);const m=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide});mats.push(m);const o=new T.Mesh(geo(new T.PlaneGeometry(width,width/4)),m);o.position.set(x,y,z);o.rotation.y=yaw;g.add(o);return o;}
  // Stepped platforms on both sides and a roof that follows the slope.
  function platforms(f,base,from,to,stop){const rel=u=>cableRailHeight(base+u)-cableRailHeight(base),mid=(from+to)/2,pitch=Math.atan2(rel(to)-rel(from),to-from),length=Math.hypot(to-from,rel(to)-rel(from));
@@ -40,6 +43,9 @@ export function createCableCarRenderer(){
   f.put(mid,rel(mid)+5.1,0,length+2,.22,8.6,roofMat,pitch);f.put(mid,rel(mid)+5.28,0,length+2.4,.1,1.2,dark,pitch);
   for(let u=from+1;u<=to;u+=4.4)for(const side of[-1,1])f.put(u,rel(u)+3,side*3.55,.2,4.3,.2,wood);
   for(const side of[-1,1])for(let u=from+.7;u<to;u+=2.8)f.put(u,rel(u)+1.55,side*3.6,.08,1.1,.08,dark);
+  // Night: a pool of light on every landing, and a lamp under the roof over every other one.
+  lights.transform(f.xf);
+  for(let j=-9;j<=8;j++){const [u,h]=floorAt(j);if(u<from-.9||u>to+.9)continue;for(const side of[-1,1]){lights.floor(u,h-.03,side*2.55,2.8,2.4);if(j%2===0){lights.box(u,rel(u)+4.86,side*1.85,.9,.06,.24,LAMP_WARM);lights.glow(u,rel(u)+4.78,side*1.85,LAMP_WARM);}}}
  }
  // Lower station, beside the terminus of the mountain railway.
  const lower=frame(CABLE_LOWER);
@@ -73,17 +79,33 @@ export function createCableCarRenderer(){
  sign(upper.g,'頂上',top-.2,peakY+2.5,0,2.4,-Math.PI/2,'#7b3f33');
  const pole=upper.put(top-1.6,peakY+3.2,-1.8,.1,6,.1,steel),flag=new T.Mesh(cube,redMat);flag.position.set(top-1.6,peakY+5.7,-2.55);flag.scale.set(.04,.9,1.4);upper.g.add(flag);
  const batches=[...batchMountainBoxes(lower.g,cube),...batchMountainBoxes(upper.g,cube)];
+ // Night lamps off the platforms: the lower building's windows and door lamp, the covered walk, the winding room and the lookout.
+ lights.transform(lower.xf);
+ for(const s of[-1,1])lights.box(-6.5,2.3,s*5.012,4.3,1.4,.02,LAMP_WARM.map(v=>v*.55));
+ lights.box(-10.12,2.85,0,.12,.08,.7,LAMP_WARM);lights.glow(-10.3,2.8,0,LAMP_WARM);lights.floor(-11.4,-.08,0,3.4,4);
+ lights.transform(upper.xf);
+ for(const z of[-2,2]){lights.box(8,4.36,z,10,.05,.25,LAMP_WARM);for(const x of[4.5,11.5])lights.glow(x,4.28,z,LAMP_WARM);}
+ lights.floor(8,.53,0,12.4,8.4);
+ for(const x of[-1,5,11]){lights.box(x,1.42,-11.6,.22,.2,.22,LAMP_WARM);lights.glow(x,1.42,-11.6,LAMP_WARM);lights.floor(x,-.03,-9.4,5.4,4.6);}
+ lights.transform(null);
+ for(const t of[.18,.5,.82]){const x=walkFrom[0]+(walkTo[0]-walkFrom[0])*t,y=walkFrom[1]+(walkTo[1]-walkFrom[1])*t;lights.box(x,walkBase+3.15,-y,.5,.06,.5,LAMP_WARM);lights.glow(x,walkBase+3.08,-y,LAMP_WARM);lights.floor(x,walkBase+.27,-y,3.8,3.8);}
+ lights.build(root,'cable-car-night');
  // Cars: see buildCableCar below. Each car is four meshes (paint, glass, doors, lamps).
  const carMats=cableCarMaterials();mats.push(...Object.values(carMats));
- const cars=CABLE_CARS.map(car=>{const built=buildCableCar(car.id,carMats);root.add(built.g);geos.push(...built.geometries);return {...car,...built};});
+ const cars=CABLE_CARS.map(car=>{const built=buildCableCar(car.id,carMats);root.add(built.g);geos.push(...built.geometries);
+  // Glow round the head and tail lamps, recoloured with them.
+  const glow=kit.builder();for(const spot of built.spots)glow.glow(...spot.p,LAMP_WHITE);const [points]=glow.build(built.g,'cable-car-lamps');
+  return {...car,...built,points,dir:1};});
+ const paintLamps=car=>{const lit=kit.level.lit,colors=car.points.geometry.attributes.color;car.setLamps(car.dir,lit);car.spots.forEach((spot,i)=>colors.setXYZ(i,...(spot.sx===car.dir?LAMP_WHITE:LAMP_RED)));colors.needsUpdate=true;};
  function update(time){
   const state=cableCarFrame(time);
-  state.cars.forEach((c,i)=>{const car=cars[i],p=c.pose;car.g.position.set(p[0],p[3],-p[1]);car.g.rotation.set(0,p[2],p[4]-CABLE_CAR_SLOPE);car.setDoors(c.doors);
+  state.cars.forEach((c,i)=>{const car=cars[i],p=c.pose;car.g.position.set(p[0],p[3],-p[1]);car.g.rotation.set(0,p[2],p[4]-CABLE_CAR_SLOPE);car.setDoors(c.doors);if(car.dir!==c.dir){car.dir=c.dir;paintLamps(car);}
    const rope=ropes[i],first=Math.min(rope.segments,Math.floor((c.s+5.9)/ROPE_STEP));rope.mesh.geometry.setDrawRange(first*6,(rope.segments-first)*6);});
   wheel.rotation.z=-state.rope/1.75;return state;
  }
- update(0);
- return {root,update,cars,dispose(){for(const b of batches)b.dispose();ties.dispose();rollers.dispose();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();}};
+ function setPhase(phase){const level=kit.setPhase(phase);setGlassGlow(carMats.glass,level,{strength:.55,clear:.4});for(const car of cars)paintLamps(car);return level;}
+ update(0);setPhase('day');
+ return {root,update,setPhase,cars,lights:kit,dispose(){for(const b of batches)b.dispose();ties.dispose();rollers.dispose();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();kit.dispose();}};
 }
 
 // ---- The car ----------------------------------------------------------------------------------------------
@@ -100,6 +122,7 @@ const DOOR=[1.78,3.28],DOOR_SLIDE=.73;
 // How far the nose leans back at each height: tucked under at the bottom, upright to the sill, raked above it.
 const noseRake=o=>o<.66?.02+.05*(.66-o)/.24:o<.9?.02*(.9-o)/.24:o<1.1?0:o<2.68?.22*(o-1.1)/1.58:.22+.35*(o-2.68);
 const lin=hex=>new T.Color(hex).toArray();
+const HEADLIGHT=[1,.96,.82];
 function mesher(){
  const P=[],N=[],C=[];
  const tri=(a,b,c,col,out,norms)=>{const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];let n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];const l=Math.hypot(...n);if(l<1e-9)return;n=n.map(v=>v/l);const flip=n[0]*out[0]+n[1]*out[1]+n[2]*out[2]<0,pts=flip?[a,c,b]:[a,b,c],ns=norms?(flip?[norms[0],norms[2],norms[1]]:norms):null,cs=Array.isArray(col[0])?(flip?[col[0],col[2],col[1]]:col):[col,col,col];if(flip)n=n.map(v=>-v);for(let i=0;i<3;i++){P.push(...pts[i]);N.push(...(ns?ns[i]:n));C.push(...cs[i]);}};
@@ -119,7 +142,7 @@ export function cableCarMaterials(){return {
 const glassAt=o=>{const t=Math.max(0,Math.min(1,(o-.6)/2.5))**1.6;return [.006+.045*t,.008+.06*t,.01+.075*t,.9];};
 export function buildCableCar(id,materials=cableCarMaterials()){
  const red=lin(CAR_PAINT[id]),roofRed=red.map(v=>v*.6),white=lin('#e9ecec'),dark=lin('#141618'),under=lin('#26292c'),lining=lin('#565c5f'),floorCol=lin('#7f837f'),seat=lin('#d8b36a'),seatBack=lin('#e7cf9a'),rail=lin('#d5dadb');
- const op=mesher(),gl=mesher(),lamp=mesher();
+ const op=mesher(),gl=mesher(),lamp=mesher(),ends=[],spots=[];
  // What each strip of the skin is, by its place along the body (tag) and its height band.
  const paint=(tag,o)=>{
   if(tag==='inner')return dark;if(o>=3.1)return red;
@@ -156,7 +179,9 @@ export function buildCableCar(id,materials=cableCarMaterials()){
   op.quad([[nose(.7),.7+K*nose(.7),sx*.2],[nose(.7),.7+K*nose(.7),sx*.82],[nose(1.02),1.02+K*nose(1.02),sx*.82],[nose(1.02),1.02+K*nose(1.02),sx*.2]],dark,[sx,0,0]);
   for(let i=0;i<4;i++){const o=.75+i*.075;op.quad([[nose(o)+sx*.004,o+K*nose(o),sx*.23],[nose(o)+sx*.004,o+K*nose(o),sx*.79],[nose(o)+sx*.004,o+.02+K*nose(o),sx*.79],[nose(o)+sx*.004,o+.02+K*nose(o),sx*.23]],under.map(v=>v*2.2),[sx,0,0]);}
   op.box(...X(CAR_L-.15,CAR_L+.14),.2,.36,-.1,.1,under,true);
-  for(const z of[-.8,.8]){const a=nose(.48),b=nose(.62);lamp.quad([[a,.48+K*a,z-.2],[a,.48+K*a,z+.2],[b,.62+K*b,z+.2],[b,.62+K*b,z-.2]],[1,.96,.82],[sx,0,0]);}
+  const lampFrom=lamp.P.length/3;
+  for(const z of[-.8,.8]){const a=nose(.48),b=nose(.62);lamp.quad([[a,.48+K*a,z-.2],[a,.48+K*a,z+.2],[b,.62+K*b,z+.2],[b,.62+K*b,z-.2]],HEADLIGHT,[sx,0,0]);const c=nose(.55)+sx*.12;spots.push({sx,p:[c,.55+K*c,z]});}
+  ends.push({sx,first:lampFrom,last:lamp.P.length/3});
  }
  // Gangway bellows between the bodies, underframe, bogies and wheels.
  op.box(-CAR_GAP-.01,CAR_GAP+.01,.5,3.32,-1.14,1.14,dark,true);
@@ -185,5 +210,8 @@ export function buildCableCar(id,materials=cableCarMaterials()){
  setDoors(0);
  const g=new T.Group(),geometries=[op.geometry(3),gl.geometry(4),doorGeo,lamp.geometry(3)],[body,glass,doors,lamps]=[materials.paint,materials.glass,materials.glass,materials.lamp].map((m,i)=>{const mesh=new T.Mesh(geometries[i],m);mesh.frustumCulled=false;g.add(mesh);return mesh;});
  body.castShadow=true;body.receiveShadow=true;glass.renderOrder=2;doors.renderOrder=3;
- return {g,setDoors,geometries,triangles:geometries.reduce((n,x)=>n+x.attributes.position.count/3,0)};
+ // From dusk on the two lamps at the leading end shine white and those at the trailing end red; by day both ends stay as built.
+ let lampKey=null;const lampColors=geometries[3].attributes.color;
+ const setLamps=(dir,lit)=>{const key=lit?dir:0;if(key===lampKey)return;lampKey=key;for(const e of ends){const col=!lit?HEADLIGHT:e.sx===dir?LAMP_WHITE:LAMP_RED;for(let i=e.first;i<e.last;i++)lampColors.setXYZ(i,...col);}lampColors.needsUpdate=true;};
+ return {g,setDoors,setLamps,spots,geometries,triangles:geometries.reduce((n,x)=>n+x.attributes.position.count/3,0)};
 }

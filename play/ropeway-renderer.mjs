@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createLightKit,setGlassGlow,LAMP_WARM,LAMP_RED} from './cableway-lights.mjs?v=cableway-1';
 import {mountainSurfaceHeight} from './mountain-data.mjs?v=cable-1';
 import {CABLE_UPPER,CABLE_DIRECTION} from './cable-car-data.mjs?v=cable-1';
 import {ROPEWAY_LOWER,ROPEWAY_UPPER,ROPEWAY_SPAN,ROPEWAY_YAW,ROPEWAY_GAUGE,ROPEWAY_HANG,ROPEWAY_STATION,ROPEWAY_FLOOR,ROPEWAY_TOWERS,ROPEWAY_SADDLE,ROPEWAY_CABINS,ropewayRopeHeight,ropewayPoint,ropewayCoordinates,ropewayFrame} from './ropeway-data.mjs?v=ropeway-1';
@@ -117,6 +118,8 @@ export function createRopewayRenderer(){
  const G=ROPEWAY_GAUGE,H=ROPEWAY_HANG,SPAN=ROPEWAY_SPAN,zL=ROPEWAY_LOWER[2],zU=ROPEWAY_UPPER[2];
  const steel=lin('#c3ccca'),steelDark=lin('#56626a'),concrete=lin('#a9a89c'),concreteDark=lin('#8b8a80'),paving=lin('#c4c1ae'),stone=lin('#a3a393'),cream=lin('#eadfc4'),roofCol=lin('#7b3f33'),roofDark=lin('#5c2f27'),yellow=lin('#e2bd3f'),red=lin('#b5402f'),ropeCol=lin('#23272a'),wood=lin('#6a503b'),black=lin('#1d2023');
  const m=mesher(),gl=mesher(4),signs=[];
+ // Lamps for dusk and night (hidden by day): see cableway-lights.mjs.
+ const kit=createLightKit(),lights=kit.builder();
  // Ground height under a point of the line (d along, z to the right).
  const ground=(d,z)=>{const [x,y]=ropewayPoint(d,-z);return mountainSurfaceHeight(x,y);};
  const fromMap=(x,y,h)=>{const [d,q]=ropewayCoordinates(x,y);return [d,h,-q];};
@@ -153,6 +156,8 @@ export function createRopewayRenderer(){
   for(const s of[-1,1]){m.beam([x,t.top-2.6,s*.9],[x,yH-.4,s*(G-1.1)],.22,steel);m.box(x-.9,x+.9,yH+.4,yH+.46,s>0?.3:-reach,s>0?reach:-.3,steelDark);
    for(const px of[-.9,.9]){m.beam([x+px,yH+1.45,s*.3],[x+px,yH+1.45,s*reach],.05,steelDark);for(let z=.3;z<=reach+.01;z+=(reach-.3)/3)m.beam([x+px,yH+.46,s*z],[x+px,yH+1.45,s*z],.05,steelDark);}}
   m.box(x-.14,x+.14,yH+.46,yH+.9,-.14,.14,red);
+  // Red warning lamps on top of the head, one over each end, seen from across the valley at night.
+  for(const s of[-1,1]){lights.box(x,yH+1.62,s*(reach-.1),.26,.22,.26,LAMP_RED);lights.glow(x,yH+1.72,s*(reach-.1),LAMP_RED,true);}
   for(const lane of[-1,1]){const zc=lane*G,yg=d=>yH+k*(d-x);
    m.beam([x-6.2,yg(x-6.2),zc],[x+6.2,yg(x+6.2),zc],.36,steel,.5);shoes(x-6.6,x+6.6,zc);
    for(const off of[-5.6,-2.8,0,2.8,5.6]){const d=x+off,ys=ropewayRopeHeight(d)-.255;m.beam([d,yg(d),zc-.9],[d,yg(d),zc+.9],.16,steel);
@@ -214,6 +219,14 @@ export function createRopewayRenderer(){
   const by=roofAt(front+1.4)+2.45;m.box(front+1.25,front+1.4,by-1.95,by+1.95,-7.5,7.5,cream);for(const z of[-6,0,6])m.box(front+1.2,front+1.32,by-2.6,by-1.9,z-.08,z+.08,steelDark);
   sign(5,front+1.41,by+.93,0,7.2,[1,0,0]);sign(upper?1:2,front+1.41,by-.93,0,7.2,[1,0,0]);
   sign(0,0,3.65,entry*8,5.6,[0,0,entry]);sign(upper?3:4,-back+.31,5.6,0,7,[1,0,0]);sign(upper?1:2,-back-.01,4.2,0,5,[-1,0,0]);
+  // Night: lamps under the roof over the three platforms and the concourse, pools of light on the floors, and a lamp over the door.
+  lights.transform(place);
+  for(const a of[4,8.5,13])for(const z of[0,-6.3,6.3]){lights.box(a,6.82,z,1.6,.06,.26,LAMP_WARM);lights.glow(a,6.74,z,LAMP_WARM);lights.floor(a,.02,z,4.2,z?3.3:3.6);}
+  for(const z of[-4.5,0,4.5]){const a=-back/2;lights.box(a,7.2,z,1.6,.06,.26,LAMP_WARM);lights.glow(a,7.12,z,LAMP_WARM);lights.floor(a,.02,z,5,4.2);}
+  // Two lamps on the valley-side fascia mark the station from afar.
+  for(const z of[-5.2,5.2]){lights.box(front+2.6,R0-.12,z,.1,.22,1.3,LAMP_WARM);lights.glow(front+2.75,R0-.2,z,LAMP_WARM,true);}
+  lights.box(0,2.9,entry*8.08,.8,.08,.14,LAMP_WARM);lights.glow(0,2.84,entry*8.25,LAMP_WARM);lights.floor(0,.03,entry*8.85,3.6,1.6);
+  lights.transform(null);
   m.xf=gl.xf=null;return {entry,end,drop,F,D0,sg};
  }
  const lower=station(false),upper=station(true);
@@ -223,6 +236,11 @@ export function createRopewayRenderer(){
  const foot=s=>ropewayPoint(s.D0,-s.sg*s.entry*(s.end+.3));
  path(foot(lower),[86.5,484.5],2.6,paving);
  path(foot(upper),[CABLE_UPPER[0]+CABLE_DIRECTION[0]*10+CABLE_DIRECTION[1]*7.6,CABLE_UPPER[1]+CABLE_DIRECTION[1]*10-CABLE_DIRECTION[0]*7.6],2.6,paving);
+ // Night: small lights set flush into both footpaths, each with a pool of light on the paving.
+ const pathLights=(a,b)=>{const len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(len/9)),nx=-(b[1]-a[1])/len*1.3,ny=(b[0]-a[0])/len*1.3;
+  for(let i=0;i<n;i++){const t=(i+.5)/n,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t,h=Math.max(mountainSurfaceHeight(x,y),mountainSurfaceHeight(x+nx,y+ny),mountainSurfaceHeight(x-nx,y-ny))+.14,[d,,q]=fromMap(x,y,h);
+   lights.box(d,h+.02,q,.28,.05,.28,LAMP_WARM);lights.glow(d,h+.3,q,LAMP_WARM);lights.floor(d,h+.03,q,2.8,2.8);}};
+ pathLights(foot(lower),[86.5,484.5]);pathLights(foot(upper),[CABLE_UPPER[0]+CABLE_DIRECTION[0]*10+CABLE_DIRECTION[1]*7.6,CABLE_UPPER[1]+CABLE_DIRECTION[1]*10-CABLE_DIRECTION[0]*7.6]);
  const paintMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.8,metalness:.08}),glassMat=new T.MeshStandardMaterial({vertexColors:true,transparent:true,roughness:.12,metalness:.2,depthWrite:false,side:T.DoubleSide});mats.push(paintMat,glassMat);
  const fixed=new T.Mesh(m.geometry(),paintMat);fixed.name='ropeway-structure';fixed.receiveShadow=true;const panes=new T.Mesh(gl.geometry(),glassMat);panes.renderOrder=1;line.add(fixed,panes);geos.push(fixed.geometry,panes.geometry);
  // All the sign boards share one painted sheet.
@@ -235,12 +253,17 @@ export function createRopewayRenderer(){
  const wheelGeo=wm.geometry();geos.push(wheelGeo);const wheels=[[-WHEEL_BACK,zL-WHEEL_DROP],[SPAN+WHEEL_BACK,zU-WHEEL_DROP]].map(([d,y])=>{const o=new T.Mesh(wheelGeo,paintMat);o.position.set(d,y,0);line.add(o);return o;});
  // Cabins.
  const cabinMats=ropewayCabinMaterials();mats.push(...Object.values(cabinMats));
- const cabins=ROPEWAY_CABINS.map(cabin=>{const built=buildRopewayCabin(cabin.id,cabinMats);root.add(built.g);geos.push(...built.geometries);return {...cabin,...built};});
+ lights.build(line,'ropeway-night');
+ const cabins=ROPEWAY_CABINS.map(cabin=>{const built=buildRopewayCabin(cabin.id,cabinMats);root.add(built.g);geos.push(...built.geometries);
+  // The two ceiling lamps inside, lit from dusk on.
+  const inside=kit.builder();for(const s of[-1,1])inside.box(0,-ROPEWAY_HANG+2.15,s*.25,3.2,.03,.14,[1,.95,.82]);inside.glow(0,-ROPEWAY_HANG+1.5,0,LAMP_WARM.map(v=>v*.6));inside.build(built.hang,'ropeway-cabin-lamps');
+  return {...cabin,...built};});
  function update(time){
   const state=ropewayFrame(time);
   state.cabins.forEach((c,i)=>{const cabin=cabins[i],p=c.pose;cabin.g.position.set(p[0],p[3],-p[1]);cabin.g.rotation.y=p[2];cabin.carriage.rotation.z=p[4];cabin.hang.rotation.z=c.swing;cabin.setDoors(c.doors);});
   wheels[0].rotation.y=state.rope/G;wheels[1].rotation.y=-state.rope/G;return state;
  }
- update(0);
- return {root,update,cabins,triangles:m.count()+gl.count()+wm.count()*2+cabins.reduce((n,c)=>n+c.triangles,0),dispose(){for(const g of geos)g.dispose();for(const x of mats)x.dispose();for(const t of textures)t.dispose();}};
+ function setPhase(phase){const level=kit.setPhase(phase);setGlassGlow(cabinMats.glass,level,{strength:.85});setGlassGlow(glassMat,level,{strength:.9});return level;}
+ update(0);setPhase('day');
+ return {root,update,setPhase,cabins,lights:kit,triangles:m.count()+gl.count()+wm.count()*2+cabins.reduce((n,c)=>n+c.triangles,0),dispose(){for(const g of geos)g.dispose();for(const x of mats)x.dispose();for(const t of textures)t.dispose();kit.dispose();}};
 }
