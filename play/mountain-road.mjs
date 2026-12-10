@@ -42,25 +42,36 @@ const next=museumClimb.sample(260),bendEnd=[next[0]+Math.sin(next[2])*22,next[1]
 const bend=[bendStart,[-130,342,65],[-155,360,75],bendEnd];
 for(let i=1;i<=100;i++){const t=i/100,u=1-t;museumPoint([0,1,2].map(k=>u*u*u*bend[0][k]+3*u*u*t*bend[1][k]+3*u*t*t*bend[2][k]+t*t*t*bend[3][k]));}
 const museumStop=museumClimb.samples.reduce((a,b)=>Math.hypot(b.p[0]+10,b.p[1]-470)<Math.hypot(a.p[0]+10,a.p[1]-470)?b:a).d;
-parallelRoad(museumClimb,museumStop-55,260);
-const approach=MOUNTAIN_MUSEUM_ROAD.at(-1).p;
-const entrance=[52.2254,475.65685,86.05];
-const entranceCurve=[approach,[approach[0]+30,approach[1]+30,84.8],[31,454.43,86.05],entrance];
-for(let i=1;i<=120;i++){const t=i/120,u=1-t;museumPoint([0,1,2].map(k=>u*u*u*entranceCurve[0][k]+3*u*u*t*entranceCurve[1][k]+3*u*t*t*entranceCurve[2][k]+t*t*t*entranceCurve[3][k]));}
-// A constant gentle climb avoids the railway's steeper reversing ramps.
+parallelRoad(museumClimb,museumStop-70,260);
+// 2026-12-10: the approach runs along the front of the sculpture garden, between the platform and the plaza,
+// instead of cutting under the plaza and through the sculptures. Local a/b follow museumCoordinates().
+const museumPose=museumClimb.sample(museumStop),museumCos=Math.cos(museumPose[2]),museumSin=Math.sin(museumPose[2]);
+const museumWorld=(a,b)=>[museumPose[0]+museumCos*a-museumSin*b,museumPose[1]+museumSin*a+museumCos*b];
+const museumLocal=(x,y)=>{const dx=x-museumPose[0],dy=y-museumPose[1];return [dx*museumCos+dy*museumSin,-dx*museumSin+dy*museumCos];};
+export const MUSEUM_FRONT_ROAD_SIDE=-19;
+for(let d=museumStop-69;d<=museumStop+49;d+=1){const p=museumClimb.sample(d),offset=22+(-MUSEUM_FRONT_ROAD_SIDE-22)*Math.min(1,(d-museumStop+70)/14);museumPoint([p[0]+Math.sin(p[2])*offset,p[1]-Math.cos(p[2])*offset,p[3]-4]);}
+const entrance=[0,0,0];
+{const turnLocal=[76,-40],u=[Math.SQRT1_2,-Math.SQRT1_2],edge=[turnLocal[0]-16*u[0],turnLocal[1]-16*u[1]];
+ const start=MOUNTAIN_MUSEUM_ROAD.at(-1).p,c1=museumWorld(57,MUSEUM_FRONT_ROAD_SIDE),c2=museumWorld(edge[0]-5*u[0],edge[1]-5*u[1]),end=museumWorld(...edge);
+ const curve=[start,[...c1,0],[...c2,0],[...end,0]];
+ for(let i=1;i<=60;i++){const t=i/60,v=1-t;museumPoint([0,1,2].map(k=>v*v*v*curve[0][k]+3*v*v*t*curve[1][k]+3*v*t*t*curve[2][k]+t*t*t*curve[3][k]));}
+ entrance[0]=end[0];entrance[1]=end[1];entrance[2]=86.05;}
+// Climb at a constant grade until the road reaches the museum level west of the plaza, then stay level.
 const museumLength=MOUNTAIN_MUSEUM_ROAD.at(-1).d;
-for(const row of MOUNTAIN_MUSEUM_ROAD)row.p[2]=lowerHeight+(86.05-lowerHeight)*Math.max(0,row.d-MOUNTAIN_MUSEUM_ROAD[80].d)/(museumLength-MOUNTAIN_MUSEUM_ROAD[80].d);
-// Museum forecourt stays beyond the sculpture garden's outer edge.
-export const MOUNTAIN_MUSEUM_TURN={x:entrance[0]+Math.SQRT1_2*28,y:entrance[1]+Math.SQRT1_2*28,height:86.05,radius:16};
+const levelAt=MOUNTAIN_MUSEUM_ROAD.find(r=>museumLocal(r.p[0],r.p[1])[0]>-52&&r.d>MOUNTAIN_MUSEUM_ROAD[80].d+200).d,climbFrom=MOUNTAIN_MUSEUM_ROAD[80].d;
+for(const row of MOUNTAIN_MUSEUM_ROAD)row.p[2]=lowerHeight+(86.05-lowerHeight)*Math.min(1,Math.max(0,row.d-climbFrom)/(levelAt-climbFrom));
+// Museum forecourt: the bus turning circle beyond the east corner of the sculpture garden.
+const turnCentre=museumWorld(76,-40);
+export const MOUNTAIN_MUSEUM_TURN={x:turnCentre[0],y:turnCentre[1],height:86.05,radius:16};
 const museumExtension=[];
-for(let i=0;i<=28;i++)museumExtension.push({p:[entrance[0]+Math.SQRT1_2*i,entrance[1]+Math.SQRT1_2*i,86.05],d:i});
+{const dir=[turnCentre[0]-entrance[0],turnCentre[1]-entrance[1]],len=Math.hypot(...dir);for(let i=0;i<=16;i++)museumExtension.push({p:[entrance[0]+dir[0]/len*i*len/16,entrance[1]+dir[1]/len*i*len/16,86.05],d:i*len/16});}
 export const MOUNTAIN_BUS_SPUR=[...MOUNTAIN_MUSEUM_ROAD,...museumExtension.slice(1).map(r=>({p:r.p,d:museumLength+r.d}))];
 export const MOUNTAIN_BUS_MERGE=[];
 const mergeStart=MOUNTAIN_MUSEUM_ROAD[40].p,mergeEnd=closest(198,268),mergeCurve=[mergeStart,[122,230,50],[165,255,44],mergeEnd.p];
 let mergeDistance=0;
 for(let i=0;i<=120;i++){const t=i/120,u=1-t,p=[0,1,2].map(k=>u*u*u*mergeCurve[0][k]+3*u*u*t*mergeCurve[1][k]+3*u*t*t*mergeCurve[2][k]+t*t*t*mergeCurve[3][k]);const last=MOUNTAIN_BUS_MERGE.at(-1);if(last)mergeDistance+=Math.hypot(p[0]-last.p[0],p[1]-last.p[1]);MOUNTAIN_BUS_MERGE.push({p,d:mergeDistance});}
 for(const row of MOUNTAIN_BUS_MERGE)row.p[2]=mergeStart[2]+(mergeEnd.p[2]-mergeStart[2])*row.d/mergeDistance;
-export function museumRoadWidth(p){const d=Math.hypot(p[0]-MOUNTAIN_MUSEUM_TURN.x,p[1]-MOUNTAIN_MUSEUM_TURN.y);return 12+10*Math.max(0,1-d/65);}
+export function museumRoadWidth(p){const d=Math.hypot(p[0]-MOUNTAIN_MUSEUM_TURN.x,p[1]-MOUNTAIN_MUSEUM_TURN.y),near=8+14*Math.max(0,Math.min(1,1-(d-16)/20)),front=Math.max(0,Math.min(1,(museumLocal(p[0],p[1])[0]+75)/15));return Math.max(near,12-4*front);}
 // Only nearby buckets are searched for terrain shaping and planting exclusions.
 const buckets=new Map();for(const path of [MOUNTAIN_ROAD,MOUNTAIN_BUS_SPUR,MOUNTAIN_BUS_MERGE])for(let i=1;i<path.length;i++){const a=path[i-1].p,b=path[i].p;for(let x=Math.floor((Math.min(a[0],b[0])-30)/40);x<=Math.floor((Math.max(a[0],b[0])+30)/40);x++)for(let y=Math.floor((Math.min(a[1],b[1])-30)/40);y<=Math.floor((Math.max(a[1],b[1])+30)/40);y++){const key=x+','+y;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push({a,b});}}
 export function nearestMountainRoad(x,y){let best={distance:Infinity,height:0},floor=Infinity;for(const {a,b} of buckets.get(Math.floor(x/40)+','+Math.floor(y/40))||[]){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1))),distance=Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy);const height=a[2]+(b[2]-a[2])*t;if(distance<14)floor=Math.min(floor,height);if(distance<best.distance)best={distance,height};}if(Number.isFinite(floor))best.height=floor;const turnDistance=Math.hypot(x-MOUNTAIN_MUSEUM_TURN.x,y-MOUNTAIN_MUSEUM_TURN.y);if(turnDistance<42)return {distance:Math.min(best.distance,Math.max(0,turnDistance-16)),height:Math.min(best.height||Infinity,MOUNTAIN_MUSEUM_TURN.height)};return best;}
@@ -104,11 +115,11 @@ function busPoint(p){const last=busPrelude.at(-1),ds=last?Math.hypot(p[0]-last.p
 function lanePoint(p,lane){return [p[0]-Math.sin(p[2])*lane,p[1]+Math.cos(p[2])*lane,p[3]];}
 const stationDistance=38,spurLength=MOUNTAIN_BUS_SPUR.at(-1).d;
 for(let d=stationDistance;d<MOUNTAIN_ROAD[lowerCount-1].d;d+=.5)busPoint(lanePoint(roadSample(d),1.6));
-for(let d=0;d<=spurLength;d+=.5){const p=samplePath(MOUNTAIN_BUS_SPUR,d),lane=1.6+7.4*ease((d-(spurLength-65))/65);busPoint(lanePoint(p,lane));}
+for(let d=0;d<=spurLength;d+=.5){const p=samplePath(MOUNTAIN_BUS_SPUR,d),lane=1.6+7.4*ease((d-(spurLength-32))/32);busPoint(lanePoint(p,lane));}
 const stopPoint=samplePath(MOUNTAIN_BUS_SPUR,spurLength);busPoint(lanePoint(stopPoint,9));
 export const MOUNTAIN_BUS_MUSEUM_ARRIVAL=busPrelude.at(-1).d/speed;
 for(let i=1;i<=180;i++){const angle=Math.PI*i/180,forward=9*Math.sin(angle),side=9*Math.cos(angle);busPoint([stopPoint[0]+Math.cos(stopPoint[2])*forward-Math.sin(stopPoint[2])*side,stopPoint[1]+Math.sin(stopPoint[2])*forward+Math.cos(stopPoint[2])*side,stopPoint[3]]);}
-for(let d=spurLength-.5;d>MOUNTAIN_MUSEUM_ROAD[40].d;d-=.5){const p=samplePath(MOUNTAIN_BUS_SPUR,d),lane=1.6+7.4*ease((d-(spurLength-65))/65);busPoint(lanePoint(p,-lane));}
+for(let d=spurLength-.5;d>MOUNTAIN_MUSEUM_ROAD[40].d;d-=.5){const p=samplePath(MOUNTAIN_BUS_SPUR,d),lane=1.6+7.4*ease((d-(spurLength-32))/32);busPoint(lanePoint(p,-lane));}
 for(let d=0;d<=mergeDistance;d+=.5)busPoint(lanePoint(samplePath(MOUNTAIN_BUS_MERGE,d),1.6));
 busPoint(lanePoint(roadSample(mergeEnd.d),1.6));
 const museumDwell=4,preludeTravel=busPrelude.at(-1).d/speed+museumDwell,busDelay=preludeTravel-mergeEnd.d/speed,extra=busDelay+stationDistance/speed,serviceCycle=cycle+extra;

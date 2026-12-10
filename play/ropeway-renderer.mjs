@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {createLightKit,setGlassGlow,LAMP_WARM,LAMP_RED} from './cableway-lights.mjs?v=cableway-1';
-import {mountainSurfaceHeight} from './mountain-data.mjs?v=cable-1';
+import {mountainSurfaceHeight} from './mountain-data.mjs?v=drive-view-1';
 import {CABLE_UPPER,CABLE_DIRECTION} from './cable-car-data.mjs?v=cable-1';
 import {ROPEWAY_LOWER,ROPEWAY_UPPER,ROPEWAY_SPAN,ROPEWAY_YAW,ROPEWAY_GAUGE,ROPEWAY_HANG,ROPEWAY_STATION,ROPEWAY_FLOOR,ROPEWAY_TOWERS,ROPEWAY_SADDLE,ROPEWAY_CABINS,ropewayRopeHeight,ropewayPoint,ropewayCoordinates,ropewayFrame} from './ropeway-data.mjs?v=ropeway-1';
 // Aerial ropeway: sagging ropes, two lattice towers, both stations and the two cabins.

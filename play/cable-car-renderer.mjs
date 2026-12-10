@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {batchMountainBoxes} from './mountain-batching.mjs?v=rail-90';
 import {createLightKit,setGlassGlow,LAMP_WARM,LAMP_WHITE,LAMP_RED} from './cableway-lights.mjs?v=cableway-1';
-import {mountainSurfaceHeight} from './mountain-data.mjs?v=cable-1';
+import {mountainSurfaceHeight} from './mountain-data.mjs?v=drive-view-1';
 import {CABLE_LOWER,CABLE_UPPER,CABLE_PEAK,CABLE_DIRECTION,CABLE_YAW,CABLE_RUN,CABLE_SPAN,CABLE_LENGTH,CABLE_LOOP,CABLE_CARS,CABLE_STOP,cableSample,cableRun,cableLaneOffset,cableRailHeight,cableCarFrame} from './cable-car-data.mjs?v=cable-1';
 export const CABLE_CAR_SLOPE=Math.atan(.5);// the car body is built for this gradient
 // Funicular track, rope, two cars and both stations.

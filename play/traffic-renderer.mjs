@@ -1,7 +1,7 @@
 import {readPackedModel} from './packed-model.mjs';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
-import {MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,MOUNTAIN_CAMPER_ID} from './mountain-road.mjs?v=rail-90';
+import {MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,MOUNTAIN_CAMPER_ID} from './mountain-road.mjs?v=drive-view-1';
 import {carTex,sedanEndZ,vehicleRaw} from './vehicle-source.mjs?v=service-fleet-1';
 import {loadRoadVehicle} from './road-vehicle-assets.mjs?v=packed-1';
 import {selectedVehicles} from './traffic-selection.mjs?v=camp-kitchen-1';
@@ -13,7 +13,7 @@ const cabins=new Map([
  ['srv',{eye:[-.45,1.46,.08],drop:6.4,headlightHeight:.93}],
  ['kei-truck',{eye:[-.33,1.39,.66],drop:6.4,headlightHeight:.72}],
  ['city-bus',{eye:[-.55,1.79,2.94],drop:3.07,headlightHeight:.78}],
- ['fire-engine',{eye:[-.51,1.65,1.95],drop:3.07,headlightHeight:.83}],
+ ['fire-engine',{eye:[-.51,1.85,1.76],drop:3.5,sideEye:[-.51,1.85,2.05],sideDrop:3,headlightHeight:.83}],
  ['refuse-truck',{eye:[-.416,1.75,1.50],drop:6.4,headlightHeight:.907}],
  ['camper-van',{eye:[-.455,1.555,1.70],drop:3.51,headlightHeight:.81}],
  ['food-truck',{eye:[-.40,1.50,1.12],drop:6.4,headlightHeight:.83}]
@@ -132,9 +132,9 @@ export function createTrafficRenderer(){
    const cabin=cabins.get(f.id);
    // Roof equipment sits above the sedan cabin and does not raise the driver's seat.
    const cabinHeight=f.id==='taxi'||f.id==='police'?1.435:b.max.y;
-   const eye=cabin?new T.Vector3(...cabin.eye):new T.Vector3(-.34,Math.min(cabinHeight*.79,2.55),b.max.z*.55);
+   const eye=cabin?new T.Vector3(...(side&&cabin.sideEye||cabin.eye)):new T.Vector3(-.34,Math.min(cabinHeight*.79,2.55),b.max.z*.55);
    const position=seat.localToWorld(eye.clone());
-   const target=seat.localToWorld(eye.add(new T.Vector3(side*25,cabin&&!side?-cabin.drop:-.4,side?2:25)));
+   const target=seat.localToWorld(eye.add(new T.Vector3(side*25,cabin&&!side?-cabin.drop:-(cabin?.sideDrop??.4),side?2:25)));
    if(!cabin)for(const group of item.groups)group.visible=false;
    return {position,target,fov:cabin&&!side?64:52};
   }

@@ -1,4 +1,4 @@
-import {MOUNTAIN_MUSEUM,museumPoint,mountainSurfaceHeight} from './mountain-data.mjs?v=cable-1';
+import {MOUNTAIN_MUSEUM,museumPoint,mountainSurfaceHeight} from './mountain-data.mjs?v=drive-view-1';
 import {mountainSceneryCamera,mountainExteriorCamera,clearMountainTerrain} from './mountain-camera.mjs?v=rail-90';
 import {cameraBasis} from './camera-composition.mjs?v=rail-90';
 import {cableCarShot,cableRideCar} from './cable-car-camera.mjs?v=ropeway-2';

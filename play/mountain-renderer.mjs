@@ -1,7 +1,7 @@
-import {MOUNTAIN_HOTELS} from './mountain-data.mjs?v=cable-1';
+import {MOUNTAIN_HOTELS} from './mountain-data.mjs?v=drive-view-1';
 import {mountainBedSection,mountainRiverSpans} from './mountain-rail-bed.mjs?v=rail-90';
 import {batchMountainBoxes} from './mountain-batching.mjs?v=rail-90';
-import {MOUNTAIN_ROAD,MOUNTAIN_MUSEUM_ROAD,MOUNTAIN_BUS_SPUR,MOUNTAIN_BUS_MERGE,MOUNTAIN_MUSEUM_TURN,museumRoadWidth,MOUNTAIN_ROAD_WIDTH,MOUNTAIN_LOWER_APRON,nearestMountainRoad,MOUNTAIN_TURNTABLE,mountainTurntableState} from './mountain-road.mjs?v=rail-90';
+import {MUSEUM_FRONT_ROAD_SIDE,MOUNTAIN_ROAD,MOUNTAIN_MUSEUM_ROAD,MOUNTAIN_BUS_SPUR,MOUNTAIN_BUS_MERGE,MOUNTAIN_MUSEUM_TURN,museumRoadWidth,MOUNTAIN_ROAD_WIDTH,MOUNTAIN_LOWER_APRON,nearestMountainRoad,MOUNTAIN_TURNTABLE,mountainTurntableState} from './mountain-road.mjs?v=drive-view-1';
 import * as T from 'three';
 import {createCableCarRenderer} from './cable-car-renderer.mjs?v=cableway-1';
 import {createRopewayRenderer} from './ropeway-renderer.mjs?v=cableway-1';
@@ -12,7 +12,7 @@ import {cableCoordinates,CABLE_SPAN,CABLE_RUN,CABLE_LOWER,CABLE_DIRECTION} from 
 const cablePoint=(u,q)=>[CABLE_LOWER[0]+CABLE_DIRECTION[0]*u-CABLE_DIRECTION[1]*q,CABLE_LOWER[1]+CABLE_DIRECTION[1]*u+CABLE_DIRECTION[0]*q];
 import {summitCrossingState,SUMMIT_CROSSING,inSummitCrossingSpace} from './mountain-crossing.mjs?v=rail-90';
 import {MOUNTAIN_LOWER_GATE,MOUNTAIN_UPPER_GATE} from './mountain-traffic.mjs?v=rail-90';
-import {MOUNTAIN_ROUTES,MOUNTAIN_MIDDLE,MOUNTAIN_MUSEUM,museumPoint,inMuseumPlaza,MOUNTAIN_TRACKS,mountainHeight,naturalMountainHeight,MOUNTAIN_RIVER,riverFrame,riverNearest,riverWidth,RIVER_TOWN_START,terrainRandom,mountainTrackNearest,mountainSurfaceHeight} from './mountain-data.mjs?v=cable-1';
+import {MOUNTAIN_ROUTES,MOUNTAIN_MIDDLE,MOUNTAIN_MUSEUM,museumPoint,inMuseumPlaza,MOUNTAIN_TRACKS,mountainHeight,naturalMountainHeight,MOUNTAIN_RIVER,riverFrame,riverNearest,riverWidth,RIVER_TOWN_START,terrainRandom,mountainTrackNearest,mountainSurfaceHeight} from './mountain-data.mjs?v=drive-view-1';
 export function createMountainRenderer(){
  const root=new T.Group();root.name='mountain-course';const mats=[],geos=[],textures=[],labels=[],obj=new T.Object3D();
  const mat=(color,extra={})=>{const m=new T.MeshStandardMaterial({color,roughness:.9,...extra});mats.push(m);return m;};
@@ -72,14 +72,16 @@ export function createMountainRenderer(){
  for(const side of[-4.6,12.6]){museumBox(0,side,.15,76,3.2,.7,stone);museumBox(0,side,4.3,36,4,.25,roof);for(const a of[-15,0,15])museumBox(a,side+(side<0?-1:1),2.2,.16,.16,4,wood);museumBox(-19,side,1,5,.55,.22,wood);}
  const museumSign=museumPoint(0,-6.8);label('森の美術館前',museumSign[0],museumLevel+9,museumSign[1]);
  const pavingMuseum=mat('#d5d1bd'),museumWhite=mat('#ebe6d7'),bronze=mat('#987d54',{metalness:.55,roughness:.4});
- museumBox(0,-48,-1.3,100,66,1.8,stone);museumBox(0,-48,-.35,100,66,.14,pavingMuseum);museumBox(0,-10.5,-.1,8,13,.25,pavingMuseum);
+ // The bus road runs along the garden front (MUSEUM_FRONT_ROAD_SIDE ±4); the plaza starts behind it at b=-24.5 and a crossing links the platform.
+ museumBox(0,-52.75,-1.3,100,56.5,1.8,stone);museumBox(0,-52.75,-.35,100,56.5,.14,pavingMuseum);museumBox(0,(-4+MUSEUM_FRONT_ROAD_SIDE+4.2)/2,-.1,8,-4-(MUSEUM_FRONT_ROAD_SIDE+4.2),.25,pavingMuseum);
+ const crossingWhite=mat('#e7e4d5');for(let b=MUSEUM_FRONT_ROAD_SIDE+3.5;b>MUSEUM_FRONT_ROAD_SIDE-3.6;b-=.9)museumBox(0,b,-.318,4,.45,.03,crossingWhite);
  // Low gallery on the far edge, with a recessed glazed frontage.
  museumBox(0,-70,2.8,44,17,6.2,museumWhite);museumBox(0,-60.9,2.8,38,.18,4.6,glass);museumBox(0,-68,6.1,48,22,.35,roof);
  for(const a of[-19,-9,1,11,19])museumBox(a,-59,2.7,.3,.3,5.6,wood);
  museumBox(0,-58,.15,12,5,.9,stone);museumBox(0,-55,-.08,14,3,.4,stone);
  const plazaSign=museumPoint(0,-57);label('森の美術館・ちょうこくの庭',plazaSign[0],museumLevel+11,plazaSign[1]);
  for(const [a,b,kind]of[[-28,-36,0],[0,-42,1],[28,-36,2]]){museumBox(a,b,.15,5,5,1,stone);const p=museumPoint(a,b),g=geo(kind===0?new T.TorusGeometry(2.5,.35,8,24):kind===1?new T.IcosahedronGeometry(2.4,0):new T.ConeGeometry(2.1,5,5)),o=new T.Mesh(g,kind===1?red:bronze);o.position.set(p[0],museumLevel+(kind===1?3.2:3.3),-p[1]);o.rotation.y=museumYaw;o.castShadow=true;root.add(o);}
- for(const a of[-40,40])for(const b of[-25,-48,-72]){if(a===40&&b===-48)continue;museumBox(a,b,.7,5,.8,.25,wood);for(const da of[-1.8,1.8])museumBox(a+da,b,.2,.2,.6,.8,stone);}
+ for(const a of[-40,40])for(const b of[-26,-48,-72]){museumBox(a,b,.7,5,.8,.25,wood);for(const da of[-1.8,1.8])museumBox(a+da,b,.2,.2,.6,.8,stone);}
  const gardenCrown=geo(new T.IcosahedronGeometry(1,1));for(const a of[-46,46])for(const b of[-20,-37,-55,-76]){const entrance=museumPoint(a,b);if(nearestMountainRoad(entrance[0],entrance[1]).distance<12)continue;museumBox(a,b,-.05,3.5,3.5,.5,stone);museumBox(a,b,2,.35,.35,4,wood);const p=museumPoint(a,b),o=new T.Mesh(gardenCrown,green);o.position.set(p[0],museumLevel+4,-p[1]);o.scale.set(2.2,2.8,2.2);root.add(o);}
  const gardenGrass=mat('#71885a'),cedarCrown=geo(new T.ConeGeometry(1,1,7));
  for(const a of[-17,17]){museumBox(a,-35,-.25,9,18,.13,gardenGrass);museumBox(a,-48,.25,8,2.2,1,stone);for(const da of[-2,0,2]){const p=museumPoint(a+da,-48),o=new T.Mesh(gardenCrown,green);o.position.set(p[0],museumLevel+.9,-p[1]);o.scale.set(1.1,.8,1.1);root.add(o);}}
