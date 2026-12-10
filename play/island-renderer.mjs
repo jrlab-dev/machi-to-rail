@@ -200,7 +200,8 @@ export function createIsland(){
     const tex=document.createElement('canvas');tex.width=640;tex.height=128;const c=tex.getContext('2d');
     c.fillStyle='#133d48';c.fillRect(0,0,640,128);c.fillStyle=accent;c.fillRect(0,0,16,128);c.font='bold 53px sans-serif';c.fillStyle='white';c.textAlign='center';c.fillText('0'+(i+1)+'　'+name+'　'+(outer?'外回り':'内回り'),324,84,602);
     const map=new T.CanvasTexture(tex);map.colorSpace=T.SRGBColorSpace;const mat=new T.MeshBasicMaterial({map});labels.push(map,mat);
-    for(const dx of [-14,14]){const g=new T.PlaneGeometry(7,1.4),m=new T.Mesh(g,mat);labels.push(g);m.position.set(x+dx,15.96,z);m.rotation.y=side>0?0:Math.PI;root.add(m);}
+    const sign={map,meshes:[]};signs.push(sign);
+    for(const dx of [-14,14]){const g=new T.PlaneGeometry(7,1.4),m=new T.Mesh(g,mat);labels.push(g);m.position.set(x+dx,15.96,z);m.rotation.y=side>0?0:Math.PI;root.add(m);sign.meshes.push(m);}
     const end=x+side*27;
     for(const edge of [-1,1]){
       for(let j=0;j<42;j+=5)box(end+side*j*.41,13.42-j*.28,z+edge*1.38,.075,.97,.075,'#778d88');
@@ -214,12 +215,50 @@ export function createIsland(){
       box(x,1.36,z+side*width,92,.18,3.6,'#d7ccb4');
     }
   }
+  const signs=[];
   islandStations.forEach((stop,i)=>platform(stop,i,false));
   islandOuterStations.forEach((stop,i)=>platform(stop,i,true));
-  const mat=new T.MeshStandardMaterial({roughness:.78});
+  const mat=new T.MeshStandardMaterial({roughness:.78}),scenery=[],bounds={minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity};
   for(const [shape,rows] of poses){
     const mesh=new T.InstancedMesh(shapes[shape],mat,rows.length);
-    rows.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));});mesh.receiveShadow=true;root.add(mesh);
+    rows.forEach(([matrix,color],i)=>{
+      mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));
+      const x=matrix.elements[12],z=matrix.elements[14];
+      bounds.minX=Math.min(bounds.minX,x);bounds.maxX=Math.max(bounds.maxX,x);bounds.minZ=Math.min(bounds.minZ,z);bounds.maxZ=Math.max(bounds.maxZ,z);
+    });mesh.receiveShadow=true;root.add(mesh);scenery.push([shape,mesh]);
+  }
+  // From the offshore ship the island is a few pixels per object: curved shapes
+  // swap to coarser copies and the station name boards are skipped. The switch
+  // uses a 400 m band so it never flickers, and everything returns before the
+  // island comes close.
+  const farEnter=2500,farExit=2100,closeRange=1200;
+  let farDetail=false,farShapes=null,signsShown=signs.length;
+  function islandDistance(p){
+    return Math.hypot(Math.max(0,bounds.minX-p.x,p.x-bounds.maxX),Math.max(0,bounds.minZ-p.z,p.z-bounds.maxZ));
+  }
+  function showSign(sign,shown){for(const m of sign.meshes)m.visible=shown;}
+  function setFarDetail(far,immediate){
+    if(far!==farDetail){
+      farDetail=far;
+      farShapes??={round:new T.CylinderGeometry(.5,.5,1,8),ball:new T.SphereGeometry(.5,6,4),leaf:new T.IcosahedronGeometry(.5,0)};
+      for(const [shape,mesh] of scenery)if(farShapes[shape])mesh.geometry=far?farShapes[shape]:shapes[shape];
+      if(far){
+        for(const sign of signs){showSign(sign,false);sign.map.dispose();}
+        signsShown=0;
+      }
+    }
+    if(far)return;
+    // Name boards return one station per frame so their images upload gradually.
+    do{if(signsShown<signs.length)showSign(signs[signsShown++],true);}while(immediate&&signsShown<signs.length);
+  }
+  function followCamera(p){
+    const d=islandDistance(p);
+    if(d<closeRange)setFarDetail(false,true);
+    else setFarDetail(farDetail?d>farExit:d>farEnter,false);
+  }
+  function restoreNearDetail(){
+    setFarDetail(false,true);
+    if(farShapes){Object.values(farShapes).forEach(g=>g.dispose());farShapes=null;}
   }
   function offshoreBuoys(){
     // These anchored lights belong to the sea, outside the turning ship's hull.
@@ -240,7 +279,7 @@ export function createIsland(){
   }
   let marks=null,ship=null,visit=null,loadingShip=false,generation=0,retryAfter=0;
   function releaseShip(){
-    generation++;loadingShip=false;retryAfter=0;
+    generation++;loadingShip=false;retryAfter=0;restoreNearDetail();
     if(ship){root.remove(ship.root,marks);ship.dispose();marks.dispose();marks=null;ship=null;visit=null;}
   }
   return {root,emitters:airport.emitters,
@@ -255,8 +294,9 @@ export function createIsland(){
         .finally(()=>{if(ticket===generation)loadingShip=false;});
     },
     get shipRoot(){return ship?.root;},get deckAircraft(){return airport.deckAircraft;},
-    releaseShip,get visit(){return visit;},get shipVisible(){return !!ship;},
+    releaseShip,get visit(){return visit;},get shipVisible(){return !!ship;},get farDetail(){return farDetail;},
     updateShip(cameraPosition,frame,seaSeconds){
+      followCamera(cameraPosition);
       if(!ship||!frame)return;
       ship.root.position.set(frame.x,frame.y,frame.z);
       ship.root.rotation.y=frame.yaw;
