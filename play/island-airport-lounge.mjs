@@ -49,6 +49,18 @@ export function buildAirportLounge(root,box,round,resources){
     }
     return p;
   }
+  function directionMark(p,t,s,tint,size=1){
+    const a=p.point(t-.34*size,s-.31*size,.022),b=p.point(t-.34*size,s+.31*size,.022);
+    const c=p.point(t+.28*size,s,.022),d=p.point(t+.04*size,s,.022);
+    quad(solid,a,d,c,b,tint);
+  }
+  function floorLane(points,tint){
+    for(let i=1;i<points.length;i++){
+      const p=path(points[i-1],points[i]);
+      strip(p,.07,p.length-.05,-.24,.24,.013,tint);
+      for(let t=1.1;t<p.length-.20;t+=2.2)directionMark(p,t,0,'#fff1cc',.64);
+    }
+  }
   const hall=path([1089,floor,57.8],[1089,floor,51.42]);
   prism(hall,27.2,.60,'#dedbd0');
   for(let s=-12;s<=12;s+=2)strip(hall,0,hall.length,s-.009,s+.009,.006,'#b7b9ae');
@@ -85,9 +97,16 @@ export function buildAirportLounge(root,box,round,resources){
     quad(solid,[a,floor,z],[a,floor-.53,z],[b,floor-.53,w],[b,floor,w],silver);
     curtain(a,z,b,w,i===3||i===7?3.55:0);
   }
+  // Route colours start where a passenger chooses between the two concourses.
+  floorLane([[1086.8,floor,55.12],[1085.55,floor,51.2],[1083.35,floor,45.13]],'#257c85');
+  floorLane([[1089.9,floor,55.12],[1094.52,floor,50.17],[1097.91,floor,43.16]],'#ad662d');
   curtain(left,49,left,back);curtain(right,49.20,right,49.9);
   curtain(right,49.9,right,53.1,3.55);curtain(right,53.1,right,back);
   curtain(left,back,right,back);
+  // Brass threshold and small landing markers tie the station link to the concourse.
+  box(1102.53,floor+.018,51.5,.29,.036,2.88,'#bc9e63');
+  box(1101.95,floor+.012,51.5,1.1,.024,2.8,'#6b8a88');
+  for(const x of [1102.14,1102.39,1102.64])box(x,floor+.036,51.5,.041,.021,2.63,'#e8c78b');
   // The side connection gradually reaches the existing station bridge at its own level.
   ramp([1102.55,floor,51.5],[1174.4,12.99,51.5],2.85,'#ac977a');
   for(const x of [1075.6,1102.4])for(const z of [49.4,57.55]){
@@ -116,7 +135,7 @@ export function buildAirportLounge(root,box,round,resources){
   }
   // A single window seat beside the helicopter gate leaves the central view open.
   {
-    const x=1094.4,z=50.18;
+    const x=1096.15,z=51.30;
     box(x,floor+.25,z,.16,.50,.33,steel);
     box(x,floor+.51,z,.67,.13,.65,'#54777b');
     box(x,floor+.83,z+.26,.67,.62,.12,'#54777b');
@@ -177,12 +196,30 @@ export function buildAirportLounge(root,box,round,resources){
     ctx.font='28px sans-serif';ctx.fillStyle='#d2e1d4';ctx.fillText(kind?'HELICOPTER':'AIRLINER',228,row+97);
     ctx.fillStyle='#e4d1a2';ctx.font='bold 66px sans-serif';ctx.fillText('↑',908,row+66);
     print(kind,p,3.81,0,2.81,3.1,.65);
+    // Low, warm edge lights make the way legible and keep the glass sides open.
+    for(let t=4.8;t<p.length-.3;t+=2.05)for(const side of [-1,1]){
+      const [x,y,z]=p.point(t,side*1.23,.046);
+      box(x,y,z,.34,.072,.14,'#faf0cb',p.yaw);
+    }
+    for(let t=4.65;t<p.length-.20;t+=2.55)directionMark(p,t,0,color,.82);
     // Backlit outward route stripe, repeated at the lower gate and on its scanner.
     const [ix,iy,iz]=p.point(1.9,outerSide*1.46);
     box(ix,iy+.57,iz,.13,1.14,.14,color,p.yaw);
     const landing=kind?7.13:7.50;
-    ramp([fx,endHeight,fz],[dx,landing,dz],2.35,color);
-    if(!kind)ramp([dx,landing,dz],[1090.1,7.20,24.5],2.15,color);
+    const lower=ramp([fx,endHeight,fz],[dx,landing,dz],2.35,color);
+    directionMark(lower,lower.length*.54,0,color,1);
+    if(!kind){
+      const last=ramp([dx,landing,dz],[1090.1,7.20,24.5],2.15,color);
+      directionMark(last,last.length*.62,0,color,1);
+      for(const side of [-1,1]){
+        const [x,y,z]=last.point(last.length-.21,side*.82,.48);
+        box(x,y,z,.14,.95,.16,'#287e85');
+      }
+    }else{
+      const padPath=path([dx,7.13,dz],[1106.4,7.13,27.25]);
+      strip(padPath,0,padPath.length,-.17,.17,.018,'#bb7941');
+      directionMark(padPath,padPath.length*.68,0,'#fff1c2',1.1);
+    }
   }
   function mesh(name,pos,mat,shades,mapUv){
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));

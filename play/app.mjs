@@ -23,9 +23,9 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createIsland} from './island-renderer.mjs?v=far-detail-1';
+import {createIsland} from './island-renderer.mjs?v=airport-boarding-1';
 import {createFarTrains} from './island-far-trains.mjs?v=far-trains-1';
-import {createGateWalk} from './island-gate-walk.mjs?v=glass-lobby-2f-2';
+import {createGateWalk} from './island-gate-walk.mjs?v=airport-boarding-1';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
@@ -213,10 +213,12 @@ function showGateButtons(deck){
   }
 }
 function gateStatus(){
-  const {phase,kind}=gateWalk.state();
-  if(phase==='enter')return '2F 出発ロビーへ';
-  if(phase==='walk'||phase==='boarding')return kind==='plane'?'1番ゲート · 飛行機へ':'2番ゲート · ヘリへ';
-  return phase==='back'?'2F 出発ロビーへ戻ります':'左は旅客機 · 右はヘリ';
+  const {phase,kind,progress}=gateWalk.state();
+  if(phase==='enter')return '連絡通路から2階の出発ロビーへ';
+  if(phase==='back')return '出発ロビーへ戻っています';
+  if(phase==='lobby')return '乗りたい機体を選んでください';
+  const gate=kind==='plane'?'01 旅客機':'02 ヘリコプター';
+  return gate+(phase==='boarding'?' · 搭乗します':progress>.76?' · 機体の乗り口へ':' · 搭乗橋を進んでいます');
 }
 const flightView=document.querySelector('#flight-view');
 flightView.onclick=()=>{
@@ -245,7 +247,7 @@ function boardAirportTrain(){
 }
 const gates=document.querySelector('#boarding-gates');
 const gateButtons=[$('#gate-plane'),$('#gate-heli')];
-const gateWalk=createGateWalk();
+const gateWalk=createGateWalk(),gateStage=$('#stage');
 let shipFrame=null,flightStartedAt=0;
 function shipPoint(x,y,z){
   const point=voyageModule.shipToWorld({x,y,z},shipFrame);
@@ -504,7 +506,7 @@ function enterBoardingGates(){
   setCamera('airport-gate');
   showGateButtons(false);
   loadVoyage().then(()=>{if(camMode==='airport-gate')showGateButtons(false);}).catch(()=>{});
-  say('のりたい方の乗り口を選んでください。');
+  $('#toast').classList.add('toast-away');
 }
 function syncFlightControls(){
   const visible=isIsland(town)&&mode==='watch'&&!paintDraft&&!replay&&!loadingModel&&!townSwitchBusy&&!sceneReading;
@@ -523,6 +525,11 @@ function syncFlightControls(){
   for(const button of gateButtons)button.hidden=(deck&&!hub)||(gate&&gateWalk.phase!=='lobby');
   if(gate)canvas.dataset.airportGate=JSON.stringify(gateWalk.state());
   else if(canvas.dataset.airportGate)delete canvas.dataset.airportGate;
+  const gateFade=gate?gateWalk.fade():riding&&!returnFlight?Math.max(0,1-flightSeconds/.54):0;
+  if(gateFade>0||gateStage.dataset.gateFade){
+    gateStage.dataset.gateFade=gateFade>0?'on':'';
+    gateStage.style.setProperty('--gate-fade',gateFade.toFixed(3));
+  }
   walkButton.hidden=!deck||!hub||freeWalking();
   westStop.hidden=!deck||visit?.offer!=='west';
   eastStop.hidden=!deck||visit?.offer!=='east';
@@ -1809,7 +1816,7 @@ function moveCamera(v){if(!cableMode(camMode)){cableActive=false;cableStop=null;
     camera.fov=T.MathUtils.lerp(camera.fov,reveal.fov,guided);
   }
   $('#reset-view').hidden=!canAdjustView();
-  if(!shipInterior&&!guided&&!insideHeli()&&!freeWalking()&&canAdjustView()){const shot=adjustedCamera({position:pos.toArray(),target:target.toArray(),fov:camera.fov},viewAdjustment,liftOutside()?'follow':deckVisitActive()||onShipDeck()?'front':onAirportFlight()?(exteriorFlight?'follow':'front'):camMode);pos.fromArray(shot.position);target.fromArray(shot.target);camera.fov=shot.fov;if(isMountain(town)&&!['left','right','front','panorama'].includes(camMode)&&(viewAdjustment.yaw||viewAdjustment.pitch||viewAdjustment.zoom!==1)){for(let i=0;i<10;i++){const t=i/10;pos.y=Math.max(pos.y,(mountainSurfaceHeight(pos.x*(1-t)+target.x*t,-pos.z*(1-t)-target.z*t)+2-target.y*t)/(1-t));}}}
+  if((camMode!=='airport-gate'||gateWalk.phase==='lobby')&&!shipInterior&&!guided&&!insideHeli()&&!freeWalking()&&canAdjustView()){const shot=adjustedCamera({position:pos.toArray(),target:target.toArray(),fov:camera.fov},viewAdjustment,liftOutside()?'follow':deckVisitActive()||onShipDeck()?'front':onAirportFlight()?(exteriorFlight?'follow':'front'):camMode);pos.fromArray(shot.position);target.fromArray(shot.target);camera.fov=shot.fov;if(isMountain(town)&&!['left','right','front','panorama'].includes(camMode)&&(viewAdjustment.yaw||viewAdjustment.pitch||viewAdjustment.zoom!==1)){for(let i=0;i<10;i++){const t=i/10;pos.y=Math.max(pos.y,(mountainSurfaceHeight(pos.x*(1-t)+target.x*t,-pos.z*(1-t)-target.z*t)+2-target.y*t)/(1-t));}}}
   const insideRoadCabin=camMode==='traffic' && hasRoadCabin(selectedCar()) && roadLook.value!=='outside';
   if(!shipInterior && !paintDraft && !insideRoadCabin && !['left','right','front','panorama'].includes(camMode)){
     let floor=0;
