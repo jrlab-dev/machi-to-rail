@@ -410,7 +410,6 @@ body #transport{position:relative;inset:auto;grid-row:3;height:auto;min-height:8
 #stage:has(#world[data-airport-gate]){bottom:0}
 #stage:has(#world[data-airport-gate])~:is(#cameras,#transport){display:none}
 #stage:has(#world[data-airport-gate]) #fit{display:none}
-#stage:has(#world[data-airport-gate]) .scene-label{background:#f3f6edee}
 #boarding-gates.airport-lobby{bottom:max(78px,calc(64px + env(safe-area-inset-bottom)));gap:clamp(8px,6vw,76px)}
 #boarding-gates.airport-lobby button{min-height:48px;min-width:128px;padding:6px 14px;font-size:15px}
 #boarding-gates.airport-lobby button small{font-size:10px}
