@@ -350,7 +350,7 @@ async function openShipInterior(side){
   interiorRequest={};const request=interiorRequest;
   say('ビルの中を準備しています…');
   try{
-    const {createShipInterior,shipFloorNames}=await import('./island-ship-interior.mjs?v=ship-grand-lobby-1');
+    const {createShipInterior,shipFloorNames}=await import('./island-ship-interior.mjs?v=ship-interiors-20261212');
     if(interiorRequest!==request||ticket!==boardingTicket||owner!==islandRenderer||!onShipDeck()||townBlocked()||visit.phase!==phase||(walk&&!freeWalking()))return;
     shipInterior=createShipInterior({side,status(text){interiorNote.textContent=text;},setFloorLabel(floor){
       interiorNote.textContent='';

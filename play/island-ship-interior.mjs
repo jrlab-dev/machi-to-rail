@@ -10,9 +10,9 @@ const hallWidth=44, hallRear=-11, hallFront=29, hallHeight=16, entryZ=26.2;
 const smooth = t => {t=clamp(t,0,1);return t*t*(3-2*t);};
 const lerp = (a,b,t) => a+(b-a)*t;
 const loadFloor = {
-  3: () => import('./island-ship-restaurant.mjs?v=ship-interior-walk-2'),
-  4: () => import('./island-ship-offices.mjs?v=ship-interior-walk-2'),
-  8: () => import('./island-ship-offices.mjs?v=ship-interior-walk-2')
+  3: () => import('./island-ship-restaurant.mjs?v=ship-interiors-20261212'),
+  4: () => import('./island-ship-offices.mjs?v=ship-interiors-20261212'),
+  8: () => import('./island-ship-offices.mjs?v=ship-interiors-20261212')
 };
 const clamp = (n,lo,hi) => Math.max(lo,Math.min(hi,n));
 const floorY = f => (f - 1) * rise;
@@ -297,6 +297,21 @@ function grandLobby(d,trim,side){
   sign('商店・レストラン  ›',14.6,3.1,11.6,'#fff1cf',trim,4.5);
   sign('2F  ショッピング',-12.9,8.54,11.55,'#fff5da',frame,4.9);
   sign('3F  レストラン',12.6,13.64,11.55,'#fff5da',frame,4.4);
+
+  // A staffed-service counter occupies the side bay, facing arrivals.
+  const deskX=side==='west'?-7.8:7.8, deskZ=11.8;
+  block(deskX,.56,deskZ,3.9,1.12,1.34);
+  box(deskX,.55,deskZ,3.8,1.10,1.23,frame);
+  for(let j=-9;j<=9;j++)box(deskX+j*.19,.57,deskZ+.63,.09,.86,.07,brass);
+  box(deskX,1.13,deskZ,3.96,.14,1.38,stone);
+  glow(deskX,1.035,deskZ+.65,3.71,.043,.025,'#ffe4aa');
+  box(deskX-.98,1.47,deskZ,.69,.48,.08,frame);
+  round(deskX-.98,1.27,deskZ,.12,.14,.12,brass);
+  box(deskX+.9,1.27,deskZ,.55,.14,.38,trim);
+  const header=side==='west'?'西棟  航海案内所':'東棟  海庭案内所';
+  for(const dx of [-1.74,1.74])round(deskX+dx,1.95,deskZ-.54,.08,3.9,.08,brass);
+  box(deskX,3.45,deskZ-.54,3.61,.91,.17,frame);
+  sign(header,deskX,3.45,deskZ-.44,'#fff2cb',frame,3.45);
 
   // Two suspended paths are the lobby's visual focus. Cables end at the skylight beams.
   for(const [index,color] of [[0,'#bf9d5d'],[1,'#91b4b3']]){

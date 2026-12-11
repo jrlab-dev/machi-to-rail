@@ -29,6 +29,28 @@ export function buildFloor({box,block,obstacle,sign,glow,round},y,trim,floor,sid
   obstacle(-6.7,y+.55,5.4,5.5,1.1,1.15,'#84533f');
   box(-6.7,y+1.18,5.4,5.65,.16,1.28,'#d9c4a4');
   glow(-6.7,y+.96,4.796,5.35,.049,.02,'#f9d4a5');
+  // Open galley facing the dining room. All fixtures sit against the rear wall.
+  const timber='#81583f',tile=side==='west'?'#386967':'#43657b';
+  obstacle(0,y+.55,9.58,9.6,1.10,1.13,timber);
+  box(0,y+1.14,9.54,9.85,.14,1.38,'#e3cbaa');
+  for(let j=-23;j<=23;j++)box(j*.20,y+.58,9.0,.079,.85,.055,'#ad7b52');
+  box(0,y+2.04,10.42,9.65,2.03,.09,tile);
+  for(let row=0;row<5;row++)box(0,y+1.35+row*.34,10.364,9.61,.018,.018,'#92a6a0');
+  for(const x of [-4.83,4.83])box(x,y+2.16,9.62,.23,2.21,1.4,timber);
+  box(0,y+3.21,9.64,10,.26,1.60,timber);
+  glow(0,y+3.06,9.22,9.39,.034,.09,'#ffdf9f');
+  for(const x of [-3.5,-2.55,-1.6]){
+    for(let j=0;j<5;j++)round(x,y+1.23+j*.037,9.36,.52,.028,.52,'#f5e8cd');
+  }
+  for(const x of [.1,1.43]){
+    round(x,y+1.37,9.44,.66,.31,.66,'#a39683');
+    round(x,y+1.55,9.44,.71,.07,.71,'#c3baaa');
+    round(x,y+1.62,9.44,.13,.09,.13,timber);
+    for(const dx of [-.39,.39])box(x+dx,y+1.44,9.44,.20,.07,.10,timber);
+  }
+  box(.77,y+2.71,9.85,2.69,.28,.97,'#839391');
+  box(.77,y+2.98,10.09,1.67,.40,.42,'#a3aeaa');
+  sign('本日のキッチン',3.38,y+2.14,10.32,'#fff1cd',tile,2.53,Math.PI);
   sign('オーシャン・テーブル',0,y+3.31,-7,'#fff2d1','#285b62',5.2);
   sign('お食事の受付',-6.7,y+2.36,5.74,'#fff2d9',trim,3.45);
   for(const z of [-6.6,2.2]){

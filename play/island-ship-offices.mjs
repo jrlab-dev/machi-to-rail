@@ -1,4 +1,4 @@
-export function buildFloor({box,obstacle,glow,glass,sign},y,trim,floor,side) {
+export function buildFloor({box,obstacle,glow,glass,sign,round},y,trim,floor,side) {
   const accent=side==='west'?'#3e5864':'#295f62';
   const carpet=floor===8?'#88869c':'#7c9992';
   box(0,y+.02,-.45,4.5,.025,19,carpet);
@@ -32,6 +32,37 @@ export function buildFloor({box,obstacle,glow,glass,sign},y,trim,floor,side) {
         box(px,y+1.085,deskZ+.18,.57,.055,.24,'#eae8d9');
         obstacle(px,y+.49,deskZ+.99,.63,.98,.55,'#607579');
       }
+    }
+  }
+  // The end of the central aisle overlooks a chart table or a scale model.
+  const design=floor===8,wall=design?'#3c505e':'#305a60';
+  box(0,y+2.22,10.40,8.72,4.21,.18,wall);
+  for(const x of [-4.22,4.22])box(x,y+2.24,10.27,.085,4.05,.08,'#b7a481');
+  for(const h of [.23,4.23])box(0,y+h,10.27,8.53,.063,.08,'#b7a481');
+  sign(design?'甲板設計室':'海上運航室',0,y+3.49,10.25,'#fff2d2',wall,3.94,Math.PI);
+  obstacle(0,y+.51,8.58,5.95,1.02,1.44,'#786753');
+  box(0,y+1.06,8.58,6.12,.13,1.57,'#c5b798');
+  if(design){
+    // Successively smaller promenade decks and bridge on a two-cradle stand.
+    for(const x of [-1.44,1.44])box(x,y+1.21,8.58,.17,.20,.68,wall);
+    round(0,y+1.48,8.58,4.96,.39,.89,'#345461');
+    for(let tier=0;tier<4;tier++){
+      const span=4.47-tier*.65,level=y+1.72+tier*.15;
+      round(-tier*.14,level,8.58,span,.17,.80-tier*.10,'#ede3cc');
+      box(-tier*.14,level+.047,8.58-.32+tier*.042,span*.72,.051,.045,'#57838a');
+    }
+    round(-.63,y+2.51,8.58,.078,.68,.078,'#957751');
+  }else{
+    // A course plotted across a gridded navigation display.
+    for(let j=-7;j<=7;j++)box(j*.48,y+1.98,10.28,.012,1.52,.018,'#648384');
+    for(let j=-2;j<=2;j++)box(0,y+1.98+j*.32,10.28,7.32,.014,.018,'#648384');
+    for(let j=0;j<30;j++){
+      const x=-3.28+j*.224,h=2.0+.48*Math.sin(j*.19);
+      glow(x,y+h,10.24,j%7===0?.14:.09,j%7===0?.14:.054,.025,'#ffcd80');
+    }
+    for(const x of [-1.83,0,1.83]){
+      box(x,y+1.26,8.64,1.49,.31,.64,'#46575a');
+      glow(x,y+1.426,8.64,1.25,.025,.47,'#88c4bd');
     }
   }
   sign(floor+'F  オフィス通り',0,y+3.28,-5.8,'#f7f1da',accent,4.8);
