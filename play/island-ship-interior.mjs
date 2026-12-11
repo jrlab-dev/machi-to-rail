@@ -6,6 +6,7 @@ const liftX = 7.6, liftZ = -8.6, rise = 5.2;
 const liftFront = -6.7, liftSeat = -9.55;
 const upX = -2.35, downX = .05, lowZ = 5.95, highZ = -6.22;
 const stepZ = 5.34, stepEndZ = -6.48, upperYaw = 1.98, liftExitYaw = 2.64;
+const hallWidth=44, hallRear=-11, hallFront=29, hallHeight=16, entryZ=26.2;
 const smooth = t => {t=clamp(t,0,1);return t*t*(3-2*t);};
 const lerp = (a,b,t) => a+(b-a)*t;
 const loadFloor = {
@@ -24,7 +25,7 @@ function decor(scene) {
   const geometry = new T.BoxGeometry(), cylinder=new T.CylinderGeometry(.5,.5,1,20), material = new T.MeshLambertMaterial();
   const lampMaterial=new T.MeshBasicMaterial();
   const glassMaterial=new T.MeshBasicMaterial({transparent:true,opacity:.21,depthWrite:false});
-  const meshes = [], signs = [], solid = [], walking = [];
+  const meshes = [], signs = [], details=[], solid = [], walking = [];
   const dummy = new T.Object3D();
   const rows = [], cylinders=[], lights=[], panes=[];
   function box(x,y,z,w,h,d,color,rotation=0) {
@@ -37,8 +38,8 @@ function decor(scene) {
   const round=(...values)=>cylinders.push(values);
   const glow=(...values)=>lights.push(values);
   const glass=(...values)=>panes.push(values);
-  function slab(x,y,z,w,d,color) {
-    box(x,y-.14,z,w,.28,d,color);
+  function slab(x,y,z,w,d,color,finishHeight=0) {
+    box(x,y-.14+finishHeight,z,w,.28,d,color);
     walking.push({x,y,z,w,d});
   }
   function sign(str,x,y,z,color='#113b43',background='#fff4da',width=4,yaw=0) {
@@ -52,6 +53,13 @@ function decor(scene) {
     texture.colorSpace=T.SRGBColorSpace;
     const mesh = new T.Mesh(new T.PlaneGeometry(width,width/4),new T.MeshBasicMaterial({map:texture}));
     mesh.position.set(x,y,z);mesh.rotation.y=yaw;group.add(mesh);signs.push(mesh);
+  }
+  function ribbon(points,radius,color){
+    const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),true);
+    const shape=new T.TubeGeometry(curve,84,radius,7,true);
+    const surface=new T.MeshStandardMaterial({color,metalness:.25,roughness:.37});
+    const mesh=new T.Mesh(shape,surface);
+    group.add(mesh);details.push(mesh);
   }
   function batch(items, surface=material, shape=geometry) {
     const mesh = new T.InstancedMesh(shape,surface,items.length);
@@ -73,6 +81,7 @@ function decor(scene) {
     for (const sign of signs.splice(0)) {
       group.remove(sign);sign.material.map.dispose();sign.material.dispose();sign.geometry.dispose();
     }
+    for(const mesh of details.splice(0)){group.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}
     rows.length=solid.length=walking.length=cylinders.length=lights.length=panes.length=0;
   }
   function navigation(floor) {
@@ -90,7 +99,7 @@ function decor(scene) {
       return p;
     }};
   }
-  return {group,box,obstacle,block,round,glow,glass,slab,sign,batch,finish,clear,navigation,
+  return {group,box,obstacle,block,round,glow,glass,ribbon,slab,sign,batch,finish,clear,navigation,
     dispose(){clear();geometry.dispose();cylinder.dispose();material.dispose();lampMaterial.dispose();glassMaterial.dispose();group.removeFromParent();}};
 }
 
@@ -113,29 +122,31 @@ function liftCabin(d,y){
   box(liftX,y+1.74,-10.875,1.66,1.2,.03,'#90aaa3');
   glow(liftX,y+2.58,center,1.9,.025,.32,'#ffebc6');
 }
-function shell(d,y,trim,floor) {
+function shell(d,y,trim,floor,grand=false) {
   const {box,block,glow,glass,sign}=d;
-  if(floor!==1)box(0,y+4.9,-.25,22,.26,22,'#ebeadf');
-  for (const x of [-11,11]) {
-    box(x,y+2.53,-.25,.24,5.06,22,'#e4ded0');
-    box(x*.987,y+.42,-.25,.10,.84,21.8,trim);
-    for(const z of [-9,-4.6,-.2,4.2,8.6]){
-      box(x*.985,y+2.57,z,.15,5.04,.14,'#bfad93');
-      glow(x*.976,y+2.61,z,.036,2.23,.048,'#edd6ac');
+  if(!grand){
+    box(0,y+4.9,-.25,22,.26,22,'#ebeadf');
+    for (const x of [-11,11]) {
+      box(x,y+2.53,-.25,.24,5.06,22,'#e4ded0');
+      box(x*.987,y+.42,-.25,.10,.84,21.8,trim);
+      for(const z of [-9,-4.6,-.2,4.2,8.6]){
+        box(x*.985,y+2.57,z,.15,5.04,.14,'#bfad93');
+        glow(x*.976,y+2.61,z,.036,2.23,.048,'#edd6ac');
+      }
     }
-  }
-  box(0,y+2.53,10.65,22,5.06,.3,'#d9d8c9');
-  box(0,y+.43,10.48,21.85,.86,.09,trim);
-  for(const x of [-10.7,-7,-3.5,0,3.5,7,10.7]){
-    box(x,y+2.51,-11,.16,5.03,.31,'#526a6f');
-  }
-  const sill=floor===3?.36:.56;
-  box(0,y+sill/2,-11,22,sill,.3,'#d3dccd');
-  box(0,y+3.95,-11,22,.19,.31,'#526a6f');
-  glass(0,y+2.11,-11.1,21.4,3.55,.025,'#638b9c');
-  if(floor!==1)for (const x of [-6,0,6]) for(const z of [-6,1,7]){
-    box(x,y+4.73,z,3.4,.18,.36,'#c4bba8');
-    glow(x,y+4.62,z,3.1,.025,.23,'#fff2d5');
+    box(0,y+2.53,10.65,22,5.06,.3,'#d9d8c9');
+    box(0,y+.43,10.48,21.85,.86,.09,trim);
+    for(const x of [-10.7,-7,-3.5,0,3.5,7,10.7]){
+      box(x,y+2.51,-11,.16,5.03,.31,'#526a6f');
+    }
+    const sill=floor===3?.36:.56;
+    box(0,y+sill/2,-11,22,sill,.3,'#d3dccd');
+    box(0,y+3.95,-11,22,.19,.31,'#526a6f');
+    glass(0,y+2.11,-11.1,21.4,3.55,.025,'#638b9c');
+    for (const x of [-6,0,6]) for(const z of [-6,1,7]){
+      box(x,y+4.73,z,3.4,.18,.36,'#c4bba8');
+      glow(x,y+4.62,z,3.1,.025,.23,'#fff2d5');
+    }
   }
   block(liftX,y+1.5,liftZ-.72,2.75,3,1.48);
   liftCabin(d,y);
@@ -172,9 +183,140 @@ function shop(d,y,x,z,title,accent) {
   sign(title,x,y+2.86,z+1.98,'#fff6df',accent,3.7);
 }
 
-function shops(d,trim) {
+// The entrance, rear glazing and balconies are one volume. The approach
+// remains open at eye level from the front doors to the escalator landing.
+function grandLobby(d,trim,side){
+  const {box,glow,glass,round,block,slab,sign,ribbon}=d;
+  const length=hallFront-hallRear,mid=(hallFront+hallRear)/2;
+  const stone=side==='west'?'#e3d4bc':'#d6ded8';
+  const brass=side==='west'?'#b99057':'#9daea3';
+  const frame='#31535b';
+  const height=hallHeight;
+  slab(0,0,mid,hallWidth,length,stone);
+  // Pale stone bands and a clear central route between the vestibule and the hall.
+  box(0,.009,17,12,.014,23,'#e5dfcb');
+  for(const x of [-6.08,6.08]){
+    box(x,.021,17,.054,.016,23,brass);
+    box(x*1.075,.019,17,.048,.013,23,trim);
+  }
+  for(let z=8;z<hallFront;z+=2.5)box(0,.027,z,12,.007,.021,'#bfb7a2');
+  round(0,.028,16.1,7.0,.015,7.0,'#9e8261');
+  round(0,.041,16.1,6.78,.014,6.78,'#e2d5b7');
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,r=2.92;
+    round(r*Math.sin(a),.053,16.1+r*Math.cos(a),i%3===0?.29:.13,.014,i%3===0?.29:.13,frame);
+  }
+  box(0,.064,16.1,.12,.018,4.42,frame);
+  box(0,.064,16.1,2.8,.018,.11,brass);
+  round(0,.068,16.1,.37,.014,.37,frame);
+  for(const z of [10.15,12.65,15.15,17.65,20.15,22.65,25.15]){
+    box(5.2,.038,z,.18,.016,.36,'#568274');
+    box(5.2,.042,z-.21,.34,.012,.10,'#568274');
+  }
+  for(const dir of [-1,1]){
+    const x=dir*22;
+    box(x,8,mid,.38,height,length,stone);
+    box(x-dir*.23,.52,mid,.11,1.04,length,frame);
+    for(const z of [-9,-1,7,15,23,28.5]){
+      round(dir*10.9,7.64,z,.89,15.28,.89,stone);
+      block(dir*10.9,.9,z,1.04,1.8,1.04);
+      round(dir*10.9,.34,z,1.36,.68,1.36,frame);
+      round(dir*10.9,5.10,z,1.07,.17,1.07,brass);
+      round(dir*10.9,10.42,z,1.02,.20,1.02,brass);
+      round(dir*10.9,15.12,z,1.15,.27,1.15,brass);
+    }
+    // Mezzanine paths join the compact rear shopping ring at a continuous slab.
+    const galleryX=dir*15.55;
+    slab(galleryX,rise,mid,13,length-.5,'#d6cabb',.012);
+    box(galleryX,rise*2-.19,mid,13,.37,length-.5,'#cdbfae');
+    const railX=dir*9.10;
+    for(const level of [rise,rise*2]){
+      const railStart=10.40,railEnd=hallFront-.4;
+      const d=railEnd-railStart,z=(railStart+railEnd)/2;
+      box(railX,level+.04,z,.13,.10,d,brass);
+      box(railX,level+.99,z,.11,.08,d,frame);
+      glass(railX,level+.50,z,.043,.85,d,'#95b8be');
+      if(level===rise)block(railX,level+.55,z,.15,1.10,d);
+      glow(railX,level-.21,z,.082,.057,d,'#ffdead');
+      for(let a=railStart;a<railEnd;a+=2.1)box(railX,level+.47,a,.065,.92,.09,frame);
+    }
+    // Glazed storefront or exhibition fronts give depth to the side aisles.
+    for(const z of [10.4,17.9,25.0])for(const y of [0,rise,rise*2]){
+      box(dir*21.48,y+1.93,z,.25,3.86,6.45,frame);
+      box(dir*21.30,y+1.87,z,.14,3.59,5.91,'#9aaba3');
+      for(const panel of [-1,0,1]){
+        box(dir*21.19,y+1.6,z+panel*1.92,.13,2.91,1.83,side==='west'?'#b7a37d':'#9eb7b5');
+        for(const h of [.58,1.47,2.31]){
+          box(dir*20.97,y+h,z+panel*1.92,.50,.13,1.74,'#9b7955');
+          glow(dir*20.77,y+h-.083,z+panel*1.92,.071,.035,1.57,'#ffe4b9');
+        }
+      }
+      for(const dz of [-3.03,-1.01,1.01,3.03])box(dir*20.71,y+1.86,z+dz,.10,3.72,.086,frame);
+      glass(dir*20.68,y+1.76,z,.026,2.90,5.95,'#a6d3d1');
+    }
+    for(const z of [14.6,23.0]){
+      const seatX=dir*14.6;
+      box(seatX,.29,z,3.5,.52,1.08,brass);
+      box(seatX,.58,z,3.68,.18,1.24,side==='west'?'#765c51':'#407270');
+      block(seatX,.35,z,3.68,.70,1.24);
+      const plantX=dir*17.5;
+      round(plantX,.46,z,1.19,.91,1.19,frame);
+      block(plantX,.44,z,1.18,.89,1.18);
+      for(let i=-2;i<=2;i++)round(plantX+i*.23,1.47+Math.abs(i)*.14,z+i*.14,.43,1.24,.41,'#66816d',i*.19);
+    }
+    // Side bays of the high roof, leaving a long glazed skylight over the entrance.
+    box(dir*15.5,height,mid,13,.30,length,stone);
+    box(dir*8.92,height-.22,mid,.26,.35,length,frame);
+    glow(dir*9.10,height-.41,mid,.11,.047,length-1,'#ffebc5');
+  }
+  // The rear wall rises past both galleries and meets the skylight.
+  box(0,.34,hallRear,hallWidth,.66,.25,stone);
+  for(const x of [-22,-17.6,-13.2,-8.8,-4.4,0,4.4,8.8,13.2,17.6,22]){
+    box(x,8,hallRear,.19,height,.26,frame);
+    if(x===22)continue;
+    const center=x+2.2;
+    glass(center,7.95,hallRear-.09,4.25,14.55,.025,'#aacbcd');
+  }
+  for(const y of [5.19,10.39,15.38])box(0,y,hallRear,hallWidth,.18,.27,frame);
+  for(let z=-9;z<28;z+=3.5){
+    box(0,height-.12,z,18,.19,.18,frame);
+    glass(0,height-.015,z+1.75,17.9,.018,3.35,'#c1d9db');
+  }
+  // Main doors, vestibule and sign look back onto the public deck.
+  box(0,.026,27.5,8,.04,2.7,'#728783');
+  for(const x of [-16,-9,-3.0,3.0,9,16]){
+    box(x,2.02,hallFront-.26,.24,4.1,.23,frame);
+  }
+  for(const x of [-16,-9,-4.55,4.55,9,16]){
+    glass(x,1.96,hallFront-.24,Math.abs(x)>5?4.45:2.82,3.83,.037,'#a6cdca');
+  }
+  box(0,4.06,hallFront-.24,39,.27,.24,frame);
+  box(0,10.14,hallFront-.24,44,11.9,.31,stone);
+  sign(side==='west'?'西棟  エントランス':'東棟  エントランス',0,4.45,28.57,'#fff1cf',trim,6.0,Math.PI);
+  sign('船内案内  ·  1F',-14.1,3.11,10.55,'#fff1cf',trim,4.2);
+  sign('商店・レストラン  ›',14.6,3.1,11.6,'#fff1cf',trim,4.5);
+  sign('2F  ショッピング',-12.9,8.54,11.55,'#fff5da',frame,4.9);
+  sign('3F  レストラン',12.6,13.64,11.55,'#fff5da',frame,4.4);
+
+  // Two suspended paths are the lobby's visual focus. Cables end at the skylight beams.
+  for(const [index,color] of [[0,'#bf9d5d'],[1,'#91b4b3']]){
+    const radius=index===0?5.65:4.15;
+    const points=Array.from({length:28},(_,i)=>{
+      const t=i*Math.PI/14;
+      return [.45+radius*Math.cos(t),9.18+index*1.16+1.31*Math.sin(t+.76+index),10.65+radius*.47*Math.sin(t)];
+    });
+    ribbon(points,index===0?.129:.103,color);
+    for(const i of [3,12,23]){
+      const [x,y,z]=points[i];
+      box(x,(height+y)/2,z,.032,height-y,.032,'#9f9f92');
+      glow(x,y,z,.22,.20,.22,'#ffdfa7');
+    }
+  }
+}
+
+function shops(d,trim,side) {
   const {box,slab,obstacle,block,glass,glow,sign}=d;
-  slab(0,0,-.2,21.6,21.6,'#d9d5c8');
+  grandLobby(d,trim,side);
   for(let x=-9;x<=9;x+=1.5)box(x,.003,-.13,.022,.012,20.9,'#b8b2a4');
   for(let z=-9;z<=9;z+=1.5)box(0,.003,z,21,.012,.022,'#b8b2a4');
   box(0,.018,8.8,5.8,.019,2.8,'#949d91');
@@ -185,7 +327,7 @@ function shops(d,trim) {
   // Fill the ring seams so the walking tiles overlap by at least a body diameter.
   slab(0,rise,-8.35,19.5,5.3,'#decbb0');
   slab(0,rise,8.35,19.5,5.3,'#decbb0');
-  const lifts=[shell(d,0,trim,1),shell(d,rise,trim,2)];
+  const lifts=[shell(d,0,trim,1,true),shell(d,rise,trim,2,true)];
   for(const x of [-4.2,3.75]) {
     box(x,rise+1.07,-.1,.12,.12,11.7,trim);
     glass(x,rise+.49,-.1,.032,.85,11.6,'#8db6b7');
@@ -273,7 +415,7 @@ export function createShipInterior({side,setFloorLabel,status}) {
     floor=next;decorSet.clear();steps=null;
     const y=floorY(next);
     if(next<=2){
-      const model=shops(decorSet,trim);steps=model.steps;hallDoors=model.lifts[next-1];
+      const model=shops(decorSet,trim,side);steps=model.steps;hallDoors=model.lifts[next-1];
     }else {
       decorSet.slab(0,y,-.2,21.6,21.6,'#d4d0c2');
       hallDoors=shell(decorSet,y,trim,next);
@@ -288,7 +430,8 @@ export function createShipInterior({side,setFloorLabel,status}) {
     setFloorLabel(floor);
   }
   populate(1);
-  walkFrom(pad(1,.85,8.8),-.27);
+  walkFrom(pad(1,0,entryZ),0);
+  walker.look(0,-19);
 
   function near(p=walker.position){
     if(!p||travel||loading)return null;
@@ -395,8 +538,12 @@ export function createShipInterior({side,setFloorLabel,status}) {
     const angle=initial+Math.atan2(Math.sin(yaw-initial),Math.cos(yaw-initial))*portion;
     return facingShot(lerp(a,x,portion),lerp(b,y,portion),lerp(c,z,portion),angle,lerp(tilt,pitch,portion));
   }
-  function shot(){
-    if(!travel)return walker.shot();
+  function shot(aspect=1.5){
+    if(!travel){
+      const view=walker.shot();
+      if(floor===1&&aspect<1)view.fov+=13*smooth((walker.position.z-12)/12);
+      return view;
+    }
     const ride=travel;
     if(ride.kind==='lift'){
       if(ride.t<1.35){

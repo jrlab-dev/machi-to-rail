@@ -350,7 +350,7 @@ async function openShipInterior(side){
   interiorRequest={};const request=interiorRequest;
   say('ビルの中を準備しています…');
   try{
-    const {createShipInterior,shipFloorNames}=await import('./island-ship-interior.mjs?v=ship-interior-walk-2');
+    const {createShipInterior,shipFloorNames}=await import('./island-ship-interior.mjs?v=ship-grand-lobby-1');
     if(interiorRequest!==request||ticket!==boardingTicket||owner!==islandRenderer||!onShipDeck()||townBlocked()||visit.phase!==phase||(walk&&!freeWalking()))return;
     shipInterior=createShipInterior({side,status(text){interiorNote.textContent=text;},setFloorLabel(floor){
       interiorNote.textContent='';
@@ -360,7 +360,7 @@ async function openShipInterior(side){
       runButton.textContent='はしる';runButton.setAttribute('aria-pressed','false');
     }});
     deckWalker?.clearInput();viewAdjustment=neutralAdjustment();viewingDeckPark=false;setDestMenu(false);
-    setAutoCamera(false);canvas.focus();$('#toast').classList.add('toast-away');
+    setAutoCamera(false);canvas.focus();$('#toast').classList.add('toast-away');$('#toast').textContent='';
   }catch(error){console.error(error);if(interiorRequest===request)say('ビルを読み込めませんでした。もう一度お試しください。');}
   finally{if(interiorRequest===request)interiorRequest=null;syncFlightControls();}
 }
@@ -1714,7 +1714,7 @@ function moveCamera(v){if(!cableMode(camMode)){cableActive=false;cableStop=null;
       camera.fov=camera.aspect<1?73:64;
     }
   }else if(shipInterior){
-    const shot=shipInterior.shot();pos=new T.Vector3(...shot.position);target=new T.Vector3(...shot.target);
+    const shot=shipInterior.shot(camera.aspect);pos=new T.Vector3(...shot.position);target=new T.Vector3(...shot.target);
     camera.far=500;camera.fov=shot.fov;
   }else if(freeWalking()){
     const shot=deckWalker.shot();pos=shipPoint(...shot.position);target=shipPoint(...shot.target);camera.fov=T.MathUtils.clamp(shot.fov*viewAdjustment.zoom,44,86);
