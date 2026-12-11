@@ -11,6 +11,10 @@ const stationBerth=[station.x+Math.cos(pierYaw)*106,LAKE.level,-station.y-Math.s
 export const townBerth=[1015,24];
 export const liftBerth=[1080,0];
 export const recovery={x:-445,z:298,floor:90.9};
+export const seaHarbour=Object.freeze({x:-3050,y:0,z:-2050,yaw:Math.PI});
+export const openSeaExit=290;
+export const farApproach=[recovery.x-370,0,recovery.z+23+640];
+export const oceanReturnStart=[recovery.x-680,0,1900];
 export const smooth=n=>{const t=Math.min(1,Math.max(0,n));return t*t*(3-2*t);};
 export const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 export const lakeSail=[stationBerth,lakePoint(-820,-60),lakePoint(-440,-90),lakePoint(240,-65),lakePoint(850,16),lakePoint(...townBerth)];

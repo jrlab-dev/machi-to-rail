@@ -1682,8 +1682,14 @@ function heliSeatShot(pose){
 }
 // 見晴らし駅に止まっている間だけ「のりかえる」を出す。ケーブルカーの視点では「もどる」になる。
 let lakeCruise=null,cruiseOpening=false,shipCruiseReturn=false;
+let cruiseBerthFactory=null,recoveredCruise=null;
 const cruiseStartButton=$('#lake-cruise-start'),cruiseReturnButton=$('#deck-cruise-return');
 function syncCruiseEntry(){
+  const owner=shipCruiseReturn?islandRenderer?.shipRoot:null;
+  if(recoveredCruise&&recoveredCruise.owner!==owner){
+    recoveredCruise.dispose();recoveredCruise=null;
+  }
+  if(!recoveredCruise&&owner&&cruiseBerthFactory)recoveredCruise=cruiseBerthFactory(owner);
   cruiseStartButton.hidden=!(isMountain(town)&&camMode==='lakeway-ride'&&lakewayStop==='湖'&&!replay&&!journeyCapturing);
   cruiseReturnButton.hidden=!(shipCruiseReturn&&onShipDeck()&&islandRenderer?.visit?.phase==='hub'&&!freeWalking()&&!replay);
 }
@@ -1698,7 +1704,7 @@ async function openLakeCruise(reverse=false){
   const seconds=simulationTime;
   const embarkAtLake=lakewayStop==='湖';
   try{
-    const {createLakeCruise}=await import('./lake-cruise.mjs?v=lake-cruise-1');
+    const {createLakeCruise}=await import('./lake-cruise.mjs?v=lake-cruise-2');
     if(reverse){
       if(!onShipDeck()||!await switchTown('mountain'))return;
       shipCruiseReturn=false;
@@ -1715,7 +1721,8 @@ async function openLakeCruise(reverse=false){
         transferWatch=null;lakewayActive=true;
       },
       async onEnter(seaSeconds){
-        await loadVoyage();
+        const [,berth]=await Promise.all([loadVoyage(),import('./lake-cruise-sea.mjs?v=lake-cruise-2')]);
+        cruiseBerthFactory=berth.mountRecoveredCruise;
         if(!await switchTown('island'))throw Error('未来島を開けませんでした。');
         simulationTime=seaSeconds;
         islandRenderer.prepareShip();

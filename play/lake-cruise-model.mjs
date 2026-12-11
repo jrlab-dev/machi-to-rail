@@ -6,7 +6,7 @@ export function cruiseKit(){
   const geometry=new T.BoxGeometry();resources.add(geometry);
   const material=color=>{
     if(!materials.has(color)){
-      const m=new T.MeshStandardMaterial({color,roughness:.74});
+      const m=new T.MeshStandardMaterial(typeof color==='string'?{color,roughness:.74}:color);
       materials.set(color,m);resources.add(m);
     }
     return materials.get(color);
@@ -16,10 +16,38 @@ export function cruiseKit(){
     mesh.position.set(x,y,z);mesh.scale.set(w,h,d);root.add(mesh);
     return mesh;
   }
+  function mesh(root,geometry,color){
+    resources.add(geometry);
+    const object=new T.Mesh(geometry,material(color));root.add(object);return object;
+  }
+  const rounds=new Map();
   function cylinder(root,x,y,z,r,h,color,top=r){
-    const g=new T.CylinderGeometry(top,r,h,12);resources.add(g);
-    const mesh=new T.Mesh(g,material(color));mesh.position.set(x,y,z);root.add(mesh);
-    return mesh;
+    const ratio=top/r;
+    if(!rounds.has(ratio))rounds.set(ratio,new T.CylinderGeometry(ratio,1,1,12));
+    const object=mesh(root,rounds.get(ratio),color);
+    object.scale.set(r,h,r);object.position.set(x,y,z);return object;
+  }
+  function strut(root,a,b,width,color){
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+    const object=box(root,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,width,Math.hypot(dx,dy,dz),width,color);
+    object.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(dx,dy,dz).normalize());
+    return object;
+  }
+  function bake(root){
+    const groups=new Map();
+    for(const object of root.children){
+      if(!object.isMesh||object.material.transparent)continue;
+      const key=object.geometry.id+'/'+object.material.id;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(object);
+    }
+    for(const same of groups.values()){
+      if(same.length<4)continue;
+      const {geometry,material}=same[0];
+      const batch=new T.InstancedMesh(geometry,material,same.length);resources.add(batch);
+      same.forEach((object,i)=>{object.updateMatrix();batch.setMatrixAt(i,object.matrix);root.remove(object);});
+      batch.instanceMatrix.needsUpdate=true;root.add(batch);
+    }
   }
   function sign(root,text,x,y,z,w,h,angle=0){
     const canvas=document.createElement('canvas');canvas.width=512;canvas.height=144;
@@ -33,28 +61,144 @@ export function cruiseKit(){
     const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.rotation.y=angle;root.add(mesh);
   }
   function dispose(){resources.forEach(r=>r.dispose());}
-  return {box,cylinder,sign,dispose};
+  return {box,cylinder,sign,mesh,strut,bake,dispose};
 }
-export function createCruiseBoat({box,cylinder,sign}){
-  const root=new T.Group();root.name='湖と海の遊覧船';
-  const hull='#155a62',cream='#f4e8cc',wood='#b9865c',glass='#4e8794';
-  box(root,0,.35,-1,7.4,1.8,19,hull);
-  const bow=new T.Group();bow.position.z=9.7;root.add(bow);
-  box(bow,-1.62,.38,0,3.3,1.76,6.4,hull).rotation.y=-.44;
-  box(bow,1.62,.38,0,3.3,1.76,6.4,hull).rotation.y=.44;
-  box(root,0,1.33,-.1,7.25,.25,21,cream);
-  box(root,0,1.48,1,6.65,.18,19,wood);
-  box(root,0,4.12,-1.6,6.4,.4,13.7,cream);
-  box(root,0,3.02,5.28,5.9,1.8,.12,glass);
-  box(root,0,2.1,5.32,6.1,.17,.16,cream);
-  for(const x of [-3,3]){
-    for(const z of [-7.8,-5,-2.1,.8,3.7,5.25])box(root,x,2.78,z,.17,2.6,.17,cream);
-    for(const z of [-8,-4,0,4,8.5])cylinder(root,x*1.16,1.92,z,.06,.9,cream);
-    box(root,x*1.16,2.39,0,.09,.09,18,cream);
-    for(const z of [-5,-2,1])box(root,x*.58,1.85,z,1.4,.42,.66,'#296d79');
+// Cut the same outline into the waterline, hull, sheer stripe and deck.
+const outline=[[-2.98,-10.05],[-3.63,-8.64],[-3.69,-2.8],[-3.46,4.8],[-2.7,8.48],[-1.56,10.6],[0,12.2],
+  [1.56,10.6],[2.7,8.48],[3.46,4.8],[3.69,-2.8],[3.63,-8.64],[2.98,-10.05]];
+function hullBand(bottom,top,baseWidth,topWidth){
+  const vertices=[],n=outline.length;
+  for(let i=0;i<n;i++){
+    const [x0,z0]=outline[i],[x1,z1]=outline[(i+1)%n];
+    vertices.push(x0*baseWidth,bottom,z0,x1*baseWidth,bottom,z1,x0*topWidth,top,z0,
+      x1*baseWidth,bottom,z1,x1*topWidth,top,z1,x0*topWidth,top,z0);
   }
-  cylinder(root,0,5.24,-2,.10,1.9,cream);
-  box(root,.54,5.9,-2,1.1,.46,.07,'#e79143');
-  sign(root,'湖の遊覧船',0,2.46,-10.55,3.8,1,Math.PI);
+  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+function deckSurface(){
+  const shape=new T.Shape(outline.map(([x,z])=>new T.Vector2(x,-z)));
+  return new T.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,1.38,0);
+}
+export function createCruiseBoat({box,cylinder,sign,mesh,strut,bake}){
+  const root=new T.Group();root.name='湖と海の遊覧船';
+  const navy={color:'#164b59',metalness:.23,roughness:.35,side:T.DoubleSide};
+  const red={color:'#8e503e',side:T.DoubleSide},cream={color:'#f3ead5',side:T.DoubleSide};
+  const wood='#ac8062',steel='#c6d7d5',dark='#274c58',seat='#307882';
+  mesh(root,hullBand(-.63,.07,.63,.91),red);
+  mesh(root,hullBand(.07,1.09,.91,1),navy);
+  mesh(root,hullBand(1.09,1.39,1,1),cream);
+  const deck=mesh(root,deckSurface(),{color:wood,roughness:.87});
+  deck.material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 cruisePlanks;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n cruisePlanks=position.xz;');
+    shader.fragmentShader='varying vec2 cruisePlanks;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float stripe=cruisePlanks.x*6.0;
+      float row=floor(stripe);
+      float grain=sin(cruisePlanks.x*93.0+cruisePlanks.y*5.0+sin(cruisePlanks.y*1.4)*1.9)*.040;
+      float edge=1.0-smoothstep(.0,.066,min(fract(stripe),1.0-fract(stripe)));
+      float joint=1.0-smoothstep(.0,.009,abs(fract(cruisePlanks.y*.33+row*.37)-.5));
+      diffuseColor.rgb*=.98+sin(row*13.4)*.061+grain-edge*.20-joint*.17;`);
+  };
+  const cabin=new T.Group();root.add(cabin);
+  box(cabin,0,4.15,-1.63,6.48,.28,13.75,'#eae4d3');
+  for(const x of [-3.18,3.18]){
+    box(cabin,x,3.99,-1.65,.20,.39,13.55,dark);
+    box(cabin,x,2.20,-1.65,.14,.34,13.52,'#884e35');
+    for(const z of [-8.3,-5.55,-2.75,.05,2.85,5.12]){
+      box(cabin,x,3.05,z,.18,2.25,.15,'#f0e6d1');
+      box(cabin,x,3.63,z-.67,.11,.08,1.14,steel);
+    }
+    for(const z of [-5.1,-2.2,.7,3]){
+      box(cabin,x*.61,1.75,z,1.42,.39,.69,seat);
+      box(cabin,x*.61,2.04,z-.31,1.42,.68,.14,dark);
+      box(cabin,x*.61,1.52,z-.2,1.2,.15,.45,'#857663');
+    }
+    for(const z of [-9.4,-8.2,5.85,7.35,8.85,10.1]){
+      const r=z>7?3.5-(z-7)*.62:3.43;
+      box(cabin,Math.sign(x)*r,1.94,z,.09,1.09,.09,steel);
+    }
+    strut(cabin,[Math.sign(x)*3.43,2.46,5.8],[Math.sign(x)*2.66,2.46,8.3],.071,steel);
+    strut(cabin,[Math.sign(x)*2.66,2.46,8.3],[Math.sign(x)*.9,2.44,11.0],.071,steel);
+    for(const z of [-5.65,2.3]){
+      const ring=mesh(cabin,new T.TorusGeometry(.43,.105,7,14),'#cb6546');
+      ring.position.set(Math.sign(x)*3.28,2.8,z);ring.rotation.y=Math.PI/2;
+    }
+  }
+  box(cabin,0,3.83,5.17,6.32,.2,.18,'#f0e6d1');
+  for(const x of [-1.05,1.05])box(cabin,x,3.12,5.15,.07,1.45,.14,'#f0e6d1');
+  box(cabin,0,2.34,4.75,2.92,.44,.68,dark);
+  box(cabin,0,2.62,4.99,1.02,.04,.15,'#82babc');
+  box(cabin,0,2.46,-9.92,4.78,.86,.10,dark);
+  box(cabin,0,4.31,-3.05,2.94,.1,3.1,'#b1c5bd');
+  for(const x of [-.92,0,.92])box(cabin,x,4.47,-3.1,.73,.23,1.87,'#294c62').rotation.z=-.08;
+  cylinder(cabin,0,5.12,-2,.09,1.8,'#eae4d3');
+  box(cabin,.54,5.84,-2,1.1,.38,.07,'#db9b50');
+  for(const x of [-1.45,1.45]) {
+    cylinder(cabin,x,1.57,8.2,.15,.33,dark);
+    cylinder(cabin,x,1.57,-9,.17,.32,dark);
+  }
+  sign(root,'湖の遊覧船',0,2.48,-9.99,4.3,1.1,Math.PI);
+  sign(root,'湖の遊覧船',-3.64,1.91,-3.9,3.8,.85,-Math.PI/2);
+  sign(root,'湖の遊覧船',3.64,1.91,-3.9,3.8,.85,Math.PI/2);
+  bake(cabin);
   return root;
+}
+
+// Keep the wake in world coordinates so the foam stays behind when the boat turns.
+export function createCruiseWake(){
+  const sampleCount=84,points=[],positions=new Float32Array((sampleCount-1)*18);
+  const paint=new Float32Array((sampleCount-1)*18);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));
+  geometry.setAttribute('foam',new T.BufferAttribute(paint,3).setUsage(T.DynamicDrawUsage));
+  const material=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,polygonOffset:true,
+    polygonOffsetFactor:-3,uniforms:{clock:{value:0}},
+    vertexShader:`attribute vec3 foam; varying vec3 wake; varying vec3 world;
+      void main(){wake=foam;world=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform float clock; varying vec3 wake; varying vec3 world;
+      void main(){
+        float rail=exp(-pow((abs(wake.x)-.70)*5.0,2.));
+        float churn=pow(max(0.,1.-abs(wake.x)*1.25),2.5)*.63;
+        float rip=sin(world.x*4.1+world.z*1.8+clock*3.)*sin(world.z*3.4-world.x*2.2);
+        float foam=(rail*.72+churn)*wake.y*(.64+max(0.,rip)*.36);
+        gl_FragColor=vec4(vec3(.80,.93,.94),foam*.66);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const root=new T.Mesh(geometry,material);root.frustumCulled=false;root.renderOrder=4;
+  geometry.setDrawRange(0,0);
+  let previous=null,previousTime=0,nextSample=0;
+  function update(body,yaw,time,flowing){
+    if(previous&&time<previousTime)clear();
+    if(flowing&&time>=nextSample){
+      const x=body.x-Math.sin(yaw)*7,z=body.z-Math.cos(yaw)*7;
+      if(!previous||Math.hypot(x-previous[0],z-previous[1])>.36){
+        points.unshift({x,z,y:body.y+.075,yaw,born:time});
+        if(points.length>sampleCount)points.pop();
+        previous=[x,z];
+      }
+      nextSample=time+.13;
+    }
+    previousTime=time;
+    while(points.length&&time-points.at(-1).born>11)points.pop();
+    let i=0;
+    function vertex(sample,side){
+      const age=time-sample.born,width=2.65+age*1.12,j=i*3;
+      positions[j]=sample.x+Math.cos(sample.yaw)*width*side;
+      positions[j+1]=sample.y;
+      positions[j+2]=sample.z-Math.sin(sample.yaw)*width*side;
+      paint[j]=side;paint[j+1]=Math.max(0,1-age/11)**1.38;i++;
+    }
+    for(let j=1;j<points.length;j++){
+      const a=points[j-1],b=points[j];
+      vertex(a,-1);vertex(a,1);vertex(b,1);
+      vertex(a,-1);vertex(b,1);vertex(b,-1);
+    }
+    material.uniforms.clock.value=time;
+    geometry.setDrawRange(0,i);geometry.attributes.position.needsUpdate=true;geometry.attributes.foam.needsUpdate=true;
+  }
+  function clear(){points.length=0;previous=null;nextSample=0;geometry.setDrawRange(0,0);}
+  return {root,update,clear,dispose(){root.removeFromParent();geometry.dispose();material.dispose();}};
 }
