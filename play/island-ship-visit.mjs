@@ -237,7 +237,7 @@ export function createShipVisit(){
       const walk=walkingShot(0).position,entrance=entryShot(12).position;
       return [{x:walk[0],z:walk[2],radius:18,action:'walk',label:'動く歩道に乗る'},
         {x:entrance[0],z:entrance[2],radius:10,action:'up',label:'エレベーターに乗る'},
-        ...Object.entries(lobbies).map(([side,p])=>({x:p.x,z:p.doorZ+6,radius:7,action:position&&position.z<p.doorZ?'free-exit-'+side:'free-'+side,label:position&&position.z<p.doorZ?'動く歩道に戻る':'ロビーに入る'}))];
+        ...Object.entries(lobbies).map(([side,p])=>({x:p.x,z:p.doorZ+6,radius:7,action:position&&position.z<p.doorZ?'free-exit-'+side:'free-'+side,label:position&&position.z<p.doorZ?'動く歩道に戻る':'ビルに入る'}))];
     },get phase(){return phase;},get seconds(){return seconds;},
     get building(){return building;},get offer(){return offer();},get liftHeight(){return liftHeight();},
     modelState(){

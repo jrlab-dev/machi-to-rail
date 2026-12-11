@@ -277,7 +277,7 @@ function beginVisit(phase){
 }
 westStop.onclick=()=>beginVisit('west');
 eastStop.onclick=()=>beginVisit('east');
-enterLobby.onclick=()=>beginVisit('enter');
+enterLobby.onclick=()=>openShipInterior(islandRenderer?.visit?.building);
 backToWalk.onclick=()=>beginVisit('leave');
 walkButton.onclick=()=>beginVisit('walk');
 liftButton.onclick=()=>beginVisit(islandRenderer?.visit?.phase==='observatory'?'down':'up');
@@ -288,7 +288,7 @@ function setRideView(name,automatic=false){
     if(!freeWalking()&&!deckVisitActive())viewingDeckPark=!['front','left','right'].includes(name);
     if(liftRiding())setLiftOutside(name==='follow');
     viewAdjustment=neutralAdjustment();
-    if(freeWalking()){if(name==='left')deckWalker.look(300,0);else if(name==='right')deckWalker.look(-300,0);}
+    if(shipInterior||freeWalking()){if(name==='left')activeWalker().look(300,0);else if(name==='right')activeWalker().look(-300,0);}
     else if(name==='left'||name==='right')viewAdjustment.yaw=name==='left'?-Math.PI/2:Math.PI/2;
   }else{
     flightShot=['front','left','right'].includes(name)?name:'outside';
@@ -335,6 +335,60 @@ function syncRideBand(riding){
 const freeButton=$('#deck-free'),freeControls=$('#deck-free-controls'),nearButton=$('#deck-near'),runButton=$('#deck-run'),stickButton=$('#deck-stick');
 let nearAction=null,freeLoading=false,deckWalkModule=null,destJumping=false;
 const destButton=$('#deck-dest'),destMenu=$('#deck-dest-menu'),deckFade=$('#deck-fade');
+const interiorPanel=$('#ship-interior'),interiorFloor=$('#ship-interior-floor'),escalatorButton=$('#ship-escalator');
+const floorToggle=$('#ship-floor-toggle'),floorMenu=$('#ship-floor-menu'),interiorNote=$('#ship-interior-note');
+let shipInterior=null,interiorRequest=null;
+const activeWalker=()=>shipInterior?.walker||deckWalker;
+function showFloorMenu(on){
+  floorMenu.hidden=!on;floorToggle.setAttribute('aria-expanded',String(on));
+}
+async function openShipInterior(side){
+  if(!['east','west'].includes(side)||!onShipDeck()||shipInterior||interiorRequest||townBlocked())return;
+  const ticket=boardingTicket,owner=islandRenderer,visit=owner.visit,phase=visit.phase,walk=freeWalking();
+  interiorRequest={};const request=interiorRequest;
+  say('ビルの中を準備しています…');
+  try{
+    const {createShipInterior,shipFloorNames}=await import('./island-ship-interior.mjs?v=ship-interior-1');
+    if(interiorRequest!==request||ticket!==boardingTicket||owner!==islandRenderer||!onShipDeck()||townBlocked()||visit.phase!==phase||(walk&&!freeWalking()))return;
+    shipInterior=createShipInterior({side,status(text){interiorNote.textContent=text;},setFloorLabel(floor){
+      interiorNote.textContent='';
+      const name=side==='west'?'西棟':'東棟';
+      interiorFloor.textContent=name+' '+floor+'F · '+shipFloorNames[floor];
+      $('#view-name').textContent=interiorFloor.textContent;
+      runButton.textContent='はしる';runButton.setAttribute('aria-pressed','false');
+    }});
+    deckWalker?.clearInput();viewAdjustment=neutralAdjustment();viewingDeckPark=false;setDestMenu(false);
+    setAutoCamera(false);canvas.focus();$('#toast').classList.add('toast-away');
+  }catch(error){console.error(error);if(interiorRequest===request)say('ビルを読み込めませんでした。もう一度お試しください。');}
+  finally{if(interiorRequest===request)interiorRequest=null;syncFlightControls();}
+}
+function clearShipInterior(){
+  interiorRequest=null;
+  if(!shipInterior)return;
+  shipInterior.dispose();shipInterior=null;showFloorMenu(false);interiorPanel.hidden=true;
+}
+function exitShipInterior(){
+  clearShipInterior();viewAdjustment=neutralAdjustment();
+  $('#view-name').textContent=freeWalking()?'甲板を自由に歩く':shipVisitLabel(islandRenderer.visit);
+  runButton.textContent=deckWalker?.running?'あるく':'はしる';
+  runButton.setAttribute('aria-pressed',String(!!deckWalker?.running));
+  canvas.focus();syncFlightControls();say('ビルの前に戻りました。');
+}
+escalatorButton.onclick=()=>shipInterior?.toFloor(3-shipInterior.floor,'escalator');
+floorToggle.onclick=()=>showFloorMenu(floorMenu.hidden);
+floorMenu.onclick=event=>{
+  const button=event.target.closest('button[data-floor]');if(!button||!shipInterior)return;
+  showFloorMenu(false);shipInterior.toFloor(Number(button.dataset.floor),'lift');
+};
+function syncInteriorControls(){
+  interiorPanel.hidden=!shipInterior;
+  if(!shipInterior)return;
+  const {floor,moving}=shipInterior;
+  escalatorButton.hidden=floor>2;escalatorButton.disabled=floorToggle.disabled=moving;
+  const text=(floor===1?'2Fへ上る':'1Fへ下る')+'エスカレーター';
+  if(escalatorButton.textContent!==text)escalatorButton.textContent=text;
+  for(const button of floorMenu.children)button.disabled=moving||Number(button.dataset.floor)===floor;
+}
 async function startFreeWalk(){
   if(!onShipDeck()||islandRenderer?.visit?.phase!=='hub'||freeLoading)return;
   const owner=islandRenderer;freeLoading=true;
@@ -369,7 +423,7 @@ function resumeFreeWalk(){
   freeResumePhase=null;viewAdjustment=neutralAdjustment();$('#view-name').textContent='甲板を自由に歩く';
 }
 freeButton.onclick=startFreeWalk;
-runButton.onclick=()=>{if(deckWalker){const run=deckWalker.toggleRun();runButton.textContent=run?'あるく':'はしる';runButton.setAttribute('aria-pressed',String(run));}};
+runButton.onclick=()=>{const walker=activeWalker();if(walker){const run=walker.toggleRun();runButton.textContent=run?'あるく':'はしる';runButton.setAttribute('aria-pressed',String(run));}};
 function setDestMenu(open){destMenu.hidden=!open;destButton.setAttribute('aria-expanded',String(open));}
 destButton.onclick=()=>{if(freeWalking())setDestMenu(destMenu.hidden);};
 destMenu.onclick=async e=>{
@@ -384,10 +438,19 @@ destMenu.onclick=async e=>{
   requestAnimationFrame(()=>requestAnimationFrame(()=>{deckFade.classList.remove('on');destJumping=false;}));
   if(moved)say(`${at.label}に来ました。そのまま歩けます。`);
 };
-nearButton.onclick=()=>{if(!freeWalking()||!nearAction)return;const action=nearAction;if(action==='plane'||action==='heli'){chooseGate(action);return;}beginVisit(action);};
+nearButton.onclick=()=>{
+  if(!freeWalking()||!nearAction||shipInterior||interiorRequest||destJumping)return;
+  const action=nearAction;
+  if(action==='plane'||action==='heli'){chooseGate(action);return;}
+  if(action==='free-west'||action==='free-east'){openShipInterior(action.slice(5));return;}
+  beginVisit(action);
+};
 function syncFreeWalkControls(){
   const active=freeWalking();freeButton.hidden=!onShipDeck()||islandRenderer?.visit?.phase!=='hub'||active;freeButton.disabled=freeLoading;
-  freeControls.hidden=!active;nearAction=null;nearButton.hidden=true;
+  freeControls.hidden=(!active&&!shipInterior)||!!shipInterior?.moving;nearAction=null;nearButton.hidden=true;
+  destButton.hidden=!!shipInterior;
+  if(shipInterior){delete canvas.dataset.deckWalk;return;}
+  nearButton.disabled=!!interiorRequest||destJumping;
   if(!active){if(!destMenu.hidden)setDestMenu(false);delete canvas.dataset.deckWalk;return;}
   const p=deckWalker.position,visit=islandRenderer.visit;
   for(const entry of visit.freeConnections(p))if(Math.hypot(p.x-entry.x,p.z-entry.z)<entry.radius){nearAction=entry.action;nearButton.textContent=entry.label;break;}
@@ -400,20 +463,21 @@ function syncFreeWalkControls(){
 }
 function walkKey(e,down){
   if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase())||e.ctrlKey||e.metaKey||e.altKey)return false;
-  e.preventDefault();deckWalker.key(e.key,down);return true;
+  e.preventDefault();activeWalker()?.key(e.key,down);return true;
 }
-window.addEventListener('keydown',e=>{if(freeWalking()&&!e.defaultPrevented&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))walkKey(e,true);});
-window.addEventListener('keyup',e=>{if(deckWalker)deckWalker.key(e.key,false);});
-window.addEventListener('blur',()=>deckWalker?.clearInput());
-document.addEventListener('visibilitychange',()=>{if(document.hidden)deckWalker?.clearInput();});
+window.addEventListener('keydown',e=>{if((shipInterior?!shipInterior.moving:freeWalking())&&!e.defaultPrevented&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))walkKey(e,true);});
+window.addEventListener('keyup',e=>{activeWalker()?.key(e.key,false);});
+window.addEventListener('blur',()=>activeWalker()?.clearInput());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)activeWalker()?.clearInput();});
 let stickId=null;
-function moveStick(e){const r=stickButton.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/(r.width*.38),dz=(e.clientY-r.top-r.height/2)/(r.height*.38),l=Math.max(1,Math.hypot(dx,dz));deckWalker?.stick(dx/l,dz/l);stickButton.style.setProperty('--stick-x',`${dx/l*26}px`);stickButton.style.setProperty('--stick-y',`${dz/l*26}px`);}
+function moveStick(e){const r=stickButton.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/(r.width*.38),dz=(e.clientY-r.top-r.height/2)/(r.height*.38),l=Math.max(1,Math.hypot(dx,dz));activeWalker()?.stick(dx/l,dz/l);stickButton.style.setProperty('--stick-x',`${dx/l*26}px`);stickButton.style.setProperty('--stick-y',`${dz/l*26}px`);}
 stickButton.onpointerdown=e=>{if(stickId!==null)return;e.preventDefault();stickId=e.pointerId;stickButton.setPointerCapture(e.pointerId);moveStick(e);};
 stickButton.onpointermove=e=>{if(e.pointerId===stickId)moveStick(e);};
-function endStick(e){if(e.pointerId!==stickId)return;stickId=null;deckWalker?.stick(0,0);stickButton.style.setProperty('--stick-x','0px');stickButton.style.setProperty('--stick-y','0px');}
+function endStick(e){if(e.pointerId!==stickId)return;stickId=null;activeWalker()?.stick(0,0);stickButton.style.setProperty('--stick-x','0px');stickButton.style.setProperty('--stick-y','0px');}
 stickButton.onpointerup=endStick;stickButton.onpointercancel=endStick;stickButton.onlostpointercapture=endStick;
 function walkFloorTap(e){
   const rect=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);
+  if(shipInterior){shipInterior.tap(ray.ray);return;}
   const hits=ray.intersectObject(islandRenderer.shipRoot,true);
   for(const hit of hits){const p=voyageModule.worldToShip(hit.point,shipFrame);if(Math.abs(p.y-deckWalker.position.y)<.3&&deckWalker.goTo(p))break;}
 }
@@ -449,9 +513,9 @@ function syncFlightControls(){
   if(visible&&airportRequest!==null&&atAirport()&&!townBlocked()&&!journeyCapturing)enterBoardingGates();
   const deck=onShipDeck(),gate=camMode==='airport-gate',riding=onAirportFlight();
   syncRideBand(riding||deck);
-  syncFreeWalkControls();
+  syncFreeWalkControls();syncInteriorControls();
   // While walking, the near-aircraft button replaces the hub's gate buttons, which would float mid-screen.
-  gates.hidden=!visible||(!gate&&!deck)||(deck&&viewingDeckPark)||freeWalking();
+  gates.hidden=!visible||(!gate&&!deck)||(deck&&viewingDeckPark)||freeWalking()||!!shipInterior;
   const visit=deck?islandRenderer?.visit:null,phase=visit?.phase||'hub',hub=phase==='hub';
   gates.classList.toggle('ship-deck',deck);
   gates.classList.toggle('ship-visit-stop',deck&&!hub);
@@ -462,7 +526,7 @@ function syncFlightControls(){
   walkButton.hidden=!deck||!hub||freeWalking();
   westStop.hidden=!deck||visit?.offer!=='west';
   eastStop.hidden=!deck||visit?.offer!=='east';
-  enterLobby.hidden=!deck||phase!=='plaza';
+  enterLobby.hidden=!deck||phase!=='plaza';enterLobby.disabled=!!interiorRequest;
   backToWalk.hidden=!deck||(phase!=='plaza'&&phase!=='lobby');
   liftButton.hidden=!deck||freeWalking()||(!hub&&phase!=='tower'&&phase!=='observatory');
   const liftText=phase==='observatory'?'甲板へ降りる':'エレベーターに乗る';
@@ -475,11 +539,11 @@ function syncFlightControls(){
       ship:shipFrame?{...shipFrame,seconds:simulationTime}:null,visit:visit?phase:null,visitBuilding:visit?.building??null,visitOffer:visit?.offer??null,visitSeconds:visit?.seconds??0,liftHeight:visit?.liftHeight??null,returning:returnFlight,heliView:camMode==='heli-ride'?(exteriorFlight?'outside':'cabin'):null,limit:timing?endOfFlight(timing):0,offer:!shipOffer.hidden,shipReady:!!islandRenderer?.shipVisible});
   }else if(canvas.dataset.cityVoyage)delete canvas.dataset.cityVoyage;
   if(!visible)return;
-  const label=freeWalking()?'歩くのをやめる':deck?(hub?'空港駅に戻る':deckWalker?.suspended?'自由歩行に戻る':'搭乗口へ戻る'):gate?(['walk','boarding','back'].includes(gateWalk.phase)?'ロビーに戻る':'モノレールに戻る'):riding?(returnFlight?'船の甲板に戻る':'搭乗口に戻る'):atAirport()?'空港駅でおりる':
+  const label=shipInterior?'ビルを出る':freeWalking()?'歩くのをやめる':deck?(hub?'空港駅に戻る':deckWalker?.suspended?'自由歩行に戻る':'搭乗口へ戻る'):gate?(['walk','boarding','back'].includes(gateWalk.phase)?'ロビーに戻る':'モノレールに戻る'):riding?(returnFlight?'船の甲板に戻る':'搭乗口に戻る'):atAirport()?'空港駅でおりる':
     airportRequest!==null?'下車予約を取り消す':'空港駅でおりる予約';
   if(boardButton.textContent!==label)boardButton.textContent=label;
   boardButton.disabled=journeyCapturing||!!recording||recordStarting||(gate&&gateWalk.phase==='back');
-  flightView.hidden=deck?(liftRiding()?false:(!hub||freeWalking())):!((camMode==='airliner'&&shipOffer.hidden)||camMode==='heli-ride');
+  flightView.hidden=!!shipInterior||(deck?(liftRiding()?false:(!hub||freeWalking())):!((camMode==='airliner'&&shipOffer.hidden)||camMode==='heli-ride'));
   flightView.classList.toggle('lift-view',liftRiding());
   if(liftRiding()){
     const text=liftOutside()?liftInsideLabel()+'にもどる':'外から見る';
@@ -498,6 +562,7 @@ function syncFlightControls(){
 }
 boardButton.onclick=()=>{
   if(townBlocked()||journeyCapturing)return;
+  if(shipInterior){exitShipInterior();return;}
   if(freeWalking()){stopFreeWalk();return;}
   if(deckVisitActive()){beginVisit('hub');return;}
   if(camMode==='airport-gate'&&gateWalk.back()){
@@ -1115,6 +1180,7 @@ let connectorMode=false,connectorStart=null;
 function setMode(next){if(next!=='build'){landUI?.leave();firstFieldRail=null;}orbitGoal=null;if(next!=='build'){connectorMode=false;connectorStart=null;stationTool=false;}if(next==='build'&&town.trip){say('特急の旅は20駅の固定コースです。');return;}if(next==='build'&&isStationLoop(town)){say(loopName(town)+'は'+loopStations(town).length+'駅をめぐる専用コースです。');return;}if(next==='build'&&isMountain(town)){say('登山鉄道は地形に合わせた固定コースです。電車の色や音を変えて楽しめます。');return;}if(recording&&next==='build'){say('録画を終えてから編集してください。');return}if(next!==mode)viewGestures.cancel();if(replay&&next==='build')exitReplay();if(mode==='build'&&next!=='build')orbit.pitch=.88;mode=next;$('#editor').hidden=next!=='build';$('#memories').hidden=next!=='memories';document.body.classList.toggle('editing',next==='build');for(const b of $$('header nav button'))b.classList.toggle('active',b.id==='mode-'+next);if(next==='build'){invalidateAutoRecord(true);intercityFleet?.stop();if(isIntercity(town))fit();setAutoCamera(false);trainState.playing=false;trainState.speed=0;camMode='orbit';$('#window-view').value='';orbit.pitch=1.47;$$('[data-camera]').forEach(b=>b.classList.toggle('active',b.dataset.camera==='orbit'));$('#view-name').textContent='街全体';finishJourney();ui();}updateMarkers();}
 function setCamera(name,automatic=false,leaveRide=false){
  if(!leaveRide&&(onAirportFlight()||onShipDeck())&&!['airliner','heli-ride','ship-deck','airport-gate'].includes(name)){setRideView(name,automatic);return;}
+ if(name!=='ship-deck')clearShipInterior();
  if(leaveRide||name==='airport-gate'){rideAuto=false;deckWalker?.stop();syncRideBand(false);}
 
  if(name!==camMode){
@@ -1219,14 +1285,14 @@ function tapPaintedTrain(){
 }
 const viewGestures=bindViewGestures(canvas,{
  onStart:()=>{lastCameraDrag=performance.now();manualView();},
- drag:(dx,dy)=>{if(freeWalking()){deckWalker.look(dx,dy);return;}if(mode==='build'){lastEditDrag=performance.now();orbitGoal=null;const f=orbit.distance/Math.max(200,canvas.clientHeight);orbit.x-=dx*f;orbit.y+=dy*f;}else{
+ drag:(dx,dy)=>{if(shipInterior||freeWalking()){if(!shipInterior?.moving)activeWalker().look(dx,dy);return;}if(mode==='build'){lastEditDrag=performance.now();orbitGoal=null;const f=orbit.distance/Math.max(200,canvas.clientHeight);orbit.x-=dx*f;orbit.y+=dy*f;}else{
    const now=performance.now(),maxPixels=Math.min(40,now-lastCameraDrag)*.32;
    lastCameraDrag=now;
    const scale=Math.min(1,maxPixels/(Math.hypot(dx,dy)||1));dx*=scale;dy*=scale;
    if(camMode==='orbit'){orbit.yaw-=dx*.0022;orbit.pitch=Math.max(.13,Math.min(1.49,orbit.pitch+dy*.0018));}
    else if(canAdjustView()){manualView();viewAdjustment=dragAdjustment(viewAdjustment,dx*.45,dy*.45);}
  }},pinch:zoomView,wheel:zoomView,
- tap:e=>{if(freeWalking()){if(!destMenu.hidden){setDestMenu(false);return;}walkFloorTap(e);return;}if(!paintDraft&&mode!=='build')return;const rect=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);if(paintDraft){tapPaintedTrain();return;}const hit=new T.Vector3(),railHit=!tool&&!landUI?.active&&!firstFieldRail?ray.intersectObjects([...markers.children,...railRoot.children],true)[0]:null;if(railHit)tapWorld(railHit.point.x,-railHit.point.z);else if(ray.ray.intersectPlane(plane,hit))tapWorld(hit.x,-hit.z);}
+ tap:e=>{if(shipInterior||freeWalking()){if(!destMenu.hidden){setDestMenu(false);return;}walkFloorTap(e);return;}if(!paintDraft&&mode!=='build')return;const rect=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);if(paintDraft){tapPaintedTrain();return;}const hit=new T.Vector3(),railHit=!tool&&!landUI?.active&&!firstFieldRail?ray.intersectObjects([...markers.children,...railRoot.children],true)[0]:null;if(railHit)tapWorld(railHit.point.x,-railHit.point.z);else if(ray.ray.intersectPlane(plane,hit))tapWorld(hit.x,-hit.z);}
 });
 window.addEventListener('blur',viewGestures.cancel);
 window.addEventListener('pagehide',viewGestures.cancel);
@@ -1606,6 +1672,9 @@ function moveCamera(v){if(!cableMode(camMode)){cableActive=false;cableStop=null;
       target=new T.Vector3(front?1:.12,front?-.05:-.10,front?0:side).applyEuler(rotation).multiplyScalar(100).add(pos);
       camera.fov=camera.aspect<1?73:64;
     }
+  }else if(shipInterior){
+    const shot=shipInterior.shot();pos=new T.Vector3(...shot.position);target=new T.Vector3(...shot.target);
+    camera.far=500;camera.fov=shot.fov;
   }else if(freeWalking()){
     const shot=deckWalker.shot();pos=shipPoint(...shot.position);target=shipPoint(...shot.target);camera.fov=T.MathUtils.clamp(shot.fov*viewAdjustment.zoom,44,86);
   }else if(deckVisitActive()){
@@ -1727,9 +1796,9 @@ function moveCamera(v){if(!cableMode(camMode)){cableActive=false;cableStop=null;
     camera.fov=T.MathUtils.lerp(camera.fov,reveal.fov,guided);
   }
   $('#reset-view').hidden=!canAdjustView();
-  if(!guided&&!insideHeli()&&!freeWalking()&&canAdjustView()){const shot=adjustedCamera({position:pos.toArray(),target:target.toArray(),fov:camera.fov},viewAdjustment,liftOutside()?'follow':deckVisitActive()||onShipDeck()?'front':onAirportFlight()?(exteriorFlight?'follow':'front'):camMode);pos.fromArray(shot.position);target.fromArray(shot.target);camera.fov=shot.fov;if(isMountain(town)&&!['left','right','front','panorama'].includes(camMode)&&(viewAdjustment.yaw||viewAdjustment.pitch||viewAdjustment.zoom!==1)){for(let i=0;i<10;i++){const t=i/10;pos.y=Math.max(pos.y,(mountainSurfaceHeight(pos.x*(1-t)+target.x*t,-pos.z*(1-t)-target.z*t)+2-target.y*t)/(1-t));}}}
+  if(!shipInterior&&!guided&&!insideHeli()&&!freeWalking()&&canAdjustView()){const shot=adjustedCamera({position:pos.toArray(),target:target.toArray(),fov:camera.fov},viewAdjustment,liftOutside()?'follow':deckVisitActive()||onShipDeck()?'front':onAirportFlight()?(exteriorFlight?'follow':'front'):camMode);pos.fromArray(shot.position);target.fromArray(shot.target);camera.fov=shot.fov;if(isMountain(town)&&!['left','right','front','panorama'].includes(camMode)&&(viewAdjustment.yaw||viewAdjustment.pitch||viewAdjustment.zoom!==1)){for(let i=0;i<10;i++){const t=i/10;pos.y=Math.max(pos.y,(mountainSurfaceHeight(pos.x*(1-t)+target.x*t,-pos.z*(1-t)-target.z*t)+2-target.y*t)/(1-t));}}}
   const insideRoadCabin=camMode==='traffic' && hasRoadCabin(selectedCar()) && roadLook.value!=='outside';
-  if(!paintDraft && !insideRoadCabin && !['left','right','front','panorama'].includes(camMode)){
+  if(!shipInterior && !paintDraft && !insideRoadCabin && !['left','right','front','panorama'].includes(camMode)){
     let floor=0;
     if(isMountain(town))floor=lakewayShown&&lakeway&&lakeway.inPatch(pos.x,-pos.z)?lakeway.height(pos.x,-pos.z):mountainSurfaceHeight(pos.x,-pos.z);
     else if(isIsland(town))floor=1.5;
@@ -1856,8 +1925,9 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
      viewAdjustment=neutralAdjustment();$('#view-name').textContent=shipVisitLabel(islandRenderer.visit);
    }
  }
- if(freeWalking()&&clockRunning&&!replay)deckWalker.tick(dt);
- if(islandRenderer?.visit)islandRenderer.visit.freePosition=freeWalking()?deckWalker.position:null;
+ if(shipInterior)shipInterior.tick(dt,lightingPhase);
+ else if(freeWalking()&&clockRunning&&!replay)deckWalker.tick(dt);
+ if(islandRenderer?.visit)islandRenderer.visit.freePosition=freeWalking()&&!shipInterior?deckWalker.position:null;
  if(deckWalker?.suspended&&islandRenderer?.visit?.phase===freeResumePhase)resumeFreeWalk();
  tickRideAuto();
  syncFlightControls();
@@ -1936,9 +2006,9 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
    tripSky.mesh.visible=manualTripPeriod===null||manualNight;
    if(tripSky.mesh.visible){tripSky.update(manualNight?tripSky.at(0):daylight,sun,ambient,renderer);scene.background=null;}
   }
-  if(islandRenderer?.shipVisible)islandRenderer.updateShip(camera.position,shipFrame,simulationTime);
+  if(islandRenderer?.shipVisible&&!shipInterior)islandRenderer.updateShip(camera.position,shipFrame,simulationTime);
   farTrains.update(!!islandRenderer?.farDetail,[carParts,oppositeParts]);
-  renderer.render(scene,camera);frameCount++;
+  renderer.render(shipInterior?.scene||scene,camera);frameCount++;
   // 最初の絵が本当に描き終わるまで読み込み表示を残す（readPixels で描画の完了を待つ）。
   if(bootFrames>=0&&++bootFrames>=3){bootFrames=-1;try{const gl=renderer.getContext();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));}catch{}if($('#stats').textContent==='準備中')$('#stats').textContent=statsLabel();$('#loading').hidden=true;}
   if(now-lastStats>1000){if(journeyCapturing)$('#replay-info').textContent='記録中 · '+Math.floor(captureElapsed)+'秒（最大10分）';fps=Math.round(frameCount*1000/(now-lastStats));frameCount=0;lastStats=now;$('#stats').textContent=`${statsLabel()} · ${fps} fps`;canvas.dataset.telemetry=JSON.stringify({sky:natureSky.status,intercity:isIntercity(town)?{...intercityZone(lastVisual?.body),locked:intercityLocked,lanes:4,trains:[lastVisual,lastVisual?.opposite,...(lastVisual?.returnTrains||[])].filter(Boolean).map(v=>({body:v.cars?.[0]?.body,speed:v.speed,count:v.cars?.length})),meeting:intercityFleet?.meeting}:null,arrivalCity:intercityRenderer?.cityStats(),mountain:isMountain(town)?{leg:trainState.leg,trip:trainState.trip,facing:trainState.facing,s:trainState.s,stop:trainState.stopKind,label:trainState.label,waiting:trainState.waiting,owner:mountainControl.owner,other:oppositeState,cars:lastVisual?.cars}:null,autoCamera,director:cameraDirectorTelemetry(),doors:{main:doorOpening(lastVisual?.service,lastVisual?.speed),opposite:doorOpening(lastVisual?.opposite?.service,lastVisual?.opposite?.speed),leaves:carParts.map(c=>c.doors?.map(d=>({side:d.userData.side,x:d.position.x}))||[])},camera:{train:viewTrain+1,body:trainView(lastVisual,viewTrain===1)?.body,speed:trainView(lastVisual,viewTrain===1)?.speed,mainVisible:trainRoot.visible,otherVisible:oppositeRoot.visible,mode:camMode,fov:camera.fov,position:camera.position.toArray(),direction:camera.getWorldDirection(new T.Vector3()).toArray()},traffic:(trafficEnabled||suspendedFleet)?traffic.frame:[],trafficTime:lastVisual?.trafficTime,fps,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,body:lastVisual?.body,speed:lastVisual?.speed,routeLength:route?.length,closed:route?.closed,district:activeDistrict,phase:lightingPhase,station:trainState.stationPhase,dwell:trainState.dwell,opposite:oppositeState?{s:oppositeState.s,speed:oppositeState.speed,phase:oppositeState.stationPhase}:null,trainModels:{main:trainRoot.userData.train,opposite:oppositeRoot.userData.train,mainCars:carParts.length,oppositeCars:oppositeParts.length,carLength,oppositeCarLength},warnings,frames:journey?.frames.length||0,replay:!!replay,gates:gateRows.map(g=>({uid:g.uid,angle:g.angle,alarm:g.alarm}))});if(recording)$('#record-time').textContent=` ${Math.floor((now-recordStart)/1000)}秒 / 30秒`;}

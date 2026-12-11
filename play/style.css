@@ -395,3 +395,13 @@ body #transport{position:relative;inset:auto;grid-row:3;height:auto;min-height:8
 @media(max-height:450px){#lakeway-transfer{bottom:6px;min-height:32px;padding:5px 11px;font-size:11px}#ropeway-transfer:not([hidden])~#lakeway-transfer,#cable-transfer:not([hidden])~#ropeway-transfer:not([hidden])~#lakeway-transfer{bottom:44px}}
 /* 高さの低い画面（横スマホ）で2つ出るときは、縦に積まず横に並べて小さくする */
 @media(max-height:450px){#cable-transfer:not([hidden]):has(~#ropeway-transfer:not([hidden])){transform:translateX(calc(-100% - 4px));min-height:32px;padding:5px 11px;font-size:11px}#cable-transfer:not([hidden])~#ropeway-transfer{bottom:6px;transform:translateX(4px);min-height:32px;padding:5px 11px;font-size:11px}}
+
+#ship-interior{position:absolute;top:12px;right:12px;z-index:8;display:grid;gap:6px;max-width:calc(100% - 24px);padding:8px 10px;color:#fff8e5;background:#153845eb;border:1px solid #edf2da80;border-radius:12px}
+#ship-interior[hidden],#ship-interior [hidden]{display:none}
+#ship-interior-floor{font-size:14px}
+#ship-interior>div{display:flex;flex-wrap:wrap;gap:4px}
+#ship-interior button{min-height:44px;padding:4px 9px;border-radius:8px;font-size:13px}
+#ship-floor-menu{max-width:250px}
+#stage:has(#ship-interior:not([hidden])) :is(.scene-label,#service-info,.stats){display:none}
+#ship-interior-note:empty{display:none}
+#ship-interior-note{font-size:12px}
