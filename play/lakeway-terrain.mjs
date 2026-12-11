@@ -11,13 +11,17 @@ const smin=(a,b,k)=>{const h=Math.max(0,Math.min(1,.5+.5*(b-a)/k));return b+(a-b
 const ridged=(x,y)=>{let sum=0,a=.5,f=1;for(let o=0;o<4;o++){const n=1-Math.abs(2*noise(x*f+o*31.7,y*f+o*17.3)-1);sum+=n*n*a;a*=.5;f*=2.07;}return sum;};
 // The coarse outer mesh of the mountain map: a 9000 m square, 160 cells a side, centred on (0, 420).
 export const OUTER={size:9000,cells:160,step:9000/160,x0:-4500,yTop:4920};
-// The patch, in whole outer cells: x 1125..4500, y 1095..4920. Its north and east edges are the outer mesh's own
-// edges (the end of the world), so only the west and south edges have to meet the outer mesh.
-// West of x 1060 lies the detailed valley mesh, so the patch cannot reach further west there.
-export const LAKE_PATCH={ix0:100,ix1:160,iy0:0,iy1:68};
+// The patch, in whole outer cells: an L. The rectangle x -1462.5..4500, y 1095..4920 without its south-west corner
+// (the notch, x < 1125 and y < 1545), where the detailed valley mesh, the summit and the big ropeway are.
+// Its north and east edges are the outer mesh's own edges (the end of the world), so only the west edge, the
+// notch's two edges and the south edge have to meet the outer mesh. Reaching west lets the high ridge beside the
+// lake (1300 to 2400 m at x 300..1100) become hills that climb slowly to the far western peaks.
+export const LAKE_PATCH={ix0:54,ix1:160,iy0:0,iy1:68,notch:{ix:100,iy:60}};
 LAKE_PATCH.x0=OUTER.x0+LAKE_PATCH.ix0*OUTER.step;LAKE_PATCH.x1=OUTER.x0+LAKE_PATCH.ix1*OUTER.step;
 LAKE_PATCH.y1=OUTER.yTop-LAKE_PATCH.iy0*OUTER.step;LAKE_PATCH.y0=OUTER.yTop-LAKE_PATCH.iy1*OUTER.step;
-export const inLakePatch=(x,y,m=0)=>x>LAKE_PATCH.x0-m&&x<LAKE_PATCH.x1+m&&y>LAKE_PATCH.y0-m&&y<LAKE_PATCH.y1+m;
+LAKE_PATCH.notch.x=OUTER.x0+LAKE_PATCH.notch.ix*OUTER.step;LAKE_PATCH.notch.y=OUTER.yTop-LAKE_PATCH.notch.iy*OUTER.step;
+// m widens the patch (m > 0) or narrows it (m < 0) on every side, the notch's included.
+export const inLakePatch=(x,y,m=0)=>{const P=LAKE_PATCH,N=P.notch;return x>P.x0-m&&x<P.x1+m&&y>P.y0-m&&y<P.y1+m&&!(x<N.x-m&&y<N.y-m);};
 // Height the outer mesh shows at (x,y): its vertices are naturalMountainHeight-0.5, split along the cell diagonal
 // the way three.js PlaneGeometry splits it.
 const outerCache=new Map();
@@ -59,11 +63,16 @@ export const HELL_POOLS=[[.18,-.6,16],[.33,2.6,11],[.2,1.9,9]];
 // The patch melts into the outer mesh near the two edges that meet it: over 230 m on the south and on the west by
 // 地獄谷 (it is close to them), over 520 m on the west further north, where the high peaks would stand up as a wall.
 // East of 地獄谷 (and short of the east end of the world, which must stay a low ridge) the south edge takes 820 m, so the high outer ground there rises gently behind the lake's hills.
-const BLEND={south:230,southEast:820,west:230,westNorth:520};
-export function lakewayEdgeWeight(x,y){const P=LAKE_PATCH;return 1-smooth(Math.min((x-P.x0)/(BLEND.west+(BLEND.westNorth-BLEND.west)*smooth((y-1900)/400)),(y-P.y0)/(BLEND.south+(BLEND.southEast-BLEND.south)*smooth((x-2100)/400)*(1-smooth((x-3700)/500)))));}
+// The far west edge melts over 1300 m into the western peaks; the notch's edges over 230 m by 地獄谷 and the summit,
+// widening to 700 m further west along its top.
+const BLEND={south:230,southEast:820,west:1300,notch:230,notchWest:700};
+export function lakewayEdgeWeight(x,y){const P=LAKE_PATCH,N=P.notch;
+ const dn=x<N.x&&y<N.y?0:x<N.x?y-N.y:y<N.y?x-N.x:Math.hypot(x-N.x,y-N.y),notchWidth=BLEND.notch+(BLEND.notchWest-BLEND.notch)*smooth((N.x-x-200)/900);
+ const south=x>=N.x?(y-P.y0)/(BLEND.south+(BLEND.southEast-BLEND.south)*smooth((x-2100)/400)*(1-smooth((x-3700)/500))):Infinity;
+ return 1-smooth(Math.min((x-P.x0)/BLEND.west,dn/notchWidth,south));}
 // Toward the end of the world (north and east) the hills rise into a ragged ridge that hides the edge from every station.
 export const WORLD_RIDGE={top:620,slope:.5};
-const ridgeTop=(x,y)=>WORLD_RIDGE.top+220*(ridged(x/650,y/650)-.4)+40*(noise(x/120,y/120)-.5);
+const ridgeTop=(x,y)=>WORLD_RIDGE.top+60+180*(ridged(x/650,y/650)-.4)+40*(noise(x/120,y/120)-.5);
 const worldEdge=(x,y)=>Math.min(OUTER.x0+OUTER.size-x,OUTER.yTop-y);
 // The hills round the lake, s metres from the water: beaches here, rocky banks there, then ridges and hollows
 // climbing to a few hundred metres, as round a mountain lake.
@@ -91,7 +100,7 @@ function shape(x,y){
  else if(l.shore<0)h=LAKE.level-1.5-Math.min(34,-l.shore*.07);
  else{h=smin(h,lakeHills(x,y,l.shore),30);
   // Away from the ropeway's valley, 地獄谷 and its knoll, the hills round the lake take their own ridged shape.
-  const free=(1-inValley)*smooth((b.r-1.5)/.4)*smooth((k-320)/160)*(1-smooth((l.shore-1300)/400));h+=(lakeHills(x,y,l.shore)-h)*free;}
+  const free=(1-inValley)*smooth((b.r-1.4)/1.1)*smooth((k-300)/420)*(1-smooth((l.shore-1300)/400));h+=(lakeHills(x,y,l.shore)-h)*free;}
  // The ridge at the end of the world. It stands back from the lake: it may not rise out of the water or the shore.
  h=Math.max(h,ridgeTop(x,y)-worldEdge(x,y)*WORLD_RIDGE.slope-(1-smooth(l.shore/850))*600*smooth((worldEdge(x,y)-40)/560));
  // The quay round the lake station.
@@ -105,7 +114,7 @@ function shape(x,y){
 const cache=new Map();
 // Ground height anywhere in the patch (outside it: the outer mesh).
 // Edges included: the patch's own edge vertices on the end of the world belong to it.
-export function lakewayTerrainHeight(x,y){const P=LAKE_PATCH;if(x<P.x0||x>P.x1||y<P.y0||y>P.y1)return outerHeight(x,y);const w=lakewayEdgeWeight(x,y);if(w>=1)return outerHeight(x,y);const s=shape(x,y);return s+(outerHeight(x,y)-s)*w;}
+export function lakewayTerrainHeight(x,y){const P=LAKE_PATCH,N=P.notch;if(x<P.x0||x>P.x1||y<P.y0||y>P.y1||(x<N.x&&y<N.y))return outerHeight(x,y);const w=lakewayEdgeWeight(x,y);if(w>=1)return outerHeight(x,y);const s=shape(x,y);return s+(outerHeight(x,y)-s)*w;}
 // What the ground is made of there: 'water' 'lake-bed' 'shore' 'quay' 'hell' 'rim' 'forest'.
 export function lakewayGround(x,y,h=lakewayTerrainHeight(x,y)){
  const l=lakeCoordinates(x,y);if(l.shore<-2)return 'lake-bed';

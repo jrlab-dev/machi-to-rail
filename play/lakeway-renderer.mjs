@@ -3,7 +3,7 @@ import {mesher,buildRopewayCabin,ropewayCabinMaterials} from './ropeway-renderer
 import {createLightKit,setGlassGlow,LAMP_WARM,LAMP_RED} from './cableway-lights.mjs?v=cableway-1';
 import {terrainRandom} from './mountain-data.mjs?v=drive-view-1';
 import {LAKEWAY_STATIONS,LAKEWAY_SECTIONS,LAKEWAY_YAWS,LAKEWAY_GAUGE,LAKEWAY_HANG,LAKEWAY_FLOORS,LAKEWAY_ROOF,LAKEWAY_TOWERS,LAKEWAY_TOWER_HEAD,lakewayTowerBase,LAKEWAY_CABIN_COUNT,LAKEWAY_CABIN_PAINTS,lakewayFrame,lakewaySectionPoint,lakewaySectionCoordinates,lakewayNearest} from './lakeway-data.mjs?v=lakeway-1';
-import {OUTER,LAKE_PATCH,inLakePatch,lakewayTerrainHeight,lakewayGround,hellCoordinates,hellPoint,HELL,HELL_VENTS,HELL_POOLS,LAKE,LAKE_CENTRE,LAKE_AXES,LAKE_ISLANDS,lakeWobble,lakeCoordinates,QUAY,noise,smooth} from './lakeway-terrain.mjs?v=lakeway-2';
+import {OUTER,LAKE_PATCH,inLakePatch,lakewayTerrainHeight,lakewayGround,hellCoordinates,hellPoint,HELL,HELL_VENTS,HELL_POOLS,LAKE,LAKE_CENTRE,LAKE_AXES,LAKE_ISLANDS,lakeWobble,lakeCoordinates,QUAY,noise,smooth} from './lakeway-terrain.mjs?v=lakeway-3';
 // The lake ropeway and the land it crosses: 地獄谷 (a steaming basin), the slope down to the lake, the lake and its quay.
 // Built only when someone rides the ropeway; shown only while a ropeway view is on (setShown), because the
 // valley and the lake lie behind the summit and nothing else looks that way.
@@ -23,7 +23,17 @@ export function createLakewayWorld({outer=null,forest=null}={}){
  const palette={crust:lin('#e0d48a'),forest:lin('#4c6851'),forestDark:lin('#3d5843'),olive:lin('#64714a'),rock:lin('#7b766c'),rockLight:lin('#948d7f'),rim:lin('#7e7a62'),hell:lin('#9b968a'),ochre:lin('#988870'),sulphur:lin('#cbc59f'),white:lin('#dcd9cc'),dark:lin('#6f6a60'),shore:lin('#b2a98e'),bed:lin('#6c7766'),quay:lin('#b8b5aa')};
  const ventMap=HELL_VENTS.map(([r,a])=>hellPoint(r,a)),poolMap=HELL_POOLS.map(([r,a,size])=>[...hellPoint(r,a),size]);
  // Heights first, so the slope is known when the colours are chosen.
- for(let i=0;i<gp.count;i++){const x=gp.getX(i)+cx,y=cy-gp.getZ(i);gp.setXYZ(i,x,lakewayTerrainHeight(x,y),-y);}
+ // West of the notch (far hills, away from the line) the ground is drawn twice as coarse (28 m): only every other
+ // vertex is used there. Where it meets the fine ground, the fine ground's in-between vertices are put on the
+ // straight line between their neighbours, so no crack opens along the seam.
+ const WEST={ni:(P.notch.ix-P.ix0)*cells,nj:(P.notch.iy-P.iy0)*cells,step:2},vi=(i,j)=>j*(nx+1)+i;
+ // Vertices the coarse ground does not use: not worked out, only put on the coarse surface (so the normals of their
+ // neighbours are those of the drawn ground).
+ const unused=k=>{const i=k%(nx+1),j=Math.floor(k/(nx+1));return i<WEST.ni&&j<WEST.nj&&(i%2||j%2);};
+ for(let i=0;i<gp.count;i++){const x=gp.getX(i)+cx,y=cy-gp.getZ(i);gp.setXYZ(i,x,unused(i)?0:lakewayTerrainHeight(x,y),-y);}
+ for(let j=0;j<WEST.nj;j++)for(let i=0;i<WEST.ni;i++){const k=vi(i,j);if(!unused(k))continue;const a=i-i%2,b=j-j%2,u=(i%2)/2,v=(j%2)/2,H=(p,q)=>gp.getY(vi(p,q));
+  gp.setY(k,u+v<=1?H(a,b)+(H(a+2,b)-H(a,b))*u+(H(a,b+2)-H(a,b))*v:H(a+2,b+2)+(H(a,b+2)-H(a+2,b+2))*(1-u)+(H(a+2,b)-H(a+2,b+2))*(1-v));}
+ for(let j=1;j<WEST.nj;j+=2)gp.setY(vi(WEST.ni,j),(gp.getY(vi(WEST.ni,j-1))+gp.getY(vi(WEST.ni,j+1)))/2);
  ground.computeVertexNormals();const gn=ground.attributes.normal;
  // Colour and forest weight of the ground at (x,y): fine says the vertex belongs to the fine 地獄谷 mesh, which has room
  // for small things (cracks, crusts, wet ground by the pools).
@@ -43,7 +53,7 @@ export function createLakewayWorld({outer=null,forest=null}={}){
   if(kind==='forest'||kind==='shore'){const n=noise(x/340,y/310),m=noise(x/95+7,y/110+3);if(w>.5){const dark=1-smooth((n-.3)/.15),light=smooth((n-.55)/.15);c=c.map((v,k)=>v+(palette.forestDark[k]-v)*dark*.85+(palette.olive[k]-v)*light*.85);w=Math.min(w,.8+.2*m);}
    const steep=smooth((.76-ny)/.14)*smooth((noise(x/45,y/45)-.25)/.4)+smooth((h-850)/250)*.7,t=Math.min(1,steep);if(t>0){const lt=smooth((m-.4)/.3),rock=palette.rock.map((v,k)=>v+(palette.rockLight[k]-v)*lt);c=c.map((v,k)=>v+(rock[k]-v)*t);w=w*(1-t*.9);}}
   return [c.map(v=>v*jitter),w];}
- for(let i=0;i<gp.count;i++){const [c,w]=shade(gp.getX(i),-gp.getZ(i),gp.getY(i),gn.getY(i));colors[i*3]=c[0];colors[i*3+1]=c[1];colors[i*3+2]=c[2];weights[i]=w;}
+ for(let i=0;i<gp.count;i++){if(unused(i))continue;const [c,w]=shade(gp.getX(i),-gp.getZ(i),gp.getY(i),gn.getY(i));colors[i*3]=c[0];colors[i*3+1]=c[1];colors[i*3+2]=c[2];weights[i]=w;}
 
  ground.setAttribute('color',new T.BufferAttribute(colors,3));ground.setAttribute('forestWeight',new T.BufferAttribute(weights,1));ground.computeVertexNormals();
  const groundMat=outer?.material||mat(new T.MeshStandardMaterial({vertexColors:true,roughness:1}));
@@ -52,8 +62,11 @@ export function createLakewayWorld({outer=null,forest=null}={}){
  // mesh's border follows the patch's cell edges exactly (heights interpolated along them), so no crack opens.
  const hellFine=(()=>{const dx=W/nx,dy=Hh/ny,SUB=4;let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
   for(let a=0;a<64;a++){const [x,y]=hellPoint(1.3,a/64*Math.PI*2);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
-  const i0=Math.max(0,Math.floor((x0-P.x0)/dx)),i1=Math.min(nx,Math.ceil((x1-P.x0)/dx)),j0=Math.max(0,Math.floor((P.y1-y1)/dy)),j1=Math.min(ny,Math.ceil((P.y1-y0)/dy));
-  const keep=[],idx=ground.index.array;for(let t=0;t<idx.length;t+=6){const cell=t/6,ci=cell%nx,cj=Math.floor(cell/nx);if(ci>=i0&&ci<i1&&cj>=j0&&cj<j1)continue;for(let k=0;k<6;k++)keep.push(idx[t+k]);}
+  const i0=Math.max((P.notch.ix-P.ix0)*cells,Math.floor((x0-P.x0)/dx)),i1=Math.min(nx,Math.ceil((x1-P.x0)/dx)),j0=Math.max(0,Math.floor((P.y1-y1)/dy)),j1=Math.min(ny,Math.ceil((P.y1-y0)/dy));
+  // The notch (see LAKE_PATCH) has no patch ground either: the mountain map's own ground stays there.
+  // West of it (WEST) the coarse cells are added below.
+  const keep=[],idx=ground.index.array;for(let t=0;t<idx.length;t+=6){const cell=t/6,ci=cell%nx,cj=Math.floor(cell/nx);if(ci>=i0&&ci<i1&&cj>=j0&&cj<j1)continue;if(ci<WEST.ni)continue;for(let k=0;k<6;k++)keep.push(idx[t+k]);}
+  const S=WEST.step;for(let j=0;j<WEST.nj;j+=S)for(let i=0;i<WEST.ni;i+=S){const a=vi(i,j),b=vi(i,j+S),c=vi(i+S,j+S),d=vi(i+S,j);keep.push(a,b,d,b,c,d);}
   ground.setIndex(keep);
   const fx=(i1-i0)*SUB,fy=(j1-j0)*SUB,coarse=(ci,cj)=>gp.getY(cj*(nx+1)+ci),pos=[],col=[],wt=[],ix=[];
   for(let b=0;b<=fy;b++)for(let a=0;a<=fx;a++){const x=P.x0+(i0*SUB+a)*dx/SUB,y=P.y1-(j0*SUB+b)*dy/SUB;let h;
@@ -69,10 +82,14 @@ export function createLakewayWorld({outer=null,forest=null}={}){
   g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setAttribute('forestWeight',new T.Float32BufferAttribute(wt,1));
   const mesh=new T.Mesh(g,groundMat);mesh.receiveShadow=true;mesh.name='hell-ground';root.add(mesh);return {mesh,x0:P.x0+i0*dx,x1:P.x0+i1*dx,y0:P.y1-j1*dy,y1:P.y1-j0*dy};})();
  // The outer mesh loses the cells the patch covers while the patch is shown.
- let fullIndex=null,holedIndex=null;
- if(outer){const g=outer.geometry,idx=g.index.array,pos=g.attributes.position,keep=[],e=.01;fullIndex=g.index;
-  const inside=k=>{const x=pos.getX(k),y=-pos.getZ(k);return x>=P.x0-e&&x<=P.x1+e&&y>=P.y0-e&&y<=P.y1+e;};
-  for(let i=0;i<idx.length;i+=3)if(!(inside(idx[i])&&inside(idx[i+1])&&inside(idx[i+2])))keep.push(idx[i],idx[i+1],idx[i+2]);holedIndex=new T.BufferAttribute(new Uint32Array(keep),1);}
+ // The outer ground's own triangles under the patch are put last in its index (the same triangles, so it looks the
+ // same), and while the lake map shows only the ones before them are drawn. Reordering in place keeps one index
+ // buffer: a second index swapped in would stay in the GPU's memory after the lake map is thrown away.
+ let outsideCount=0;
+ if(outer){const g=outer.geometry,idx=g.index.array,pos=g.attributes.position,keep=[],cut=[],e=.01;
+  const inside=k=>inLakePatch(pos.getX(k),-pos.getZ(k),e);
+  for(let i=0;i<idx.length;i+=3)(inside(idx[i])&&inside(idx[i+1])&&inside(idx[i+2])?cut:keep).push(idx[i],idx[i+1],idx[i+2]);
+  idx.set(keep,0);idx.set(cut,keep.length);g.index.needsUpdate=true;outsideCount=keep.length;}
 
  // ---- The lake --------------------------------------------------------------------------------------------
  // A grid over the lake that keeps only the cells over water, so the shore is wherever the ground rises out of it
@@ -159,6 +176,12 @@ void main(){vec2 c=gl_PointCoord-.5;float s=sin(vSpin),k=cos(vSpin);c=vec2(c.x*k
    const tiers=low?3:cedar?7:5;for(let k=0;k<tiers;k++){const angle=i*2.399+k*2.4,level=low?.25+k*.25:cedar?.2+k*.1:.35+k*.11,spread=radius*(cedar?1-level:Math.sin(level*Math.PI)),bx=x+Math.cos(angle)*spread,by=y+Math.sin(angle)*spread,bh=h+tall*level;
     addStem([x,h+tall*(level-.12),-y],[bx,bh,-by],low?.025:.045);for(let j=0;j<3;j++)addLeaf(bx,bh+tall*.1,by,low?.8:cedar?Math.max(1,spread*1.7):radius*1.15,angle+j*Math.PI/3,.2+(j===2?1:0),i*31+k*3+j);}
    for(let k=0;k<(low?12:22);k++){const angle=terrainRandom(i*51+k)*Math.PI*2,level=.35+terrainRandom(i*39+k)*.65,rr=radius*Math.sin(level*Math.PI)*Math.sqrt(terrainRandom(i*71+k));addLeaf(x+Math.cos(angle)*rr,h+tall*level,y+Math.sin(angle)*rr,low?.9:cedar?1.5:2.1,angle,terrainRandom(i+k)*1.8-.9,i*19+k);}};
+  // Height of the drawn ground (the 14 m patch grid, split into triangles as the plane geometry splits them), so a
+  // tree on a sharp crest or in a hollow stands on what is drawn, not on the smooth terrain between grid points.
+  const gdx=W/nx,gdy=Hh/ny,gh=(i,j)=>gp.getY(j*(nx+1)+i);
+  const drawnHeight=(x,y)=>{if(x>=hellFine.x0&&x<=hellFine.x1&&y>=hellFine.y0&&y<=hellFine.y1)return lakewayTerrainHeight(x,y);
+   const k=x<P.notch.x?WEST.step:1,fx=(x-P.x0)/gdx/k,fy=(P.y1-y)/gdy/k,i=Math.max(0,Math.min(nx/k-1,Math.floor(fx))),j=Math.max(0,Math.min(ny/k-1,Math.floor(fy))),u=fx-i,v=fy-j,H=(a,b)=>gh(a*k,b*k);
+   return u+v<=1?H(i,j)+(H(i+1,j)-H(i,j))*u+(H(i,j+1)-H(i,j))*v:H(i+1,j+1)+(H(i,j+1)-H(i+1,j+1))*(1-u)+(H(i+1,j)-H(i+1,j+1))*(1-v);};
   const stationClear=(x,y)=>LAKEWAY_STATIONS.some((s,k)=>Math.hypot(x-s.x,y-s.y)<(k===2?75:48));
   for(let i=0;i<60000&&treeCount<2000;i++){
    // Near the second section (the cabins pass low there), round the lake station and along the first section's ends.
@@ -173,7 +196,7 @@ void main(){vec2 c=gl_PointCoord-.5;float s=sin(vSpin),k=cos(vSpin);c=vec2(c.x*k
    if(!inLakePatch(x,y,-40)||stationClear(x,y))continue;const h=lakewayTerrainHeight(x,y),kind=lakewayGround(x,y,h);
    if(kind!=='forest'&&!(kind==='rim'&&terrainRandom(i+77)<.25))continue;if(h<LAKE.level+4)continue;
    const near=lakewayNearest(x,y);if(near.distance<9&&near.rope-h<34)continue;
-   plant(i,x,y,h,kind==='rim'||terrainRandom(i+99)<.12);treeCount++;}
+   plant(i,x,y,drawnHeight(x,y)-.3,kind==='rim'||terrainRandom(i+99)<.12);treeCount++;}
   // Trees in the outer planters on the quay (16.5 m out, 42 m either side); the inner ones, in front of the station, stay low
   // so the view from the cabins over the lake is clear.
   {const L=LAKEWAY_SECTIONS[1].length;[[16.5,42],[16.5,-42]].forEach(([a,z],k)=>{const [x,y]=lakewaySectionPoint(1,L+a,z);plant(90001+k*7,x,y,QUAY.level+1.25,false);treeCount++;});}
@@ -212,8 +235,11 @@ void main(){vec2 c=gl_PointCoord-.5;float s=sin(vSpin),k=cos(vSpin);c=vec2(c.x*k
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;textures.push(t);const mm=mat(new T.MeshBasicMaterial({map:t})),g=geo(new T.PlaneGeometry(w,w/4)),o=new T.Group();for(const flip of[0,Math.PI]){const s=new T.Mesh(g,mm);s.rotation.y=flip;s.position.z=flip?-.02:.02;o.add(s);}o.position.set(...pos);o.rotation.y=yaw;root.add(o);signs.push(o);return o;};
  // A station: a deck on pillars (or a solid base on low ground), a pit for the cabins, platforms each side and
  // in the middle, glazed side walls, a slate roof. `len` = roof length from the centre; `back` = how far behind it reaches.
+ // Floors laid with stone slabs (one mesh, built with the lake quay below): [frame, a0, a1, z0, z1, height].
+ const paved=[];
  function stationBody(f,{len,back,turn,width=10.5,name,yawWorld,entrance=0,endWall=true}){
   const top=8.6,roofY=8.2,floorPit=-1.05;
+  for(const [z0,z1] of[[-width,-4.75],[4.75,width]])paved.push([f,-back,len,z0,z1,.012]);paved.push([f,turn?3.6:-back,len,-1.75,1.75,.012]);if(turn)paved.push([f,-back,-4.9,-width,width,.012]);
   // Supports: concrete under the deck down to the ground.
   for(let a=-back+1.5;a<=len-1;a+=5.5)for(const z of[-width+1.2,0,width-1.2]){const g=f.ground(a,z);if(g<floorPit-1.5)m.box(a-.55,a+.55,g-1,floorPit-1.2,z-.55,z+.55,concrete);}
   m.box(-back,len,floorPit-1.25,floorPit,-width,width,concreteDark);
@@ -276,10 +302,22 @@ void main(){vec2 c=gl_PointCoord-.5;float s=sin(vSpin),k=cos(vSpin);c=vec2(c.x*k
     for(const z of[12,24,36]){m.box(17.88,18.12,.15,4.6,sz*z-.12,sz*z+.12,steelDark);m.box(17.6,18.4,.15,.45,sz*z-.4,sz*z+.4,steelDark);m.box(17.7,18.3,4.55,4.7,sz*z-.3,sz*z+.3,steelDark);m.box(17.85,18.15,4.7,4.85,sz*z-.15,sz*z+.15,steelDark);lights.box(18,4.22,sz*z,.48,.62,.48,LAMP_WARM);lights.glow(18,4.2,sz*z,LAMP_WARM,true);lights.floor(18,.2,sz*z,7,7);}
     for(const z of[18,30]){m.box(20.4,21.1,.5,.58,sz*z-1.2,sz*z+1.2,wood);m.box(21,21.1,.58,1.05,sz*z-1.2,sz*z+1.2,wood);for(const e of[-1,1])m.box(20.5,21,.15,.5,sz*z+e*1-.06,sz*z+e*1+.06,steelDark);}
     for(const z of[8,42]){m.box(15.5,17.5,.15,.75,sz*z-1,sz*z+1,concreteDark);m.box(15.6,17.4,.75,1.25,sz*z-.9,sz*z+.9,lin('#4f7a45'));}}
-   for(let a=12.5;a<23.5;a+=2.2)m.box(a-.04,a+.04,.15,.162,-46,46,concreteDark);
    // Harbour building (waiting room and ticket office) on the quay beside the station.
    m.box(-24,-4,.15,5.6,-36,-20,cream);m.box(-25,-3,5.6,6.1,-37,-19,roofCol);gl.quad([[-4,1,-36],[-4,1,-20],[-4,4.8,-20],[-4,4.8,-36]],[.62,.74,.8,.32],[1,0,0]);
    for(const [a,z]of[[-6,-12],[-10,-12],[2,-12]])m.box(a-.9,a+.9,.15,.6,z-.25,z+.25,wood);});
+  // Stone paving on the plaza round the station and on the quay, so the ground in front of the cabins reads as a
+  // harbour square, not a bare floor: slabs 1.2 m square in a 4.8 m texture, each a slightly different shade.
+  {const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.fillStyle='#8f8b80';x.fillRect(0,0,512,512);
+   for(let i=0;i<4;i++)for(let j=0;j<8;j++){const off=(j%2)*64,r=terrainRandom(i*13+j*7+5),g=176+Math.round(r*34);x.fillStyle=`rgb(${g+8},${g+4},${g-8})`;for(const dx of[0,512])x.fillRect(i*128+off+3-dx,j*64+3,122,58);
+    x.fillStyle=`rgba(0,0,0,${.04+.05*terrainRandom(i*5+j*11)})`;x.fillRect(i*128+off+20,j*64+14,40,20);}
+   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8;textures.push(tex);
+   const pm=mat(new T.MeshStandardMaterial({map:tex,roughness:.85})),pos=[],uv=[],ix=[];
+   const quad=(f,a0,a1,z0,z1,h)=>{const k=pos.length/3;for(const [a,z] of[[a0,z0],[a1,z0],[a1,z1],[a0,z1]]){pos.push(...f.p([a,h,z]));uv.push(a/4.8,z/4.8);}ix.push(k,k+1,k+2,k,k+2,k+3);};
+   quad(q,-58,12,-42,42,.04);quad(q,12,23.6,-46,46,.155);for(const v of paved)quad(...v);
+   const g=geo(new T.BufferGeometry());g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();
+   // Each quad faces up whichever way its frame turns.
+   {const nm=g.attributes.normal;for(let t=0;t<ix.length;t+=6)if(nm.getY(ix[t])<0)for(const o of[0,3]){const v=ix[t+o+1];ix[t+o+1]=ix[t+o+2];ix[t+o+2]=v;}g.setIndex(ix);g.computeVertexNormals();}
+   const paving=new T.Mesh(g,pm);paving.receiveShadow=true;paving.name='quay-paving';root.add(paving);}
   sign('湖の港',q.p([-3.8,5.2,-28]),LAKEWAY_YAWS[1]+Math.PI/2,7,{bg:'#f5efdc',fg:'#1f4f78',band:'#1f63a8'});}
  lights.build(root,'lakeway-night');
  const staticMat=mat(new T.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:.1})),glassMat=mat(new T.MeshStandardMaterial({vertexColors:true,transparent:true,roughness:.08,metalness:.3,depthWrite:false}));
@@ -310,10 +348,10 @@ void main(){vec2 c=gl_PointCoord-.5;float s=sin(vSpin),k=cos(vSpin);c=vec2(c.x*k
   riderCabins.forEach((r,k)=>{const on=rider>=0&&paintOf(rider)===k;r.g.visible=on;if(on){const c=state.cabins[rider],p=c.pose;r.g.position.set(p[0],p[3],-p[1]);r.g.rotation.y=p[2];r.carriage.rotation.z=p[4];r.hang.rotation.z=c.swing;r.setDoors(c.doors);}});
   steamUniforms.time.value=time;waterUniforms.time.value=time;
   return state;}
- function setShown(on){shown=on;root.visible=on;if(outer&&holedIndex){outer.geometry.setIndex(on?holedIndex:fullIndex);}}
+ function setShown(on){shown=on;root.visible=on;if(outer)outer.geometry.setDrawRange(0,on?outsideCount:Infinity);}
  function setPhase(phase){const level=kit.setPhase(phase);setGlassGlow(cabinMats.glass,level,{strength:.85});setGlassGlow(glassMat,level,{strength:.9});steamUniforms.tint.value.set(phase==='night'?'#7d8792':phase==='sunset'?'#f0d8c6':'#f3f2ec');waterUniforms.sky.value.set(phase==='night'?'#1b2738':phase==='sunset'?'#e4b79a':'#b9d3e6');waterUniforms.deep.value.set(phase==='night'?'#0c2232':'#1d5e86');return level;}
  update(0);setPhase('day');
  const triangles=ground.index.count/3+hellFine.mesh.geometry.index.count/3+(root.getObjectByName('lake-water')?.geometry.index.count||0)/3+m.count()+gl.count()+rocks.count*80+ref.triangles*LAKEWAY_CABIN_COUNT;
  return {root,ready:Promise.resolve(),update,setShown,setPhase,get state(){return last;},get shown(){return shown;},treeCount,triangles,
-  dispose(){if(outer&&fullIndex)outer.geometry.setIndex(fullIndex);root.traverse(o=>{if(o.isInstancedMesh)o.dispose();});for(const g of geos)g.dispose();for(const x of mats)x.dispose();for(const t of textures)t.dispose();kit.dispose();}};
+  dispose(){if(outer)outer.geometry.setDrawRange(0,Infinity);root.traverse(o=>{if(o.isInstancedMesh)o.dispose();});for(const g of geos)g.dispose();for(const x of mats)x.dispose();for(const t of textures)t.dispose();kit.dispose();}};
 }

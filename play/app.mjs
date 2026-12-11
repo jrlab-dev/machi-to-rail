@@ -676,6 +676,19 @@ function updateCablewayAudio(){
   if(!on){cablewayAudio.reset();return;}
   canvas.dataset.cablewaySound=JSON.stringify(cablewayAudio.update({mode:camMode,waiting:!!transferWatch&&camMode===transferWatch+'-ride',cableTime:cableCarClock(),ropewayTime:ropewayClock(),car:cableCar,cabin:ropewayCabin,listener:camera.position.toArray()}));
 }
+// The lake ropeway's sounds load the first time it is ridden or watched, with the rest of the lake map.
+let lakewayAudio=null,lakewayAudioLoading=false;
+function updateLakewayAudio(){
+  const on=isMountain(town)&&lakewayMode(camMode)&&!!lakeway;
+  if(on&&!lakewayAudio&&!lakewayAudioLoading){
+    lakewayAudioLoading=true;
+    import('./lakeway-audio.mjs?v=lakeway-3').then(({createLakewayAudio})=>{lakewayAudio=createLakewayAudio(audioContext,audioGain);})
+      .catch(()=>{}).finally(()=>{lakewayAudioLoading=false;});
+  }
+  if(!lakewayAudio)return;
+  if(!on){lakewayAudio.reset();return;}
+  canvas.dataset.lakewaySound=JSON.stringify(lakewayAudio.update({mode:camMode,waiting:transferWatch==='lakeway'&&camMode==='lakeway-ride',time:lakewayClock(),cabin:Math.max(0,lakewayCabin),listener:camera.position.toArray()}));
+}
 let recording=null,recordStart=0,recordTimer=null,videoURL=null,audioContext=null,audioGain=null,audioDestination=null,audioEnabled=false,nextBell=0,soundscape=null,lastAudioTime=0,audioLoadPromise=null;
 let journeyCapturing=false,journey=null,replay=null,replayTime=0,replayPlaying=false,liveBackup=null,captureElapsed=0,nextCapture=0;
 let soundStationPreview=null;
@@ -1387,7 +1400,7 @@ function setGameSound(on){
   $('#sound').setAttribute('aria-pressed',String(on));
   audioGain.gain.cancelScheduledValues(audioContext.currentTime);
   audioGain.gain.setTargetAtTime(on?.22:0,audioContext.currentTime,.025);
-  if(!on){cabHorn.release();trafficAmbience?.reset();liftAudio?.reset();cablewayAudio?.reset();}
+  if(!on){cabHorn.release();trafficAmbience?.reset();liftAudio?.reset();cablewayAudio?.reset();lakewayAudio?.reset();}
 }
 const cabHorn=bindHorn($('#cab-horn'),async()=>{
   const ready=ensureAudio(false);
@@ -1406,8 +1419,8 @@ function updateTrainSound(){
     trafficAmbience.update(camera.position,right,islandMoving?islandRenderer.emitters:null,
       trafficEnabled?traffic.frame:null,['left','right','front','panorama'].includes(camMode),
       islandMoving&&camMode==='airliner'?{seconds:90*flightSeconds/endOfFlight(flightTiming()),cabin:!exteriorFlight&&!shipCameraWeight()}:null);
-    updateLiftAudio();updateCablewayAudio();
-  }else{trafficAmbience.reset();liftAudio?.reset();cablewayAudio?.reset();}
+    updateLiftAudio();updateCablewayAudio();updateLakewayAudio();
+  }else{trafficAmbience.reset();liftAudio?.reset();cablewayAudio?.reset();lakewayAudio?.reset();}
   const guidewaySound=isIsland(town)?'monorail':isSuspended(town)?'suspended-monorail':null;
   const trains=[lastVisual,lastVisual?.opposite,...(lastVisual?.returnTrains||[])].filter(Boolean).map((v,i)=>{
     const cars=v.cars||[{body:v.body}],nearest=cars.reduce((best,c)=>{const d=Math.hypot(c.body[0]-camera.position.x,c.body[1]+camera.position.z,(c.body[3]||0)+2-camera.position.y);return !best||d<best.d?{d,p:c.body}:best;},null);
@@ -1425,7 +1438,7 @@ function updateTrainSound(){
 }
 const crossingSounds=new Set();
 function stopSceneAudio(){
- trafficAmbience?.reset();liftAudio?.reset();cablewayAudio?.reset();
+ trafficAmbience?.reset();liftAudio?.reset();cablewayAudio?.reset();lakewayAudio?.reset();
  cabHorn.release();
  soundscape?.reset();nextBell=0;
  for(const entry of crossingSounds){clearTimeout(entry.timer);for(const osc of entry.sources){osc.onended=null;try{osc.stop();}catch{}osc.disconnect();}entry.gain.disconnect();}
@@ -1645,7 +1658,7 @@ function updateCableTransfer(){const b=$('#cable-transfer');if(!b)return;const r
  const k=$('#lakeway-transfer');if(!k)return;const showLake=onLake||(onRope&&ropewayStop==='山頂'&&!!lakeway),lakeText=onLake?'◀ 登山鉄道にもどる':'◆ 地獄谷・湖へのりかえる';if(k.hidden===showLake)k.hidden=!showLake;if(showLake&&k.textContent!==lakeText)k.textContent=lakeText;}
 const cableClock=()=>replay?replayTime:cableTime,cableCarClock=()=>replay?replayTime:cableTime+cableShift,ropewayClock=()=>replay?replayTime:cableTime+ropewayShift,cableMode=name=>name==='cable-ride'||name==='cable-view',ropewayMode=name=>name==='ropeway-ride'||name==='ropeway-view',lakewayClock=()=>replay?replayTime:cableTime+lakewayShift,lakewayMode=name=>name==='lakeway-ride'||name==='lakeway-view';
 function ensureLakeway(){if(lakeway||lakewayLoading||!mountainRenderer?.outer)return;const owner=mountainRenderer;
- lakewayLoading=Promise.all([import('./lakeway-renderer.mjs?v=lakeway-2'),import('./lakeway-camera.mjs?v=lakeway-1'),import('./lakeway-terrain.mjs?v=lakeway-2')]).then(([R,C,G])=>{if(mountainRenderer!==owner)return;const world=R.createLakewayWorld({outer:owner.outer,forest:owner.forest});owner.root.add(world.root);world.setPhase(lightingPhase);world.setShown(false);lakewayShown=false;lakeway={world,cam:C,height:G.lakewayTerrainHeight,inPatch:G.inLakePatch};})
+ lakewayLoading=Promise.all([import('./lakeway-renderer.mjs?v=lakeway-3'),import('./lakeway-camera.mjs?v=lakeway-1'),import('./lakeway-terrain.mjs?v=lakeway-3')]).then(([R,C,G])=>{if(mountainRenderer!==owner)return;const world=R.createLakewayWorld({outer:owner.outer,forest:owner.forest});owner.root.add(world.root);world.setPhase(lightingPhase);world.setShown(false);lakewayShown=false;lakeway={world,cam:C,height:G.lakewayTerrainHeight,inPatch:G.inLakePatch};})
   .catch(e=>console.error(e)).finally(()=>{lakewayLoading=null;});}
 // Transfers: the next vehicle is made to pull into the station a few seconds after the button (its own clock shift; not while replaying),
 // the rider watches it come in from the platform, and 「もどる」 goes back to the view used before the first transfer.
@@ -1991,7 +2004,9 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
     const deckPoint=plane&&shipFrame?voyageModule.worldToShip(plane,shipFrame):null;
     const surface=deckPoint&&Math.abs(deckPoint.x)<1200&&Math.abs(deckPoint.z)<300?voyageModule.shipDeckHeight:0;
     islandRenderer.update(lastVisual?.islandFlightTime??simulationTime,lastVisual?.body,lastVisual?.opposite?.cars?.[0]?.body,plane,heli,surface,insideHeli());
-  }if(tokyoRenderer)tokyoRenderer.update(trainView(lastVisual,viewTrain===1)?.body,camMode,!!paintDraft);if(mountainRenderer){mountainRenderer.root.visible=!paintDraft;mountainRenderer.update(camMode,replay?{owner:lastVisual.mountainSignal?0:null}:mountainControl,replay?[{trip:lastVisual.mountainSignal}]:[trainState,oppositeState],lastVisual,replay?replayTime:simulationTime,cableCarClock(),ropewayClock());const lakeOn=isMountain(town)&&(camMode==='ropeway-ride'||lakewayMode(camMode))&&!paintDraft;if(lakeOn)ensureLakeway();if(lakeway){if(lakeOn!==lakewayShown){lakewayShown=lakeOn;lakeway.world.setShown(lakeOn);}if(lakeOn)lakeway.world.update(lakewayClock(),camMode==='lakeway-ride'||transferWatch==='lakeway'?lakewayCabin:-1);}}updateCableTransfer();if(isIntercity(town)){const p=trainView(lastVisual,viewTrain===1)?.body||[200,0];townRoot.visible=!paintDraft&&(!intercityLocked||intercityZone(p).tunnel);distant.visible=false;ground.position.set(p[0],-.5,-p[1]);scene.fog.near=intercityLocked?200:600;scene.fog.far=intercityLocked?850:1500;sun.position.x=p[0]-140;sun.position.z=-p[1]+110;sun.target.position.set(p[0],0,-p[1]);}else{ground.position.set(0,-.5,0);scene.fog.near=isIsland(town)?1550:800;scene.fog.far=isIsland(town)?(onAirportFlight()||onShipDeck()?11700:6500):2400;if(lakewayShown&&isMountain(town)){scene.fog.near=1300;scene.fog.far=4300;}const dusk=lightingPhase==='sunset';sun.position.set(dusk?-100:-140,dusk?75:240,dusk?180:110);sun.target.position.set(200,0,-140);}updateTrainSound();if(now-lodTime>500){lodTime=now;for(const b of buildingBatches){b.items.forEach((p,i)=>{const near=!light&&Math.hypot(camera.position.x-p.pose[0],camera.position.z+p.pose[1])<700;dummy.position.set(p.pose[0],-.45,-p.pose[1]);dummy.rotation.set(0,p.pose[2],0);dummy.scale.set(near?1:0,near?p.scale:0,near?1:0);dummy.updateMatrix();b.mesh.setMatrixAt(i,dummy.matrix);dummy.scale.set(near?0:1,near?0:p.scale,near?0:1);dummy.updateMatrix();b.far.setMatrixAt(i,dummy.matrix)});b.mesh.instanceMatrix.needsUpdate=true;b.far.instanceMatrix.needsUpdate=true;}}
+  }if(tokyoRenderer)tokyoRenderer.update(trainView(lastVisual,viewTrain===1)?.body,camMode,!!paintDraft);if(mountainRenderer){mountainRenderer.root.visible=!paintDraft;mountainRenderer.update(camMode,replay?{owner:lastVisual.mountainSignal?0:null}:mountainControl,replay?[{trip:lastVisual.mountainSignal}]:[trainState,oppositeState],lastVisual,replay?replayTime:simulationTime,cableCarClock(),ropewayClock());// Riding the big ropeway loads the lake map (so the transfer at the summit is ready); it is shown only on the lake
+  // ropeway, so the ground it replaces changes at the transfer's camera cut, never in front of the rider.
+  const lakeOn=isMountain(town)&&lakewayMode(camMode)&&!paintDraft;if(lakeOn||(isMountain(town)&&camMode==='ropeway-ride'&&!paintDraft))ensureLakeway();if(lakeway){if(lakeOn!==lakewayShown){lakewayShown=lakeOn;lakeway.world.setShown(lakeOn);}if(lakeOn)lakeway.world.update(lakewayClock(),camMode==='lakeway-ride'||transferWatch==='lakeway'?lakewayCabin:-1);}}updateCableTransfer();if(isIntercity(town)){const p=trainView(lastVisual,viewTrain===1)?.body||[200,0];townRoot.visible=!paintDraft&&(!intercityLocked||intercityZone(p).tunnel);distant.visible=false;ground.position.set(p[0],-.5,-p[1]);scene.fog.near=intercityLocked?200:600;scene.fog.far=intercityLocked?850:1500;sun.position.x=p[0]-140;sun.position.z=-p[1]+110;sun.target.position.set(p[0],0,-p[1]);}else{ground.position.set(0,-.5,0);scene.fog.near=isIsland(town)?1550:800;scene.fog.far=isIsland(town)?(onAirportFlight()||onShipDeck()?11700:6500):2400;if(lakewayShown&&isMountain(town)){scene.fog.near=1300;scene.fog.far=4300;}const dusk=lightingPhase==='sunset';sun.position.set(dusk?-100:-140,dusk?75:240,dusk?180:110);sun.target.position.set(200,0,-140);}updateTrainSound();if(now-lodTime>500){lodTime=now;for(const b of buildingBatches){b.items.forEach((p,i)=>{const near=!light&&Math.hypot(camera.position.x-p.pose[0],camera.position.z+p.pose[1])<700;dummy.position.set(p.pose[0],-.45,-p.pose[1]);dummy.rotation.set(0,p.pose[2],0);dummy.scale.set(near?1:0,near?p.scale:0,near?1:0);dummy.updateMatrix();b.mesh.setMatrixAt(i,dummy.matrix);dummy.scale.set(near?0:1,near?0:p.scale,near?0:1);dummy.updateMatrix();b.far.setMatrixAt(i,dummy.matrix)});b.mesh.instanceMatrix.needsUpdate=true;b.far.instanceMatrix.needsUpdate=true;}}
   if(isIntercity(town)&&lightingPhase==='day'&&!light)natureSky.prepare();natureSky.update(scene,night?nightSky:lightingPhase==='sunset'?sunsetSky:daySky,{intercity:isIntercity(town),day:lightingPhase==='day',light,editing:mode==='build'||!!paintDraft,body:trainView(lastVisual,viewTrain===1)?.body,camera:camera.position.toArray(),stations:town.intercityStations===1,viewKey:viewTrain+'/'+camMode});
   if(tripWorld){
    tripSky??=createTripSky(scene,daySky,sunsetSky,nightSky);
@@ -2497,7 +2512,7 @@ $('#town-menu-open').onclick=()=>openTownChooser();
 $('#rail-layer').onchange=()=>{railLayer=$('#rail-layer').value;tool=null;palette();};
 $('#replay').onclick=()=>enterReplay();$('#exit-replay').onclick=exitReplay;$('#export-replay').onclick=()=>{if(journey)saveFile(journey,'わたしの街の走行.json')};$('#import-replay').onchange=async e=>{if(journeyCapturing){e.target.value='';return;}if(townSwitchBusy||townImportBusy||sceneReading||loadingModel||paintBaseTown||recording||recordStarting){e.target.value='';say('準備が終わってから走行記録を読みこんでください。');return;}sceneReading=true;ui();try{const data=await readFile(e.target,validateReplay);if(data){replayEpoch.suppress();journey=data;sceneReading=false;await enterReplay(data)}}catch(e){say(e.message,true)}finally{sceneReading=false;ui();}};$('#seek').oninput=()=>{if(replay){soundscape?.reset();resetDirector();replayTime=Number($('#seek').value)/1000*replay.frames.at(-1).t;replayPlaying=false;ui()}};$('#record').onclick=()=>startRecord(false);$('#auto-record').onclick=()=>{if(!mime||recording||recordStarting||loadingModel||paintDraft||trafficSelecting)return;startRecord(true);};$('#stop-record').onclick=stopRecord;
 window.addEventListener('storage',event=>{if(event.key===USAGE_KEY){if(!usageMemoryOnly){try{trainUsage=readUsage(localStorage);choicesKey='';}catch{usageMemoryOnly=true;}}return;}if((event.key==='rail-town-v2'&&event.newValue!==liveTownText)||(event.key==='rail-town-slots-v1'&&event.newValue!==townStore.raw)){townWritable=false;townStoreError='街が別の画面で変わりました。この画面の街はファイル保存できます。開き直してから切りかえてください。';say(townStoreError);ui();return;}if(event.key!==LIBRARY_KEY||savingTrain)return;try{trainLibrary=readLibrary(localStorage);libraryWritable=townWritable;libraryError=townWritable?'':townStoreError;ui();}catch{libraryWritable=false;libraryError='保存した電車を読みこめません。元のデータを守るため保存を止めています。';}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){soundscape?.reset();cablewayAudio?.reset();intercityFleet?.stop();trainState.playing=false;trainState.speed=0;if(oppositeState){oppositeState.playing=false;oppositeState.speed=0;}replayPlaying=false;stopRecord();finishJourney();if(audioContext)audioContext.suspend();ui()}else{last=performance.now();if(audioEnabled&&audioContext)audioContext.resume()}});window.addEventListener('pagehide',()=>{persist();finishJourney();stopRecord()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){soundscape?.reset();cablewayAudio?.reset();lakewayAudio?.reset();intercityFleet?.stop();trainState.playing=false;trainState.speed=0;if(oppositeState){oppositeState.playing=false;oppositeState.speed=0;}replayPlaying=false;stopRecord();finishJourney();if(audioContext)audioContext.suspend();ui()}else{last=performance.now();if(audioEnabled&&audioContext)audioContext.resume()}});window.addEventListener('pagehide',()=>{persist();finishJourney();stopRecord()});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();trainState.playing=false;stopRecord();say('3D表示を一時停止しました。画面を再読みこみすると保存した街から再開できます。')});
 new ResizeObserver(()=>{const r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}).observe($('#stage'));
 try{if(navigator.locks?.request)await withStorageLock(()=>{replayStoreText=localStorage.getItem(REPLAY_KEY);recoverStorage(localStorage);});else if(localStorage.getItem('rail-save-journal-v2')!==null)throw Error('このブラウザでは保存の復旧を安全に行えません。対応ブラウザで開いてください。');}catch(e){townWritable=false;libraryWritable=false;townStoreError=e.message;libraryError=e.message;}
