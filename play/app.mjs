@@ -339,10 +339,10 @@ let nearAction=null,freeLoading=false,deckWalkModule=null,destJumping=false;
 const destButton=$('#deck-dest'),destMenu=$('#deck-dest-menu'),deckFade=$('#deck-fade');
 const interiorPanel=$('#ship-interior'),interiorFloor=$('#ship-interior-floor'),escalatorButton=$('#ship-escalator');
 const floorToggle=$('#ship-floor-toggle'),floorMenu=$('#ship-floor-menu'),interiorNote=$('#ship-interior-note');
-let shipInterior=null,interiorRequest=null;
+let shipInterior=null,interiorRequest=null,floorMenuFromLanding=false;
 const activeWalker=()=>shipInterior?.walker||deckWalker;
-function showFloorMenu(on){
-  floorMenu.hidden=!on;floorToggle.setAttribute('aria-expanded',String(on));
+function showFloorMenu(on,landing=false){
+  floorMenuFromLanding=on&&landing;floorMenu.hidden=!on;floorToggle.setAttribute('aria-expanded',String(on));
 }
 async function openShipInterior(side){
   if(!['east','west'].includes(side)||!onShipDeck()||shipInterior||interiorRequest||townBlocked())return;
@@ -350,7 +350,7 @@ async function openShipInterior(side){
   interiorRequest={};const request=interiorRequest;
   say('ビルの中を準備しています…');
   try{
-    const {createShipInterior,shipFloorNames}=await import('./island-ship-interior.mjs?v=ship-interior-1');
+    const {createShipInterior,shipFloorNames}=await import('./island-ship-interior.mjs?v=ship-interior-walk-2');
     if(interiorRequest!==request||ticket!==boardingTicket||owner!==islandRenderer||!onShipDeck()||townBlocked()||visit.phase!==phase||(walk&&!freeWalking()))return;
     shipInterior=createShipInterior({side,status(text){interiorNote.textContent=text;},setFloorLabel(floor){
       interiorNote.textContent='';
@@ -367,7 +367,7 @@ async function openShipInterior(side){
 function clearShipInterior(){
   interiorRequest=null;
   if(!shipInterior)return;
-  shipInterior.dispose();shipInterior=null;showFloorMenu(false);interiorPanel.hidden=true;
+  shipInterior.dispose();shipInterior=null;showFloorMenu(false);interiorPanel.hidden=true;delete canvas.dataset.shipInterior;
 }
 function exitShipInterior(){
   clearShipInterior();viewAdjustment=neutralAdjustment();
@@ -376,16 +376,23 @@ function exitShipInterior(){
   runButton.setAttribute('aria-pressed',String(!!deckWalker?.running));
   canvas.focus();syncFlightControls();say('ビルの前に戻りました。');
 }
-escalatorButton.onclick=()=>shipInterior?.toFloor(3-shipInterior.floor,'escalator');
-floorToggle.onclick=()=>showFloorMenu(floorMenu.hidden);
+function useInteriorLanding(){
+  const kind=shipInterior?.near();
+  if(kind==='escalator'){showFloorMenu(false);shipInterior.toFloor(3-shipInterior.floor,'escalator',true);}
+  if(kind==='lift'){showFloorMenu(true,true);shipInterior.walker.clearInput();}
+}
+escalatorButton.onclick=()=>{if(shipInterior){showFloorMenu(false);shipInterior.toFloor(3-shipInterior.floor,'escalator',shipInterior.near()==='escalator');}};
+floorToggle.onclick=()=>showFloorMenu(floorMenu.hidden,shipInterior?.near()==='lift');
 floorMenu.onclick=event=>{
   const button=event.target.closest('button[data-floor]');if(!button||!shipInterior)return;
-  showFloorMenu(false);shipInterior.toFloor(Number(button.dataset.floor),'lift');
+  const local=floorMenuFromLanding;showFloorMenu(false);shipInterior.toFloor(Number(button.dataset.floor),'lift',local);
 };
 function syncInteriorControls(){
   interiorPanel.hidden=!shipInterior;
   if(!shipInterior)return;
-  const {floor,moving}=shipInterior;
+  const {floor,moving}=shipInterior, landing=shipInterior.near();
+  if(!floorMenu.hidden&&(moving||floorMenuFromLanding&&landing!=='lift'))showFloorMenu(false);
+  canvas.dataset.shipInterior=JSON.stringify({floor,moving,landing,position:shipInterior.walker.position});
   escalatorButton.hidden=floor>2;escalatorButton.disabled=floorToggle.disabled=moving;
   const text=(floor===1?'2Fへ上る':'1Fへ下る')+'エスカレーター';
   if(escalatorButton.textContent!==text)escalatorButton.textContent=text;
@@ -441,6 +448,7 @@ destMenu.onclick=async e=>{
   if(moved)say(`${at.label}に来ました。そのまま歩けます。`);
 };
 nearButton.onclick=()=>{
+  if(shipInterior){useInteriorLanding();return;}
   if(!freeWalking()||!nearAction||shipInterior||interiorRequest||destJumping)return;
   const action=nearAction;
   if(action==='plane'||action==='heli'){chooseGate(action);return;}
@@ -449,9 +457,16 @@ nearButton.onclick=()=>{
 };
 function syncFreeWalkControls(){
   const active=freeWalking();freeButton.hidden=!onShipDeck()||islandRenderer?.visit?.phase!=='hub'||active;freeButton.disabled=freeLoading;
-  freeControls.hidden=(!active&&!shipInterior)||!!shipInterior?.moving;nearAction=null;nearButton.hidden=true;
+  freeControls.hidden=(!active&&!shipInterior)||!!shipInterior?.moving;nearAction=null;
   destButton.hidden=!!shipInterior;
-  if(shipInterior){delete canvas.dataset.deckWalk;return;}
+  if(shipInterior){
+    const kind=shipInterior.near();
+    nearButton.hidden=!kind;nearButton.disabled=false;
+    const label=kind==='lift'?'エレベーターの階を選ぶ':'エスカレーターに乗る';
+    if(kind&&nearButton.textContent!==label)nearButton.textContent=label;
+    delete canvas.dataset.deckWalk;return;
+  }
+  nearButton.hidden=true;
   nearButton.disabled=!!interiorRequest||destJumping;
   if(!active){if(!destMenu.hidden)setDestMenu(false);delete canvas.dataset.deckWalk;return;}
   const p=deckWalker.position,visit=islandRenderer.visit;
@@ -467,7 +482,13 @@ function walkKey(e,down){
   if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase())||e.ctrlKey||e.metaKey||e.altKey)return false;
   e.preventDefault();activeWalker()?.key(e.key,down);return true;
 }
-window.addEventListener('keydown',e=>{if((shipInterior?!shipInterior.moving:freeWalking())&&!e.defaultPrevented&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))walkKey(e,true);});
+window.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))return;
+  if(shipInterior&&e.key.toLowerCase()==='e'&&!e.repeat&&shipInterior.near()){
+    e.preventDefault();useInteriorLanding();return;
+  }
+  if(shipInterior?!shipInterior.moving:freeWalking())walkKey(e,true);
+});
 window.addEventListener('keyup',e=>{activeWalker()?.key(e.key,false);});
 window.addEventListener('blur',()=>activeWalker()?.clearInput());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)activeWalker()?.clearInput();});
@@ -479,7 +500,7 @@ function endStick(e){if(e.pointerId!==stickId)return;stickId=null;activeWalker()
 stickButton.onpointerup=endStick;stickButton.onpointercancel=endStick;stickButton.onlostpointercapture=endStick;
 function walkFloorTap(e){
   const rect=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);
-  if(shipInterior){shipInterior.tap(ray.ray);return;}
+  if(shipInterior){if(shipInterior.tap(ray.ray)==='lift')useInteriorLanding();return;}
   const hits=ray.intersectObject(islandRenderer.shipRoot,true);
   for(const hit of hits){const p=voyageModule.worldToShip(hit.point,shipFrame);if(Math.abs(p.y-deckWalker.position.y)<.3&&deckWalker.goTo(p))break;}
 }

@@ -1,23 +1,42 @@
-export function buildFloor({box,obstacle,sign},y,trim,floor,side) {
-  const signColor=side==='west'?'#3e5864':'#295f62';
-  const carpet=floor===8?'#9e9db1':'#8da5a0';
-  box(0,y+.02,-.6,3.7,.025,19,carpet);
+export function buildFloor({box,obstacle,glow,glass,sign},y,trim,floor,side) {
+  const accent=side==='west'?'#3e5864':'#295f62';
+  const carpet=floor===8?'#88869c':'#7c9992';
+  box(0,y+.02,-.45,4.5,.025,19,carpet);
+  for(const x of [-2.08,2.08])box(x,y+.042,-.45,.035,.019,19,'#d7c4a3');
   for(const s of [-1,1]){
-    for(const z of [-3.5,4.8]){
-      box(s*2.65,y+2,z+1.7,.14,3.95,3.3,'#9eada9');
-      box(s*2.65,y+1.16,z+1.7,.16,.09,3.3,'#e9d5a8');
-      box(s*2.65,y+2.5,z-.1,.18,3.2,.18,'#637b7c');
-      box(s*6.5,y+1.95,z+3.5,7.5,3.9,.12,'#d7d7c7');
-      for (const x of [5,8.2]){
-        obstacle(s*x,y+.55,z-.9,2.1,1.1,1.2,'#9d7758');
-        box(s*x,y+1.16,z-.9,2.17,.12,1.28,'#e7cda5');
-        box(s*x,y+1.44,z-1.16,.71,.46,.11,'#43616d');
-        box(s*x,y+1.26,z-.45,.54,.05,.23,'#f0e9d5');
-        obstacle(s*x,y+.53,z+.4,.66,1.06,.63,'#607579');
+    for(const [z,room] of [[-5.5,s>0?'執務室':floor===8?'設計室':'会議室'],[3.1,s>0?'受付':'打ち合わせ室']]){
+      const x=s*2.65;
+      // Glass has a low screen band. Posts and panes share their collision line.
+      obstacle(x,y+.38,z,.16,.76,3.42,'#a4b3ae');
+      glass(x,y+1.81,z,.032,2.16,3.40,'#7fb5be');
+      for(const off of [-1.72,0,1.72])box(x,y+1.59,z+off,.105,3.18,.075,'#4d6768');
+      for(const h of [.77,1.48,2.92])box(x,y+h,z,.13,.061,3.43,'#667c79');
+      for(const off of [-.40,-.30,-.20,-.10,.0,.1,.2,.3])box(x-s*.038,y+1.32,z+off,.010,.067,.054,'#deded2');
+      box(s*5.8,y+1.60,z-1.75,6.29,3.2,.12,'#c7c9bc');
+      sign(room,s*3.99,y+2.55,z+1.76,'#fff6dc',accent,2.65);
+      glow(s*5.5,y+4.60,z,3.4,.034,1.05,'#f8eccc');
+      if(s<0){
+        obstacle(s*6.7,y+.50,z,2.73,1,1.39,'#907054');
+        box(s*6.7,y+1.04,z,2.89,.15,1.51,'#caaa84');
+        for(const o of [-.9,0,.9])for(const dz of [-.98,.98]){
+          obstacle(s*6.7+o,y+.44,z+dz,.52,.89,.57,accent);
+          box(s*6.7+o,y+.86,z+dz+Math.sign(dz)*.23,.46,.51,.10,'#8ca3a1');
+        }
+      }else for(const px of [5.05,8.7]){
+        const deskZ=z-0.15;
+        if(z<0&&Math.abs(px-7.6)<1.3)continue; // Elevator doorway and landing.
+        obstacle(px,y+.46,deskZ,1.99,.91,1.18,'#9d7758');
+        box(px,y+.99,deskZ,2.1,.12,1.27,'#e1c8a4');
+        box(px,y+1.39,deskZ-.39,.70,.46,.072,'#354f5c');
+        glow(px,y+1.40,deskZ-.349,.59,.34,.010,'#abdbdc');
+        box(px,y+1.085,deskZ+.18,.57,.055,.24,'#eae8d9');
+        obstacle(px,y+.49,deskZ+.99,.63,.98,.55,'#607579');
       }
     }
   }
-  sign(floor+'F  オフィス通り',0,y+3.2,-5.5,'#f7f1da',signColor,4.8);
-  sign(floor===8?'設計室':'会議室',-6,y+2.77,2.8,'#fff1d6',trim,2);
-  sign('受付',6,y+2.77,2.8,'#fff1d6',trim,2);
+  sign(floor+'F  オフィス通り',0,y+3.28,-5.8,'#f7f1da',accent,4.8);
+  for(const [x,z] of [[-9.8,-9.3],[9.7,7.3]]){
+    obstacle(x,y+.30,z,.76,.60,.68,'#9b9788');
+    for(let j=-1;j<=1;j++)box(x+j*.20,y+.87,z,.43,.86,.48,'#688970',j*.25);
+  }
 }
