@@ -58,12 +58,15 @@ function decor(scene) {
       ctx.fillText(str,198,50,333);
     });
   }
+  function detail(mesh){
+    group.add(mesh);details.push(mesh);
+  }
   function ribbon(points,radius,color){
     const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),true);
     const shape=new T.TubeGeometry(curve,84,radius,7,true);
     const surface=new T.MeshStandardMaterial({color,metalness:.25,roughness:.37});
     const mesh=new T.Mesh(shape,surface);
-    group.add(mesh);details.push(mesh);
+    detail(mesh);
   }
   function batch(items, surface=material, shape=geometry) {
     const mesh = new T.InstancedMesh(shape,surface,items.length);
@@ -85,7 +88,7 @@ function decor(scene) {
     for (const sign of signs.splice(0)) {
       group.remove(sign);sign.material.map.dispose();sign.material.dispose();sign.geometry.dispose();
     }
-    for(const mesh of details.splice(0)){group.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}
+    for(const mesh of details.splice(0)){group.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();mesh.dispose?.();}
     rows.length=solid.length=walking.length=cylinders.length=lights.length=panes.length=0;
   }
   function navigation(floor) {
@@ -103,7 +106,7 @@ function decor(scene) {
       return p;
     }};
   }
-  return {group,box,obstacle,block,round,glow,glass,ribbon,slab,sign,panel,batch,finish,clear,navigation,
+  return {group,box,obstacle,block,round,glow,glass,ribbon,detail,slab,sign,panel,batch,finish,clear,navigation,
     dispose(){clear();geometry.dispose();cylinder.dispose();material.dispose();lampMaterial.dispose();glassMaterial.dispose();group.removeFromParent();}};
 }
 
@@ -185,6 +188,63 @@ function shop(d,y,x,z,title,accent) {
     box(x-1.57+i*.52,y+1.9,z-1.0,.29,.49,.2,['#bf7756','#91a89e','#d7b578'][i%3]);
   }
   sign(title,x,y+2.86,z+1.98,'#fff6df',accent,3.7);
+}
+
+function lobbyFountain(d,side){
+  const x=side==='west'?7.9:-7.9,z=14.1,waterY=.57;
+  const stone=side==='west'?'#cdbba0':'#bccdc6',brass='#b5935c';
+  for(const [height,radius,thickness,color] of [
+    [.09,2.10,.18,'#516466'],[.27,2.00,.22,stone],[.405,2.02,.05,brass],
+    [.49,2.07,.12,stone],[.56,2.10,.075,'#e3d8be'],
+    [.75,.44,.37,'#667c78'],[1.02,.30,.32,brass],[1.20,.52,.12,stone],[1.29,.40,.10,brass]
+  ])d.round(x,height,z,radius*2,thickness,radius*2,color);
+  // Narrow horizontal strips approximate the round basin for the walking controller.
+  for(let i=-4;i<=4;i++){
+    const offset=i*.46,halfWidth=Math.sqrt(2.10**2-offset**2);
+    d.block(x,.31,z+offset,2*halfWidth,.62,.46);
+  }
+
+  const clock={value:0};
+  const surface=new T.ShaderMaterial({
+    uniforms:{clock},
+    vertexShader:`varying vec2 local;
+      void main(){local=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform float clock;varying vec2 local;
+      void main(){
+        float radius=length(local);
+        float angle=mod(atan(local.y,local.x)+0.392699,0.785398)-0.392699;
+        float impact=length(vec2(radius*cos(angle)-1.53,radius*sin(angle)));
+        float ripples=pow(.5+.5*cos(impact*32.-clock*6.),5.)*exp(-3.6*impact);
+        float shimmer=.5+.5*sin(local.x*12.+sin(local.y*8.+clock)*1.5-clock);
+        vec3 col=mix(vec3(.052,.27,.29),vec3(.13,.54,.52),radius/1.92);
+        col+=vec3(.39,.42,.35)*(ripples+.10*shimmer);
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  const pool=new T.Mesh(new T.CircleGeometry(1.91,64),surface);
+  pool.rotation.x=-Math.PI/2;pool.position.set(x,waterY+.035,z);pool.name='噴水の水面';d.detail(pool);
+
+  // One curved stream is reused eight times. Moving highlights travel from spout to impact.
+  const path=new T.QuadraticBezierCurve3(new T.Vector3(.27,1.34,0),
+    new T.Vector3(.88,3.68,0),new T.Vector3(1.53,waterY+.035,0));
+  const material=new T.ShaderMaterial({
+    uniforms:{clock},
+    vertexShader:`varying vec2 flow;
+      void main(){flow=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 flow;uniform float clock;
+      void main(){
+        float glint=pow(.5+.5*cos(flow.x*48.-clock*10.+sin(flow.y*6.283)),3.);
+        float edge=.5+.5*cos(flow.y*6.283);
+        gl_FragColor=vec4(mix(vec3(.12,.47,.53),vec3(.80,.96,.93),.27+.38*edge+.35*glint),1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  const jets=new T.InstancedMesh(new T.TubeGeometry(path,24,.043,6,false),material,8);
+  const matrix=new T.Matrix4();
+  for(let i=0;i<8;i++)jets.setMatrixAt(i,matrix.makeRotationY(i*Math.PI/4));
+  jets.name='噴水の八本の水流';jets.position.set(x,0,z);d.detail(jets);
+  return clock;
 }
 
 // The entrance, rear glazing and balconies are one volume. The approach
@@ -426,7 +486,7 @@ export function createShipInterior({side,setFloorLabel,status}) {
   light.position.set(-6,9,-12);scene.add(light);
   const decorSet=decor(scene), exterior=decor(scene), travelSet=decor(scene);
   const trim=side==='west'?'#815b42':'#316873';
-  let floor=1,walker,steps,hallDoors,travel=null,loading=false,closed=false,time=0,phase;
+  let floor=1,walker,steps,fountainClock,hallDoors,travel=null,loading=false,closed=false,time=0,phase;
   const liftScene=new T.Scene();
   liftScene.background=new T.Color('#182f38');
   liftScene.add(new T.HemisphereLight('#fff1d7','#a4937f',2.15));
@@ -444,9 +504,10 @@ export function createShipInterior({side,setFloorLabel,status}) {
     exterior.finish();
   }
   function populate(next,build){
-    floor=next;decorSet.clear();steps=null;
+    floor=next;decorSet.clear();steps=null;fountainClock=null;
     const y=floorY(next);
     if(next<=2){
+      fountainClock=lobbyFountain(decorSet,side);
       const model=shops(decorSet,trim,side);steps=model.steps;hallDoors=model.lifts[next-1];
     }else {
       decorSet.slab(0,y,-.2,21.6,21.6,'#d4d0c2');
@@ -518,6 +579,7 @@ export function createShipInterior({side,setFloorLabel,status}) {
       ambient.intensity=phase==='night'?1.60:2.05;
     }
     time+=dt;
+    if(fountainClock)fountainClock.value=time;
     if(steps){
       for(let i=0;i<76;i++){
         const up=i<38, offset=(i%38+38+((up?1:-1)*time*(38/5.05))%38)%38/38;
