@@ -10,7 +10,7 @@ const hallWidth=44, hallRear=-11, hallFront=29, hallHeight=16, entryZ=26.2;
 const smooth = t => {t=clamp(t,0,1);return t*t*(3-2*t);};
 const lerp = (a,b,t) => a+(b-a)*t;
 const loadFloor = {
-  3: () => import('./island-ship-restaurant.mjs?v=ship-chart-2'),
+  3: () => import('./island-ship-restaurant.mjs?v=ship-dining-3'),
   4: () => import('./island-ship-offices.mjs?v=ship-chart-2'),
   8: () => import('./island-ship-offices.mjs?v=ship-chart-2')
 };
