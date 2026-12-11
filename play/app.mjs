@@ -707,7 +707,7 @@ function updateCablewayAudio(){
 // The lake ropeway's sounds load the first time it is ridden or watched, with the rest of the lake map.
 let lakewayAudio=null,lakewayAudioLoading=false;
 function updateLakewayAudio(){
-  const on=isMountain(town)&&lakewayMode(camMode)&&!!lakeway;
+  const on=isMountain(town)&&lakewayMode(camMode)&&!!lakeway&&!lakeCruise;
   if(on&&!lakewayAudio&&!lakewayAudioLoading){
     lakewayAudioLoading=true;
     import('./lakeway-audio.mjs?v=lakeway-3').then(({createLakewayAudio})=>{lakewayAudio=createLakewayAudio(audioContext,audioGain);})
@@ -1681,6 +1681,55 @@ function heliSeatShot(pose){
   return {pos,target:pos.clone().addScaledVector(dir,80),fov:T.MathUtils.clamp((camera.aspect<1?76:67)*viewAdjustment.zoom,44,86)};
 }
 // 見晴らし駅に止まっている間だけ「のりかえる」を出す。ケーブルカーの視点では「もどる」になる。
+let lakeCruise=null,cruiseOpening=false,shipCruiseReturn=false;
+const cruiseStartButton=$('#lake-cruise-start'),cruiseReturnButton=$('#deck-cruise-return');
+function syncCruiseEntry(){
+  cruiseStartButton.hidden=!(isMountain(town)&&camMode==='lakeway-ride'&&lakewayStop==='湖'&&!replay&&!journeyCapturing);
+  cruiseReturnButton.hidden=!(shipCruiseReturn&&onShipDeck()&&islandRenderer?.visit?.phase==='hub'&&!freeWalking()&&!replay);
+}
+function closeLakeCruise(message){
+  lakeCruise?.dispose();lakeCruise=null;
+  document.body.classList.remove('lake-cruise-active');
+  if(typeof message==='string')say(message,true);
+}
+async function openLakeCruise(reverse=false){
+  if(cruiseOpening||lakeCruise||townBlocked()||journeyCapturing)return;
+  cruiseOpening=true;
+  const seconds=simulationTime;
+  const embarkAtLake=lakewayStop==='湖';
+  try{
+    const {createLakeCruise}=await import('./lake-cruise.mjs?v=lake-cruise-1');
+    if(reverse){
+      if(!onShipDeck()||!await switchTown('mountain'))return;
+      shipCruiseReturn=false;
+      setCamera('lakeway-ride');ensureLakeway();await lakewayLoading;
+    }
+    if(!isMountain(town)||camMode!=='lakeway-ride'||!lakeway||(!reverse&&!embarkAtLake))return;
+    const owner=mountainRenderer;
+    lakeCruise=createLakeCruise({root:lakeway.world.root,panel:$('#lake-cruise-panel'),canvas,
+      reverse,seaTime:seconds,
+      onExit:message=>{
+        closeLakeCruise(message);
+        if(mountainRenderer!==owner)return;
+        lakewayCabin=lakeway.cam.lakewayRideCabin(lakewayClock(),'湖').cabin;
+        transferWatch=null;lakewayActive=true;
+      },
+      async onEnter(seaSeconds){
+        await loadVoyage();
+        if(!await switchTown('island'))throw Error('未来島を開けませんでした。');
+        simulationTime=seaSeconds;
+        islandRenderer.prepareShip();
+        shipFrame=voyageModule.shipPose(simulationTime);shipCruiseReturn=true;
+        enterShipDeck();deckArrival='heli';
+        closeLakeCruise();
+      },
+    });
+    document.body.classList.add('lake-cruise-active');
+  }catch(error){console.error(error);say('遊覧船を準備できませんでした。もう一度お試しください。',true);}
+  finally{cruiseOpening=false;}
+}
+cruiseStartButton.onclick=()=>openLakeCruise();
+cruiseReturnButton.onclick=()=>openLakeCruise(true);
 function updateCableTransfer(){const b=$('#cable-transfer');if(!b)return;const riding=isMountain(town)&&cableMode(camMode),st=viewTrain===1?oppositeState:trainState,arrived=isMountain(town)&&!replay&&!paintDraft&&mode!=='build'&&st?.label==='見晴らし'&&st?.stationPhase==='dwell'&&st?.speed===0,onRope=isMountain(town)&&ropewayMode(camMode),onLake=isMountain(town)&&lakewayMode(camMode),show=riding||(arrived&&!onRope&&!onLake)||(onRope&&ropewayStop==='山頂'),text=riding?'◀ 登山鉄道にもどる':'▲ ケーブルカーにのりかえる';if(b.hidden===show)b.hidden=!show;if(show&&b.textContent!==text)b.textContent=text;
  const r=$('#ropeway-transfer');if(!r)return;const museum=isMountain(town)&&!replay&&!paintDraft&&mode!=='build'&&st?.label==='森の美術館前'&&st?.stationPhase==='dwell'&&st?.speed===0,showRope=onRope||(museum&&!riding&&!onLake)||(riding&&cableStop==='頂上')||(onLake&&lakewayStop==='山頂'),ropeText=onRope?'◀ 登山鉄道にもどる':'◆ ロープウェイにのりかえる';if(r.hidden===showRope)r.hidden=!showRope;if(showRope&&r.textContent!==ropeText)r.textContent=ropeText;
  const k=$('#lakeway-transfer');if(!k)return;const showLake=onLake||(onRope&&ropewayStop==='山頂'&&!!lakeway),lakeText=onLake?'◀ 登山鉄道にもどる':'◆ 地獄谷・湖へのりかえる';if(k.hidden===showLake)k.hidden=!showLake;if(showLake&&k.textContent!==lakeText)k.textContent=lakeText;}
@@ -2018,7 +2067,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
   if(autoCamera){if(paintDraft||mode==='build'||townSwitchBusy||townImportBusy||sceneReading){invalidateAutoRecord(true);setAutoCamera(false);}else updateAutoCamera();}
   if(orbitGoal){if(mode!=='build')orbitGoal=null;else{const k=1-Math.exp(-dt*9);orbit.x+=(orbitGoal.x-orbit.x)*k;orbit.y+=(orbitGoal.y-orbit.y)*k;orbit.distance+=(orbitGoal.distance-orbit.distance)*k;if(Math.abs(orbitGoal.distance-orbit.distance)<.5&&Math.hypot(orbitGoal.x-orbit.x,orbitGoal.y-orbit.y)<.5){Object.assign(orbit,orbitGoal);orbitGoal=null;}}}
   if(troubleSpots.length)for(const m of markers.children)if(m.userData.trouble)m.material.opacity=m.userData.trouble*(.72+.28*Math.sin(now/170));
-  updateSpeedBar();moveCamera(lastVisual);if(tripWorld){
+  updateSpeedBar();if(!lakeCruise)moveCamera(lastVisual);if(tripWorld){
    tripWorld.visible=!paintDraft;
    if(!paintDraft){
     camera.getWorldDirection(tripViewDirection);
@@ -2051,7 +2100,10 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
   }
   if(islandRenderer?.shipVisible&&!shipInterior)islandRenderer.updateShip(camera.position,shipFrame,simulationTime);
   farTrains.update(!!islandRenderer?.farDetail,[carParts,oppositeParts]);
-  renderer.render(shipInterior?.scene||scene,camera);frameCount++;
+  syncCruiseEntry();
+  const cruiseScene=lakeCruise?.tick(Math.min(.12,elapsed),camera,lightingPhase);
+  if(cruiseScene)renderer.render(cruiseScene,camera);
+  else renderer.render(shipInterior?.scene||scene,camera);frameCount++;
   // 最初の絵が本当に描き終わるまで読み込み表示を残す（readPixels で描画の完了を待つ）。
   if(bootFrames>=0&&++bootFrames>=3){bootFrames=-1;try{const gl=renderer.getContext();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));}catch{}if($('#stats').textContent==='準備中')$('#stats').textContent=statsLabel();$('#loading').hidden=true;}
   if(now-lastStats>1000){if(journeyCapturing)$('#replay-info').textContent='記録中 · '+Math.floor(captureElapsed)+'秒（最大10分）';fps=Math.round(frameCount*1000/(now-lastStats));frameCount=0;lastStats=now;$('#stats').textContent=`${statsLabel()} · ${fps} fps`;canvas.dataset.telemetry=JSON.stringify({sky:natureSky.status,intercity:isIntercity(town)?{...intercityZone(lastVisual?.body),locked:intercityLocked,lanes:4,trains:[lastVisual,lastVisual?.opposite,...(lastVisual?.returnTrains||[])].filter(Boolean).map(v=>({body:v.cars?.[0]?.body,speed:v.speed,count:v.cars?.length})),meeting:intercityFleet?.meeting}:null,arrivalCity:intercityRenderer?.cityStats(),mountain:isMountain(town)?{leg:trainState.leg,trip:trainState.trip,facing:trainState.facing,s:trainState.s,stop:trainState.stopKind,label:trainState.label,waiting:trainState.waiting,owner:mountainControl.owner,other:oppositeState,cars:lastVisual?.cars}:null,autoCamera,director:cameraDirectorTelemetry(),doors:{main:doorOpening(lastVisual?.service,lastVisual?.speed),opposite:doorOpening(lastVisual?.opposite?.service,lastVisual?.opposite?.speed),leaves:carParts.map(c=>c.doors?.map(d=>({side:d.userData.side,x:d.position.x}))||[])},camera:{train:viewTrain+1,body:trainView(lastVisual,viewTrain===1)?.body,speed:trainView(lastVisual,viewTrain===1)?.speed,mainVisible:trainRoot.visible,otherVisible:oppositeRoot.visible,mode:camMode,fov:camera.fov,position:camera.position.toArray(),direction:camera.getWorldDirection(new T.Vector3()).toArray()},traffic:(trafficEnabled||suspendedFleet)?traffic.frame:[],trafficTime:lastVisual?.trafficTime,fps,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,body:lastVisual?.body,speed:lastVisual?.speed,routeLength:route?.length,closed:route?.closed,district:activeDistrict,phase:lightingPhase,station:trainState.stationPhase,dwell:trainState.dwell,opposite:oppositeState?{s:oppositeState.s,speed:oppositeState.speed,phase:oppositeState.stationPhase}:null,trainModels:{main:trainRoot.userData.train,opposite:oppositeRoot.userData.train,mainCars:carParts.length,oppositeCars:oppositeParts.length,carLength,oppositeCarLength},warnings,frames:journey?.frames.length||0,replay:!!replay,gates:gateRows.map(g=>({uid:g.uid,angle:g.angle,alarm:g.alarm}))});if(recording)$('#record-time').textContent=` ${Math.floor((now-recordStart)/1000)}秒 / 30秒`;}

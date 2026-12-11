@@ -419,3 +419,17 @@ body #transport{position:relative;inset:auto;grid-row:3;height:auto;min-height:8
 #stage:has(#ship-interior:not([hidden]))~:is(#cameras,#transport){display:none}
 #stage:has(#ship-interior:not([hidden])) #deck-near{background:#e3d2a6;color:#153c41;border-color:#bfa67a}
 #stage:has(#ship-interior:not([hidden])) #deck-near[hidden]{display:none}
+
+#lake-cruise-start,#deck-cruise-return{position:absolute;z-index:6;min-height:44px;padding:8px 14px;border:2px solid white;border-radius:12px;background:#145e63;color:white;font-weight:700}
+#lake-cruise-start{left:50%;transform:translateX(-50%);bottom:116px;white-space:nowrap}
+#deck-cruise-return{right:10px;top:44px}
+#lake-cruise-curtain{position:absolute;inset:0;pointer-events:none;z-index:8;opacity:0;background:#142b31}
+.lake-cruise-active #stage>:not(#world,#lake-cruise-panel,#lake-cruise-curtain){visibility:hidden}
+.lake-cruise-active main>:not(#stage){visibility:hidden}
+.lake-cruise-active header nav,.lake-cruise-active header #menu,.lake-cruise-active #cameras,.lake-cruise-active #transport{display:none}
+#lake-cruise-panel{position:absolute;z-index:9;bottom:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 14px);padding:9px 10px;border-radius:12px;background:#102f38f2;color:#fff;text-align:center}
+#lake-cruise-panel output{display:block;margin-bottom:6px;font-weight:700}
+.lake-cruise-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:5px}
+.lake-cruise-actions button{min-height:42px;padding:6px 11px;color:#173c44;background:#e4f3ee;border:0;border-radius:8px;touch-action:none}
+.lake-cruise-actions button.primary{background:#f7d387;color:#2a3329}
+@media(max-height:450px){#lake-cruise-start{bottom:45px}#deck-cruise-return{top:10px}#lake-cruise-panel{bottom:4px}}
