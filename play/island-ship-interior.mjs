@@ -10,9 +10,9 @@ const hallWidth=44, hallRear=-11, hallFront=29, hallHeight=16, entryZ=26.2;
 const smooth = t => {t=clamp(t,0,1);return t*t*(3-2*t);};
 const lerp = (a,b,t) => a+(b-a)*t;
 const loadFloor = {
-  3: () => import('./island-ship-restaurant.mjs?v=ship-interiors-20261212'),
-  4: () => import('./island-ship-offices.mjs?v=ship-interiors-20261212'),
-  8: () => import('./island-ship-offices.mjs?v=ship-interiors-20261212')
+  3: () => import('./island-ship-restaurant.mjs?v=ship-chart-2'),
+  4: () => import('./island-ship-offices.mjs?v=ship-chart-2'),
+  8: () => import('./island-ship-offices.mjs?v=ship-chart-2')
 };
 const clamp = (n,lo,hi) => Math.max(lo,Math.min(hi,n));
 const floorY = f => (f - 1) * rise;
@@ -42,17 +42,21 @@ function decor(scene) {
     box(x,y-.14+finishHeight,z,w,.28,d,color);
     walking.push({x,y,z,w,d});
   }
-  function sign(str,x,y,z,color='#113b43',background='#fff4da',width=4,yaw=0) {
-    const canvas = document.createElement('canvas');
-    canvas.width=384; canvas.height=96;
-    const ctx=canvas.getContext('2d');
-    ctx.fillStyle=background;ctx.fillRect(0,0,384,96);ctx.fillStyle=color;ctx.fillRect(17,19,5,58);
-    ctx.font='bold 43px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(str,198,50,333);
-    const texture = new T.CanvasTexture(canvas);
+  function panel(x,y,z,width,height,yaw,pixelsX,pixelsY,paint,pitch=0) {
+    const canvas=document.createElement('canvas');
+    canvas.width=pixelsX;canvas.height=pixelsY;
+    paint(canvas.getContext('2d'));
+    const texture=new T.CanvasTexture(canvas);
     texture.colorSpace=T.SRGBColorSpace;
-    const mesh = new T.Mesh(new T.PlaneGeometry(width,width/4),new T.MeshBasicMaterial({map:texture}));
-    mesh.position.set(x,y,z);mesh.rotation.y=yaw;group.add(mesh);signs.push(mesh);
+    const mesh=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map:texture}));
+    mesh.position.set(x,y,z);mesh.rotation.set(pitch,yaw,0);group.add(mesh);signs.push(mesh);
+  }
+  function sign(str,x,y,z,color='#113b43',background='#fff4da',width=4,yaw=0) {
+    panel(x,y,z,width,width/4,yaw,384,96,ctx=>{
+      ctx.fillStyle=background;ctx.fillRect(0,0,384,96);ctx.fillStyle=color;ctx.fillRect(17,19,5,58);
+      ctx.font='bold 43px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(str,198,50,333);
+    });
   }
   function ribbon(points,radius,color){
     const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),true);
@@ -99,7 +103,7 @@ function decor(scene) {
       return p;
     }};
   }
-  return {group,box,obstacle,block,round,glow,glass,ribbon,slab,sign,batch,finish,clear,navigation,
+  return {group,box,obstacle,block,round,glow,glass,ribbon,slab,sign,panel,batch,finish,clear,navigation,
     dispose(){clear();geometry.dispose();cylinder.dispose();material.dispose();lampMaterial.dispose();glassMaterial.dispose();group.removeFromParent();}};
 }
 
@@ -200,15 +204,28 @@ function grandLobby(d,trim,side){
     box(x*1.075,.019,17,.048,.013,23,trim);
   }
   for(let z=8;z<hallFront;z+=2.5)box(0,.027,z,12,.007,.021,'#bfb7a2');
-  round(0,.028,16.1,7.0,.015,7.0,'#9e8261');
-  round(0,.041,16.1,6.78,.014,6.78,'#e2d5b7');
-  for(let i=0;i<12;i++){
-    const a=i*Math.PI/6,r=2.92;
-    round(r*Math.sin(a),.053,16.1+r*Math.cos(a),i%3===0?.29:.13,.014,i%3===0?.29:.13,frame);
-  }
-  box(0,.064,16.1,.12,.018,4.42,frame);
-  box(0,.064,16.1,2.8,.018,.11,brass);
-  round(0,.068,16.1,.37,.014,.37,frame);
+  // A square terrazzo inset holds an eight-point brass and slate compass rose.
+  d.panel(0,.049,16.1,7,7,0,512,512,g=>{
+    g.fillStyle='#d9cdb5';g.fillRect(0,0,512,512);
+    g.translate(256,256);
+    for(const [r,color] of [[252,'#a89168'],[247,'#384f51'],[239,'#d8c8a6'],[210,'#997e55'],[207,'#e6d8b9']]){
+      g.fillStyle=color;g.beginPath();g.arc(0,0,r,0,2*Math.PI);g.fill();
+    }
+    for(let i=0;i<72;i++){
+      g.save();g.rotate(i*Math.PI/36);g.fillStyle='#7c735f';
+      g.fillRect(-1,-238,i%6===0?3:1,i%6===0?14:6);g.restore();
+    }
+    for(let i=0;i<8;i++){
+      g.save();g.rotate(i*Math.PI/4);
+      for(const side of [-1,1]){
+        g.fillStyle=side<0?'#30565b':'#b4945d';
+        g.beginPath();g.moveTo(0,0);g.lineTo(side*27,-39);g.lineTo(0,i%2?-103:-155);g.fill();
+      }
+      g.restore();
+    }
+    g.fillStyle='#355050';g.textAlign='center';g.textBaseline='middle';g.font='bold 29px serif';
+    for(const [label,x,z] of [['N',0,-181],['E',181,0],['S',0,181],['W',-181,0]])g.fillText(label,x,z);
+  },-Math.PI/2);
   for(const z of [10.15,12.65,15.15,17.65,20.15,22.65,25.15]){
     box(5.2,.038,z,.18,.016,.36,'#568274');
     box(5.2,.042,z-.21,.34,.012,.10,'#568274');

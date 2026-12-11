@@ -1,4 +1,54 @@
-export function buildFloor({box,obstacle,glow,glass,sign,round},y,trim,floor,side) {
+function drawExhibit(g,design){
+  const w=896,h=360;
+  g.fillStyle=design?'#193948':'#123f47';g.fillRect(0,0,w,h);
+  g.strokeStyle='#41636a';g.lineWidth=1;
+  for(let x=0;x<w;x+=28){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();}
+  for(let y=0;y<h;y+=28){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}
+  function line(points,ink,width=2,fill=false){
+    g.beginPath();for(const [i,[x,y]] of points.entries())i?g.lineTo(x,y):g.moveTo(x,y);
+    g.strokeStyle=ink;g.lineWidth=width;g.stroke();
+    if(fill){g.fillStyle=ink;g.fill();}
+  }
+  g.fillStyle='#f5e7bf';g.font='bold 28px sans-serif';
+  g.fillText(design?'甲板設計室':'海上運航室',30,45);
+  g.fillStyle='#acccca';g.font='15px monospace';
+  g.fillText(design?'HULL & DECK   /   ELEVATION':'PILOT CHART   /   FUTURE ISLAND',30,70);
+  if(design){
+    const cream='#dedabd';
+    line([[77,226],[199,225],[226,203],[690,203],[722,216],[819,213],[785,243],[201,254],[117,247],[77,226]],cream);
+    for(let i=0;i<4;i++){
+      const x=234+i*23,y=201-i*14,end=686-i*42;
+      line([[x,y],[x+14,y-10],[end,y-10],[end+12,y]],'#9fc6c5');
+      for(let px=x+26;px<end;px+=14)g.fillRect(px,y-7,5,3);
+    }
+    line([[420,148],[431,95],[442,148]],cream);
+    for(const x of [100,800])line([[x,266],[x,300]],cream,1);
+    line([[100,287],[800,287]],cream,1);
+    g.fillText('船体側面図',380,320);
+  }else{
+    // Closed coastal contours keep sea, land and the plotted passage distinct.
+    for(const [cx,cy,rx,ry] of [[210,164,107,42],[598,245,131,47],[720,125,57,22]]){
+      for(const scale of [1.40,1.20,1]){
+        const pts=[];
+        for(let j=0;j<=80;j++){
+          const a=j*Math.PI/40,r=scale*(1+.18*Math.sin(3*a+cx)+.10*Math.cos(5*a));
+          pts.push([cx+rx*r*Math.cos(a),cy+ry*r*Math.sin(a)]);
+        }
+        line(pts,scale===1?'#698f82':'#477578',2,scale===1);
+      }
+    }
+    const ports=[[146,203],[337,239],[466,164],[640,150]];
+    g.setLineDash([9,6]);line(ports,'#f3c779',4);g.setLineDash([]);
+    for(const [i,label] of ['未来島港','沖の灯台','外海航路','都市船'].entries()){
+      const [x,y]=ports[i];g.fillStyle='#f8dc99';g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fill();
+      g.font='bold 19px sans-serif';g.fillText(label,x+8,y+25);
+    }
+    line([[823,121],[831,84],[839,121],[831,113],[823,121]],'#edcf95',2);
+    g.fillText('N',824,78);
+  }
+}
+
+export function buildFloor({box,obstacle,glow,glass,sign,round,panel},y,trim,floor,side) {
   const accent=side==='west'?'#3e5864':'#295f62';
   const carpet=floor===8?'#88869c':'#7c9992';
   box(0,y+.02,-.45,4.5,.025,19,carpet);
@@ -39,7 +89,7 @@ export function buildFloor({box,obstacle,glow,glass,sign,round},y,trim,floor,sid
   box(0,y+2.22,10.40,8.72,4.21,.18,wall);
   for(const x of [-4.22,4.22])box(x,y+2.24,10.27,.085,4.05,.08,'#b7a481');
   for(const h of [.23,4.23])box(0,y+h,10.27,8.53,.063,.08,'#b7a481');
-  sign(design?'甲板設計室':'海上運航室',0,y+3.49,10.25,'#fff2d2',wall,3.94,Math.PI);
+  panel(0,y+2.23,10.25,8.14,3.32,Math.PI,896,360,g=>drawExhibit(g,design));
   obstacle(0,y+.51,8.58,5.95,1.02,1.44,'#786753');
   box(0,y+1.06,8.58,6.12,.13,1.57,'#c5b798');
   if(design){
@@ -53,13 +103,6 @@ export function buildFloor({box,obstacle,glow,glass,sign,round},y,trim,floor,sid
     }
     round(-.63,y+2.51,8.58,.078,.68,.078,'#957751');
   }else{
-    // A course plotted across a gridded navigation display.
-    for(let j=-7;j<=7;j++)box(j*.48,y+1.98,10.28,.012,1.52,.018,'#648384');
-    for(let j=-2;j<=2;j++)box(0,y+1.98+j*.32,10.28,7.32,.014,.018,'#648384');
-    for(let j=0;j<30;j++){
-      const x=-3.28+j*.224,h=2.0+.48*Math.sin(j*.19);
-      glow(x,y+h,10.24,j%7===0?.14:.09,j%7===0?.14:.054,.025,'#ffcd80');
-    }
     for(const x of [-1.83,0,1.83]){
       box(x,y+1.26,8.64,1.49,.31,.64,'#46575a');
       glow(x,y+1.426,8.64,1.25,.025,.47,'#88c4bd');

@@ -1,4 +1,4 @@
-export function buildFloor({box,block,obstacle,sign,glow,round},y,trim,floor,side) {
+export function buildFloor({box,block,obstacle,sign,glow,round,panel},y,trim,floor,side) {
   const blue=side==='west'?'#366666':'#405e71';
   box(0,y+.018,-1,19,.026,14.7,'#b5a48f');
   box(0,y+.036,-1,4.0,.017,17,'#a8664f');
@@ -50,7 +50,30 @@ export function buildFloor({box,block,obstacle,sign,glow,round},y,trim,floor,sid
   }
   box(.77,y+2.71,9.85,2.69,.28,.97,'#839391');
   box(.77,y+2.98,10.09,1.67,.40,.42,'#a3aeaa');
-  sign('本日のキッチン',3.38,y+2.14,10.32,'#fff1cd',tile,2.53,Math.PI);
+  // One painted menu sits inside the pass, above the plated lunches.
+  panel(3.24,y+2.11,10.33,2.58,1.28,Math.PI,512,256,g=>{
+    g.fillStyle='#70593e';g.fillRect(0,0,512,256);
+    g.fillStyle='#234741';g.fillRect(8,8,496,240);
+    g.fillStyle='#ddc493';g.font='17px serif';g.fillText('OCEAN TABLE   /   LUNCH',27,43);
+    g.fillStyle='#fff2d7';g.font='bold 32px serif';g.fillText('本日のキッチン',25,86);
+    g.fillStyle='#bca981';g.fillRect(26,103,455,2);
+    g.fillStyle='#e7e2ca';g.font='23px sans-serif';
+    g.fillText('白身魚の香草焼き',25,152);g.fillText('港の野菜スープ',25,198);
+    g.strokeStyle='#baccae';g.lineWidth=3;g.beginPath();
+    g.ellipse(400,157,44,18,-.14,0,2*Math.PI);g.stroke();
+    g.beginPath();g.moveTo(357,157);g.lineTo(335,143);g.lineTo(335,174);g.closePath();g.stroke();
+    g.fillRect(426,152,4,4);
+  });
+  for(const x of [2.72,3.62]){
+    round(x,y+1.24,9.28,.65,.05,.46,'#f1e8cf');
+    round(x,y+1.30,9.28,.38,.085,.17,'#d3a268');
+    for(const dx of [-.08,.04,.13])box(x+dx,y+1.35,9.28,.065,.03,.074,'#76915a');
+  }
+  for(let j=0;j<6;j++){
+    const z=-6.6+j*2.5;
+    for(const x of [-5.8,5.8])box(x,y+.033,z,7.36,.004,.017,'#a18e76');
+  }
+
   sign('オーシャン・テーブル',0,y+3.31,-7,'#fff2d1','#285b62',5.2);
   sign('お食事の受付',-6.7,y+2.36,5.74,'#fff2d9',trim,3.45);
   for(const z of [-6.6,2.2]){
