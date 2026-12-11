@@ -5,6 +5,10 @@ import {naturalMountainHeight,terrainRandom} from './mountain-data.mjs?v=drive-v
 import {LAKEWAY_STATIONS,LAKEWAY_YAWS,LAKEWAY_SECTIONS,LAKEWAY_HANG,lakewaySectionCoordinates} from './lakeway-data.mjs?v=lakeway-1';
 const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
 const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,r=(a,b)=>terrainRandom(a*157+b*311),u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);return r(i,j)*(1-u)*(1-v)+r(i+1,j)*u*(1-v)+r(i,j+1)*(1-u)*v+r(i+1,j+1)*u*v;};
+// A soft minimum: where two shapes meet, the ground rounds over instead of leaving a crease.
+const smin=(a,b,k)=>{const h=Math.max(0,Math.min(1,.5+.5*(b-a)/k));return b+(a-b)*h-k*h*(1-h);};
+// Ridged noise (0..~.9): sharp crests and soft hollows, for hills that read as ridges and valleys, not one smooth sheet.
+const ridged=(x,y)=>{let sum=0,a=.5,f=1;for(let o=0;o<4;o++){const n=1-Math.abs(2*noise(x*f+o*31.7,y*f+o*17.3)-1);sum+=n*n*a;a*=.5;f*=2.07;}return sum;};
 // The coarse outer mesh of the mountain map: a 9000 m square, 160 cells a side, centred on (0, 420).
 export const OUTER={size:9000,cells:160,step:9000/160,x0:-4500,yTop:4920};
 // The patch, in whole outer cells: x 1125..4500, y 1095..4920. Its north and east edges are the outer mesh's own
@@ -29,16 +33,22 @@ export const HELL={d:500,q:-25,along:235,across:215,floor:224};
 export function hellCoordinates(x,y){const [d,q]=lakewaySectionCoordinates(0,x,y),a=(d-HELL.d)/HELL.along,b=(q-HELL.q)/HELL.across;return {d,q,r:Math.hypot(a,b),a,b};}
 export function hellPoint(r,angle){const d=HELL.d+Math.cos(angle)*r*HELL.along,q=HELL.q+Math.sin(angle)*r*HELL.across,s=Math.sin(LAKEWAY_YAWS[0]),c=Math.cos(LAKEWAY_YAWS[0]);return [S0.x+c*d-s*q,S0.y+s*d+c*q];}
 // The lake: a long oval from the lake station, along the second section's direction.
-export const LAKE={level:200,along:780,across:600,start:28};
-// Its long axis is turned a little east of the second section, toward the open ground (the high peaks are close on the west).
-export const LAKE_YAW=LAKEWAY_YAWS[1]-16*Math.PI/180;
+export const LAKE={level:200,along:1020,across:800,start:28};
+// Its long axis is turned east of the second section, toward the open ground (the high peaks are close on the west).
+export const LAKE_YAW=LAKEWAY_YAWS[1]-31*Math.PI/180;
 const L2=[Math.cos(LAKE_YAW),Math.sin(LAKE_YAW)];
 export const LAKE_CENTRE=[S2.x+L2[0]*(LAKE.start+LAKE.along),S2.y+L2[1]*(LAKE.start+LAKE.along)];
 // How far the shore bulges out (1 = the plain oval) at angle ang round the centre. The southern tip, by the station, stays put.
-export function lakeWobble(ang){const south=Math.max(0,-Math.cos(ang))**6;return 1+(.07*Math.sin(ang*3+1.3)+.05*Math.sin(ang*5+.4)+.03*Math.sin(ang*9+2.2))*(1-south);}
+// A bay on the west side and a wooded point on the east give the shore a shape a boat can go round; the south-east
+// shore keeps back from the high mountains on the edge of the map.
+const bump=(ang,at,width)=>{const d=Math.atan2(Math.sin(ang-at),Math.cos(ang-at))/width;return Math.exp(-d*d);};
+export function lakeWobble(ang){const south=Math.max(0,-Math.cos(ang))**6;return 1+(.06*Math.sin(ang*3+1.3)+.045*Math.sin(ang*5+.4)+.025*Math.sin(ang*9+2.2)+.012*Math.sin(ang*17+.8)+.16*bump(ang,1.75,.16)-.13*bump(ang,-.85,.09)-.2*bump(ang,-2.05,.3))*(1-south);}
+// Islands, in lake coordinates (u along the axis, v across, to the left): radii along/across and the top above the water.
+export const LAKE_ISLANDS=[{u:260,v:-300,ru:120,rv:75,top:30,yaw:.5},{u:720,v:250,ru:45,rv:34,top:13,yaw:-.3}];
+function islandShore(u,v){let best=-Infinity;for(const i of LAKE_ISLANDS){const c=Math.cos(i.yaw),s=Math.sin(i.yaw),a=(u-i.u)*c+(v-i.v)*s,b=-(u-i.u)*s+(v-i.v)*c,r=Math.hypot(a/i.ru,b/i.rv);best=Math.max(best,(1-r)*Math.min(i.ru,i.rv));}return best;}
 export const LAKE_AXES=L2;
 export function lakeCoordinates(x,y){const dx=x-LAKE_CENTRE[0],dy=y-LAKE_CENTRE[1],u=dx*L2[0]+dy*L2[1],v=-dx*L2[1]+dy*L2[0],ang=Math.atan2(v/LAKE.across,u/LAKE.along),wobble=lakeWobble(ang);
- const r=Math.hypot(u/LAKE.along,v/LAKE.across)/wobble;return {u,v,r,ang,shore:(r-1)*Math.min(LAKE.along,LAKE.across)*wobble};}
+ const r=Math.hypot(u/LAKE.along,v/LAKE.across)/wobble,island=islandShore(u,v);return {u,v,r,ang,island,shore:Math.max((r-1)*Math.min(LAKE.along,LAKE.across)*wobble,island)};}
 // The quay in front of the lake station: a flat apron a little above the water.
 export const QUAY={level:202.4};
 // Steam vents (fumaroles): basin coordinates r (0 = centre, 1 = rim) and angle; strength scales the plume.
@@ -48,11 +58,18 @@ export const HELL_POOLS=[[.18,-.6,16],[.33,2.6,11],[.2,1.9,9]];
 
 // The patch melts into the outer mesh near the two edges that meet it: over 230 m on the south and on the west by
 // 地獄谷 (it is close to them), over 520 m on the west further north, where the high peaks would stand up as a wall.
-const BLEND={south:230,west:230,westNorth:520};
-export function lakewayEdgeWeight(x,y){const P=LAKE_PATCH;return 1-smooth(Math.min((x-P.x0)/(BLEND.west+(BLEND.westNorth-BLEND.west)*smooth((y-1900)/400)),(y-P.y0)/BLEND.south));}
-// Toward the end of the world (north and east) the hills rise into a ridge that hides the edge from every station.
-export const WORLD_RIDGE={top:620,slope:.55};
+// East of 地獄谷 (and short of the east end of the world, which must stay a low ridge) the south edge takes 820 m, so the high outer ground there rises gently behind the lake's hills.
+const BLEND={south:230,southEast:820,west:230,westNorth:520};
+export function lakewayEdgeWeight(x,y){const P=LAKE_PATCH;return 1-smooth(Math.min((x-P.x0)/(BLEND.west+(BLEND.westNorth-BLEND.west)*smooth((y-1900)/400)),(y-P.y0)/(BLEND.south+(BLEND.southEast-BLEND.south)*smooth((x-2100)/400)*(1-smooth((x-3700)/500)))));}
+// Toward the end of the world (north and east) the hills rise into a ragged ridge that hides the edge from every station.
+export const WORLD_RIDGE={top:620,slope:.5};
+const ridgeTop=(x,y)=>WORLD_RIDGE.top+220*(ridged(x/650,y/650)-.4)+40*(noise(x/120,y/120)-.5);
 const worldEdge=(x,y)=>Math.min(OUTER.x0+OUTER.size-x,OUTER.yTop-y);
+// The hills round the lake, s metres from the water: beaches here, rocky banks there, then ridges and hollows
+// climbing to a few hundred metres, as round a mountain lake.
+function lakeHills(x,y,s){const rocky=smooth((noise(x/260,y/260)-.45)/.25),near=s*(.07+.33*rocky)+(noise(x/30,y/30)-.5)*3*smooth(s/20);
+ const far=270*(1-Math.exp(-s/520))+s*.04+ridged(x/540,y/540)*200*smooth((s-30)/300)-40*smooth((s-30)/300)+(noise(x/90,y/90)-.5)*24;
+ return LAKE.level-1.5+near+(far-near)*smooth((s-20)/170);}
 // The shape before it melts into the outer mesh.
 function shape(x,y){
  let h=naturalMountainHeight(x,y);
@@ -64,16 +81,19 @@ function shape(x,y){
  h+=(Math.min(h,valley)-h)*inValley;
  // 地獄谷 basin: steep crumbling walls down to a rough floor.
  const b=hellCoordinates(x,y),edge=1+.12*Math.sin(Math.atan2(b.b,b.a)*4+.7)+.08*(noise(x/60,y/60)-.5);
- if(b.r<edge*1.25){const t=b.r/edge,bowl=HELL.floor+(h-HELL.floor)*Math.pow(smooth((t-.28)/.82),1.15)+(noise(x/24,y/24)-.5)*12*smooth(t/.4)+(noise(x/9,y/9)-.5)*3;h=Math.min(h,bowl);}
+ if(b.r<edge*1.25){const t=b.r/edge,bowl=HELL.floor+(h-HELL.floor)*Math.pow(smooth((t-.28)/.82),1.15)+((noise(x/24,y/24)-.5)*12*smooth(t/.4)+(noise(x/9,y/9)-.5)*3)*(1-smooth((t-1)/.24));h=Math.min(h,bowl);}// the roughness fades out before the bowl ends, so its rim leaves no step
  // The knoll the 地獄谷 station stands on, on the far rim.
  const k=Math.hypot(x-S1.x,y-S1.y),knoll=LAKEWAY_STATIONS[1].rope-5.6-6.5-Math.max(0,k-26)*.5-(noise(x/40,y/40)-.5)*6*smooth((k-30)/30);
- if(k<240)h=Math.max(h,knoll);
+ if(k<260)h+=(Math.max(h,knoll)-h)*(1-smooth((k-190)/70));// fades out, so its edge is a slope, not a cliff
  // The lake: shores fall to the water, the bed under it.
  const l=lakeCoordinates(x,y);
- if(l.shore<0)h=LAKE.level-1.5-Math.min(28,-l.shore*.09);
- else{const bank=LAKE.level-1.5+l.shore*.34+Math.max(0,l.shore-60)*.25;h=Math.min(h,bank,LAKE.level+60+l.shore*.22);}/* a ring of hills, not the high peaks: about 480 m a kilometre out */
- // The ridge at the end of the world.
- h=Math.max(h,WORLD_RIDGE.top-worldEdge(x,y)*WORLD_RIDGE.slope);
+ if(l.island>0){const top=LAKE_ISLANDS.reduce((m,i)=>Math.max(m,i.top),0),t=smooth(l.island/45);h=LAKE.level-1+Math.min(top,l.island*.55)*(.75+.25*t)+(noise(x/18,y/18)-.5)*4*t;}
+ else if(l.shore<0)h=LAKE.level-1.5-Math.min(34,-l.shore*.07);
+ else{h=smin(h,lakeHills(x,y,l.shore),30);
+  // Away from the ropeway's valley, 地獄谷 and its knoll, the hills round the lake take their own ridged shape.
+  const free=(1-inValley)*smooth((b.r-1.5)/.4)*smooth((k-320)/160)*(1-smooth((l.shore-1300)/400));h+=(lakeHills(x,y,l.shore)-h)*free;}
+ // The ridge at the end of the world. It stands back from the lake: it may not rise out of the water or the shore.
+ h=Math.max(h,ridgeTop(x,y)-worldEdge(x,y)*WORLD_RIDGE.slope-(1-smooth(l.shore/850))*600*smooth((worldEdge(x,y)-40)/560));
  // The quay round the lake station.
  const apron=(1-smooth((Math.abs(q2)-42)/14))*(1-smooth((-(d2-900)-60)/20))*(1-smooth((d2-900-16)/6));
  if(apron>0)h+=(QUAY.level-h)*apron;
