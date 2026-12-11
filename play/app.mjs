@@ -24,6 +24,7 @@ import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
 import {createIsland} from './island-renderer.mjs?v=far-detail-1';
+import {createFarTrains} from './island-far-trains.mjs?v=far-trains-1';
 import {createGateWalk} from './island-gate-walk.mjs?v=glass-lobby-2f-2';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
@@ -158,6 +159,7 @@ $('#trip-times').onclick=()=>{
 };
 let suspendedRenderer=null;
 let islandRenderer=null;
+const farTrains=createFarTrains();// 船から島が遠い間だけ、島の列車を1両1回の描画にまとめる
 let flightSeconds=0,exteriorFlight=false,airportRequest=null;
 const onAirportFlight=()=>camMode==='airliner'||camMode==='heli-ride';
 const onShipDeck=()=>camMode==='ship-deck';
@@ -1935,6 +1937,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
    if(tripSky.mesh.visible){tripSky.update(manualNight?tripSky.at(0):daylight,sun,ambient,renderer);scene.background=null;}
   }
   if(islandRenderer?.shipVisible)islandRenderer.updateShip(camera.position,shipFrame,simulationTime);
+  farTrains.update(!!islandRenderer?.farDetail,[carParts,oppositeParts]);
   renderer.render(scene,camera);frameCount++;
   // 最初の絵が本当に描き終わるまで読み込み表示を残す（readPixels で描画の完了を待つ）。
   if(bootFrames>=0&&++bootFrames>=3){bootFrames=-1;try{const gl=renderer.getContext();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));}catch{}if($('#stats').textContent==='準備中')$('#stats').textContent=statsLabel();$('#loading').hidden=true;}
