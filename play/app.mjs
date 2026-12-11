@@ -1704,7 +1704,7 @@ async function openLakeCruise(reverse=false){
   const seconds=simulationTime;
   const embarkAtLake=lakewayStop==='湖';
   try{
-    const {createLakeCruise}=await import('./lake-cruise.mjs?v=lake-cruise-2');
+    const {createLakeCruise}=await import('./lake-cruise.mjs?v=lake-lift-4');
     if(reverse){
       if(!onShipDeck()||!await switchTown('mountain'))return;
       shipCruiseReturn=false;
@@ -1721,7 +1721,7 @@ async function openLakeCruise(reverse=false){
         transferWatch=null;lakewayActive=true;
       },
       async onEnter(seaSeconds){
-        const [,berth]=await Promise.all([loadVoyage(),import('./lake-cruise-sea.mjs?v=lake-cruise-2')]);
+        const [,berth]=await Promise.all([loadVoyage(),import('./lake-cruise-sea.mjs?v=lake-lift-4')]);
         cruiseBerthFactory=berth.mountRecoveredCruise;
         if(!await switchTown('island'))throw Error('未来島を開けませんでした。');
         simulationTime=seaSeconds;

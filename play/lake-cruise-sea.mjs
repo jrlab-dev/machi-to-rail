@@ -1,9 +1,9 @@
 import * as T from 'three';
 import {createCityShip} from './island-city-ship.mjs?v=deck-gallery-1';
 import {shipPose,shipToWorld} from './island-voyage.mjs?v=glass-lobby-2f-1';
-import {cruiseKit,createCruiseBoat} from './lake-cruise-model.mjs?v=lake-cruise-2';
-import {makeLowerShore} from './lake-cruise-shore.mjs?v=lake-cruise-2';
-import {recovery,seaHarbour,openSeaExit,farApproach,oceanReturnStart,smooth,mix} from './lake-cruise-route.mjs?v=lake-cruise-2';
+import {cruiseKit,createCruiseBoat} from './lake-cruise-model.mjs?v=lake-lift-4';
+import {makeLowerShore} from './lake-cruise-shore.mjs?v=lake-lift-4';
+import {recovery,seaHarbour,openSeaExit,farApproach,oceanReturnStart,smooth,mix} from './lake-cruise-route.mjs?v=lake-lift-4';
 
 function atShip(p,pose){
   const {x,y,z}=shipToWorld({x:p[0],y:p[1],z:p[2]},pose);
@@ -60,6 +60,10 @@ function crane(kit,root){
   bake(dock);
   const carriage=new T.Group();root.add(carriage);
   box(carriage,x,130.2,0,59.8,2.44,4.2,steel);
+  for(const dx of [-14,14]){
+    box(carriage,x+dx,129.7,0,2.4,1.6,11,beam);
+    for(const dz of [-4.5,4.5])cylinder(carriage,x+dx,129,dz,.86,1.6,hold).rotation.z=Math.PI/2;
+  }
   for(const dx of [-19,19]){
     box(carriage,x+dx,129.25,0,10.9,.75,3.1,beam);
     for(const z of [-4.5,4.5])cylinder(carriage,x+dx,128.6,z,.78,1.7,steel);
@@ -161,10 +165,10 @@ export function makeCruiseSea(kit){
       if(phase==='lowering')y=liftUpper*(1-smooth(p));
       if(phase==='raising')y=liftUpper*smooth(p);
       if(phase==='harbour'||phase==='harbourHome')position=mix(port,[0,0,openSeaExit],phase==='harbour'?p:1-p);
-      lift.platform.position.y=y;
+      lift.setHeight(y,seconds);
       lift.setGate(['harbour','harbourHome'].includes(phase)?1:phase==='seaGate'?smooth(p):phase==='seaGateHome'?1-smooth(p):0);
       position=localCoast([position[0],y,position[2]]);
-      heading=localCoast([0,y,openSeaExit]);
+      heading=localCoast([0,y,openSeaExit+1]);
       if(back)heading=localCoast([0,y,-openSeaExit]);
     }else if(phase==='ocean'||phase==='oceanHome'){
       const end=atShip(phase==='ocean'?farApproach:oceanReturnStart,shipPose(originTime+(phase==='ocean'?45:0)));
@@ -205,7 +209,7 @@ export function makeCruiseSea(kit){
       skyUniforms.top.value.set(dark?'#122739':dusk?'#5b7f9d':'#8bb4d8');
       skyUniforms.low.value.set(dark?'#25394b':dusk?'#edb086':'#d7edf0');
       skyUniforms.dusk.value=dusk?1:0;
-      fill.intensity=dark?.62:dusk?1.66:2.05;
+      fill.intensity=dark?.92:dusk?1.66:2.05;
       sun.intensity=dark?.27:dusk?1.15:2.2;
       sun.color.set(dark?'#8da7dd':dusk?'#ffd09b':'#ffefd6');
       water.material.color.set(dark?'#244b65':dusk?'#57959c':'#398a9e');

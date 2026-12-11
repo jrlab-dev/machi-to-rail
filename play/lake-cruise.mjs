@@ -1,13 +1,13 @@
 import * as T from 'three';
-import {cruiseKit,createCruiseBoat,createCruiseWake} from './lake-cruise-model.mjs?v=lake-cruise-2';
-import {createShore} from './lake-cruise-shore.mjs?v=lake-cruise-2';
-import {cruiseClock,label,lakeSail,canalSail,routePoint,lakePoint,townBerth,smooth} from './lake-cruise-route.mjs?v=lake-cruise-2';
+import {cruiseKit,createCruiseBoat,createCruiseWake} from './lake-cruise-model.mjs?v=lake-lift-4';
+import {createShore} from './lake-cruise-shore.mjs?v=lake-lift-4';
+import {cruiseClock,label,lakeSail,canalSail,routePoint,lakePoint,townBerth,smooth} from './lake-cruise-route.mjs?v=lake-lift-4';
 
 const localPhases=new Set(['boarding','crossing','town','canal','gate','lakeGateHome','canalHome','townHome','lakeHome','lakeArrival']);
 const lakeReturn=lakeSail.slice().reverse(),canalReturn=canalSail.slice().reverse();
 const exteriorDefault=new Set(['lowering','raising','hoist','release','stow','unstow','arrival']);
 const motoring=new Set(['crossing','lakeHome','canal','canalHome','harbour','harbourHome','ocean','oceanHome','approach','depart']);
-const townPath=[lakePoint(townBerth[0]+8,townBerth[1]-10,203.6),lakePoint(1040,14,204.54),lakePoint(1080,14,204.54),lakePoint(1108,14,204.54)];
+const townPath=[32,54,57,100,129].map(v=>lakePoint(townBerth[0],v,v<55?203.65:204.54));
 const resultPoint=routePoint(townPath,1);
 const townKey=new Map([['ArrowUp',1],['KeyW',1],['ArrowDown',-1],['KeyS',-1]]);
 export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onExit,onEnter}){
@@ -67,11 +67,11 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     }
     if(phase!=='lakeArrival')button('遊覧を終了',()=>onExit());
   }
-  function changed(){message='';viewOverride=null;ui();}
+  function changed(){cameraReset=viewOverride!==null||['seaGate','raising','hoist','uncouple','canalHome','depart'].includes(clock.phase);message='';viewOverride=null;ui();}
   function advance(){clock.next();changed();}
   async function prepare(){
     if(sea)return;
-    load??=import('./lake-cruise-sea.mjs?v=lake-cruise-2').then(m=>{
+    load??=import('./lake-cruise-sea.mjs?v=lake-lift-4').then(m=>{
       if(live)sea=m.makeCruiseSea(kit);
     }).catch(error=>{load=null;throw error;});
     await load;
@@ -109,6 +109,10 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     const parent=local?root:sea.scene;
     if(boat.parent!==parent){parent.add(boat,wake.root);wake.clear();cameraReset=true;}
     boat.position.fromArray(pose.p);
+    if(phase==='lowering'||phase==='raising'){
+      const info=label[phase]+' · 海面から '+Math.round(boat.position.y)+' m';
+      if(status.textContent!==info)status.textContent=info;
+    }
     angle??=pose.yaw;
     const turn=pose.yaw-angle;
     angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*(cameraReset?1:1-Math.exp(-dt*2));
@@ -121,20 +125,22 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     }else if(showOutside()){
       const crane=phase==='hoist'||phase==='release'||phase==='stow'||phase==='unstow'||phase==='arrival';
       const lift=phase==='lowering'||phase==='raising';
-      const side=crane?57:lift?42:20;
-      desired.copy(boat.position).addScaledVector(boatFront,crane?-70:lift?(phase==='raising'?-50:50):-29);
+      const portrait=camera.aspect<1;
+      const nearGate=lift?1-smooth((boat.position.y-10)/30):0;
+      const side=crane?(portrait?68:48):lift?(portrait?26:13)*(1-nearGate):20;
+      desired.copy(boat.position).addScaledVector(boatFront,crane?-9:lift?(phase==='raising'?-1:1)*((portrait?56:33)*(1-nearGate)+9*nearGate):-29);
       desired.x-=boatFront.z*side;
       desired.z+=boatFront.x*side;
-      desired.y+=crane?30:lift?24:11;
-      camTarget.copy(boat.position).addScaledVector(boatFront,crane?13:lift?12:24);
-      camTarget.y+=crane?Math.max(13,(110-boat.position.y)*.30):lift?-6:4;
+      desired.y+=crane?9+Math.max(0,85-boat.position.y)*.22:lift?24+nearGate*(portrait?16:4):11;
+      camTarget.copy(boat.position).addScaledVector(boatFront,crane||lift?0:24);
+      camTarget.y+=crane?Math.max(3,(100-boat.position.y)*.18):lift?1:4;
     }else if(phase==='town'||phase==='townHome'){
-      const plaza=lakePoint(townBerth[0]+42,townBerth[1]-10,208.25);
+      const plaza=lakePoint(townBerth[0],76,208.25);
       desired.copy(boat.position).addScaledVector(boatFront,-7);
       desired.y+=8;
       camTarget.fromArray(plaza);
     }else{
-      desired.copy(boat.position).addScaledVector(boatFront,4.6);desired.y+=2.96;
+      desired.copy(boat.position).addScaledVector(boatFront,5.45);desired.y+=3.1;
       camTarget.copy(desired).addScaledVector(boatFront,70);camTarget.y-=2;
       if(['hoist','release','stow','unstow','arrival'].includes(phase)){
         camTarget.x+=boatFront.z*65;camTarget.z-=boatFront.x*65;camTarget.y+=14;

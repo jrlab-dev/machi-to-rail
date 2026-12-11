@@ -18,7 +18,13 @@ export const oceanReturnStart=[recovery.x-680,0,1900];
 export const smooth=n=>{const t=Math.min(1,Math.max(0,n));return t*t*(3-2*t);};
 export const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 export const lakeSail=[stationBerth,lakePoint(-820,-60),lakePoint(-440,-90),lakePoint(240,-65),lakePoint(850,16),lakePoint(...townBerth)];
-export const canalSail=[lakePoint(...townBerth),lakePoint(1047,13),lakePoint(...liftBerth)];
+// Bend away from the pier, then hold a straight line through the upper gate.
+export const canalSail=Array.from({length:33},(_,i)=>{
+  const t=i/32;
+  return lakePoint(townBerth[0]+16+27*t,townBerth[1]*(1-smooth(t)));
+});
+canalSail.unshift(lakePoint(...townBerth));
+canalSail.push(lakePoint(...liftBerth));
 export const outbound=[
   ['boarding',4],['crossing',65],['town',0],['canal',12],['gate',4],['lowering',48],['seaGate',5],
   ['harbour',14],['ocean',45],['approach',24],['cradle',6],['hoist',25],['stow',9],['arrival',0],

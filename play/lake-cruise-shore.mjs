@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {lakePoint,liftBerth,townBerth} from './lake-cruise-route.mjs?v=lake-cruise-2';
+import {lakePoint,liftBerth,townBerth} from './lake-cruise-route.mjs?v=lake-lift-4';
 
 const concrete='#83938b',steel='#355961',deepSteel='#264954',stone='#b1aa92',wood='#946e53';
 const ivory='#efe0bd',gold='#e7ae56',glass='#6c99a0';
@@ -123,10 +123,10 @@ function townHarbour(town,kit){
 }
 export function createShore(kit){
   const {cylinder,bake}=kit,root=new T.Group();
-  const town=frame(root,lakePoint(townBerth[0]+28,townBerth[1]-10,202.5));
+  const town=frame(root,lakePoint(townBerth[0],64,202.5),-Math.PI*.75);
   townHarbour(town,kit);
   for(const side of [-1,1])for(let i=0;i<6;i++){
-    const buoy=lakePoint(859+i*29,16+side*23,200.59);
+    const buoy=lakePoint(839+i*27,16+side*23,200.59);
     const color=side===1?'#d87950':'#eee7d5';
     cylinder(root,...buoy,.65,1.12,color,.48);
     cylinder(root,buoy[0],201.24,buoy[2],.18,.25,signal);
@@ -180,6 +180,7 @@ function liftTopStructure(root,kit,base){
 }
 function makeLiftTop(root,kit){
   liftTopStructure(root,kit,0);
+  waterGate(root,kit,16.8)(0);
   return waterGate(root,kit,-17);
 }
 
@@ -239,21 +240,103 @@ export function makeLowerShore(root,kit){
     }
     for(const z of [20,44,70,100,120])streetLamp(fixed,kit,x,z,5.20);
   }
-  box(fixed,0,203,-21,41,2.8,19,stone);
+  // The upper canal rests on a concrete aqueduct behind the moving tank.
+  box(fixed,0,197,-65,31,5,96,concrete);
+  box(fixed,0,199.96,-65,23,.12,96,'#4897a7');
+  for(const side of [-1,1]){
+    box(fixed,side*13.6,200,-65,4,5,96,stone);
+    for(const z of [-35,-68,-101])box(fixed,side*10,97,z,6,195,8,concrete);
+  }
   box(fixed,0,13.9,17.5,31,2.3,3,steel);
   box(fixed,0,8.4,-21.6,31.9,16.8,2.6,'#68807a');
-  for(const h of [37,67,97,127,157,187])sign(fixed,Math.round(h/10)*10+' m',-11.35,h,-15,6.5,2);
+  for(let h=20;h<200;h+=20){
+    sign(fixed,h+' m',-15,h,14.1,6.5,2.5);
+    box(fixed,-15,h,13.95,6.7,2.7,.22,steel);
+  }
   sign(fixed,'海側水門',0,14.02,19.3,11.1,3);
   const gate=waterGate(root,kit,16.8);
   const platform=new T.Group();root.add(platform);
   box(platform,0,-1.47,0,22,1.42,33,'#405f68');
-  box(platform,0,-.07,0,20.8,.095,31,'#4f98a0');
+  const surface=box(platform,0,-.07,0,20.8,.095,31.6,{color:'#298997',roughness:.28});
+  const clock={value:0};
+  surface.material.onBeforeCompile=shader=>{
+    shader.uniforms.tankTime=clock;
+    shader.vertexShader='varying vec2 tankUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n tankUV=position.xz*vec2(20.8,31.6);');
+    shader.fragmentShader='varying vec2 tankUV; uniform float tankTime;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      vec2 q=tankUV;
+      q+=.26*sin(q.yx*2.6+tankTime)+.13*cos(q*3.8-q.yx*2.4-tankTime);
+      q.y+=.31*sin(q.x*2.3+q.y*1.3+tankTime*.7);
+      float ripple=sin(q.x*3.7+q.y*2.2+tankTime*1.5+sin(q.y*1.7-tankTime));
+      float wave=sin(q.y*4.5-q.x*1.8-tankTime*2.2+ripple);
+      float hull=length((q-vec2(0.,.2))/vec2(4.,11.5));
+      float shade=smoothstep(.7,1.36,hull);
+      float wall=min(10.4-abs(tankUV.x),15.8-abs(tankUV.y));
+      diffuseColor.rgb*=mix(.35,1.,shade)*(.87+.13*wave+.1*ripple);
+      diffuseColor.rgb+=vec3(.12,.23,.21)*(smoothstep(1.58,2.,wave+ripple)+.45*exp(-wall*3.));`);
+  };
   for(const x of [-10.8,10.8]){
     box(platform,x,.8,0,1.1,2.7,33,deepSteel);
     box(platform,x,2.18,0,1.35,.21,33,gold);
     for(const z of [-12,-6,0,6,12])box(platform,x,1.6,z,.30,.27,.33,lamp);
   }
   for(const z of [-14.9,14.9])box(platform,0,-.14,z,20.8,.20,.23,steel);
-  bake(platform);bake(fixed);
-  return {platform,setGate:gate};
+  const strip={color:'#fff1bb',emissive:'#ffcb72',emissiveIntensity:.94};
+  const weights=new T.Group(),ropes=new T.Group(),returns=new T.Group();
+  root.add(weights,ropes,returns);
+  const {cylinder}=kit;
+  for(const s of [-1,1]){
+    for(const z of [-10,10]){
+      box(fixed,s*17,108,z,.44,216,.44,steel);
+      box(fixed,s*14,216,z,7.2,1,1.2,steel);
+      cylinder(fixed,s*14,217,z,3.25,.9,gold).rotation.x=Math.PI/2;
+      cylinder(fixed,s*14,217,z,1,1.15,steel).rotation.x=Math.PI/2;
+      box(ropes,s*10.8,.5,z,.21,1,.21,deepSteel);
+      box(returns,s*17.2,.5,z,.21,1,.21,deepSteel);
+      box(weights,s*17.2,0,z,2.9,8,3.3,steel);
+      for(let k=-3;k<=3;k++)box(weights,s*17.2,k,z,3.1,.77,3.5,k%3?concrete:gold);
+      box(platform,s*10.8,2.6,z,1.5,1.4,1.7,gold);
+    }
+    for(let z=-15;z<=15;z+=3){
+      box(platform,s*10.2,2.13,z,.14,.21,1.45,strip);
+      box(platform,s*10.8,2.77,z,.1,1.1,.1,ivory);
+      box(platform,s*11.38,.1,z,.13,3.6,.25,steel);
+    }
+    box(platform,s*10.8,3.3,0,.12,.12,31,ivory);
+    {
+      const z=16*s;
+      box(platform,0,-1.1,z,22,1.9,.8,deepSteel);
+      box(platform,0,-.05,z,22,.25,.84,gold);
+      for(let i=-9;i<=9;i+=2)box(platform,i,-1,z*1.028,.88,.5,.1,gold).rotation.z=.45;
+    }
+    // Fender piles and painted channel lights.
+    for(let z=24;z<120;z+=8){
+      box(fixed,s*12.94,2.22,z,.5,5,1.2,deepSteel);
+      box(fixed,s*12.94,4,z,.54,.41,1.25,gold);
+      box(fixed,s*12.65,4,z,.08,.16,.7,strip);
+      box(fixed,s*14.5,5.9,z,.12,1.2,.12,steel);
+      cylinder(fixed,s*13.7,5.63,z,.28,.55,deepSteel);
+    }
+    box(fixed,s*14.5,6.48,68,.12,.12,89,steel);
+    box(fixed,s*12.93,1,65,.12,.3,113,stone);
+    const paint=s===1?'#c54d36':'#16887d';
+    cylinder(fixed,s*14.5,4,121,3.8,9,concrete);
+    for(let i=0;i<4;i++)cylinder(fixed,s*14.5,10+i*3,121,2.5-i*.26,3,i%2?ivory:paint,2.24-i*.26);
+    cylinder(fixed,s*14.5,20.7,121,2.4,.55,steel);
+    cylinder(fixed,s*14.5,22,121,1.35,2.2,strip);
+    cylinder(fixed,s*14.5,23.7,121,2,1.4,paint,.2);
+    for(let i=0;i<4;i++){
+      const x=s*(22+i*8),z=156+i*38;
+      cylinder(fixed,x,.25,z,1.3,1.4,paint,.79);
+      cylinder(fixed,x,1.55,z,.28,1.3,ivory);
+      cylinder(fixed,x,2.4,z,.42,.44,lamp);
+    }
+  }
+  for(const g of [weights,ropes,returns,platform,fixed])bake(g);
+  return {setHeight(y,seconds){
+    clock.value=seconds;
+    platform.position.y=y;weights.position.y=206-y;
+    ropes.position.y=y+3;ropes.scale.y=217-ropes.position.y;
+    returns.position.y=weights.position.y+4;returns.scale.y=217-returns.position.y;
+  },setGate:gate};
 }

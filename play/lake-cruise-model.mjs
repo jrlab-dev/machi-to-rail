@@ -126,6 +126,21 @@ export function createCruiseBoat({box,cylinder,sign,mesh,strut,bake}){
       ring.position.set(Math.sign(x)*3.28,2.8,z);ring.rotation.y=Math.PI/2;
     }
   }
+  // Wrap the bow rail around the stem and finish the roof in the hull colours.
+  for(const s of [-1,1]){
+    strut(cabin,[s*.9,2.44,11],[0,2.44,11.85],.075,steel);
+    box(cabin,s*3.19,4.27,-1.65,.15,.13,13.58,seat);
+    box(cabin,s*2.94,4.46,4.71,.34,.24,.48,
+      {color:s>0?'#e04634':'#26bc86',emissive:s>0?'#e04634':'#26bc86',emissiveIntensity:.72});
+    for(let z=-7;z<=3;z+=2.5)box(cabin,s*2.08,4.31,z,1.78,.055,.072,steel);
+    for(const z of [-7,-1,4]){
+      cylinder(cabin,s*3.6,1.32,z,.22,1.1,dark);
+      cylinder(cabin,s*3.6,1.66,z,.225,.1,steel);
+    }
+  }
+  box(cabin,0,1.93,11.85,.085,1.04,.085,steel);
+  box(cabin,0,4.41,1.6,2.6,.25,2.8,dark);
+  for(const s of [-1,1])box(cabin,s*.62,4.55,1.6,1.16,.05,2.59,'#699fad');
   box(cabin,0,3.83,5.17,6.32,.2,.18,'#f0e6d1');
   for(const x of [-1.05,1.05])box(cabin,x,3.12,5.15,.07,1.45,.14,'#f0e6d1');
   box(cabin,0,2.34,4.75,2.92,.44,.68,dark);
