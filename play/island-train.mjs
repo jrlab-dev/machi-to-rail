@@ -1,4 +1,4 @@
-import {createSuspendedTrain} from './suspended-train.mjs?v=rail-90';
+import {createSuspendedTrain} from './suspended-train.mjs?v=train-lamps-1';
 import {islandCarLength} from './island-route.mjs?v=rail-90';
 import * as T from 'three';
 
@@ -10,7 +10,7 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
   resources.push(cube);
   function material(color){
     if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.44,metalness:.18}));
-    const m=materials.get(color);
+    const m=materials.get(color);m.userData.stockLamp=color==='#fff2b0';
     m.userData.decorationSurface=['#e5e8dd',stripe,'#e4a553','#bacdcb'].includes(color);
     return m;
   }

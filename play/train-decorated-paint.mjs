@@ -1,9 +1,10 @@
+import {prepareCustomLights} from './train-custom-lights.mjs?v=train-lamps-1';
 import {prepareTrainShape} from './train-shape-3d.mjs?v=prototype-shapes-1';
 import {attachDecorations} from './train-decoration-3d.mjs?v=rail-90';
 
 // The train loader transfers the car groups out of root before live editing.
 export function decoratePaint(model,design){
- const original=model.paint,shape=model.train==='original'?prepareTrainShape(model):null;
+ const original=model.paint,shape=model.train==='original'?prepareTrainShape(model):prepareCustomLights(model);
  let key='',clear=null;
  function update(d){
   shape?.apply(d);

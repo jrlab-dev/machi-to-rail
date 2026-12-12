@@ -143,7 +143,7 @@ export function createLimitedExpress(type,formation,design){
   for(const [key,color] of Object.entries(palette)){
     const m=new T.MeshStandardMaterial({color,roughness:key==='windshield'?.24:.61,metalness:.11,side:T.DoubleSide});
     if(key==='observationGlass'){m.transparent=true;m.opacity=.19;m.depthWrite=false;}
-    if(key==='lamp'||key==='red'){m.emissive.set(color);m.emissiveIntensity=.35;}
+    if(key==='lamp'||key==='red'){m.userData.stockLamp=true;m.emissive.set(color);m.emissiveIntensity=.35;}
     if(['body','face','stripe','stripe2'].includes(key))m.userData.decorationSurface=true;
     resources.push(m);materials[key]=m;
   }

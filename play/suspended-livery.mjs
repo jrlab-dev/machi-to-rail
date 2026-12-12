@@ -46,7 +46,7 @@ export function suspendedLivery(other,resources,design=null){
     rect(14,171,100,8,'#ddbf65');rect(87,290,21,14,'#657c85');rect(91,294,13,2,'#edf0e4');});
   function cabFace(tail){return skin(768,768,p=>{
     const {g,rect,round,grad,text}=p;rect(0,0,768,768,design?.body||grad(0,768,metal));
-    g.canvas.decorationExclusions.push([190,57,388,56],[45,489,159,51],[564,489,159,51]);
+    g.canvas.decorationExclusions.push([190,57,388,56]);
     round(19,49,730,437,83,'#233740');glazing(p,40,114,688,322,true);
     round(190,57,388,56,9,'#131e22');
     g.save();g.beginPath();g.roundRect(44,120,680,310,16);g.clip();
@@ -58,7 +58,15 @@ export function suspendedLivery(other,resources,design=null){
     rect(379,119,10,308,'#304249');
     for(const [y,h,c] of [[467,91,ink],[536,22,accent],[568,7,gold]]){
       g.fillStyle=c;g.beginPath();g.moveTo(0,y-27);g.quadraticCurveTo(384,y+27,768,y-27);g.lineTo(768,y+h-27);g.quadraticCurveTo(384,y+h+27,0,y+h-27);g.fill();}
-    for(const x of [45,564]){round(x,489,159,51,20,'#233642');for(let i=0;i<4;i++)round(x+13+i*34,502,27,19,6,tail?'#ff574c':'#fff6d0');}
+    const style=design?.shape?.lights,light=tail?'#ff574c':'#fff6d0';
+    for(const x of [45,564]){
+      const y=style==='upper'?61:489,w=style==='round'?80:159,h=style==='round'?80:51,left=x+(159-w)/2;
+      g.canvas.decorationExclusions.push([left,y,w,h]);
+      round(left,y,w,h,h===80?40:20,'#233642');
+      if(style==='round')round(left+10,y+10,60,60,30,light);
+      else if(style==='slit')round(left+9,y+18,141,15,7,light);
+      else for(let i=0;i<4;i++)round(x+13+i*34,y+13,27,19,6,light);
+    }
     text('SHIOMI',384,532,26,'#fff3dd');round(269,651,230,49,14,'#829195');for(let j=0;j<4;j++)rect(283,658+j*9,202,4,'#56676d');
   });}
   const destinations=['潮見中央','潮見海岸'].map(name=>skin(384,70,({rect,text})=>{rect(0,0,384,70,'#172326');text('各停　'+name,192,52,47,'#ffd582');}));

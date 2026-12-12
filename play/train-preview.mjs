@@ -1,8 +1,8 @@
-import {decoratePaint} from './train-decorated-paint.mjs?v=rail-90';
+import {decoratePaint} from './train-decorated-paint.mjs?v=train-lamps-1';
 import * as T from 'three';
 import {preparePaint} from './train-paint.mjs?v=rail-90';
 import {setupPreviewOrbit} from './preview-orbit.mjs?v=rail-90';
-import {createIslandTrain} from './island-train.mjs?v=rail-90';
+import {createIslandTrain} from './island-train.mjs?v=train-lamps-1';
 import {isLimitedExpress,isMonorail,hasNamedParts} from './train-types.mjs?v=rail-90';
 
 export function createTrainPreview(canvas,loadAsset,onRotationChange=()=>{}){
@@ -55,7 +55,7 @@ export function createTrainPreview(canvas,loadAsset,onRotationChange=()=>{}){
   async show(type,design,spec){const own=++ticket;clear();paused=false;onRotationChange();
    let root;
    if(isLimitedExpress(type)){
-     const {createLimitedExpress}=await import('./limited-express-model.mjs?v=trip-door-1');
+     const {createLimitedExpress}=await import('./limited-express-model.mjs?v=train-lamps-1');
      if(own!==ticket||!active)return false;
      const model=createLimitedExpress(type,{count:1,cars:[{kind:'cab',orientation:'front',roofVariant:'plain'}]},design);
      root=model.root;paint=decoratePaint(model,design).paint;

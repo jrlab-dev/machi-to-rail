@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {islandCarLength} from './island-route.mjs?v=rail-90';
-import {suspendedLivery} from './suspended-livery.mjs?v=rail-90';
+import {suspendedLivery} from './suspended-livery.mjs?v=train-lamps-1';
 
 export function createSuspendedTrain(formation,other,design=null){
   const root=new T.Group(),resources=[],colors=new Map(),cube=new T.BoxGeometry(),wheel=new T.CylinderGeometry(1,1,1,16);

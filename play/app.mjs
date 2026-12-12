@@ -8,7 +8,7 @@ import {landscape as tripLandscape} from './san-kai-landscape.mjs?v=rail-97';
 import {clockText,stations as tripStops,services as tripPlans} from './san-kai-route.mjs?v=rail-97';
 import {createLand,landAt} from './growing-land.mjs?v=rail-94';
 import {hitDecorationIndex} from './train-decoration-3d.mjs?v=rail-90';
-import {decoratePaint} from './train-decorated-paint.mjs?v=rail-90';
+import {decoratePaint} from './train-decorated-paint.mjs?v=train-lamps-1';
 import {setupDecorationEditor} from './train-decoration-editor.mjs?v=rail-90';
 import {getCollection,collectionStorage} from './collection-store.mjs?v=rail-90';
 import {tokyoTourShot} from './tokyo-auto-camera.mjs?v=rail-92';
@@ -26,7 +26,7 @@ import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
 import {createIsland} from './island-renderer.mjs?v=night-lod-2';
 import {createFarTrains} from './island-far-trains.mjs?v=far-trains-1';
 import {createGateWalk} from './island-gate-walk.mjs?v=airport-boarding-1';
-import {createIslandTrain} from './island-train.mjs?v=rail-90';
+import {createIslandTrain} from './island-train.mjs?v=train-lamps-1';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
 import {createTokyoRenderer} from './tokyo-renderer.mjs?v=rail-97';
@@ -58,7 +58,7 @@ import {initialMountainOpponent,advanceMountainPair} from './mountain-traffic.mj
 import {createMountainRenderer} from './mountain-renderer.mjs?v=mountain-tour-1';
 import {STATIONS,stationAt,platformZ,stationCamera,initialIntercityService,advanceIntercityService,reverseIntercityService} from './intercity-stations.mjs?v=rail-97';
 import {createIntercityTraffic} from './intercity-traffic.mjs?v=rail-97';
-import {createTrainPreview} from './train-preview.mjs?v=clock-depot-2';
+import {createTrainPreview} from './train-preview.mjs?v=train-lamps-1';
 import {intercityTown,isIntercity,intercityZone,intercitySpeedLimit,intercityObstructs} from './intercity-data.mjs?v=rail-90';
 import {createIntercityRenderer} from './intercity-renderer.mjs?v=rail-97';
 import {isArrivalTemplateProp} from './arrival-city-layout.mjs?v=rail-93';
@@ -1173,7 +1173,7 @@ async function loadTrain(key){const skyPreparation=isIntercity(town)&&!light&&li
     const preview=paintDrafts?.[other?'other':'main'];const design=preview||designFor(town,other);
     const spec=CONSIST?.trains?.[train],formation=effectiveFormation({...town,train:other?town.train:train,oppositeTrain:other?train:town.oppositeTrain},other);
     if(isLimitedExpress(train)){
-      const {createLimitedExpress}=await import('./limited-express-model.mjs?v=trip-door-1');
+      const {createLimitedExpress}=await import('./limited-express-model.mjs?v=train-lamps-1');
       const model=createLimitedExpress(train,formation,design);
       for(const car of model.cars)car.doorTargets=readDoorTargets(car.parts.body,car.doors);
       return decoratePaint(model,design);
@@ -2255,7 +2255,7 @@ for(const [part,choices] of Object.entries(TRAIN_SHAPE_OPTIONS)){
  const select=$('#shape-'+part);
  for(const [value,label] of Object.entries(choices))select.add(new Option(label,value));
  select.onchange=()=>{
-  if(!paintDraft||paintType!=='original')return;
+  if(!paintDraft||(part!=='lights'&&paintType!=='original'))return;
   paintDraft.shape={...normalizeTrainShape(paintDraft.shape),[part]:select.value};
   previewColors();
  };
@@ -2291,7 +2291,8 @@ const decorationEditor=setupDecorationEditor({
 });
 const paintControls=setupPaintControls({getDraft:()=>paintDraft,onChange:previewColors,onPreset:index=>{const old=paintDraft;paintDraft=normalizeDesign({...DESIGN_PRESETS[index],name:old.name,shape:old.shape,wrap:old.wrap,face:old.face,front:old.front,lettering:old.lettering,decorations:old.decorations});paintFields();previewColors();},onView:setCamera});
 function paintFields(){if(!paintDraft)return;
- $('#commuter-shape').hidden=paintType!=='original';
+ $('#commuter-shape').hidden=false;
+ for(const id of ['#shape-cab','#shape-windows'])$(id).closest('label').hidden=paintType!=='original';
  for(const [key,value] of Object.entries(normalizeTrainShape(paintDraft.shape)))$('#shape-'+key).value=value;
  $('#paint-name').value=paintDraft.name;for(const key of Object.keys(PAINT_PARTS)){$('#paint-'+key).value=paintDraft[key];$('#hex-'+key).value=paintDraft[key];$('#hex-'+key).setCustomValidity('');}paintControls.sync();decorationEditor.refresh();}
 function previewColors(){paintTouched.add(paintTarget);paintDrafts[paintTarget]=paintDraft;(paintTarget==='other'?otherPaint:mainPaint)?.apply(paintDraft);paintControls.sync();}
