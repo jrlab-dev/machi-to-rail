@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {addShipPool} from './island-pool.mjs?v=pool-dive-1';
+import {addShipPool} from './island-pool.mjs?v=pool-lamp-1';
 import {shipPose,shipSpeed,shipToWorld} from './island-voyage.mjs?v=liner-sailing-1';
 
 const deck=90, towerX=-125, towerZ=-90, runwayZ=135;

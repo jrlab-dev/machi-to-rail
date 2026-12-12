@@ -311,17 +311,18 @@ function underwater(T,group,resources,pool,shared){
   geo.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
   const uniforms={seconds:shared.seconds,ripples:shared.ripples,night:shared.night,dusk:shared.dusk};
   const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:`
-    varying vec3 p,eye;
+    varying vec3 p,eye,viewPoint;
     varying vec2 face;
     void main(){
       face=uv;p=position;
       eye=(cameraPosition-modelMatrix[3].xyz)*mat3(modelMatrix);
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      viewPoint=(modelViewMatrix*vec4(p,1.)).xyz;
+      gl_Position=projectionMatrix*vec4(viewPoint,1.);
     }`,
     fragmentShader:`
     uniform sampler2D ripples;
     uniform float seconds,night,dusk;
-    varying vec3 p,eye;
+    varying vec3 p,eye,viewPoint;
     varying vec2 face;
     vec3 lightTiles(vec2 tile,float t,float wall){
       vec2 a=tile*.135+vec2(t*.035,-t*.028);
@@ -347,6 +348,11 @@ function underwater(T,group,resources,pool,shared){
       float t=seconds;
       vec3 ray=p-eye,dir=normalize(ray);
       float dist=length(ray);
+      float beam=0.;
+      if(night>.5){
+        float aim=dot(normalize(viewPoint),normalize(vec3(0.,-.23,-1.)));
+        beam=.36*smoothstep(.71,.965,aim)+.64*smoothstep(.88,.997,aim);
+      }
       vec3 col;
       if(face.x>.5&&face.x<1.5){
         vec2 a=texture2D(ripples,p.xz*.19+vec2(t*.034,t*.017)).rg-.5;
@@ -362,11 +368,14 @@ function underwater(T,group,resources,pool,shared){
       }else{
         bool wall=face.x>1.5;
         col=lightTiles(wall?vec2(face.y,p.y):p.xz,t,wall?1.:0.);
-        col*=mix(vec3(1.),vec3(.17,.41,.62),night)*mix(vec3(1.),vec3(1.,.77,.61),dusk);
+        float power=beam*1.55/(1.+dist*dist*.025);
+        vec3 illumination=vec3(.17,.41,.62)+power*vec3(2.45,1.25,.96);
+        col*=mix(vec3(1.),illumination,night)*mix(vec3(1.),vec3(1.,.77,.61),dusk);
       }
       vec3 water=mix(vec3(.006,.245,.39),vec3(.002,.041,.115),night);
       vec3 transmitted=exp(-dist*vec3(.29,.116,.095));
       col=mix(water,col,transmitted);
+      col+=beam*vec3(.039,.135,.155)*(1.-exp(-dist*.31));
       float shaft=texture2D(ripples,(p.xz-vec2(.6,.18)*p.y)*.069+vec2(.016,-.008)*t).b;
       col+=vec3(.025,.125,.135)*shaft*(1.-exp(-dist*.21))*exp(-dist*.065)*(1.-night);
       gl_FragColor=vec4(col,1.);
