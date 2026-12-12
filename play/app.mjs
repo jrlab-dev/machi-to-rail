@@ -787,6 +787,7 @@ function syncPanoramaOption(){
 $('#window-view').onchange=()=>{if($('#window-view').value)setCamera($('#window-view').value);};
 scheduleCameraMeasure();
 function setLighting(phase){
+  localUrbanAnchor?.userData.gardenLight?.(phase);
   lightingPhase=phase;night=phase==='night';const dusk=phase==='sunset';
   setTrainWindowLights(trainRoot,night||dusk);setTrainWindowLights(oppositeRoot,night||dusk);for(const m of returnModels)setTrainWindowLights(m.root,night||dusk);
   document.body.classList.toggle('night',night);scene.background=night?nightSky:dusk?sunsetSky:daySky;
@@ -879,7 +880,35 @@ function loadSuspendedTraffic(owner){
 }
 function visibleTownProps(){return isIntercity(town)&&town.intercityStations===1?town.props.filter(p=>!isArrivalTemplateProp(p)&&!isDepartureTemplateProp(p)):town.props;}
 // Scenery stays outside the editable town and its saved snapshot.
-let localUrbanAnchor=null;
+let localUrbanAnchor=null,largeLayout=false,largeView=0;
+let largeReference;
+function isWideLoop(scene){
+  if(scene.rails[0]?.piece!=='crossing')return false;
+  const ref=largeReference??=largeTown(KIT).rails;
+  return ref.length===scene.rails.length&&ref.every((r,i)=>r.piece===scene.rails[i].piece&&r.pose.every((x,k)=>Math.abs(x-scene.rails[i].pose[k])<1e-5));
+}
+
+// Same 12-point section as the 20 m asset, without redundant longitudinal rings.
+let wideStraight;
+function straightProfile(){
+  if(wideStraight)return wideStraight;
+  const shape=[[.064,-.15],[.064,-.135],[.014,-.115],[.014,-.045],[.0325,-.035],[.0325,0]];
+  shape.push(...shape.slice().reverse().map(([z,y])=>[-z,y]));
+  shape.reverse();
+  const vertices=[];
+  for(const center of [-.5685,.5685]){
+    const point=(i,x)=>[x,shape[i][1],center+shape[i][0]];
+    for(let i=0;i<shape.length;i++){
+      const j=(i+1)%shape.length;
+      vertices.push(...point(i,0),...point(j,0),...point(i,20),...point(i,20),...point(j,0),...point(j,20));
+    }
+  }
+  wideStraight=new T.BufferGeometry();
+  wideStraight.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  wideStraight.computeVertexNormals();
+  return wideStraight;
+}
+
 function addLocalUrbanScenery(){
   if(!activeDistrict&&!['crossing','ramp_up'].includes(town.rails[0]?.piece))return;
   const anchor=new T.Group(),snapshot=town,district=activeDistrict;
@@ -887,12 +916,17 @@ function addLocalUrbanScenery(){
   async function dress(){
     if(!anchor.parent)return;
     try{
-      const [{localUrbanLots,localUrbanGround,drawLocalUrbanGround},{addUrbanBuildings}]=await Promise.all([import('./local-urban-layout.mjs?v=rail-97'),import('./urban-buildings.mjs?v=rail-93')]);
+      const [{localUrbanLots,localUrbanGround,drawLocalUrbanGround,addGardens},{addUrbanBuildings}]=await Promise.all([import('./local-urban-layout.mjs?v=park-1'),import('./urban-buildings.mjs?v=rail-93')]);
       if(!anchor.parent)return;
       const lots=localUrbanLots(snapshot,KIT,district);
       drawLocalUrbanGround(T,anchor,localUrbanGround(snapshot,KIT,lots,district));
       addUrbanBuildings(T,anchor,lots);
       anchor.userData.obstacles=lots.map(({x,y,z,w,h,d})=>({min:[x-w/2-1,y,z-d/2-1],max:[x+w/2+1,y+h+4,z+d/2+1]}));
+      if(largeLayout){
+        const parks=addGardens(T,anchor,snapshot,KIT,lots);
+        anchor.userData.gardenLight(lightingPhase);
+        if(parks.some(([x,z])=>x===174&&z===-90))anchor.userData.obstacles.push({min:[169,-.5,-108],max:[179,25,-98]});
+      }
       directorCandidates=null;
     }catch(error){console.error('街並みの読み込み',error);}
   }
@@ -932,6 +966,7 @@ function fieldAllows(change){
   return !problem;
 }
 function rebuildTown(){
+ largeLayout=isWideLoop(town);
  suspendedFleet=null;
  if(tripWorld){tripSky?.dispose();tripSky=null;manualTripPeriod=null;setLighting(lightingPhase);scene.remove(tripWorld);tripWorld.traverse(o=>{if(o.isInstancedMesh)o.dispose()});tripWorld=null;updateTripLand=null;}
  tripPanel.hidden=!town.trip;localUrbanAnchor=null;if(suspendedRenderer){scene.remove(suspendedRenderer.root);suspendedRenderer.dispose();suspendedRenderer=null;}if(islandRenderer){airportRequest=null;if(onAirportFlight()||onShipDeck()||camMode==='airport-gate')setCamera('follow',false,true);scene.remove(islandRenderer.root);islandRenderer.dispose();islandRenderer=null;heliCabin?.dispose();heliCabin=null;planeCabin?.dispose();planeCabin=null;}$('#crossing-alert').textContent=isMountain(town)?'● 見晴らし駅手前の踏切が作動中':'● ふみきりが作動しています';$('.scene-label h1').textContent=isMountain(town)?'登山鉄道':isStationLoop(town)?loopName(town):'街の息づかい、レールの先へ。';$('#tokyo-attribution').hidden=!isTokyo(town);if(tokyoRenderer){scene.remove(tokyoRenderer.root);tokyoRenderer.dispose();tokyoRenderer=null;}$('#bridge-town-view').hidden=!isMountain(town);$$('[data-cable]').forEach(b=>b.hidden=!isMountain(town));if(!isMountain(town)&&(camMode==='bridge-town'||cableMode(camMode)||ropewayMode(camMode)||lakewayMode(camMode)))setCamera('orbit');if(!isMountain(town)){cableShift=0;ropewayShift=0;lakewayShift=0;transferWatch=null;transferBack=null;}if(lakeway){lakeway.world.dispose();lakeway=null;lakewayShown=false;lakewayActive=false;}if(mountainRenderer){scene.remove(mountainRenderer.root);mountainRenderer.dispose();mountainRenderer=null;}if(isIntercity(town)&&!replay)town.intercityStations=1;if(intercityLocked&&returnCamera){intercityLocked=false;setCamera(returnCamera,true);}if(intercityRenderer){scene.remove(intercityRenderer.root);intercityRenderer.dispose();intercityRenderer=null;}intercityLocked=false;returnCamera=null;cleanGroup(townRoot);cleanGroup(districtRoot);buildingBatches=[];activeDistrict=isDistrict(town,KIT);if(!hasSecondTrain())viewTrain=0;$('#view-train').value=String(viewTrain);$('#view-train').hidden=!hasSecondTrain();const districtTraffic=activeDistrict&&hasTrafficRoads(town,KIT);customRevision++;customTraffic=null;customTown=editableRoadTown(town)&&!districtTraffic;trafficEnabled=isMountain(town)||districtTraffic;trafficLoad=selectTownTraffic(town);if(customTown&&townCarIds(town).length)queueCustomCars();trafficLoad.then(syncTrafficChoice).catch(e=>say(e.message,true));traffic.root.visible=trafficEnabled;$('#traffic-view').hidden=!trafficEnabled;$('#traffic-vehicle').hidden=!trafficEnabled;if(!trafficEnabled&&camMode==='traffic')setCamera('orbit');distant.visible=!activeDistrict;if(!activeDistrict&&(['crossing','crossing-person'].includes(camMode)||!freeStationTown()&&['station','station-doors'].includes(camMode)))setCamera('orbit');$('#station-view span').textContent=isTokyo(town)?'東京駅めぐり':(isMountain(town)||isIsland(town))?'駅めぐり':'駅をながめる';$('#station-view').hidden=!isMountain(town)&&!activeDistrict&&!(isIntercity(town)&&town.intercityStations===1);$('#crossing-view').hidden=!activeDistrict;$('#crossing-person-view').hidden=!activeDistrict;$('#station-doors-view').hidden=!activeDistrict&&!(isIntercity(town)&&town.intercityStations===1);$('#service-info').hidden=!activeDistrict&&!(isIntercity(town)&&town.intercityStations===1);document.body.classList.toggle('district',activeDistrict);
@@ -952,13 +987,17 @@ function rebuildTown(){
   for(const[type,g]of pavementTemplates)addInstances(townRoot,g,pavementMat,visibleProps.filter(p=>p.type===type).map(p=>({...p,tint:'#ffffff'})),o=>o.scale.set(1,1,1));
   for(const[type,t]of templates){const items=visibleProps.filter(p=>p.type===type);const mesh=addInstances(townRoot,t.g,t.m,items);if(!mesh)continue;const lodGeo=new T.BoxGeometry(t.w,t.height,t.d);lodGeo.translate(0,t.height/2,0);const far=addInstances(townRoot,lodGeo,nearMat,items);far.userData.ownedGeometry=true;buildingBatches.push({mesh,far,items});}
   for(const part of treeMeshes)addInstances(townRoot,part.g,part.m,visibleProps.filter(p=>p.type==='tree'));
-  const customRoads=roadRenderer.build(visibleProps.filter(p=>ROAD_TYPES.includes(p.type)),town.rails,KIT);if(isIntercity(town)&&town.intercityStations===1)for(const road of customRoads.children)if(road.position.x<1000)road.position.y+=.52;townRoot.add(customRoads);
+  const customRoads=roadRenderer.build(visibleProps.filter(p=>ROAD_TYPES.includes(p.type)),town.rails,KIT);if(isIntercity(town)&&town.intercityStations===1)for(const road of customRoads.children)if(road.position.x<1000)road.position.y+=.52;if(largeLayout){
+    for(const {g,m} of collect(customRoads)){
+      const mesh=new T.Mesh(g,m);mesh.userData.ownedGeometry=true;townRoot.add(mesh);
+    }
+  }else townRoot.add(customRoads);
 }
 function addMarker(x,y,color,r=.9,h=0){const m=new T.Mesh(new T.SphereGeometry(r,8,6),new T.MeshBasicMaterial({color}));m.position.set(x,h+.65,-y);markers.add(m)}
 function updateMarkers(){for(const o of [...markers.children]){o.geometry?.dispose();o.material?.dispose();markers.remove(o)}if(mode!=='build')return;markSelectedStation();for(const s of [...troubleSpots,...placeSpots])for(const[g,o]of[[new T.CircleGeometry(s.r,28),.4],[new T.RingGeometry(s.r,s.r+1.6,28),.95]]){const m=new T.Mesh(g,new T.MeshBasicMaterial({color:'#e8352b',transparent:true,opacity:o,depthTest:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(s.x,s.h+.9,-s.y);m.renderOrder=20;m.userData.trouble=o;markers.add(m);}if(category==='roads')markOpenRoads();else for(const p of ports)addMarker(p.x,p.y,p.key===selectedPort?'#efac46':'#39bac4',p.key===selectedPort?1.35:.9,p.h||0);if(selected?.kind==='prop'){const p=town.props.find(p=>p.uid===selected.uid);if(p){const ring=new T.Mesh(new T.RingGeometry(9,9.4,32),new T.MeshBasicMaterial({color:'#eaa43b',side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.set(p.pose[0],-.22,-p.pose[1]);markers.add(ring)}}}
 function rebuildRails(){freeStationRenderer.clear();cleanGroup(railRoot);gateRows=[];if(town.trip||isMountain(town)||isStationLoop(town)){ports=[];updateMarkers();return;}if(isIntercity(town)){intercityRenderer=createIntercityRenderer(makeRoute(town.rails,KIT),town.intercityStations===1,visibleTownProps());scene.add(intercityRenderer.root);ports=[];updateMarkers();return;}railRoot.add(buildElevatedRails(town,KIT,town.land?(x,y)=>landAt(town.land,x,y).height:null));
   if(activeDistrict){const crossing=districtRoot.children[0]?.userData.crossing;if(crossing)gateRows.push(crossing);}
-  for(const[type,parts]of railTemplates){const items=town.rails.filter(it=>it.piece===type);for(const p of parts)addInstances(railRoot,p.g,p.m,items,(o)=>{o.position.y=0;o.scale.set(1,1,1)})}
+  for(const[type,parts]of railTemplates){const items=town.rails.filter(it=>it.piece===type);for(const p of parts)addInstances(railRoot,largeLayout&&type==='straight_long'&&p.m.name==='SilverRail'?straightProfile():p.g,p.m,items,(o)=>{o.position.y=0;o.scale.set(1,1,1)})}
   for(const it of town.rails.filter(r=>r.piece==='crossing')){const base=railTemplates.get('straight_short');for(const p of base||[])addInstances(railRoot,p.g,p.m,[it],o=>{o.position.y=0;o.scale.set(1,1,1)});const group=new T.Group();group.position.set(it.pose[0],0,-it.pose[1]);group.rotation.y=it.pose[2];railRoot.add(group);const gates=[],lamps=[],yellow=crossYellow,black=crossBlack;box(6,.1,18,5,-.10,0,roadMat,group);
     for(const x of[1.12,8.88])for(const s of[-1,1]){const z=s*3.25;box(.16,3,.16,x,1.5,z,yellow,group);for(let k=0;k<5;k++)box(.17,.25,.17,x,.35+k*.55,z,black,group);for(const a of[-.62,.62]){const c=box(.12,.16,1.2,x,2.85,z,yellow,group);c.rotation.x=a}for(const dz of[-.3,.3]){const lamp=new T.Mesh(lampGeometry,new T.MeshBasicMaterial({color:'#3c1714'}));lamp.userData.ownedMaterial=true;lamp.position.set(x,2.5,z+dz);group.add(lamp);lamps.push(lamp)}
       const gate=new T.Group();gate.position.set(x,.75,z);const length=3.3;box(.14,.14,length,x*0,0,-s*length/2,yellow,gate);for(let j=0;j<5;j++)box(.145,.145,.28,0,0,-s*(.3+j*.6),black,gate);group.add(gate);gates.push({obj:gate,s});}
@@ -1047,6 +1086,11 @@ function startFreeService(){
 }
 function syncFreeStationViews(){
  const on=freeStops.length>0;for(const id of ['#station-view','#station-doors-view','#service-info'])$(id).hidden=!on;
+ if(!on&&largeLayout){
+   $('#station-view').hidden=false;$('#station-view span').textContent='街めぐり';
+   if(camMode==='station-doors')setCamera('orbit',true);
+   return;
+ }
  if(!on&&['station','station-doors'].includes(camMode))setCamera('orbit',true);
 }
 // 列車がいる駅（無ければ、走っているときは次の駅、再生中は一番近い駅）。
@@ -1224,6 +1268,7 @@ const tokyoViews=['丸の内広場','中央口','駅舎のドーム','東京駅�
 let mountainStopIndex=0,islandStopIndex=null;
 function setCamera(name,automatic=false,leaveRide=false){
  if(!leaveRide&&(onAirportFlight()||onShipDeck())&&!['airliner','heli-ride','ship-deck','airport-gate'].includes(name)){setRideView(name,automatic);return;}
+ if(name==='station'&&largeLayout&&!freeStops.length)largeView=camMode==='station'?(largeView+1)%3:0;
  if(name==='station'&&isTokyo(town))tokyoView=automatic||replay?0:camMode==='station'&&!autoCamera?(tokyoView+1)%tokyoViews.length:0;
  if(name==='station'&&!automatic&&!replay&&isIsland(town)){
   islandStopIndex=islandTourIndex(camMode==='station'&&!autoCamera?islandStopIndex:null,viewTrain===1?oppositeState:trainState);
@@ -1406,7 +1451,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)viewGesture
 $('#reset-view').onclick=()=>{viewGestures.cancel();viewAdjustment=neutralAdjustment();say('視点を標準の位置にもどしました。');};
 canvas.addEventListener('keydown',e=>{if(freeWalking()&&walkKey(e,true))return;if(!canAdjustView())return;const steps={ArrowLeft:[14,0],ArrowRight:[-14,0],ArrowUp:[0,14],ArrowDown:[0,-14]};if(steps[e.key]){e.preventDefault();manualView();viewAdjustment=dragAdjustment(viewAdjustment,...steps[e.key]);}else if(e.key==='Home'){e.preventDefault();viewAdjustment=neutralAdjustment();}else if(['+','=','-'].includes(e.key)){e.preventDefault();zoomView(e.key==='-'?1.1:1/1.1);}});
 
-function fit(){if(town.trip){setCamera('follow');return;}if(town.land&&!town.rails.length){Object.assign(orbit,{x:0,y:0,yaw:Math.PI/2,pitch:.85,distance:560});return;}if(isSuspended(town)){Object.assign(orbit,{x:1030,y:15,yaw:1.47,pitch:.89,distance:Math.max(1050,2100/Math.max(.5,camera.aspect))});return;}if(isIsland(town)){Object.assign(orbit,{x:300,y:180,yaw:1.52,pitch:1.06,distance:Math.max(1550,2700/Math.max(.48,camera.aspect))});return;}if(isTokyo(town)){orbit.x=45;orbit.y=-18;orbit.yaw=2.25;orbit.pitch=.67;orbit.distance=innerWidth<650?730:530;return;}if(isMountain(town)){orbit.x=-20;orbit.y=350;orbit.yaw=.9;orbit.pitch=.78;orbit.distance=innerWidth<600?1600:1250;return;}if(isIntercity(town)){const p=trainView(lastVisual,viewTrain===1)?.body||[200,0];orbit.x=p[0]<3000?100:5900;orbit.y=400;orbit.distance=p[0]<3000?750:1100;orbit.pitch=.88;return;}const ps=town.rails.flatMap(it=>KIT.pieces[it.piece].routes.flatMap(r=>[sampleItem(it,r,0),sampleItem(it,r,.5),sampleItem(it,r,1)]));if(!ps.length){orbit.x=0;orbit.y=0;orbit.distance=130;return}const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);orbit.x=(Math.min(...xs)+Math.max(...xs))/2;orbit.y=(Math.min(...ys)+Math.max(...ys))/2;const span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));orbit.yaw=span>300?-1.1:-.55;orbit.distance=Math.max(110,span*(span>300?1.3:1.65));if(innerWidth<600)orbit.distance*=1.2}
+function fit(){if(town.trip){setCamera('follow');return;}if(town.land&&!town.rails.length){Object.assign(orbit,{x:0,y:0,yaw:Math.PI/2,pitch:.85,distance:560});return;}if(isSuspended(town)){Object.assign(orbit,{x:1030,y:15,yaw:1.47,pitch:.89,distance:Math.max(1050,2100/Math.max(.5,camera.aspect))});return;}if(isIsland(town)){Object.assign(orbit,{x:300,y:180,yaw:1.52,pitch:1.06,distance:Math.max(1550,2700/Math.max(.48,camera.aspect))});return;}if(isTokyo(town)){orbit.x=45;orbit.y=-18;orbit.yaw=2.25;orbit.pitch=.67;orbit.distance=innerWidth<650?730:530;return;}if(isMountain(town)){orbit.x=-20;orbit.y=350;orbit.yaw=.9;orbit.pitch=.78;orbit.distance=innerWidth<600?1600:1250;return;}if(isIntercity(town)){const p=trainView(lastVisual,viewTrain===1)?.body||[200,0];orbit.x=p[0]<3000?100:5900;orbit.y=400;orbit.distance=p[0]<3000?750:1100;orbit.pitch=.88;return;}const ps=town.rails.flatMap(it=>KIT.pieces[it.piece].routes.flatMap(r=>[sampleItem(it,r,0),sampleItem(it,r,.5),sampleItem(it,r,1)]));if(!ps.length){orbit.x=0;orbit.y=0;orbit.distance=130;return}const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);orbit.x=(Math.min(...xs)+Math.max(...xs))/2;orbit.y=(Math.min(...ys)+Math.max(...ys))/2;const span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));orbit.yaw=span>300?-1.1:-.55;orbit.distance=Math.max(110,span*(largeLayout&&innerWidth>=900?1.1:span>300?1.3:1.65));if(innerWidth<600)orbit.distance*=1.2}
 function saveFile(data,name){const u=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 async function readFile(input,validator){const f=input.files[0];if(!f)return null;try{const max=validator===validateReplay?96000000:24000000;if(f.size>max)throw Error(`${max/1000000}MB以下のファイルを選んでください。`);return validator(JSON.parse(await f.text()),KIT)}finally{input.value=''}}
 // 駅で止まったまま（まだ一度も数えていない8秒の停車）で発車を押したときだけ、待ちを約3秒にする。
@@ -1926,6 +1971,11 @@ function moveCamera(v){if(!cableMode(camMode)){cableActive=false;cableStop=null;
   }else if(!autoCamera&&!replay){
     pos=new T.Vector3(-76,20.87,-3.4);target=new T.Vector3(-48,20.24,-.5);camera.fov=portrait?74:61;
   }else if(undergroundStationAt(p)){pos=world(-14.8,2.78,-2.55);target=world(-5.2,2.72,-9.25);camera.fov=portrait?75:66;}else{pos=new T.Vector3(-78,portrait?81:65,194);target=new T.Vector3(0,22,71);camera.fov=portrait?68:58;}}
+  else if(camMode==='station'&&largeLayout&&!freeStops.length){
+    const poses=[[13,7,3,69,1.3,0],[201,22,-55,174,8,-95],[18,9,22,5,2,0]];
+    const [x,y,z,u,v,w]=poses[largeView];
+    pos=new T.Vector3(x,y,z);target=new T.Vector3(u,v,w);camera.fov=camera.aspect<1?72:56;
+  }
   else if(camMode==='station'&&freeStops.length){const g=freeViewStation(v),view=freeStationView(g,camera.aspect<1);pos=new T.Vector3(...view.position);target=new T.Vector3(...view.target);camera.fov=view.fov;}
   else if(camMode==='station'){const mobile=camera.aspect<1;pos=new T.Vector3(mobile?287:300,mobile?85:48,mobile?128:86);target=new T.Vector3(205,2,-10);camera.fov=mobile?54:46;}
   else if(camMode==='crossing-person'||camMode==='station-doors'){const view=camMode==='crossing-person'?pedestrianCrossingView(movingView(v),viewLength):platformDoorView(tram,other,hasNamedParts(cameraType)?{visual:v,doorX:cameraType==='steam'?8.1:-10.7,carLength:viewLength,skipFirst:cameraType==='steam'}:null);pos=new T.Vector3(...view.position);if(autoCamera&&camMode==='crossing-person')pos.z=other?-305:-272;target=new T.Vector3(...view.target);camera.fov=view.fov;}
