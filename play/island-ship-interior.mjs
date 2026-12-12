@@ -224,47 +224,93 @@ function aroundFountain(start,end){
 function lobbyFountain(d,side){
   const x=0,z=fountainZ,waterY=.78;
   const stone=side==='west'?'#cdbba0':'#bccdc6',brass='#b5935c';
-  for(const [height,radius,thickness,color] of [
-    [.10,basinRadius,.20,'#516466'],[.36,4.48,.32,stone],[.54,4.53,.06,brass],
-    [.65,4.55,.16,stone],[.76,basinRadius,.08,'#e3d8be'],
-    [1.02,1.04,.60,'#607a79'],[1.57,.73,.54,stone],[1.89,.96,.15,brass],
-    [2.05,1.25,.21,stone],[2.21,1.56,.15,stone],[2.33,1.78,.105,brass],
-    [2.393,1.63,.045,'#72aaa6'],[2.83,.41,.84,stone],[3.31,.57,.16,brass]
-  ])d.round(x,height,z,radius*2,thickness,radius*2,color);
+  // Turned stone profiles include the rolled lip and inside wall above the waterline.
+  function carved(profile,color){
+    const geometry=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),96);
+    const material=new T.MeshStandardMaterial({color,roughness:.40,metalness:.05});
+    material.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 stonePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nstonePoint=position;');
+      shader.fragmentShader='varying vec3 stonePoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+        `#include <color_fragment>
+        float band=stonePoint.x*4.6+stonePoint.z*1.8+sin(stonePoint.y*6.+stonePoint.z*2.)*.65;
+        float vein=smoothstep(.89,1.,sin(band+sin(band*.56)*1.7));
+        diffuseColor.rgb*=.96-.13*vein;`);
+    };
+    const mesh=new T.Mesh(geometry,material);mesh.position.set(x,0,z);d.detail(mesh);
+  }
+  d.round(x,.09,z,basinRadius*2,.18,basinRadius*2,'#465958');
+  carved([[4.44,.16],[4.48,.23],[4.43,.31],[4.45,.48],[4.52,.57],
+    [4.58,.63],[4.60,.72],[4.57,.80],[4.48,.84],[4.37,.84],[4.30,.79],[4.28,.62]],stone);
+  d.round(x,.49,z,9.00,.045,9.00,brass);
+  carved([[1.06,.70],[1.04,.91],[.89,1.04],[.62,1.19],[.53,1.52],[.65,1.73],
+    [.96,1.88],[1.35,1.99],[1.65,2.13],[1.78,2.27],[1.78,2.38],[1.71,2.44],
+    [1.62,2.42],[1.56,2.28]],stone);
+  carved([[.58,2.32],[.59,2.53],[.40,2.72],[.30,3.01],[.28,4.51],
+    [.34,4.85],[.51,5.01],[.65,5.19],[.65,5.31],[.59,5.37],[.02,5.37]],stone);
+  for(const [h,r] of [[1.09,.88],[2.27,1.78],[2.58,.55],[5.24,.66]])
+    d.round(x,h,z,r*2,.05,r*2,brass);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,b=a+Math.PI/8;
+    d.round(1.44*Math.cos(a),2.38,z+1.44*Math.sin(a),.22,.14,.22,brass);
+    d.round(.518*Math.cos(b),5.37,z+.518*Math.sin(b),.12,.09,.12,brass);
+  }
 
-  const clock={value:0};
-  const surface=new T.ShaderMaterial({
-    uniforms:{clock},
-    vertexShader:`varying vec2 local;
-      void main(){local=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform float clock;varying vec2 local;
-      void main(){
-        float radius=length(local);
-        float angle=mod(atan(local.y,local.x)+0.392699,0.785398)-0.392699;
-        float impact=length(vec2(radius*cos(angle)-3.66,radius*sin(angle)));
-        float ripples=pow(.5+.5*cos(impact*32.-clock*6.),5.)*exp(-3.6*impact);
-        float shimmer=.5+.5*sin(local.x*12.+sin(local.y*8.+clock)*1.5-clock);
-        vec3 col=mix(vec3(.052,.27,.29),vec3(.13,.54,.52),radius/4.37);
-        col+=vec3(.39,.42,.35)*(ripples+.10*shimmer);
-        gl_FragColor=vec4(col,1.);
-        #include <colorspace_fragment>
-      }`
-  });
-  const pool=new T.Mesh(new T.CircleGeometry(4.37,96),surface);
-  pool.rotation.x=-Math.PI/2;pool.position.set(x,waterY+.035,z);pool.name='噴水の水面';d.detail(pool);
-
-  // One curved stream is reused eight times. Moving highlights travel from spout to impact.
+  const clock={value:0},daylight={value:1};
+  function waterSurface(radius,height,landing,offset,name){
+    const material=new T.ShaderMaterial({
+      uniforms:{clock,daylight,landing:{value:landing},offset:{value:offset},rim:{value:radius}},
+      vertexShader:`varying vec3 world;
+        void main(){world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
+      fragmentShader:`uniform float clock,daylight,landing,offset,rim;varying vec3 world;
+        void main(){
+          vec2 p=world.xz-vec2(0.,15.2);float r=length(p);
+          float a=atan(p.y,p.x)+offset;
+          float sector=floor(a/.785398+.5),bearing=sector*.785398-offset;
+          vec2 delta=p-landing*vec2(cos(bearing),sin(bearing));
+          float dist=length(delta),phase=clock*6.+cos(sector*2.3);
+          float rings=cos(dist*22.-phase)*exp(-dist*2.8);
+          vec2 slope=delta/max(dist,.015)*rings*.16
+            +.032*vec2(sin(p.x*4.+p.y*2.+clock),cos(p.y*5.-p.x-clock));
+          vec3 N=normalize(vec3(slope.x,1.,slope.y)),V=normalize(cameraPosition-world);
+          vec3 ray=reflect(-V,N);
+          vec2 roof=world.xz+ray.xz*(16.-world.y)/max(ray.y,.03);
+          float sky=1.-smoothstep(7.7,9.,abs(roof.x));
+          float frame=smoothstep(.04,.16,abs(fract(roof.y/3.5)-.5));
+          vec3 reflection=mix(vec3(.36,.28,.18),vec3(.38,.63,.74)*(.58+.42*frame),sky);
+          vec3 bed=mix(vec3(.025,.17,.17),vec3(.09,.33,.31),smoothstep(0.,rim,r));
+          float fresnel=.12+.72*pow(1.-max(dot(N,V),0.),3.);
+          vec3 col=mix(bed,reflection,fresnel)*mix(.43,1.,daylight);
+          col+=vec3(.65,.81,.77)*(.16*max(rings,0.)+.55*exp(-dist*dist*85.));
+          gl_FragColor=vec4(col,1.);
+          #include <colorspace_fragment>
+        }`
+    });
+    const pool=new T.Mesh(new T.CircleGeometry(radius,96),material);
+    pool.rotation.x=-Math.PI/2;pool.position.set(x,height,z);pool.name=name;d.detail(pool);
+  }
+  waterSurface(4.37,waterY+.035,3.66,0,'噴水の水面');
+  waterSurface(1.63,2.42,3.66*.36,Math.PI/8,'上段の水面');
   const path=new T.QuadraticBezierCurve3(new T.Vector3(1.44,2.40,0),
     new T.Vector3(2.63,5.62,0),new T.Vector3(3.66,waterY+.035,0));
   const material=new T.ShaderMaterial({
-    uniforms:{clock},
-    vertexShader:`varying vec2 flow;
-      void main(){flow=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 flow;uniform float clock;
+    transparent:true,depthWrite:false,uniforms:{clock,daylight},
+    vertexShader:`varying vec2 flow;varying float stream;uniform float clock;
       void main(){
-        float glint=pow(.5+.5*cos(flow.x*48.-clock*10.+sin(flow.y*6.283)),3.);
-        float edge=.5+.5*cos(flow.y*6.283);
-        gl_FragColor=vec4(mix(vec3(.12,.47,.53),vec3(.80,.96,.93),.27+.38*edge+.35*glint),1.);
+        flow=uv;stream=instanceMatrix[0][0]*3.+instanceMatrix[0][2]*5.;
+        vec3 p=position;float fall=smoothstep(.5,1.,uv.x);
+        p.z+=fall*.028*sin(uv.x*42.-clock*9.+stream);
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`varying vec2 flow;varying float stream;uniform float clock,daylight;
+      void main(){
+        float t=flow.x,tail=smoothstep(.60,1.,t);
+        float grain=sin(t*146.-clock*18.+stream+sin(flow.y*12.57+t*23.));
+        if(tail>.34 && grain<tail*.94-.97) discard;
+        float rim=pow(.5+.5*cos(flow.y*12.566+stream*.25),3.);
+        float gleam=.5+.5*sin(t*51.-clock*7.+sin(flow.y*6.283)+stream);
+        vec3 col=mix(vec3(.095,.34,.38),vec3(.83,.97,1.),.16+.66*rim+.18*gleam);
+        gl_FragColor=vec4(col*mix(.70,1.,daylight),.36+.35*rim+.20*tail);
         #include <colorspace_fragment>
       }`
   });
@@ -278,11 +324,39 @@ function lobbyFountain(d,side){
     jets.setMatrixAt(i+8,matrix);
   }
   jets.name='中央大噴水の上下二段の水流';jets.position.set(x,0,z);d.detail(jets);
-  d.round(0,4.08,z,.55,1.48,.55,stone);
-  d.round(0,4.93,z,.86,.22,.86,brass);
-  d.round(0,5.19,z,1.23,.31,1.23,stone);
-  d.round(0,5.35,z,1.28,.07,1.28,brass);
-  return clock;
+  // Ballistic droplets use a single point cloud for both tiers and no per-frame allocations.
+  const positions=[],seeds=[];
+  for(let tier=0;tier<2;tier++)for(let nozzle=0;nozzle<8;nozzle++){
+    const a=(nozzle+tier*.5)*Math.PI/4,r=tier?1.318:3.66;
+    for(let k=0;k<16;k++){
+      positions.push(r*Math.cos(a),tier?2.425:waterY+.04,z+r*Math.sin(a));
+      seeds.push((k*.618+nozzle*.37)%1,(k*.414+nozzle*.71)%1,(k*.732+tier*.27)%1);
+    }
+  }
+  const sprayGeometry=new T.BufferGeometry();
+  sprayGeometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  sprayGeometry.setAttribute('seed',new T.Float32BufferAttribute(seeds,3));
+  const spray=new T.Points(sprayGeometry,new T.ShaderMaterial({
+    uniforms:{clock},transparent:true,depthWrite:false,
+    vertexShader:`attribute vec3 seed;uniform float clock;varying float opacity;
+      void main(){
+        float t=fract(clock*(1.5+seed.y)+seed.x),a=seed.z*6.283;
+        vec3 p=position;
+        p.xz+=vec2(cos(a),sin(a))*t*(.14+.29*seed.y);
+        p.y+=4.*t*(1.-t)*(.09+.31*seed.z);
+        vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
+        gl_PointSize=clamp((12.+13.*seed.x)/max(-mv.z,1.),1.,5.);
+        opacity=(1.-t*t)*.75;
+      }`,
+    fragmentShader:`varying float opacity;
+      void main(){
+        float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
+        gl_FragColor=vec4(.78,.92,.94,opacity*(1.-smoothstep(.4,1.,r)));
+        #include <colorspace_fragment>
+      }`
+  }));
+  spray.name='上下の着水しぶき';spray.renderOrder=2;d.detail(spray);
+  return {clock,daylight};
 }
 
 // The entrance, rear glazing and balconies are one volume. The approach
@@ -524,7 +598,7 @@ export function createShipInterior({side,setFloorLabel,status}) {
   light.position.set(-6,9,-12);scene.add(light);
   const decorSet=decor(scene), exterior=decor(scene), travelSet=decor(scene);
   const trim=side==='west'?'#815b42':'#316873';
-  let floor=1,walker,steps,fountainClock,hallDoors,travel=null,loading=false,closed=false,time=0,phase;
+  let floor=1,walker,steps,fountainWater,hallDoors,travel=null,loading=false,closed=false,time=0,phase;
   const liftScene=new T.Scene();
   liftScene.background=new T.Color('#182f38');
   liftScene.add(new T.HemisphereLight('#fff1d7','#a4937f',2.15));
@@ -542,10 +616,10 @@ export function createShipInterior({side,setFloorLabel,status}) {
     exterior.finish();
   }
   function populate(next,build){
-    floor=next;decorSet.clear();steps=null;fountainClock=null;
+    floor=next;decorSet.clear();steps=null;fountainWater=null;
     const y=floorY(next);
     if(next<=2){
-      fountainClock=lobbyFountain(decorSet,side);
+      fountainWater=lobbyFountain(decorSet,side);
       const model=shops(decorSet,trim,side);steps=model.steps;hallDoors=model.lifts[next-1];
     }else {
       decorSet.slab(0,y,-.2,21.6,21.6,'#d4d0c2');
@@ -617,7 +691,10 @@ export function createShipInterior({side,setFloorLabel,status}) {
       ambient.intensity=phase==='night'?1.60:2.05;
     }
     time+=dt;
-    if(fountainClock)fountainClock.value=time;
+    if(fountainWater){
+      fountainWater.clock.value=time;
+      fountainWater.daylight.value=phase==='night'?0:phase==='sunset'?.58:1;
+    }
     if(steps){
       for(let i=0;i<76;i++){
         const up=i<38, offset=(i%38+38+((up?1:-1)*time*(38/5.05))%38)%38/38;
