@@ -1,10 +1,10 @@
 import {cableCarShot,cableRideCar,cablePlatformShot,cableArrivalShift} from './cable-car-camera.mjs?v=ropeway-2';
 import {ropewayShot,ropewayRideCabin,ropewayPlatformShot,ropewayArrivalShift} from './ropeway-camera.mjs?v=lakeway-1';
 import {readPackedModel} from './packed-model.mjs';
-import {createTripSky} from './san-kai-daylight.mjs?v=moon-1';
+import {createTripSky} from './san-kai-daylight.mjs?v=trip-view-1';
 import {lanes as tripLanes,newService,advanceTrip,tripLabel,tripStation} from './san-kai-service.mjs?v=rail-97';
-import {tripTourShot} from './san-kai-camera.mjs?v=trip-tour-2';
-import {landscape as tripLandscape} from './san-kai-landscape.mjs?v=rail-97';
+import {tripTourShot} from './san-kai-camera.mjs?v=trip-view-1';
+import {landscape as tripLandscape} from './san-kai-landscape.mjs?v=trip-view-1';
 import {clockText,stations as tripStops,services as tripPlans} from './san-kai-route.mjs?v=rail-97';
 import {createLand,landAt} from './growing-land.mjs?v=rail-94';
 import {hitDecorationIndex} from './train-decoration-3d.mjs?v=rail-90';
@@ -2096,6 +2096,15 @@ function moveCamera(v){if(!cableMode(camMode)){cableActive=false;cableStop=null;
   if(onAirportFlight()&&islandRenderer?.boarding?.active){
     const shot=islandRenderer.boarding.shot(camera.aspect);
     pos=shot.pos;target=shot.target;camera.fov=shot.fov;
+  }
+  // Keep both ends of the sightline inside the bore until the train clears the portal.
+  if(town.trip&&(camMode==='follow'||camMode==='front-exterior'||camMode==='trackside')&&
+     Math.max(p[1],-pos.z)>=15395&&Math.min(p[1],-pos.z)<=15705){
+    const ahead=camMode==='front-exterior'?1:-1;
+    const m=p[1]+ahead*(v.service?.dir??(other?-1:1))*(viewLength/2+14);
+    const rail=(other?oppositeRoute:route).sample(m);
+    pos.set(rail[0]+(other?1:-1)*2.5,6.25,-m);
+    target.set(p[0],3.3,-p[1]);camera.fov=camera.aspect<1?65:52;
   }
   previousOrientation.copy(camera.quaternion);
   camera.near=camMode==='orbit'||mode==='build'||(town.intercityStations===1&&camMode==='station')?1:.08;camera.position.copy(pos);camera.lookAt(target);
