@@ -212,8 +212,8 @@ export function createMountainRenderer(){
  for(let i=0;i<20;i++){const a=i*Math.PI/10,r=tt.radius+1.6,m=box(tt.x+Math.cos(a)*r,tt.height+.025,tt.y+Math.sin(a)*r,.18,.025,1.7,yellow);m.rotation.y=-a-Math.PI/2;}
  box(tt.x-10,tt.height+1.8,tt.y+5,.12,3.6,.12,rail);box(tt.x-10,tt.height+3.1,tt.y+5,3.8,1.5,.15,cream);
  const shopColors=[mat('#d8c6aa'),mat('#c6b99c'),mat('#e7dac2')];
- function sign(text,x,h,y,w,color='#294d43'){
-  const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#f5ebcf';ctx.fillRect(0,0,512,128);ctx.fillStyle=color;ctx.font='bold 68px sans-serif';ctx.textAlign='center';ctx.fillText(text,256,88);const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;textures.push(tx);const m=new T.MeshBasicMaterial({map:tx,side:T.DoubleSide});mats.push(m);const o=new T.Mesh(geo(new T.PlaneGeometry(w,w/4)),m);o.position.set(x,h,-y);root.add(o);
+ function sign(text,x,h,y,w,height=w/4){
+  const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#f5ebcf';ctx.fillRect(0,0,512,128);ctx.fillStyle='#294d43';ctx.font='bold 68px sans-serif';ctx.textAlign='center';ctx.fillText(text,256,88);const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;textures.push(tx);const m=new T.MeshBasicMaterial({map:tx,side:T.DoubleSide});mats.push(m);const o=new T.Mesh(geo(new T.PlaneGeometry(w,height)),m);o.position.set(x,h,-y);root.add(o);
  }
  sign('停止位置',tt.x-10,tt.height+3.1,tt.y+4.9,3.5);
  const summitPlots=[
@@ -227,7 +227,8 @@ export function createMountainRenderer(){
   box(x,base+1.4,y-d/2-.12,2.4,2.8,.2,wood);
   if(floors<3){for(const side of[-1,1]){const cap=box(x,base+h+.8,y+side*d/4,w+2,.3,d*.59,roof);cap.rotateX(side*.3);}}
   if(floors===1){box(x,base+2.9,y-d/2-1.3,w, .25,2.7,i%2?green:red);for(let j=0;j<3;j++){box(x-w*.32+j*w*.32,base+.7,y-d/2-1.2,2.5,1.4,1,wood);box(x-w*.32+j*w*.32,base+1.5,y-d/2-1.2,2,.2,.8,cream);}}
-  sign(name,x,base+(floors===1?4.1:3.4),y-d/2-.58,Math.min(w-1,16));
+  if(floors===1)sign(name,x,base+4.18,y-d/2-2.71,Math.min(w-1,16),2.4);
+  else sign(name,x,base+3.4,y-d/2-.58,Math.min(w-1,16));
  }
  // Between the tea house and the inn. Local z goes from the station towards the hotel road.
  function buildStationeryCentre(){
@@ -370,7 +371,7 @@ export function createMountainRenderer(){
  // Low valley-facing terrace, benches and station access preserve the vista.
  for(let x=502;x<625;x+=8){box(x,summitBase+.7,667,.12,1.4,.12,wood);if(x<620)beam([x,667,summitBase+1.2],[x+8,667,summitBase+1.2],.13,wood);}
  for(const x of[526,555,596]){box(x,summitBase+.55,672,4,.25,1.1,wood);for(const dx of[-1.4,1.4])box(x+dx,summitBase+.25,672,.18,.5,.7,dark);}
- box(594,summitBase+.22,711,8,.4,8,paving);const shrubGeo=geo(new T.IcosahedronGeometry(1,1));for(const x of[510,545,580,615]){box(x,summitBase+.35,684,3,.7,2,stone);const shrub=new T.Mesh(shrubGeo,green);shrub.position.set(x,summitBase+1.2,-684);shrub.scale.set(1.6,.8,1);root.add(shrub);}sign('見晴らし駅',564,bridgeHeight+3.1,710,12);label('山の宿とおみやげ通り',563,bridgeHeight+24,785);
+ box(594,summitBase+.22,711,8,.4,8,paving);const shrubGeo=geo(new T.IcosahedronGeometry(1,1));for(const x of[510,545,580,615]){box(x,summitBase+.35,684,3,.7,2,stone);const shrub=new T.Mesh(shrubGeo,green);shrub.position.set(x,summitBase+1.2,-684);shrub.scale.set(1.6,.8,1);root.add(shrub);}label('山の宿とおみやげ通り',563,bridgeHeight+24,785);
  const crossingArms=[],crossingLights=[];
  for(const side of[-1,1]){
   const x=485+side*4.3,y=723-side*12;box(x,bridgeHeight+2,y,.22,4,.22,yellow);

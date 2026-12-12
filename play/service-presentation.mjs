@@ -27,3 +27,14 @@ export function autoView(v,step,district,previous=null,carLength=20.9){
   }
   return 'front-exterior';
 }
+
+export function departureStatus(playing,dwell){
+  return playing?'発車まで '+Math.ceil(dwell)+'秒':'「発車」をおしてね';
+}
+export function districtStatus(main,other,viewTrain){
+  const selected=viewTrain===1?other:main;
+  const line='列車'+(viewTrain+1)+' · みどり中央';
+  return selected.stationPhase==='dwell'
+    ?line+' · '+departureStatus(main.playing,selected.dwell)
+    :line+'ゆき · '+Math.round(selected.speed*3.6)+' km/h';
+}

@@ -459,3 +459,77 @@ body #transport{position:relative;inset:auto;grid-row:3;height:auto;min-height:8
 @media(max-width:600px) and (orientation:portrait){
   #boarding-gates.ship-deck:not([hidden]):has(#gate-plane[hidden]):has(#deck-free:not([hidden])) ~ .stats{top:14px;max-width:calc(100% - 200px)}
 }
+
+/* Keep the full 3D preview clear while painting, including on wide screens. */
+body.customizing :is(#transport,#cameras,#stats,#crossing-alert){display:none}
+body.customizing #stage #toast{pointer-events:none}
+@media(min-width:601px){body.customizing #stage{bottom:0!important}}
+#speed-kind{font-weight:inherit;white-space:nowrap}
+#crossing-alert{pointer-events:none}
+@media(min-width:601px){
+ #crossing-alert{top:64px;left:auto;right:76px}
+}
+/* Keep the horizon open and reserve room for the desk on short screens. */
+@media(max-width:600px), (max-height:500px){
+ body:not(.editing,.customizing) #stage:not(:has(#flight-controls:not([hidden]),#deck-free-controls:not([hidden]),#ship-interior:not([hidden]))) .scene-label{
+   display:flex;align-items:center;gap:8px;left:9px;top:9px;padding:5px 9px;border-radius:0 8px 8px 0;max-width:calc(100% - 66px);line-height:1.4}
+ body:not(.editing) #stage:not(:has(#flight-controls:not([hidden]))) .scene-label h1{display:none}
+ .scene-label p{margin:0;font-size:11px;font-weight:700}
+ body:not(.editing,.customizing) #stage:not(:has(#flight-controls:not([hidden]),#deck-free-controls:not([hidden]),#ship-interior:not([hidden]))) #service-info{
+   top:42px;left:9px;max-width:calc(100% - 64px);font-size:11px;padding:4px 8px}
+ body:not(.editing,.customizing) #stage:not(:has(#flight-controls:not([hidden]),#deck-free-controls:not([hidden]),#ship-interior:not([hidden]))) .stats{display:none}
+ #crossing-alert{left:9px;right:auto;top:78px;font-size:10px;padding:4px 8px}
+ #stage:has(#cab-control:not([hidden])) #toast{top:80px;left:9px;transform:none;max-width:58%;padding:5px 8px;font-size:10px}
+ #stage:has(#crossing-alert:not([hidden])):has(#cab-control:not([hidden])) #toast{top:108px}
+ #cab-control{min-height:min(148px,65%);width:66px}
+ #cab-horn{width:62px;min-height:48px;height:48px;bottom:6px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ body:not(.editing) #cameras{height:61px}
+ #cameras button[data-camera]{height:54px;padding:2px;gap:1px}
+ #cameras button[data-camera] img{height:31px}
+ body #transport{min-height:52px;padding:4px 7px;gap:6px}
+ body.dual-trains #transport{padding:4px 7px calc(4px + env(safe-area-inset-bottom));gap:5px}
+ .train-picker,body.dual-trains .train-picker{max-width:15vw;gap:4px}
+ #transport .train-picker label{max-width:calc(100% - 8px)}
+ #transport .train-picker button{font-size:11px;max-width:100%}
+ .formation-picker{flex-direction:column;gap:0}
+ .formation-picker small{max-width:85px;line-height:1.1;font-size:9px}
+ .formation-picker select{min-height:26px;padding:2px}
+ #transport #play{min-width:72px;padding:6px 9px}
+ #transport :is(#sound,#reverse,#quality){padding:4px 7px;font-size:11px}
+ .speed-label{gap:3px;font-size:10px}
+ .speed-label input{width:60px}
+ .zoom{bottom:6px;gap:3px}
+ .zoom button{height:34px;padding:0}
+}
+@media(max-height:650px) and (max-width:600px), (max-height:500px) and (min-width:601px){
+ #stage:has(#cab-control:not([hidden])) .scene-label{display:none!important}
+ body:not(.editing) #stage:has(#cab-control:not([hidden])) #service-info{top:6px!important;font-size:10px}
+ #stage:has(#cab-control:not([hidden])) #crossing-alert{top:36px;left:80px}
+ #stage:has(#cab-control:not([hidden])) #toast{top:auto;bottom:6px;left:max(78px,calc(2% + 72px));max-width:min(34%,calc(100% - 203px));font-size:10px;line-height:1.3}
+ .zoom{gap:3px;bottom:6px}
+ .zoom button{height:36px;padding:0}
+}
+
+@media(max-width:600px) and (orientation:landscape){
+ header{display:flex;padding:2px 6px;gap:6px}
+ header .brand>span:not(.brand-icon){display:none}
+ #camera-scroll{display:flex;padding:0}
+ #cameras button[data-camera]{font-size:10px;min-height:0;line-height:1.1}
+ #cameras button[data-camera] img{width:78px}
+ header nav{flex:1}
+ body:not(.editing,.customizing) #transport{
+   display:flex;flex-wrap:nowrap;overflow-x:auto;justify-content:safe center;
+   min-height:48px;padding:3px 6px calc(3px + env(safe-area-inset-bottom));gap:5px}
+ body #transport .train-picker{max-width:15vw;overflow:hidden}
+ #transport .train-picker button{font-size:10px}
+ #transport .formation-picker{width:55px}
+ #transport .formation-picker small{font-size:8px}
+ #transport #play{order:-1;min-width:58px}
+ #transport .speed-label{width:128px}
+ #transport .speed-label input{min-width:30px}
+ #transport #sound,#transport #reverse{padding:3px}
+ #stage .zoom button{height:32px;min-height:32px}
+ #stage:has(#cab-control:not([hidden])) #toast{left:83px}
+}
