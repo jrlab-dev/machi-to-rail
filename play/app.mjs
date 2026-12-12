@@ -1,10 +1,10 @@
 import {cableCarShot,cableRideCar,cablePlatformShot,cableArrivalShift} from './cable-car-camera.mjs?v=ropeway-2';
 import {ropewayShot,ropewayRideCabin,ropewayPlatformShot,ropewayArrivalShift} from './ropeway-camera.mjs?v=lakeway-1';
 import {readPackedModel} from './packed-model.mjs';
-import {createTripSky} from './san-kai-daylight.mjs?v=trip-view-1';
+import {createTripSky} from './san-kai-daylight.mjs?v=real-trip-1';
 import {lanes as tripLanes,newService,advanceTrip,tripLabel,tripStation} from './san-kai-service.mjs?v=rail-97';
 import {tripTourShot} from './san-kai-camera.mjs?v=trip-view-1';
-import {landscape as tripLandscape} from './san-kai-landscape.mjs?v=trip-view-1';
+import {landscape as tripLandscape} from './san-kai-landscape.mjs?v=real-trip-1';
 import {clockText,stations as tripStops,services as tripPlans} from './san-kai-route.mjs?v=rail-97';
 import {createLand,landAt} from './growing-land.mjs?v=rail-94';
 import {hitDecorationIndex} from './train-decoration-3d.mjs?v=rail-90';
@@ -2321,9 +2321,9 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
     setLighting(period==='夜'?'night':['夕方','薄暮','夜明け'].includes(period)?'sunset':'day');
     $('#period-label').textContent=({'夜明け':'DAWN','朝':'MORNING','昼':'DAYLIGHT','夕方':'GOLDEN HOUR','薄暮':'TWILIGHT','夜':'NIGHT'})[period]+' / '+period;
    }
-   const manualNight=manualTripPeriod!==null&&lightingPhase==='night';
-   tripSky.mesh.visible=manualTripPeriod===null||manualNight;
-   if(tripSky.mesh.visible){tripSky.update(manualNight?tripSky.at(0):daylight,sun,ambient,renderer);scene.background=null;}
+   const skyTime=manualTripPeriod===null?daylight:tripSky.at(lightingPhase==='night'?0:lightingPhase==='sunset'?17.65:12);
+   tripSky.mesh.visible=true;
+   tripSky.update(skyTime,sun,ambient,renderer);scene.background=null;
   }
   if(islandRenderer?.shipVisible&&!shipInterior)islandRenderer.updateShip(camera.position,shipFrame,simulationTime,lightingPhase);
   farTrains.update(!!islandRenderer?.farDetail,[carParts,oppositeParts]);
