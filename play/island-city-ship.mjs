@@ -315,8 +315,8 @@ function buildHull(root,resources,lighting){
 
 function batch(group,kit){
   const buckets={box:[],round:[],leaf:[]},dummy=new T.Object3D();
-  function put(kind,x,y,z,w,h,d,color,rotation=0){
-    dummy.position.set(x,y,z);dummy.rotation.set(0,rotation,0);dummy.scale.set(w,h,d);dummy.updateMatrix();
+  function put(kind,x,y,z,w,h,d,color,rotation=0,tilt=0){
+    dummy.position.set(x,y,z);dummy.rotation.set(tilt,rotation,0);dummy.scale.set(w,h,d);dummy.updateMatrix();
     buckets[kind].push([dummy.matrix.clone(),color]);
   }
   function box(...args){put('box',...args);}
@@ -948,6 +948,7 @@ function deckIllumination(resources){
       out.box(x,deck+1.09,z,.32,.33,.32,warm);
       wash(x,z,15,11,.89);
     }
+    wash(840,61,13,9,1.25);
     for(const [x,z] of poolSeats){
       out.box(x,deck+3.13,z,.50,.16,.50,warm);
       wash(x,z,16,13,.65);
@@ -2220,6 +2221,160 @@ function shipWake(root,resources,waterLevel){
   return clock;
 }
 
+function buildDeckCafe(parent,kit,resources,night){
+  const group=new T.Group();group.position.set(840,deck+.26,58.2);group.name='歩道沿いの渚カフェ';parent.add(group);
+  const material=new T.MeshStandardMaterial({roughness:.72});
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.cafeNight=night;
+    shader.vertexShader='varying vec3 cafePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ncafePoint=(instanceMatrix*vec4(position,1.)).xyz;');
+    shader.fragmentShader='varying vec3 cafePoint;uniform float cafeNight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      vec3 p=cafePoint;
+      float inside=1.-smoothstep(2.,3.6,abs(p.z));
+      float glow=inside*(1.-smoothstep(.2,2.,abs(p.y-1.6)));
+      float lamp=step(.96,diffuseColor.r)*step(.8,diffuseColor.g)*(1.-step(.55,diffuseColor.b));
+      totalEmissiveRadiance+=cafeNight*(diffuseColor.rgb*(vec3(.14,.17,.23)+vec3(1.05,.61,.27)*glow)
+                                       +lamp*vec3(2.,1.25,.48));`);
+  };
+  resources.push(material);
+  const out=batch(group,{...kit,material}),{box,round}=out;
+  const oak='#b46137',teak='#763b29',jade='#09665f',dark='#0b363b',milk='#fff1cb',light='#fff3ac';
+  const leaf=(...a)=>out.put('leaf',...a);
+  box(0,1.49,-1.53,6.5,2.98,.18,teak);
+  for(let i=-16;i<=16;i++)box(i*.19,1.48,-1.42,.175,2.95,.08,i%3?oak:'#cf8453');
+  for(const x of [-3.08,3.08])for(const z of [-1.38,1.47]){
+    box(x,1.5,z,.21,3,.21,dark);box(x,1.25,z,.23,.09,.23,brass);
+  }
+  box(0,3,0,7.2,.26,3.96,teak);box(0,3.18,0,7.28,.14,4.06,jade);
+  box(0,3.27,0,7.32,.055,4.1,brass);
+  for(let i=-9;i<=9;i++){
+    const color=i%2?jade:milk;
+    box(i*.38,2.81,2.31,.38,.085,1.18,color,0,.39);
+    box(i*.38,2.49,2.84,.38,.22,.055,color);
+    round(i*.38,2.39,2.84,.376,.055,.16,color,0,Math.PI/2);
+  }
+  box(0,.53,1.46,6.12,1.06,.63,jade);
+  for(let i=-25;i<=25;i++)box(i*.117,.53,1.78,.063,.89,.04,'#11857a');
+  box(0,1.065,1.47,6.56,.115,.99,oak);box(0,.99,1.81,6.1,.04,.055,light);
+  box(0,.21,1.91,5.98,.045,.045,brass);
+  for(const sign of [-1,1]){
+    box(sign*2.86,.52,0,.55,1.04,2.49,jade);box(sign*2.87,1.065,0,.74,.115,2.3,oak);
+    box(sign*1.99,1.68,-1.28,1.94,1.64,.12,dark);
+    for(const y of [1,1.47,1.94,2.41]){
+      box(sign*1.99,y,-1.11,1.9,.07,.58,oak);box(sign*1.99,y-.05,-.87,1.89,.03,.05,light);
+      if(y>2.4)continue;
+      for(let i=0;i<8;i++){
+        const x=sign*(1.26+i*.206),h=.17+.032*((i+Math.round(y*2))%4);
+        const glass=['#ffa135','#28ccbe','#e55340','#a5ca58','#ffcc76'][i%5];
+        round(x,y+.035+h/2,-1.02,.137,h,.137,glass);round(x,y+.07+h,-1.02,.063,.088,.063,glass);
+        round(x,y+.12,-1.02,.139,.069,.139,milk);
+      }
+    }
+    for(const x of [sign*.61,sign*1.81])stool(x,2.58);
+    const x=sign*3.63;
+    round(x,.31,2,.76,.62,.76,'#cb6445');round(x,.59,2,.84,.12,.84,milk);
+    for(let i=0;i<11;i++){
+      const a=i*2.4,h=.61+.18*(i%4);
+      leaf(x+Math.sin(a)*.25,.6+h*.39,2+Math.cos(a)*.25,.35,h,.17,['#39a870','#218458','#82bc51'][i%3],a,.55);
+    }
+  }
+  function stool(x,z){
+    round(x,.06,z,.48,.12,.48,dark);round(x,.39,z,.095,.7,.095,brass);
+    round(x,.68,z,.48,.09,.48,teak);round(x,.76,z,.53,.1,.53,'#e78249');
+  }
+  round(5.32,.49,3.77,.14,.98,.14,dark);round(5.32,.97,3.77,1.33,.1,1.33,oak);
+  for(const x of [5.03,5.6]){
+    round(x,1.035,3.77,.29,.03,.29,milk);
+    round(x,1.17,3.77,.18,.25,.18,x<5.3?'#ffa045':'#ef6754');
+    round(x,1.3,3.77,.18,.025,.18,milk);box(x+.035,1.38,3.77,.016,.18,.016,jade);
+  }
+  for(const x of [4.39,6.25])stool(x,3.77);
+  for(const x of [-2.35,-.98,.98,2.35]){
+    round(x,2.66,1.43,.028,.57,.028,dark);round(x,2.39,1.43,.26,.17,.26,oak);
+    round(x,2.31,1.43,.4,.085,.4,brass);round(x,2.22,1.43,.24,.16,.24,light);
+  }
+  box(-2.18,1.4,1.34,.81,.55,.53,'#d75239');box(-2.18,1.43,1.63,.71,.31,.06,dark);
+  for(const x of [-2.4,-2.18,-1.96]){
+    round(x,1.75,1.34,.155,.15,.155,milk);round(x,1.824,1.34,.12,.01,.12,teak);
+    round(x,1.44,1.68,.07,.075,.07,brass,0,Math.PI/2);
+  }
+  for(const y of [1.15,1.39]){
+    box(-1.13,y,1.56,.91,.04,.5,milk);
+    for(let i=0;i<4;i++)leaf(-1.46+i*.22,y+.08,1.61,.21,.15,.29,'#ec9032');
+  }
+  for(let i=0;i<4;i++){
+    const x=1.05+i*.39;
+    round(x,1.27,1.56,.17,.29,.17,['#ec5853','#fda832','#75d955','#ffce61'][i]);
+    round(x,1.42,1.56,.18,.028,.18,milk);box(x+.04,1.5,1.56,.018,.19,.018,jade);
+    round(x-.075,1.43,1.6,.134,.027,.134,'#ffda31',0,Math.PI/2);
+  }
+  box(0,3.68,1.87,4.5,.99,.16,dark);box(3.56,3.16,0,.16,.74,3.32,dark);
+  const shadow=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`varying vec2 floorPoint;
+      void main(){floorPoint=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 floorPoint;
+      void main(){
+        vec2 p=vec2(floorPoint.x+1.3,1.35-floorPoint.y);
+        float body=length(max(abs(p)-vec2(2.97,1.76),0.));
+        float stool=length(vec2(abs(abs(p.x)-1.21)-.60,p.y-2.58));
+        float pot=length(vec2(abs(p.x)-3.63,p.y-2.));
+        float patio=length(vec2(abs(p.x-5.32)-.93,p.y-3.77));
+        float d=min(min(body,pot-.21),min(stool,patio));
+        float a=.35*(1.-smoothstep(.08,.78,d))+.16*(1.-smoothstep(.2,1.2,length(p-vec2(5.32,3.77))));
+        gl_FragColor=vec4(.095,.043,.015,a);
+      }`
+  });
+  const floor=new T.PlaneGeometry(12,7),shade=new T.Mesh(floor,shadow);
+  shade.rotation.x=-Math.PI/2;shade.position.set(1.3,.024,1.35);shade.userData.deckLight=true;
+  group.add(shade);resources.push(floor,shadow);
+  out.finish();
+  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=768;
+  const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const geometry=new T.BufferGeometry(),points=[],uv=[],indices=[];
+  function panel(x,y,z,w,h,side,top,bottom){
+    const i=points.length/3;
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+      const dx=(u-.5)*w;
+      points.push(x+(side?0:dx),y+(v-.5)*h,z-(side?dx:0));
+      uv.push(u,1-(v?top:bottom)/canvas.height);
+    }
+    indices.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  panel(0,3.68,1.96,4.44,.93,false,0,214);
+  panel(3.65,3.16,0,3.28,.69,true,0,214);
+  panel(0,1.83,-1.34,2,1.11,false,216,768);
+  geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.setIndex(indices);
+  const face=new T.MeshBasicMaterial({map,toneMapped:false}),sign=new T.Mesh(geometry,face);
+  sign.name='渚の看板とメニュー';group.add(sign);resources.push(geometry,map,face);
+  let previous;
+  return phase=>{
+    const bar=phase==='night';
+    if(previous===bar)return;
+    previous=bar;
+    const bg=bar?'#0c1e3c':'#074840',gold=bar?'#ffbd6a':'#ffcd76',white=bar?'#abffed':'#fff7da';
+    ctx.fillStyle=bg;ctx.fillRect(0,0,1024,768);ctx.lineWidth=6;ctx.strokeStyle=gold;
+    ctx.strokeRect(10,10,1004,194);ctx.strokeRect(10,226,1004,532);
+    ctx.fillStyle=gold;ctx.beginPath();ctx.arc(148,86,47,0,Math.PI*2);ctx.fill();
+    if(bar){ctx.fillStyle=bg;ctx.beginPath();ctx.arc(169,69,43,0,Math.PI*2);ctx.fill();}
+    ctx.fillStyle=bg;ctx.fillRect(45,112,215,80);ctx.strokeStyle=white;ctx.lineWidth=9;
+    for(const y of [127,155]){
+      ctx.beginPath();ctx.moveTo(58,y);ctx.bezierCurveTo(124,y-33,168,y+33,238,y);ctx.stroke();
+    }
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=white;
+    ctx.shadowColor='#41ffed';ctx.shadowBlur=bar?14:0;
+    ctx.font='bold 129px Georgia, serif';ctx.fillText(bar?'NAGI  BAR':'NAGI  CAFÉ',620,116,700);
+    ctx.shadowBlur=0;ctx.fillStyle=gold;ctx.font='bold 88px Georgia, serif';ctx.fillText(bar?'MOCKTAILS':'MENU',512,320);
+    ctx.fillStyle=white;ctx.font='bold 88px sans-serif';
+    const menu=bar?['マンゴーフィズ','ライムソーダ','ベリーミント']:['コーヒー','カフェラテ','オレンジジュース'];
+    menu.forEach((name,i)=>ctx.fillText(name,512,448+i*118));
+    map.needsUpdate=true;
+  };
+}
+
 export function createCityShip({waterLevel=-1}={}){
   const root=new T.Group();root.name='海上都市船';
   const resources=[];
@@ -2242,7 +2397,7 @@ export function createCityShip({waterLevel=-1}={}){
   const far=new T.Group();far.name='客船の四段の船室';root.add(far);
   const outline=batch(far,farKit);saloonFronts(outline);saloonMast(outline);outline.finish();
   let lobbyDoors=null,westDoor=0,eastDoor=0;
-  let poolPhase=null,beacon=null,deckLights=null,walkLights=null,city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null,walker=null;
+  let cafePhase=null,poolPhase=null,beacon=null,deckLights=null,walkLights=null,city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null,walker=null;
   let radar;
   function updateVisit(state){
     westDoor=Number.isFinite(state?.lobbyDoors?.west)?state.lobbyDoors.west:0;
@@ -2288,6 +2443,7 @@ export function createCityShip({waterLevel=-1}={}){
       scanner.box(0,0,0,2.2,2,23,ivory);
       scanner.box(1.15,0,0,.22,1.5,22,ink);
       scanner.finish();
+      cafePhase=buildDeckCafe(streets,cityKit,resources,night);
       lionCorsair(streets,resources,progress,night);
       bowPlating(streets,resources,progress);sternLettering(streets,resources,progress);
       lobbyShipModel(streets,cityKit,resources);
@@ -2296,6 +2452,7 @@ export function createCityShip({waterLevel=-1}={}){
     }
     if(streets){
       streets.visible=distance<2000;
+      if(streets.visible)cafePhase(phase);
       lighting.power.value=night.value*(1-T.MathUtils.smoothstep(distance,1400,1900));
       if(lighting.power.value>0&&!walkLights)walkLights=lighting.build(streets,cityKit);
       if(walkLights){

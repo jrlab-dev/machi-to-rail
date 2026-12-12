@@ -99,6 +99,7 @@ export const deckDestinations=[
   {key:'gate',label:'乗り場',x:-410,z:38,levels:[90.105],yaw:0},
   {key:'park',label:'公園',x:200,z:80,levels:[90.105,90.3],yaw:-Math.PI/2},
   {key:'pool',label:'プール',x:900,z:86,levels:[90.105,90.3],yaw:0},
+  {key:'cafe',label:'渚カフェ',x:838.1,z:67.9,levels:[90.3],yaw:-.235,pitch:.093},
   {key:'west',label:'西のビル',x:-364,z:17,levels:[90.105,90.62],yaw:0},
   {key:'east',label:'東のビル',x:76,z:10.5,levels:[90.105,90.62],yaw:0},
   {key:'tower',label:'塔の乗り場',x:-125,z:-77,levels:[93.05],yaw:0}
@@ -116,7 +117,7 @@ export function findDestination(navigation,key){
   };
   for(let r=0;r<=14;r+=.5)for(let i=0,n=Math.max(1,Math.round(r*2*Math.PI/.5));i<n;i++){
     const a=i*2*Math.PI/n,p=free(spot.x+r*Math.cos(a),spot.z+r*Math.sin(a));
-    if(p)return {...p,yaw:spot.yaw,label:spot.label};
+    if(p)return {...p,yaw:spot.yaw,pitch:spot.pitch??0,label:spot.label};
   }
   return null;
 }
@@ -230,7 +231,7 @@ export function createDeckWalk(navigation){
     key(k,down){down?keys.add(k.toLowerCase()):keys.delete(k.toLowerCase());if(down)target=null;},
     stick(x,z){stick={x,z};if(x||z)target=null;},clearInput(){keys.clear();stick={x:0,z:0};target=null;},
     toggleRun(){if(swim)return swim.fast=!swim.fast;running=!running;return running;},
-    teleport(at,facing=yaw){if(!active||suspended||!navigation.valid(at.x,at.z,at.y))return false;swim=null;position={x:at.x,y:navigation.floor(at.x,at.z,at.y),z:at.z};yaw=facing;pitch=0;target=null;keys.clear();stick={x:0,z:0};return true;},
+    teleport(at,facing=yaw){if(!active||suspended||!navigation.valid(at.x,at.z,at.y))return false;swim=null;position={x:at.x,y:navigation.floor(at.x,at.z,at.y),z:at.z};yaw=facing;pitch=at.pitch??0;target=null;keys.clear();stick={x:0,z:0};return true;},
     goTo(p){
       if(swim&&active&&!suspended){
         if(Math.hypot((p.x-pool.x)/pool.rx,(p.z-pool.z)/pool.rz)>1)return false;
