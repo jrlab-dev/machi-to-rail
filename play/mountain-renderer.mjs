@@ -167,6 +167,127 @@ export function createMountainRenderer(){
   if(floors===1){box(x,base+2.9,y-d/2-1.3,w, .25,2.7,i%2?green:red);for(let j=0;j<3;j++){box(x-w*.32+j*w*.32,base+.7,y-d/2-1.2,2.5,1.4,1,wood);box(x-w*.32+j*w*.32,base+1.5,y-d/2-1.2,2,.2,.8,cream);}}
   sign(name,x,base+(floors===1?4.1:3.4),y-d/2-.3,Math.min(w-1,16));
  }
+ // Between the tea house and the inn. Local z goes from the station towards the hotel road.
+ function buildStationeryCentre(){
+  const x=600,y=738,b=summitBase+.30;
+  const put=(u,h,v,w,t,d,m)=>box(x+u,b+h,y+v,w,t,d,m);
+  const timber=(u,h,v,U,H,V,w,m)=>beam([x+u,y+v,b+h],[x+U,y+V,b+H],w,m);
+  const pine=mat('#164943'),brass=mat('#d89e54'),light=mat('#ffe3ae',{emissive:'#ffbd68',emissiveIntensity:.18});
+  plots.push({x,y:y+8,r:23});
+  put(0,-.48,7.9,43,.94,19.7,stone);
+  put(0,0,7.9,43,.06,19.7,paving);
+  put(0,4.38,8,40,8.7,15.6,cream);
+  put(0,.45,8,40.25,.85,15.85,stone);
+  for(const h of [4.46,8.57])put(0,h,8,40.64,.4,16.15,wood);
+  for(const side of [-1,1]){
+   const cap=put(0,10,8+side*4.36,41.8,.46,9.13,pine);
+   cap.rotation.x=-side*Math.atan(.29);
+   for(let i=-20;i<=20;i+=2)timber(i,11.5,8,i,8.96,8+side*8.75,.085,roof);
+   for(let i=0;i<6;i++){
+    put(side*20.08,8.86+i*.39,8,.14,.42,15.8-i*2.6,wood);
+    for(const h of [2.28,6.56]){
+     put(side*20.1,h,1.66+i*2.55,.22,2.66,1.97,glass);
+     put(side*20.24,h,1.66+i*2.55,.1,2.66,.11,brass);
+    }
+   }
+   for(let i=0;i<10;i++)for(const h of [2.35,6.5]){
+    const u=side*(i*1.94+1.04);
+    put(u,h,15.85,1.63,2.55,.2,glass);
+    put(u,h+1.08,15.97,1.6,.12,.09,light);
+   }
+  }
+  put(0,11.35,8,41.9,.38,.4,roof);
+  // The cross gable is taller than both wings. The ridge runs back into the main roof.
+  const shape=new T.Shape();shape.moveTo(-6.4,0);shape.lineTo(0,4.65);shape.lineTo(6.4,0);shape.closePath();
+  const peak=new T.Mesh(geo(new T.ExtrudeGeometry(shape,{depth:9.5,bevelEnabled:false})),cream);
+  peak.position.set(x,b+9.06,-y-7.98);root.add(peak);
+  put(0,6.75,.04,12.8,4.82,3.06,pine);
+  for(const s of [-1,1]){
+   const cap=put(s*3.46,11.3,3.08,8.65,.36,10.58,pine);
+   cap.rotation.z=-s*Math.atan(4.65/6.4);
+   timber(0,13.78,-2.22,7*s,8.7,-2.22,.31,brass);
+   timber(0,9.38,-1.69,3.4*s,11.64,-1.69,.22,wood);
+   put(s*6.21,4.55,-1.29,.46,9.04,.5,wood);
+   put(s*6.21,.71,-1.29,.82,1.42,.84,stone);
+   put(s*6.21,3.15,-1.59,.22,1.86,.14,light);
+   for(let j=0;j<=4;j++)put(s*(6.55+j*3.32),4.45,-.02,.26,8.82,.45,wood);
+   put(s*13.24,6.55,.05,13.19,3.1,.39,glass);
+   for(let i=0;i<8;i++)put(s*(7.35+i*1.66),7.78,-.17,1.41,.14,.11,light);
+   put(s*13.16,6.33,-.21,13.28,.13,.17,brass);
+   put(s*13.16,4.57,-.52,13.54,.23,1.73,pine);
+   put(s*13.16,4.42,-1.27,13.5,.09,.14,light);
+   put(s*13.16,.46,-1.16,6.2,.75,1.15,wood);
+   put(s*13.16,.98,-1.16,6,.52,1,green);
+   for(let j=-5;j<=5;j++)put(s*13.16+j*.52,1.31,-1.16,.36,.23,.48,j%2?yellow:red);
+   for(let i=0;i<3;i++)put(s*(.88+i*1.87),2.05,-.24,1.78,3.99,.13,glass);
+   for(let i=0;i<4;i++)put(s*(.04+i*1.86),2.05,-.38,.09,4.12,.14,brass);
+   put(s*.23,1.68,-.49,.1,1.06,.09,light);
+  }
+  put(0,13.86,3.08,.24,.18,10.68,brass);
+  put(0,9.24,-1.78,13.4,.3,.33,wood);
+  put(0,4.17,-.87,11.98,.22,1.98,brass);
+  put(0,4.02,-1.72,11.95,.1,.13,light);
+  put(0,.065,-1.01,7,.07,1.67,pine);
+  // Five lacquered pencils in the gable.
+  for(let i=-2;i<=2;i++){
+   const h=2.82-Math.abs(i)*.59,u=i*.77;
+   put(u,9.41+h/2,-1.8,.57,h,.35,[red,brass,yellow,green,glass][i+2]);
+   put(u,9.55,-1.8,.58,.16,.37,white);
+   for(let k=0;k<4;k++)put(u,9.46+h+k*.16,-1.8,.54-k*.14,.17,.34,k===3?dark:brass);
+  }
+  // One atlas and one draw for both name boards and all four shopfronts.
+  const c=document.createElement('canvas');c.width=1024;c.height=512;
+  const g=c.getContext('2d'),vertices=[],uv=[],indices=[];
+  g.scale(.5,.5);
+  const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
+  const text=(str,x,y,size,color,width)=>{g.fillStyle=color;g.font='bold '+size+'px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(str,x,y,width);};
+  function panel(u,h,v,w,height,a,t,sw,sh,direction=1){
+   const k=vertices.length/3;
+   for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]]){
+    vertices.push(x+u+direction*(i-.5)*w,b+h+(.5-j)*height,-y-v);
+    uv.push((a+3+i*(sw-6))/2048,1-(t+3+j*(sh-6))/1024);
+   }
+   indices.push(k,k+2,k+1,k,k+3,k+2);
+  }
+  rect(0,0,2048,512,'#113f3e');
+  for(const t of [19,481])rect(19,t,2010,10,'#e9bb6b');
+  text('お文具モール',1024,213,292,'#fff3ce',1900);
+  text('見 晴 ら し 駅 前   •   シ ョ ッ ピ ン グ セ ン タ ー',1024,410,71,'#ffda87',1870);
+  panel(0,6.79,-1.53,11.86,3.85,0,0,2048,512);
+  panel(0,6.58,16.1,12,3.63,0,0,2048,512,-1);
+  const colors=['#df6147','#f4ad40','#e7cb67','#75ac75','#58adc4','#bb7290'];
+  ['① スーパー','② 山のお土産','③ クリーニング','色えんぴつ・ノート'].forEach((name,i)=>{
+   g.save();g.translate(i*512,512);
+   rect(0,0,512,512,'#203c45');rect(0,0,512,134,['#185d81','#27654c','#844464','#a14b2c'][i]);
+   text(name,256,69,67,'#fff9db',471);rect(0,135,512,11,'#ffe4a2');
+   for(let row=0;row<2;row++){
+    const bottom=485-row*162;
+    rect(0,bottom,512,14,'#c59155');
+    for(let j=0;j<12;j++){
+     const p=12+j*41,h=62+(j*17+row*23)%68,col=colors[(j+row*2)%6];
+     if(i===2){
+      if(j%2)continue;
+      rect(p+35,bottom-157,4,28,'#f1ca89');rect(p+10,bottom-134,55,119,col);rect(p-1,bottom-129,78,34,col);rect(p+29,bottom-134,17,13,'#f8e7c3');
+     }else if(i===0){
+      for(let k=0;k<3;k++){g.beginPath();g.arc(p+17,bottom-21-k*39,19,0,Math.PI*2);g.fillStyle=colors[(Math.floor(j/3)+row)%4];g.fill();}
+     }else {
+      rect(p,bottom-h,32,h,col);rect(p+3,bottom-h+12,26,13,'#fae1a7');
+      if(i===3){g.beginPath();g.moveTo(p,bottom-h);g.lineTo(p+16,bottom-h-29);g.lineTo(p+32,bottom-h);g.fillStyle='#f3c989';g.fill();}
+     }
+    }
+   }
+   for(let j=0;j<=4;j++)rect(j*128-4,147,8,365,'#533f32');
+   g.restore();
+   panel([-16.51,-9.87,9.87,16.51][i],2.56,-.29,6.42,3.46,i*512,512,512,512);
+  });
+  const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=4;textures.push(tx);
+  const facing=geo(new T.BufferGeometry());facing.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  facing.setAttribute('uv',new T.Float32BufferAttribute(uv,2));facing.setIndex(indices);
+  const lettering=new T.MeshBasicMaterial({map:tx});mats.push(lettering);
+  const front=new T.Mesh(facing,lettering);front.name='見晴らし駅前・お文具モール';root.add(front);
+  return phase=>{light.emissiveIntensity=phase==='night'?1.4:phase==='sunset' ? .76 : .18;};
+ }
+ const mallLighting=buildStationeryCentre();
  // Low valley-facing terrace, benches and station access preserve the vista.
  for(let x=502;x<625;x+=8){box(x,summitBase+.7,667,.12,1.4,.12,wood);if(x<620)beam([x,667,summitBase+1.2],[x+8,667,summitBase+1.2],.13,wood);}
  for(const x of[526,555,596]){box(x,summitBase+.55,672,4,.25,1.1,wood);for(const dx of[-1.4,1.4])box(x+dx,summitBase+.25,672,.18,.5,.7,dark);}
@@ -205,5 +326,5 @@ export function createMountainRenderer(){
  const cable=createCableCarRenderer();root.add(cable.root);
  const ropeway=createRopewayRenderer();root.add(ropeway.root);
  // The lake ropeway (loaded later, see lakeway-renderer.mjs) shares the coarse outer ground and the tree materials.
- return {root,ready:Promise.all(textureLoads),cable,ropeway,outer:outerMesh,forest:{leaf:leafMaterial,stem:wood,leafGeo,stemGeo},setPhase(phase){cable.setPhase(phase);ropeway.setPhase(phase);},update(mode,control,states,visual,time=0,cableTime=time,ropewayTime=cableTime){cable.update(cableTime);ropeway.update(ropewayTime);turntable.rotation.y=mountainTurntableState(visual?.trafficTime??0).angle;const crossing=summitCrossingState(visual);crossingArms.forEach(p=>p.rotation.z=-p.userData.side*(1-crossing.close)*Math.PI/2);crossingLights.forEach((m,i)=>m.emissiveIntensity=crossing.alarm&&Math.floor(time*2)%2===i%2?2:.05);for(const label of labels)label.visible=mode==='orbit';if(states)signals.forEach((m,j)=>{const block=[0,1,1,0][j],owner=Array.isArray(control?.owners)?control.owners[block]:control?.owner,s=owner===null||owner===undefined?null:states[owner],direction=visual?.mountainSignals?.[block]??s?.trip,green=direction===(j===0||j===2?1:-1),color=green?'#40c96b':'#bb3028';m.color.set(color);m.emissive.set(color);});},dispose(){for(const b of staticBatches)b.dispose();cable.dispose();ropeway.dispose();leaves.dispose();stems.dispose();ties.dispose();rocks.dispose();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();},treeCount:ti};
+ return {root,ready:Promise.all(textureLoads),cable,ropeway,outer:outerMesh,forest:{leaf:leafMaterial,stem:wood,leafGeo,stemGeo},setPhase(phase){mallLighting(phase);cable.setPhase(phase);ropeway.setPhase(phase);},update(mode,control,states,visual,time=0,cableTime=time,ropewayTime=cableTime){cable.update(cableTime);ropeway.update(ropewayTime);turntable.rotation.y=mountainTurntableState(visual?.trafficTime??0).angle;const crossing=summitCrossingState(visual);crossingArms.forEach(p=>p.rotation.z=-p.userData.side*(1-crossing.close)*Math.PI/2);crossingLights.forEach((m,i)=>m.emissiveIntensity=crossing.alarm&&Math.floor(time*2)%2===i%2?2:.05);for(const label of labels)label.visible=mode==='orbit';if(states)signals.forEach((m,j)=>{const block=[0,1,1,0][j],owner=Array.isArray(control?.owners)?control.owners[block]:control?.owner,s=owner===null||owner===undefined?null:states[owner],direction=visual?.mountainSignals?.[block]??s?.trip,green=direction===(j===0||j===2?1:-1),color=green?'#40c96b':'#bb3028';m.color.set(color);m.emissive.set(color);});},dispose(){for(const b of staticBatches)b.dispose();cable.dispose();ropeway.dispose();leaves.dispose();stems.dispose();ties.dispose();rocks.dispose();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();},treeCount:ti};
 }
