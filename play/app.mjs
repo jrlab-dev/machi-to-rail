@@ -60,7 +60,7 @@ import {STATIONS,stationAt,platformZ,stationCamera,initialIntercityService,advan
 import {createIntercityTraffic} from './intercity-traffic.mjs?v=rail-97';
 import {createTrainPreview} from './train-preview.mjs?v=train-lamps-1';
 import {intercityTown,isIntercity,intercityZone,intercitySpeedLimit,intercityObstructs} from './intercity-data.mjs?v=rail-90';
-import {createIntercityRenderer} from './intercity-renderer.mjs?v=viaduct-3';
+import {createIntercityRenderer} from './intercity-renderer.mjs?v=coast-5';
 import {isArrivalTemplateProp} from './arrival-city-layout.mjs?v=rail-93';
 import {elevatedSupportPlan} from './elevated-supports.mjs?v=rail-97';
 import {STATION_TEXT,planStation,chooseSide,stationGeometry,stationFootprint,townStationConflicts,stationsAfterRailRemoval,nextStationName,validStationName,activeStations,STATION_NAME_MAX,stopsOnRoute,advanceFreeService,initialFreeService,reverseFreeService,freeDoorSide,nextFreeStop,freeStationOf,formationOverhangs,freeServiceText,freeStationView,toLocal} from './free-station.mjs?v=town-edit-1';
@@ -1936,7 +1936,10 @@ function moveCamera(v){if(!cableMode(camMode)){cableActive=false;cableStop=null;
   else if(camMode==='trackside'){pos=trackside.clone();target=world(0,2,0);camera.fov=46;}
   else if(camMode==='panorama'){pos=world(7.45,2.22,0);target=world(60,2.20,0);camera.fov=68;}
   else if(camMode==='front'){pos=world(profile?.cabX??(tram?5.45:8.8),profile?.cabHeight??(tram?2.25:2.45),profile?.cabSide??0);target=world(35,profile?.cabHeight??2.1,profile?.cabSide??0);camera.fov=66;}
-  else{const side=camMode==='left'?-1:1;const portrait=camera.aspect<1;pos=world(profile?.passengerX??(tram?.7:1.1),profile?.passengerHeight??(tram?2.13:2.32),side*(profile?.passengerSide??.06));const ahead=autoCamera&&director.shotId?.startsWith('local-window-')?16:(portrait?6.9:2.6);target=world((profile?.passengerX??1.1)+ahead,profile?.passengerHeight??(tram?2.1:2.28),side*20);camera.fov=62;}
+  else{const side=camMode==='left'?-1:1;const portrait=camera.aspect<1;pos=world(profile?.passengerX??(tram?.7:1.1),profile?.passengerHeight??(tram?2.13:2.32),side*(profile?.passengerSide??.06));const ahead=autoCamera&&director.shotId?.startsWith('local-window-')?16:(portrait?6.9:2.6);target=world((profile?.passengerX??1.1)+ahead,profile?.passengerHeight??(tram?2.1:2.28),side*20);camera.fov=62;if(town.intercityStations===1){
+   const mix=T.MathUtils.smoothstep(Math.min(p[0]-600,5400-p[0]),0,200);
+   target.y-=1.1*mix;camera.fov-=(portrait?7:18)*mix;
+  }}
   if(town.intercityStations===1&&camMode==='station'){const sx=(p[0]<3000?300:5700),f=camera.aspect<1?1.7:1;pos=sx===5700?new T.Vector3(sx,125*f,-210*f):new T.Vector3(sx+190*f,135*f,160*f);target=new T.Vector3(sx,sx===300?12:7,sx===300?-120:4.5);camera.fov=52;}if(autoCamera&&camMode==='front-exterior'){const f=camera.aspect<1?1.4:1;pos=world(viewLength/2+26*f,18*f,8);target=world(0,2,0);camera.fov=48;}
   if(activeDistrict&&!autoCamera&&!paintDraft&&camMode==='front-exterior'&&(isLimitedExpress(cameraType)||isExpress(cameraType))){
     // Below the platform canopy, the first departure shows the selected train's nose.
