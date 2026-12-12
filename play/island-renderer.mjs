@@ -19,6 +19,7 @@ export function createIsland(){
     if(!poses.has(shape))poses.set(shape,[]);poses.get(shape).push([dummy.matrix.clone(),color]);
   }
   const box=(...args)=>put('box',...args),round=(...args)=>put('round',...args);
+  const lamps=[];
   let seed=9274;const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
   function tree(x,z,size){
     round(x,2,z,.55,4,.55,'#79624a');put('leaf',x,4.5,z,size,size*1.25,size,['#477856','#628c53','#3c7964'][Math.floor(rand()*3)],rand()*3);
@@ -90,6 +91,9 @@ export function createIsland(){
     for(let bay=1;bay<5;bay++){
       const paneX=x+w*(bay/5-.5);
       box(paneX,2+h/2,z,1.9,h,d+.12,bay%2?'#67929a':'#598894');
+      for(let y=5.8,floor=0;y<h+1;y+=3.8,floor++){
+        if((floor*7+bay*3+w)%5<2)lamps.push([paneX,y,z,1.62,1.96,d+.17,floor%3?'#ffd899':'#aff2ff']);
+      }
       box(paneX-1,2+h/2,z,.16,h,d+.3,'#a8c1be');
     }
     for(let v=4;v<h+2;v+=3.8)box(x,v,z,w+1,.6,d+1,'#d1dfd9');
@@ -117,6 +121,7 @@ export function createIsland(){
     if((x+213)%32===0){
       round(x,3.9,82,.21,5.1,.21,'#6f8580');
       box(x,6.4,82,1.15,.19,.5,'#f7e6bd');
+      lamps.push([x,6.39,82,1.18,.22,.53,"#ffe0a1"]);
       box(x+3,1.87,82,2.3,.36,.75,'#94755b');
     }
   }
@@ -187,6 +192,18 @@ export function createIsland(){
     box(x,17.35,z,55,.50,6.6,'#e5e5d6');box(x,17.57,z,52,.12,5,accent);box(x,17.31,z+side*3.27,55,.39,.18,accent);
     for(let dx=-24;dx<=24;dx+=8){box(x+dx,15.05,z-side*1.6,.18,4.3,.18,'#48676b');box(x+dx,16.95,z,.23,.22,5.8,'#788f88');}
     for(const dx of [-15,0,15]){box(x+dx,13.55,z,3.25,.26,.7,'#b68b60');box(x+dx,13.26,z,2,.5,.31,'#697978');}
+    // Segmented canopy, recessed light strips and timber seat backs.
+    for(const dx of [-20,-10,0,10,20]){
+      box(x+dx,17.69,z,8.8,.12,3.6,'#5c8897');
+      for(const offset of [-1,1])box(x+dx,17.77,z+offset*.62,8.8,.05,.07,'#b2d5d9');
+      lamps.push([x+dx,17.17,z+side*3.38,9.6,.28,.12,'#ffebbf']);
+    }
+    for(const dx of [-15,0,15])box(x+dx,13.95,z-side*.32,3.25,.56,.11,'#a66f48');
+    for(const dx of [-24,-8,8,24]){
+      box(x+dx,13.44,z-side*2.2,2.6,.84,.8,'#ebe4ce');
+      box(x+dx,14,z-side*2.2,2.44,.4,.7,'#589663');
+      lamps.push([x+dx,15.2,z-side*1.48,.10,2.88,.09,'#b6f7ff']);
+    }
     const liftX=x-side*21,liftZ=z-side*4.4;
     box(liftX,7.49,liftZ,3.1,12.4,3.0,'#669298');box(liftX,13.92,liftZ,3.5,.5,3.4,accent);
     for(const dx of [-1.55,1.55])for(const dz of [-1.48,1.48])box(liftX+dx,7.6,liftZ+dz,.16,12.7,.16,'#e2dfcd');
@@ -198,7 +215,11 @@ export function createIsland(){
       box(x+dx,17.02,z,3.9,.06,.19,'#fff1bd');
     }
     const tex=document.createElement('canvas');tex.width=640;tex.height=128;const c=tex.getContext('2d');
-    c.fillStyle='#133d48';c.fillRect(0,0,640,128);c.fillStyle=accent;c.fillRect(0,0,16,128);c.font='bold 53px sans-serif';c.fillStyle='white';c.textAlign='center';c.fillText('0'+(i+1)+'　'+name+'　'+(outer?'外回り':'内回り'),324,84,602);
+    const next=islandStations[(i+(outer?-1:1)+islandStations.length)%islandStations.length];
+    c.fillStyle='#102e3e';c.fillRect(0,0,640,128);c.fillStyle=accent;c.fillRect(0,0,108,128);
+    c.fillStyle='white';c.textAlign='center';c.font='bold 68px sans-serif';c.fillText('0'+(i+1),54,89);
+    c.textAlign='left';c.font='bold 54px sans-serif';c.fillText(name,130,62,492);
+    c.fillStyle='#b6f5ec';c.font='bold 34px sans-serif';c.fillText((outer?'外回り':'内回り')+'  →  '+next.name,130,111,492);
     const map=new T.CanvasTexture(tex);map.colorSpace=T.SRGBColorSpace;const mat=new T.MeshBasicMaterial({map});labels.push(map,mat);
     const sign={map,meshes:[]};signs.push(sign);
     for(const dx of [-14,14]){const g=new T.PlaneGeometry(7,1.4),m=new T.Mesh(g,mat);labels.push(g);m.position.set(x+dx,15.96,z);m.rotation.y=side>0?0:Math.PI;root.add(m);sign.meshes.push(m);}
@@ -218,6 +239,29 @@ export function createIsland(){
   const signs=[];
   islandStations.forEach((stop,i)=>platform(stop,i,false));
   islandOuterStations.forEach((stop,i)=>platform(stop,i,true));
+  // Pier bollards, glazed dome ribs, airfield and navigation lights share one draw.
+  for(let x=490;x<=625;x+=22)for(let z=-510;z>=-568;z-=10)
+    lamps.push([x,.08,z,.54,.32,.54,'#ffd092']);
+  for(const [x,r,h] of [[11,17,23],[40,14.5,19],[65,11.5,15]]){
+    for(let j=0;j<16;j++){
+      const a=j*Math.PI/8;
+      lamps.push([x+r*Math.cos(a),4.55,-470-r*Math.sin(a),.68,1.2,.68,'#72ffe3']);
+    }
+    lamps.push([x,h+4,-470,1.3,.6,1.3,'#beffef']);
+  }
+  for(const x of [496,575])for(const z of [-21,36])lamps.push([x,19,z,4.54,1.44,.65,'#fff6d5']);
+  for(const x of [1070,1137,1190,1260])lamps.push([x,16.9,-4,3.36,.89,.69,'#fff2c0']);
+  for(let x=854;x<=1446;x+=16)for(const z of [-142,-108])lamps.push([x,1.58,z,.78,.24,.78,'#affaff']);
+  for(const [x,z,h] of [[-625,-486,36],[-558,-517,43],[-491,-482,38]])
+    lamps.push([x,h+3,z,.85,.6,.85,'#ff7755']);
+  lamps.push([-590,35.4,12,4.12,3.52,4.12,'#ffeb9e']);
+  const lights=new T.InstancedMesh(shapes.box,new T.MeshBasicMaterial(),lamps.length);
+  lights.name='island-evening';lights.visible=false;
+  lamps.forEach(([x,y,z,w,h,d,color],i)=>{
+    lights.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z));
+    lights.setColorAt(i,new T.Color(color));
+  });
+  root.add(lights);labels.push(lights,lights.material);
   const mat=new T.MeshStandardMaterial({roughness:.78}),scenery=[],bounds={minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity};
   for(const [shape,rows] of poses){
     const mesh=new T.InstancedMesh(shapes[shape],mat,rows.length);
@@ -308,5 +352,7 @@ export function createIsland(){
       }
       ship.updateVisit(state);
     },
-    update(t,body,oppositeBody,flight,heli,surface,hideBoardedHeli){updateSea(t);airport.update(t,body,oppositeBody,flight,heli,surface,hideBoardedHeli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
+    update(t,body,oppositeBody,flight,heli,surface,hideBoardedHeli,phase='day'){
+      lights.visible=phase!=='day'&&!farDetail;
+      updateSea(t);airport.update(t,body,oppositeBody,flight,heli,surface,hideBoardedHeli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
 }

@@ -80,3 +80,22 @@ export function helicopterShot(v,time,other,aspect){
   const target=[center[0],center[1]+distance*.045,center[2]];
   return {position,target,fov};
 }
+
+// Fixed views let a visitor stay with a landmark even after the train leaves.
+const islandViews=[
+ [[-32,39,121],[-106,17,42],50],
+ [[589,49,122],[536,9,31],49],
+ [[1094,55,132],[1150,10,-3],49],
+ [[517,51,-612],[561,6,-500],49],
+ [[82,39,-363],[35,12,-453],48],
+ [[-506,51,-345],[-562,24,-471],51],
+ [[-496,30,121],[-569,17,32],49]
+];
+export function islandStationShot(index,aspect){
+ const [eye,target,fov]=islandViews[index];
+ const scale=Math.min(1.85,Math.max(1,.95/aspect));
+ return {position:eye.map((v,i)=>target[i]+(v-target[i])*scale),target,fov:aspect<1?59:fov};
+}
+export function islandTourIndex(previous,service){
+ return previous===null?service.station:(previous+service.dir+islandViews.length)%islandViews.length;
+}
