@@ -399,7 +399,7 @@ function syncInteriorControls(){
 }
 async function startFreeWalk(){
   if(!onShipDeck()||islandRenderer?.visit?.phase!=='hub'||freeLoading)return;
-  const owner=islandRenderer;freeLoading=true;
+  const owner=islandRenderer,poolView=viewingDeckPark;freeLoading=true;
   try{
     const [walkModule,{deckWalkLayout}]=await Promise.all([import('./island-deck-walk.mjs?v=deck-walk-1'),import('./island-city-ship.mjs?v=night-lod-2')]);
     const {createDeckNavigation,createDeckWalk}=walkModule;deckWalkModule=walkModule;
@@ -418,6 +418,10 @@ async function startFreeWalk(){
     if(!deckWalker.start(islandRenderer.visit.freeStart())){say('歩く場所の準備ができませんでした。');return;}
     viewingDeckPark=false;rideAuto=false;viewAdjustment=neutralAdjustment();trainState.playing=true;canvas.focus();
     $('#view-name').textContent='甲板を自由に歩く';
+    if(poolView){
+      const at=walkModule.findDestination(deckNavigation,'pool');
+      if(at&&deckWalker.teleport(at,at.yaw)&&swimAction())return;
+    }
     say(matchMedia('(pointer:coarse)').matches?'左下の丸で歩き、それ以外をドラッグして見回します。床を押しても歩けます。':'左下の丸かWASDキーで歩き、ドラッグで見回します。床をクリックしても歩けます。');
   }catch(e){console.error(e);say('歩く準備ができませんでした。もう一度お試しください。');}
   finally{freeLoading=false;syncFlightControls();}
@@ -431,7 +435,20 @@ function resumeFreeWalk(){
   freeResumePhase=null;viewAdjustment=neutralAdjustment();$('#view-name').textContent='甲板を自由に歩く';
 }
 freeButton.onclick=startFreeWalk;
-runButton.onclick=()=>{const walker=activeWalker();if(walker){const run=walker.toggleRun();runButton.textContent=run?'あるく':'はしる';runButton.setAttribute('aria-pressed',String(run));}};
+function syncPace(walker){
+  const fast=walker.running;
+  const label=walker.swimming?(fast?'ゆっくり泳ぐ':'速く泳ぐ'):(fast?'あるく':'はしる');
+  if(runButton.textContent!==label){runButton.textContent=label;runButton.setAttribute('aria-pressed',String(fast));}
+}
+runButton.onclick=()=>{const walker=activeWalker();if(walker){walker.toggleRun();syncPace(walker);}};
+function swimAction(){
+  const leaving=deckWalker.swimming;
+  if(!(leaving?deckWalker.leavePool():deckWalker.enterPool()))return false;
+  viewAdjustment=neutralAdjustment();setDestMenu(false);canvas.focus();
+  $('#view-name').textContent=leaving?'甲板を自由に歩く':'プールで泳ぐ';
+  $('#toast').classList.add('toast-away');
+  syncFreeWalkControls();return true;
+}
 function setDestMenu(open){destMenu.hidden=!open;destButton.setAttribute('aria-expanded',String(open));}
 destButton.onclick=()=>{if(freeWalking())setDestMenu(destMenu.hidden);};
 destMenu.onclick=async e=>{
@@ -442,14 +459,16 @@ destMenu.onclick=async e=>{
   destJumping=true;deckFade.classList.add('on');
   await new Promise(r=>setTimeout(r,300));
   const moved=freeWalking()&&deckWalker.teleport(at,at.yaw);
-  if(moved)viewAdjustment=neutralAdjustment();
+  if(moved){viewAdjustment=neutralAdjustment();$('#view-name').textContent='甲板を自由に歩く';}
   requestAnimationFrame(()=>requestAnimationFrame(()=>{deckFade.classList.remove('on');destJumping=false;}));
-  if(moved)say(`${at.label}に来ました。そのまま歩けます。`);
+  if(moved&&button.dataset.dest==='pool')$('#toast').classList.add('toast-away');
+  else if(moved)say(`${at.label}に来ました。そのまま歩けます。`);
 };
 nearButton.onclick=()=>{
   if(shipInterior){useInteriorLanding();return;}
   if(!freeWalking()||!nearAction||shipInterior||interiorRequest||destJumping)return;
   const action=nearAction;
+  if(action==='swim'||action==='leavePool'){swimAction();return;}
   if(action==='plane'||action==='heli'){chooseGate(action);return;}
   if(action==='free-west'||action==='free-east'){openShipInterior(action.slice(5));return;}
   beginVisit(action);
@@ -457,6 +476,8 @@ nearButton.onclick=()=>{
 function syncFreeWalkControls(){
   const active=freeWalking();freeButton.hidden=!onShipDeck()||islandRenderer?.visit?.phase!=='hub'||active;freeButton.disabled=freeLoading;
   freeControls.hidden=(!active&&!shipInterior)||!!shipInterior?.moving;nearAction=null;
+  const freeLabel=viewingDeckPark?'プールで泳ぐ':'自由に歩く';
+  if(freeButton.textContent!==freeLabel){freeButton.textContent=freeLabel;freeButton.style.gridColumn=viewingDeckPark?'1 / -1':'';}
   destButton.hidden=!!shipInterior;
   if(shipInterior){
     const kind=shipInterior.near();
@@ -474,8 +495,14 @@ function syncFreeWalkControls(){
     const pose=voyageModule.worldToShip(voyageModule.voyagePose(kind,0,false,true,simulationTime),shipFrame);
     if(Math.hypot(p.x-pose.x,p.z-pose.z)<(kind==='plane'?40:26)){nearAction=kind;nearButton.textContent=kind==='plane'?'この飛行機で帰る':'このヘリで帰る';}
   }
+  syncPace(deckWalker);
+  if(deckWalker.swimming||deckWalker.atPool()){
+    nearAction=deckWalker.swimming?'leavePool':'swim';
+    const text=deckWalker.swimming?'プールから上がる':'プールで泳ぐ';
+    if(nearButton.textContent!==text)nearButton.textContent=text;
+  }
   nearButton.hidden=!nearAction;
-  canvas.dataset.deckWalk=JSON.stringify({position:p,running:deckWalker.running,near:nearAction,geometry:deckNavigation.stats});
+  canvas.dataset.deckWalk=JSON.stringify({position:p,running:deckWalker.running,swimming:deckWalker.swimming,near:nearAction,geometry:deckNavigation.stats});
 }
 function walkKey(e,down){
   if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase())||e.ctrlKey||e.metaKey||e.altKey)return false;
@@ -500,6 +527,14 @@ stickButton.onpointerup=endStick;stickButton.onpointercancel=endStick;stickButto
 function walkFloorTap(e){
   const rect=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);
   if(shipInterior){if(shipInterior.tap(ray.ray)==='lift')useInteriorLanding();return;}
+  if(deckWalker.swimming){
+    const level=deckWalker.position.y+shipFrame.y,d=ray.ray.direction;
+    if(d.y<-.001){
+      const hit=ray.ray.at((level-ray.ray.origin.y)/d.y,new T.Vector3());
+      deckWalker.goTo(voyageModule.worldToShip(hit,shipFrame));
+    }
+    return;
+  }
   const hits=ray.intersectObject(islandRenderer.shipRoot,true);
   for(const hit of hits){const p=voyageModule.worldToShip(hit.point,shipFrame);if(Math.abs(p.y-deckWalker.position.y)<.3&&deckWalker.goTo(p))break;}
 }
@@ -537,12 +572,12 @@ function syncFlightControls(){
   syncRideBand(riding||deck);
   syncFreeWalkControls();syncInteriorControls();
   // While walking, the near-aircraft button replaces the hub's gate buttons, which would float mid-screen.
-  gates.hidden=!visible||(!gate&&!deck)||(deck&&viewingDeckPark)||freeWalking()||!!shipInterior;
+  gates.hidden=!visible||(!gate&&!deck)||freeWalking()||!!shipInterior;
   const visit=deck?islandRenderer?.visit:null,phase=visit?.phase||'hub',hub=phase==='hub';
   gates.classList.toggle('ship-deck',deck);
   gates.classList.toggle('ship-visit-stop',deck&&!hub);
   gates.classList.toggle('airport-lobby',gate);
-  for(const button of gateButtons)button.hidden=(deck&&!hub)||(gate&&gateWalk.phase!=='lobby');
+  for(const button of gateButtons)button.hidden=(deck&&(!hub||viewingDeckPark))||(gate&&gateWalk.phase!=='lobby');
   if(gate)canvas.dataset.airportGate=JSON.stringify(gateWalk.state());
   else if(canvas.dataset.airportGate)delete canvas.dataset.airportGate;
   const gateFade=gate?gateWalk.fade():riding&&!returnFlight&&!islandRenderer?.boarding?.active?Math.max(0,1-flightSeconds/.54):0;
@@ -550,12 +585,12 @@ function syncFlightControls(){
     gateStage.dataset.gateFade=gateFade>0?'on':'';
     gateStage.style.setProperty('--gate-fade',gateFade.toFixed(3));
   }
-  walkButton.hidden=!deck||!hub||freeWalking();
+  walkButton.hidden=!deck||!hub||viewingDeckPark||freeWalking();
   westStop.hidden=!deck||visit?.offer!=='west';
   eastStop.hidden=!deck||visit?.offer!=='east';
   enterLobby.hidden=!deck||phase!=='plaza';enterLobby.disabled=!!interiorRequest;
   backToWalk.hidden=!deck||(phase!=='plaza'&&phase!=='lobby');
-  liftButton.hidden=!deck||freeWalking()||(!hub&&phase!=='tower'&&phase!=='observatory');
+  liftButton.hidden=!deck||viewingDeckPark||freeWalking()||(!hub&&phase!=='tower'&&phase!=='observatory');
   const liftText=phase==='observatory'?'甲板へ降りる':'エレベーターに乗る';
   if(liftButton.textContent!==liftText)liftButton.textContent=liftText;
   const timing=riding?flightTiming():null;
@@ -566,7 +601,7 @@ function syncFlightControls(){
       ship:shipFrame?{...shipFrame,seconds:simulationTime}:null,visit:visit?phase:null,visitBuilding:visit?.building??null,visitOffer:visit?.offer??null,visitSeconds:visit?.seconds??0,liftHeight:visit?.liftHeight??null,returning:returnFlight,heliView:camMode==='heli-ride'?(exteriorFlight?'outside':'cabin'):null,limit:timing?endOfFlight(timing):0,offer:!shipOffer.hidden,shipReady:!!islandRenderer?.shipVisible});
   }else if(canvas.dataset.cityVoyage)delete canvas.dataset.cityVoyage;
   if(!visible)return;
-  const label=shipInterior?'ビルを出る':freeWalking()?'歩くのをやめる':deck?(hub?'空港駅に戻る':deckWalker?.suspended?'自由歩行に戻る':'搭乗口へ戻る'):gate?(['walk','boarding','back'].includes(gateWalk.phase)?'ロビーに戻る':'モノレールに戻る'):riding?(returnFlight?'船の甲板に戻る':'搭乗口に戻る'):atAirport()?'空港駅でおりる':
+  const label=shipInterior?'ビルを出る':freeWalking()?(deckWalker.swimming?'乗り場に戻る':'歩くのをやめる'):deck?(hub?'空港駅に戻る':deckWalker?.suspended?'自由歩行に戻る':'搭乗口へ戻る'):gate?(['walk','boarding','back'].includes(gateWalk.phase)?'ロビーに戻る':'モノレールに戻る'):riding?(returnFlight?'船の甲板に戻る':'搭乗口に戻る'):atAirport()?'空港駅でおりる':
     airportRequest!==null?'下車予約を取り消す':'空港駅でおりる予約';
   if(boardButton.textContent!==label)boardButton.textContent=label;
   boardButton.disabled=journeyCapturing||!!recording||recordStarting||(gate&&gateWalk.phase==='back');
@@ -2278,7 +2313,9 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
       const service=viewTrain===1?oppositeState:trainState,i=service.station;
       const inner=isIsland(town)?viewTrain===0:viewTrain===1;
       const line=inner?'内回り · ':'外回り · ';
-      $('#service-info').textContent=onShipDeck()?(deckVisitActive()?shipVisitLabel(islandRenderer.visit):'甲板から未来島空港へ'):camMode==='airport-gate'?gateStatus():onAirportFlight()?
+      $('#service-info').textContent=onShipDeck()?(freeWalking()&&deckWalker.swimming?'水面を押して泳ぐ・ドラッグで見回す':
+        freeWalking()&&deckWalker.atPool()?'プールサイド · ボタンで水に入れます':
+        viewingDeckPark?'船首のプール':deckVisitActive()?shipVisitLabel(islandRenderer.visit):'甲板から未来島空港へ'):camMode==='airport-gate'?gateStatus():onAirportFlight()?
         islandRenderer?.boarding?.active?islandRenderer.boarding.label:(trainState.playing?(returnFlight?'未来島空港へ':flightDecision==='ship'?'沖の船へ':flightKind()==='plane'?'未来島遊覧便':'線路をめぐるヘリ'):'遊覧を一時停止中')+' · あと'+Math.ceil(endOfFlight(flightTiming())-flightSeconds)+'秒':
         isTokyo(town)&&camMode==='station'&&!autoCamera&&!replay?
           (tokyoViews[tokyoView]+' · 次は '+tokyoViews[(tokyoView+1)%tokyoViews.length]):

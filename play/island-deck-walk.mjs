@@ -20,7 +20,7 @@ export function createDeckNavigation(root,T,layout,aircraft=[]){
   }
   const instance=new T.Matrix4();
   root.traverseVisible(mesh=>{
-    if(!mesh.isMesh||mesh.userData.deckLight||/西東ロビーの可動ガラス戸/.test(mesh.name))return;
+    if(!mesh.isMesh||mesh.userData.poolSurface||mesh.userData.deckLight||/西東ロビーの可動ガラス戸/.test(mesh.name))return;
     // Moving lift and belt surfaces are visited through the existing guided sequence.
     let ancestor=mesh;
     while(ancestor&&ancestor!==root){if(/塔のガラスエレベーター/.test(ancestor.name))return;ancestor=ancestor.parent;}
@@ -56,9 +56,10 @@ export function createDeckNavigation(root,T,layout,aircraft=[]){
     }
     return false;
   }
-  function water(x,z){const p=layout.pool;
-    for(const step of layout.poolSteps||[]){const half=Math.sqrt(Math.max(0,1-((step.x-p.x)/p.rx)**2))*p.rz*.83;if(Math.abs(x-step.x)<step.halfWidth-bodyRadius/2&&Math.abs(z-p.z)<half-bodyRadius)return false;}
-    return ((x-p.x)/(p.rx+bodyRadius))**2+((z-p.z)/(p.rz+bodyRadius))**2<1;}
+  function water(x,z){
+    const p=layout.pool;
+    return ((x-p.x)/(p.rx+bodyRadius))**2+((z-p.z)/(p.rz+bodyRadius))**2<1;
+  }
   function floor(x,z,previous=layout.deck){
     if(!insideDeck(x,z)||water(x,z))return null;
     let y=layout.deck;
@@ -121,18 +122,69 @@ export function findDestination(navigation,key){
 export function createDeckWalk(navigation){
   let active=false,suspended=false,position=null,yaw=0,pitch=0,running=false,target=null;
   const keys=new Set();let stick={x:0,z:0};
+  // The deck collision grid stays dry. Only an explicit choice at the rim
+  // switches to this separate, ship-local swimming area.
+  const pool=navigation.layout?.pool;
+  let swim=null;
+  function atPool(){
+    if(!pool||!active||suspended||swim)return false;
+    return Math.hypot((position.x-pool.x)/(pool.rx+7),(position.z-pool.z)/(pool.rz+7))<=1;
+  }
+  function enterPool(){
+    if(!atPool())return false;
+    const a=Math.atan2((position.z-pool.z)/pool.rz,(position.x-pool.x)/pool.rx);
+    const x=pool.x+(pool.rx-2)*Math.cos(a),z=pool.z+(pool.rz-2)*Math.sin(a);
+    swim={time:0,stroke:0,vx:0,vz:0,fast:false,from:position};
+    position={x,y:pool.level,z};yaw=Math.atan2(x-pool.x,z-pool.z);pitch=-.14;
+    target=null;keys.clear();stick={x:0,z:0};
+    return true;
+  }
+  function leavePool(){
+    if(!swim)return false;
+    const angle=Math.atan2((position.z-pool.z)/pool.rz,(position.x-pool.x)/pool.rx);
+    // Prefer a clear part of the nearest rim, away from loungers and umbrellas.
+    let best=null,dist=Infinity;
+    for(let i=0;i<144;i++){
+      const a=angle+i*Math.PI/72;
+      for(const r of [1.15,2.2,3.4]){
+        const x=pool.x+(pool.rx+r)*Math.cos(a),z=pool.z+(pool.rz+r)*Math.sin(a);
+        const d=Math.hypot(x-position.x,z-position.z);
+        if(d>=dist||!navigation.valid(x,z,pool.level))continue;
+        best={x,y:navigation.floor(x,z,pool.level),z};dist=d;
+      }
+    }
+    best??=swim.from;
+    return this.teleport(best,Math.atan2(best.x-pool.x,best.z-pool.z));
+  }
+  function paddle(dt,dx,dz,speed){
+    swim.time+=dt;
+    const k=1-Math.exp(-5*dt);
+    swim.vx+=(dx*speed-swim.vx)*k;swim.vz+=(dz*speed-swim.vz)*k;
+    const rx=pool.rx-.65,rz=pool.rz-.65;
+    const x=position.x+swim.vx*dt-pool.x,z=position.z+swim.vz*dt-pool.z;
+    const scale=Math.max(1,Math.hypot(x/rx,z/rz));
+    const next={x:pool.x+x/scale,y:pool.level,z:pool.z+z/scale};
+    swim.stroke+=Math.hypot(next.x-position.x,next.z-position.z)*3.1;
+    position=next;
+  }
   function start(at={x:-410,y:navigation.layout.deck+.105,z:38}){
     if(!navigation.valid(at.x,at.z,at.y))return false;
-    active=true;suspended=false;position={...at,y:navigation.floor(at.x,at.z,at.y)};target=null;keys.clear();stick={x:0,z:0};return true;
+    swim=null;active=true;suspended=false;position={...at,y:navigation.floor(at.x,at.z,at.y)};target=null;keys.clear();stick={x:0,z:0};return true;
   }
-  return {start,stop(){active=false;suspended=false;keys.clear();target=null;stick={x:0,z:0};},
+  return {start,atPool,enterPool,leavePool,get swimming(){return !!swim;},stop(){swim=null;active=false;suspended=false;keys.clear();target=null;stick={x:0,z:0};},
     suspend(){suspended=true;keys.clear();target=null;stick={x:0,z:0};},resume(at){return start(at);},
     look(dx,dy){yaw-=dx*.004;pitch=clamp(pitch-dy*.003,-1.15,1.15);},
     key(k,down){down?keys.add(k.toLowerCase()):keys.delete(k.toLowerCase());if(down)target=null;},
     stick(x,z){stick={x,z};if(x||z)target=null;},clearInput(){keys.clear();stick={x:0,z:0};target=null;},
-    toggleRun(){running=!running;return running;},
-    teleport(at,facing=yaw){if(!active||suspended||!navigation.valid(at.x,at.z,at.y))return false;position={x:at.x,y:navigation.floor(at.x,at.z,at.y),z:at.z};yaw=facing;pitch=0;target=null;keys.clear();stick={x:0,z:0};return true;},
+    toggleRun(){if(swim)return swim.fast=!swim.fast;running=!running;return running;},
+    teleport(at,facing=yaw){if(!active||suspended||!navigation.valid(at.x,at.z,at.y))return false;swim=null;position={x:at.x,y:navigation.floor(at.x,at.z,at.y),z:at.z};yaw=facing;pitch=0;target=null;keys.clear();stick={x:0,z:0};return true;},
     goTo(p){
+      if(swim&&active&&!suspended){
+        if(Math.hypot((p.x-pool.x)/pool.rx,(p.z-pool.z)/pool.rz)>1)return false;
+        const dx=p.x-pool.x,dz=p.z-pool.z;
+        const s=Math.max(1,Math.hypot(dx/(pool.rx-.7),dz/(pool.rz-.7)));
+        target={x:pool.x+dx/s,z:pool.z+dz/s};return true;
+      }
       if(!active||suspended||!navigation.valid(p.x,p.z,position.y))return false;
       const points=navigation.route?.(position,p)??[p];
       target=null;
@@ -146,11 +198,21 @@ export function createDeckWalk(navigation){
       let z=stick.z+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
       const l=Math.hypot(x,z);if(l>1){x/=l;z/=l;}
       // Screen-relative: forward is the view direction (-sin,-cos), right is (cos,-sin).
-      let dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=-x*Math.sin(yaw)+z*Math.cos(yaw),speed=running?6:1.4;
-      if(target){dx=target.x-position.x;dz=target.z-position.z;const distance=Math.hypot(dx,dz);if(distance<.15){target=target.next;return;}speed=Math.min(speed,distance/dt);dx/=distance;dz/=distance;}
+      let dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=-x*Math.sin(yaw)+z*Math.cos(yaw),speed=swim?(swim.fast?3.2:1.65):running?6:1.4;
+      if(target){dx=target.x-position.x;dz=target.z-position.z;const distance=Math.hypot(dx,dz);if(distance<.15){target=target.next;if(swim)swim.vx=swim.vz=0;return;}speed=Math.min(speed,distance/dt);dx/=distance;dz/=distance;}
+      if(swim){paddle(dt,dx,dz,speed);return;}
       const previous=position;position=navigation.move(position,dx*speed*dt,dz*speed*dt);
       if(target&&Math.hypot(position.x-previous.x,position.z-previous.z)<.001)target=null;
     },
-    shot(){return {position:[position.x,position.y+eyeHeight,position.z],target:[position.x-Math.sin(yaw)*30*Math.cos(pitch),position.y+eyeHeight+Math.sin(pitch)*30,position.z-Math.cos(yaw)*30*Math.cos(pitch)],fov:69};},
-    get active(){return active&&!suspended;},get suspended(){return active&&suspended;},get position(){return position&&{...position};},get running(){return running;}};
+    shot(){
+      let x=position.x,y=position.y+eyeHeight,z=position.z;
+      if(swim){
+        const t=Math.min(1,swim.time/.72),f=t*t*(3-2*t);
+        const bob=.034*Math.sin(swim.time*2.7)+.043*Math.sin(swim.stroke);
+        x=swim.from.x+(x-swim.from.x)*f;z=swim.from.z+(z-swim.from.z)*f;
+        y=(swim.from.y+eyeHeight)*(1-f)+(pool.level+.32+bob)*f;
+      }
+      return {position:[x,y,z],target:[x-Math.sin(yaw)*30*Math.cos(pitch),y+Math.sin(pitch)*30,z-Math.cos(yaw)*30*Math.cos(pitch)],fov:69};
+    },
+    get active(){return active&&!suspended;},get suspended(){return active&&suspended;},get position(){return position&&{...position};},get running(){return swim?swim.fast:running;}};
 }

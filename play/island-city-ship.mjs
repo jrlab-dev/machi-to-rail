@@ -1,12 +1,12 @@
 import * as T from 'three';
+import {addShipPool} from './island-pool.mjs?v=pool-swim-1';
 import {shipPose,shipSpeed,shipToWorld} from './island-voyage.mjs?v=liner-sailing-1';
 
 const deck=90, towerX=-125, towerZ=-90, runwayZ=135;
 const ivory='#e5e3ce', silver='#becac4', brass='#d3a86a', ink='#20454e';
 const hullStations=[[-1100,105],[-1040,206],[-925,249],[-780,260],[575,260],[770,252],[890,228],[990,162],[1055,82],[1100,2]];
-const poolWater={x:900,z:65,rx:51.8,rz:16.65};
-const poolSteps=Array.from({length:4},(_,j)=>({x:850+j*1.55,halfWidth:.29}));
-export const deckWalkLayout={deck,hull:hullStations,pool:poolWater,poolSteps};
+const poolWater={x:900,z:65,rx:51.8,rz:16.65,level:deck+.39};
+export const deckWalkLayout={deck,hull:hullStations,pool:poolWater};
 const towerLevels=[[0,32],[57,23],[124,16],[195,12],[227,11],[242,10.5],[287,4.8],[317,3.8]];
 const saloons=[[0,1760,216,0,26],[-25,1560,196,26,23],[-70,1300,170,49,21],[-105,860,138,70,14]];
 const saloonZ=-82;
@@ -1073,30 +1073,15 @@ function gardenSurfaces(group,resources,progress,lighting){
   }
   oval(900,65,54,18.8,.32,'#8f9c97');
   oval(900,65,53.6,18.5,.36,'#f3f0de');
-  const waterRings=[[poolWater.x,poolWater.rx,poolWater.rz,'#a6e0d3'],[902,48,14.9,'#72d1c7'],
-    [904,42.6,12.85,'#43bec0'],[911,28,8.9,'#29a7b2'],[913,0,0,'#239ead']];
-  function waterPoint(r,i){
-    const [cx,rx,rz,tint]=r,a=i*Math.PI/24;
-    pos.push(cx+rx*Math.cos(a),deck+.39,65+rz*Math.sin(a));
-    const c=new T.Color(tint);colors.push(c.r,c.g,c.b);
+  function rim(i,x,z,h){
+    const a=i*Math.PI/64;
+    return [900+x*Math.cos(a),h,65+z*Math.sin(a)];
   }
-  for(let k=1;k<waterRings.length;k++){
-    const outer=waterRings[k-1],inner=waterRings[k];
-    for(let i=0;i<48;i++){
-      waterPoint(outer,i);waterPoint(inner,i);waterPoint(outer,i+1);
-      if(inner[1]){waterPoint(inner,i);waterPoint(inner,i+1);waterPoint(outer,i+1);}
-    }
-  }
-  for(const {x,halfWidth} of poolSteps){
-    const half=Math.sqrt(Math.max(0,1-((x-900)/51.8)**2))*16.65;
-    strip([x,poolWater.z-half*.83],[x,poolWater.z+half*.83],halfWidth,.415,'#b6e2d5');
-  }
-  for(let i=0;i<49;i++){
-    const x=853+(i*23.4)%94,z=51+(i*11.36)%28;
-    if(((x-900)/50)**2+((z-65)/15.5)**2>.92)continue;
-    const w=1.0+(i%4)*.49;
-    strip([x-w,z],[x,z+.38],.065,.42,'#a7dfd8');
-    strip([x,z+.38],[x+w*.71,z+.10],.065,.42,'#b6e6dd');
+  for(let i=0;i<128;i++){
+    const edge=(j,h)=>rim(j,poolWater.rx-.03,poolWater.rz-.03,h);
+    quad(edge(i,.36),edge(i+1,.36),edge(i+1,.48),edge(i,.48),i%3?'#448c9d':'#8bc5ca');
+    quad(edge(i,.48),edge(i+1,.48),rim(i+1,53.25,18.14,.48),rim(i,53.25,18.14,.48),i%2?'#fcf7e6':'#f4eddb');
+    quad(rim(i,53.25,18.14,.48),rim(i+1,53.25,18.14,.48),rim(i+1,53.25,18.14,.36),rim(i,53.25,18.14,.36),'#cabd9d');
   }
   for(const cx of [858,879,900,921,942])for(const cz of [42,87]){
     for(let i=0;i<10;i++){
@@ -2255,7 +2240,7 @@ export function createCityShip({waterLevel=-1}={}){
   const far=new T.Group();far.name='客船の四段の船室';root.add(far);
   const outline=batch(far,farKit);saloonFronts(outline);saloonMast(outline);outline.finish();
   let lobbyDoors=null,westDoor=0,eastDoor=0;
-  let beacon=null,deckLights=null,walkLights=null,city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null,walker=null;
+  let poolPhase=null,beacon=null,deckLights=null,walkLights=null,city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null,walker=null;
   let radar;
   function updateVisit(state){
     westDoor=Number.isFinite(state?.lobbyDoors?.west)?state.lobbyDoors.west:0;
@@ -2286,9 +2271,11 @@ export function createCityShip({waterLevel=-1}={}){
       sternGalleries(city,mid,resources,progress);hullFittings(mid);mid.finish();
       towerInterior(city,cityKit,resources,progress);
       gardenSurfaces(city,resources,progress,lighting);
+      poolPhase=addShipPool(T,city,resources,poolWater,progress,useDistanceBlend);
       facades(city,resources,progress,night);
     }
     if(city)city.visible=t>0;
+    if(t>0)poolPhase(phase);
     if(city?.visible&&night.value&&!deckLights)deckLights=nightEquipment(city,cityKit,resources,progress);
     if(deckLights)deckLights.visible=night.value>0;
     if(distance<1950&&!streets){
