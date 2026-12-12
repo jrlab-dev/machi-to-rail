@@ -11,7 +11,6 @@ import {hitDecorationIndex} from './train-decoration-3d.mjs?v=rail-90';
 import {decoratePaint} from './train-decorated-paint.mjs?v=train-lamps-1';
 import {setupDecorationEditor} from './train-decoration-editor.mjs?v=rail-90';
 import {getCollection,collectionStorage} from './collection-store.mjs?v=rail-90';
-import {tokyoTourShot} from './tokyo-auto-camera.mjs?v=tower-1';
 import {islandStationShot,islandTourIndex,islandTourShot,helicopterShot} from './island-camera.mjs?v=island-tour-1';
 import {suspendedShot} from './suspended-camera.mjs?v=rail-92';
 import {startHorn,bindHorn,loadHornSample} from './cab-horn.mjs?v=steam-sound-1';
@@ -29,8 +28,6 @@ import {createFarTrains} from './island-far-trains.mjs?v=far-trains-1';
 import {createGateWalk} from './island-gate-walk.mjs?v=heli-slide-1';
 import {createIslandTrain} from './island-train.mjs?v=train-lamps-1';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
-import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
-import {createTokyoRenderer} from './tokyo-renderer.mjs?v=tower-1';
 import {stepMountainDirector} from './mountain-auto-camera.mjs?v=ropeway-2';
 import {crossingAudibility} from './crossing-audibility.mjs?v=rail-90';
 import {windowMode,adjustableMode,neutralAdjustment,dragAdjustment,zoomAdjustment,passengerView,hideViewedTrain,adjustedCamera,bindViewGestures} from './camera-adjustment.mjs?v=island-tour-1';
@@ -670,7 +667,18 @@ canvas.addEventListener('pointerup',e=>{
      gateSignAt(e.clientX,e.clientY)===press.kind)chooseGate(press.kind);
 });
 document.querySelector('#flight-photo').onclick=()=>document.querySelector('#photo').click();
-let tokyoRenderer=null;
+let tokyoRenderer=null,tokyoTourShot,undergroundStationAt,createTokyoRenderer;
+async function prepareTokyo(){
+ if(createTokyoRenderer)return;
+ const [cameraModule,platformModule,rendererModule]=await Promise.all([
+  import('./tokyo-auto-camera.mjs?v=tower-1'),
+  import('./tokyo-platform-interior.mjs?v=rail-97'),
+  import('./tokyo-renderer.mjs?v=metro-load-1')
+ ]);
+ tokyoTourShot=cameraModule.tokyoTourShot;
+ undergroundStationAt=platformModule.undergroundStationAt;
+ createTokyoRenderer=rendererModule.createTokyoRenderer;
+}
 let cableTime=0,cableCar=0,cableActive=false,cableStop=null,ropewayCabin=0,ropewayActive=false,ropewayStop=null,ropewayEnd='upper',cableShift=0,ropewayShift=0,transferWatch=null,transferBack=null;
 // The lake ropeway (山頂 → 地獄谷 → 湖) is loaded the first time a ropeway view is chosen, and shown only in ropeway views.
 let lakeway=null,lakewayLoading=null,lakewayShift=0,lakewayCabin=-1,lakewayActive=false,lakewayStop=null,lakewayShown=false;
@@ -1509,7 +1517,7 @@ async function switchTown(id,edit=false,imported=null,starting=false){
   let next;
   if(imported){if(!libraryWritable)throw Error(libraryError);libraryBefore=localStorage.getItem(LIBRARY_KEY);const latest=libraryBefore===null?trainLibrary:readLibrary(localStorage);merged=mergeRetainedScene(latest,imported,readPending(localStorage),{migrateLegacy:!imported.trainLibrary});next=merged.scene;}
   else next=clone(townStore.slots[id]||presetTown(id));
-  next=validateScene(next,KIT);if(next.land)await prepareLand();if(!starting)await selectTownTraffic(next);if(ticket!==sceneLoadTicket)throw Error('街の切りかえを取り消しました。元の街は保存されています。');
+  next=validateScene(next,KIT);if(next.land)await prepareLand();if(isTokyo(next))await prepareTokyo();if(!starting)await selectTownTraffic(next);if(ticket!==sceneLoadTicket)throw Error('街の切りかえを取り消しました。元の街は保存されています。');
   town=next;changedScene=true;selected=null;selectedPort=null;selectedRoadPort=null;setMode('watch');setAutoCamera(false);changed('街を準備しています…');await Promise.all([loadTrain(town.train),trafficLoad]);
   if(ticket!==sceneLoadTicket)throw Error('街の切りかえを取り消しました。元の街は保存されています。');
   if(merged&&localStorage.getItem(LIBRARY_KEY)!==libraryBefore)throw Error('電車の保存庫が別の画面で変わりました。もう一度、街ファイルを読みこんでください。');
@@ -1550,7 +1558,7 @@ setupStoragePanel({
  exportReplay:()=>{if(journey?.frames.length>1)saveFile(journey,'わたしの街の走行.json');},
  erase:expected=>withStorageLock(async()=>{recoverStorage(localStorage);if(localStorage.getItem(REPLAY_KEY)!==expected)throw Error('走行記録が変わりました。閉じて、保存データをもう一度開いてください。');await commitStorage(localStorage,[[REPLAY_KEY,null]],{expected:[[REPLAY_KEY,expected]]});replayEpoch.suppress();replayStoreText=null;journey=null;captureElapsed=0;nextCapture=0;ui();})
 });
-async function enterReplay(data=journey){if(journeyCapturing){say('走行の記録を終えてから見返してください。');return;}if(townSwitchBusy||townImportBusy||sceneReading||loadingModel||paintBaseTown||recordStarting){say('準備が終わってから走行記録を開いてください。');return;}if(!data||data.frames.length<2)return;if(recording){say('録画を終えてから再生を始めてください。');return}const nextReplay=validateReplay(data,KIT);sceneReading=true;ui();try{const sceneTicket=++sceneLoadTicket;if(nextReplay.scene.land)await prepareLand();await selectTownTraffic(nextReplay.scene);if(sceneTicket!==sceneLoadTicket)return;if(!liveBackup)liveBackup={town:clone(town),trainState:clone(trainState),oppositeState:clone(oppositeState),mountainControl:clone(mountainControl),trafficTime};replay=nextReplay;town=clone(replay.scene);trainState.playing=false;trainState.speed=0;rebuildTown();rebuildRails();updateRoute();await Promise.all([loadTrain(town.train),trafficLoad]);replayTime=0;replayPlaying=true;$('#exit-replay').hidden=false;$('#replay-controls').hidden=false;setMode('memories');ui();say('走行を再生中です。視点は自由に変えられます。')}finally{sceneReading=false;ui();}}
+async function enterReplay(data=journey){if(journeyCapturing){say('走行の記録を終えてから見返してください。');return;}if(townSwitchBusy||townImportBusy||sceneReading||loadingModel||paintBaseTown||recordStarting){say('準備が終わってから走行記録を開いてください。');return;}if(!data||data.frames.length<2)return;if(recording){say('録画を終えてから再生を始めてください。');return}const nextReplay=validateReplay(data,KIT);sceneReading=true;ui();try{const sceneTicket=++sceneLoadTicket;if(nextReplay.scene.land)await prepareLand();if(isTokyo(nextReplay.scene))await prepareTokyo();await selectTownTraffic(nextReplay.scene);if(sceneTicket!==sceneLoadTicket)return;if(!liveBackup)liveBackup={town:clone(town),trainState:clone(trainState),oppositeState:clone(oppositeState),mountainControl:clone(mountainControl),trafficTime};replay=nextReplay;town=clone(replay.scene);trainState.playing=false;trainState.speed=0;rebuildTown();rebuildRails();updateRoute();await Promise.all([loadTrain(town.train),trafficLoad]);replayTime=0;replayPlaying=true;$('#exit-replay').hidden=false;$('#replay-controls').hidden=false;setMode('memories');ui();say('走行を再生中です。視点は自由に変えられます。')}finally{sceneReading=false;ui();}}
 function exitReplay(){if(!replay)return;if(recording)stopRecord();town=liveBackup.town;trafficTime=liveBackup.trafficTime||0;const restoredPeer=liveBackup.oppositeState,restoredControl=liveBackup.mountainControl;const restored={...liveBackup.trainState,playing:false,speed:0};trainState=restored;replay=null;liveBackup=null;replayPlaying=false;$('#exit-replay').hidden=true;$('#replay-controls').hidden=true;changed('自分の街にもどりました。');if((town.trip||isTokyo(town)||isIsland(town))&&restoredPeer){trainState=restored;oppositeState={...restoredPeer,playing:false,speed:0};}if(isSuspended(town)&&restoredPeer){trainState=restored;oppositeState={...restoredPeer,playing:false,speed:0};route=lineFor(trainState);oppositeRoute=lineFor(oppositeState);}if(isMountain(town)){trainState=restored;oppositeState=restoredPeer?{...restoredPeer,playing:false,speed:0}:initialMountainOpponent(oppositeCarLength);mountainControl=restoredControl||{owner:null,turn:1};route=mountainRoute(trainState);oppositeRoute=mountainRoute(oppositeState);}return Promise.all([loadTrain(town.train),trafficLoad]);}
 async function ensureAudio(waitForSamples=true){if(!audioContext){audioContext=new (window.AudioContext||window.webkitAudioContext)();audioGain=audioContext.createGain();audioGain.gain.value=0;const limiter=audioContext.createDynamicsCompressor();limiter.threshold.value=-12;limiter.knee.value=10;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.2;audioGain.connect(limiter);trafficAmbience=createTrafficAmbience(audioContext,audioGain);limiter.connect(audioContext.destination);audioDestination=audioContext.createMediaStreamDestination();limiter.connect(audioDestination);void loadHornSample(audioContext,viewTrain===1?town.oppositeTrain:town.train).catch(()=>{});audioLoadPromise=loadTrainSamples(audioContext).then(({samples,failures})=>{soundscape=createTrainAudio(audioContext,audioGain,{samples,voices:4});canvas.dataset.audioSamples=String(soundscape.sampleCount);if(failures.length)say('一部の効果音を読みこめなかったため、合成音で再生します。');});}await audioContext.resume();if(waitForSamples)await audioLoadPromise;}
 function setGameSound(on){
@@ -2310,7 +2318,17 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
     const deckPoint=plane&&shipFrame?voyageModule.worldToShip(plane,shipFrame):null;
     const surface=deckPoint&&Math.abs(deckPoint.x)<1200&&Math.abs(deckPoint.z)<300?voyageModule.shipDeckHeight:0;
     islandRenderer.update(lastVisual?.islandFlightTime??simulationTime,lastVisual?.body,lastVisual?.opposite?.cars?.[0]?.body,plane,heli,surface,insideHeli(),lightingPhase);
-  }if(tokyoRenderer)tokyoRenderer.update(trainView(lastVisual,viewTrain===1)?.body,camMode,!!paintDraft,lightingPhase,isTokyo(town)&&camMode==="station"&&!autoCamera&&!replay);if(mountainRenderer){mountainRenderer.root.visible=!paintDraft;mountainRenderer.update(camMode,replay?{owner:lastVisual.mountainSignal?0:null}:mountainControl,replay?[{trip:lastVisual.mountainSignal}]:[trainState,oppositeState],lastVisual,replay?replayTime:simulationTime,cableCarClock(),ropewayClock());// Riding the big ropeway loads the lake map (so the transfer at the summit is ready); it is shown only on the lake
+  }
+  if(tokyoRenderer&&!townSwitchBusy&&!sceneReading){
+    const body=trainView(lastVisual,viewTrain===1)?.body;
+    const tour=camMode==='station'&&!autoCamera&&(!replay||!undergroundStationAt(body));
+    const view=tokyoRenderer.update(body,camMode,!!paintDraft,lightingPhase,tour,camera.position);
+    if(view&&!paintDraft){
+      if(!tokyoRenderer.trainVisible(lastVisual?.cars,body,view.overview))trainRoot.visible=false;
+      if(!tokyoRenderer.trainVisible(lastVisual?.opposite?.cars,body,view.overview))oppositeRoot.visible=false;
+    }
+  }
+  if(mountainRenderer){mountainRenderer.root.visible=!paintDraft;mountainRenderer.update(camMode,replay?{owner:lastVisual.mountainSignal?0:null}:mountainControl,replay?[{trip:lastVisual.mountainSignal}]:[trainState,oppositeState],lastVisual,replay?replayTime:simulationTime,cableCarClock(),ropewayClock());// Riding the big ropeway loads the lake map (so the transfer at the summit is ready); it is shown only on the lake
   // ropeway, so the ground it replaces changes at the transfer's camera cut, never in front of the rider.
   const lakeOn=isMountain(town)&&lakewayMode(camMode)&&!paintDraft;if(lakeOn||(isMountain(town)&&camMode==='ropeway-ride'&&!paintDraft))ensureLakeway();if(lakeway){if(lakeOn!==lakewayShown){lakewayShown=lakeOn;lakeway.world.setShown(lakeOn);}if(lakeOn)lakeway.world.update(lakewayClock(),camMode==='lakeway-ride'||transferWatch==='lakeway'?lakewayCabin:-1);}}updateCableTransfer();if(isIntercity(town)){const p=trainView(lastVisual,viewTrain===1)?.body||[200,0];townRoot.visible=!paintDraft&&(!intercityLocked||intercityZone(p).tunnel);distant.visible=false;ground.position.set(p[0],-.5,-p[1]);scene.fog.near=intercityLocked?200:600;scene.fog.far=intercityLocked?850:1500;sun.position.x=p[0]-140;sun.position.z=-p[1]+110;sun.target.position.set(p[0],0,-p[1]);}else{ground.position.set(0,-.5,0);scene.fog.near=isIsland(town)?1550:800;scene.fog.far=isIsland(town)?(onAirportFlight()||onShipDeck()?11700:6500):2400;if(lakewayShown&&isMountain(town)){scene.fog.near=1300;scene.fog.far=4300;}const dusk=lightingPhase==='sunset';sun.position.set(dusk?-100:-140,dusk?75:240,dusk?180:110);sun.target.position.set(200,0,-140);}updateTrainSound();if(now-lodTime>500){lodTime=now;for(const b of buildingBatches){b.items.forEach((p,i)=>{const near=!light&&Math.hypot(camera.position.x-p.pose[0],camera.position.z+p.pose[1])<700;dummy.position.set(p.pose[0],-.45,-p.pose[1]);dummy.rotation.set(0,p.pose[2],0);dummy.scale.set(near?1:0,near?p.scale:0,near?1:0);dummy.updateMatrix();b.mesh.setMatrixAt(i,dummy.matrix);dummy.scale.set(near?0:1,near?0:p.scale,near?0:1);dummy.updateMatrix();b.far.setMatrixAt(i,dummy.matrix)});b.mesh.instanceMatrix.needsUpdate=true;b.far.instanceMatrix.needsUpdate=true;}}
   if(isIntercity(town)&&lightingPhase==='day'&&!light)natureSky.prepare();natureSky.update(scene,night?nightSky:lightingPhase==='sunset'?sunsetSky:daySky,{intercity:isIntercity(town),day:lightingPhase==='day',light,editing:mode==='build'||!!paintDraft,body:trainView(lastVisual,viewTrain===1)?.body,camera:camera.position.toArray(),stations:town.intercityStations===1,viewKey:viewTrain+'/'+camMode});
@@ -2866,7 +2884,7 @@ async function init(){try{await Promise.all(Object.keys(KIT.pieces).filter(k=>k!
   if(entryChoice&&townStore.active!==entryId){
     if(!await switchTown(entryId,false,null,true))throw Error('街を開けませんでした。');
   }else{
-  if(town.land)await prepareLand();
+  if(town.land)await prepareLand();if(isTokyo(town))await prepareTokyo();
   activeDistrict=isDistrict(town,KIT);
   const trainPreparation=loadTrain(town.train);
   changed('街の準備ができました。発車して車窓をながめてみましょう。');

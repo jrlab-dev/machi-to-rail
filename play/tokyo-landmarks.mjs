@@ -48,7 +48,7 @@ export function glassHall(root,materials,beam){
 }
 
 export function plazaCrowns(root,materials,trees){
-  const geo=new T.SphereGeometry(1,7,4),mat=new T.MeshStandardMaterial({roughness:1,flatShading:true});
+  const geo=new T.SphereGeometry(1,7,4),mat=materials.get('plaza-leaves')||new T.MeshStandardMaterial({roughness:1,flatShading:true});
   const mesh=new T.InstancedMesh(geo,mat,trees.length*5),pose=new T.Object3D(),color=new T.Color();
   let i=0;
   for(const [x,y,z,scale] of trees){
