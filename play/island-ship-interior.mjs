@@ -504,7 +504,7 @@ function grandLobby(d,trim,side){
     const x=dir*22;
     box(x,8,mid,.38,height,length,stone);
     box(x-dir*.23,.52,mid,.11,1.04,length,frame);
-    for(const z of [-9,-1,7,15,23,28.5]){
+    for(const z of [dir<0?-10:-9,dir<0?3.12:-1,7,15,23,28.5]){
       round(dir*10.9,7.64,z,.89,15.28,.89,stone);
       block(dir*10.9,.9,z,1.04,1.8,1.04);
       round(dir*10.9,.34,z,1.36,.68,1.36,frame);
@@ -641,6 +641,132 @@ function grandLobby(d,trim,side){
   return atriumStone(d,side);
 }
 
+// Local storefronts face the escalator. Positive u is right, v runs toward the visitor.
+function stationeryMall(d){
+  const blue='#136993',green='#237358',plum='#804467',ink='#173e4c',gold='#d4a057',oak='#a86840',ivory='#fff1cb';
+  const colors=['#ef6359','#f89736','#f6cd42','#65b979','#39adbb','#4877c7','#a675c4','#ea83a2'];
+  const put=kind=>(u,h,v,w,b,t,c)=>d[kind](v-18,rise+h,-2-u,t,b,w,c);
+  const box=put('box'),solid=put('obstacle'),lamp=put('glow'),round=put('round');
+  function board(u,h,v,w,b,paint){
+    d.panel(v-18,rise+h,-2-u,w,b,Math.PI/2,768,Math.round(768*b/w),g=>{
+      g.scale(2,2);g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+      const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+      const label=(s,x,y,size,c,max=365)=>{g.font='bold '+size+'px sans-serif';g.fillStyle=c;g.fillText(s,x,y,max);};
+      function shape(points,c){
+        g.beginPath();for(const [x,y] of points)g.lineTo(x,y);g.closePath();g.fillStyle=c;g.fill();
+      }
+      function icon(i,x,y,k){
+        g.save();g.translate(x,y);g.scale(k,k);
+        if(i===1){
+          rect(-18,-9,36,5,ivory);shape([[-16,-3],[16,-3],[12,12],[-12,12]],ivory);
+          for(let j=-1;j<=1;j++)rect(j*7-1,-1,2,10,blue);
+          for(const j of [-1,1]){rect(j*9-2,-15,4,9,'#ffd172');}
+        }else if(i===2){
+          shape([[-24,14],[-3,-16],[6,-4],[12,-11],[25,14]],'#a9df80');
+          shape([[-13,-2],[-3,-16],[5,-5],[0,-6],[-4,-2],[-7,-6]],ivory);
+        }else shape([[-20,-8],[-8,-15],[0,-10],[8,-15],[20,-8],[15,1],[10,-2],[10,15],[-10,15],[-10,-2],[-15,1]],'#ffd6ed');
+        g.restore();
+      }
+      paint(rect,label,icon,shape);
+    });
+  }
+  function logo(r,l,icon,poly){
+    r(0,0,384,70,ink);r(0,2,384,2,gold);r(0,66,384,2,gold);
+    for(let i=0;i<5;i++){
+      const x=15+i*8,y=19+Math.abs(2-i)*4;
+      r(x,y,6,54-y,colors[i]);poly([[x,y],[x+3,y-9],[x+6,y]],ivory);
+    }
+    l('お文具モール',200,35,41,ivory,268);l('✦',354,35,25,gold);
+  }
+  const stores=[['スーパー',blue],['山のお土産',green],['クリーニング',plum]];
+  solid(6.46,1.55,8.1,2.44,3.1,.18,ink);
+  board(6.46,1.65,8.21,2.32,2.32,(r,l,i,p)=>{
+    r(0,0,384,384,ivory);logo(r,l,i,p);
+    for(const [n,x,y] of [[1,12,219],[2,12,87],[3,197,87]]){
+      const [name,c]=stores[n-1];r(x,y,175,122,c);i(n,x+64,y+36,1.5);
+      l(String(n),x+134,y+37,42,ivory);l(name,x+87,y+90,26,ivory,162);
+    }
+    r(197,219,175,122,'#e7c998');l('色えんぴつ',284,264,25,ink);l('ノート',284,299,25,ink);
+    l('▲  入口',192,363,22,ink);
+  });
+  box(0,.028,2.23,10.5,.025,10.2,'#ecd2a6');
+  box(0,.05,3.05,2.05,.015,8.4,'#236570');
+  for(const u of [-.94,.94])box(u,.062,3.05,.042,.012,8.39,gold);
+  box(0,4.54,2.1,10.5,.18,10.2,oak);
+  for(const u of [-4,-1,1,4])lamp(u,4.43,2,.12,.05,9.7,ivory);
+  for(const u of [-5.1,5.1])solid(u,2.24,7.03,.22,4.48,.22,ink);
+  box(0,3.83,7.04,10.5,1.2,.29,ink);
+  board(0,3.83,7.2,6.6,1.2,logo);
+  for(const u of [-4.2,4.2])for(const h of [3.6,3.83,4.06])box(u,h,7.2,1.58,.043,.04,gold);
+  function fascia(u,v,w,n){
+    const [name,c]=stores[n-1];
+    box(u,2.95,v,w,.74,.26,c);
+    board(u,2.95,v+.14,w,.74,(r,l,i)=>{
+      r(0,0,384,100,c);i(n,32,32,1.16);l(n+'  '+name,216,32,37,ivory,306);
+    });
+    lamp(u,2.55,v,w,.04,.15,ivory);
+    for(const s of [-1,1]){
+      const x=u+s*(w/2-.07);
+      if(n===1)box(x,3.88,v,.048,1.14,.048,gold);
+      else solid(x,1.34,v-.09,.13,2.67,.15,oak);
+    }
+  }
+  for(const u of [-2.55,2.55]){
+    solid(u,1.73,-2.6,5.1,3.46,.15,ink);
+    fascia(u,-.15,5.08,u<0?2:3);
+    solid(u,.5,-.55,4,.97,.8,oak);box(u,1,-.55,4.1,.09,.89,ivory);
+    for(let j=-10;j<=10;j++)box(u+j*.18,.53,-.13,.07,.74,.05,gold);
+  }
+  // Souvenir tins and ribboned gift boxes.
+  for(const h of [.95,1.63,2.31]){
+    box(-2.55,h,-2.18,4.8,.09,.66,oak);
+    for(let j=0;j<10;j++){
+      const u=-4.6+j*.45;
+      round(u,h+.25,-2.17,.35,.43,.35,colors[(j+Math.round(h*4))%8]);
+      round(u,h+.47,-2.17,.37,.05,.37,gold);
+    }
+  }
+  for(let j=0;j<6;j++){
+    const u=-4.1+j*.62;
+    box(u,1.21,-.5,.52,.32,.48,j%2?green:'#cf6551');
+    box(u,1.22,-.5,.07,.34,.50,ivory);
+    box(u,1.23,-.5,.53,.055,.50,gold);
+  }
+  box(2.55,2.38,-1.93,4.72,.055,.06,gold);
+  for(let j=0;j<7;j++){
+    const u=.57+j*.65,c=colors[j];
+    box(u,2.27,-1.93,.036,.22,.04,gold);
+    box(u,1.78,-1.93,.39,.83,.18,c);
+    box(u,2.11,-1.93,.59,.24,.19,c);
+    box(u,2.16,-1.82,.16,.09,.035,ivory);
+    for(let k=0;k<3;k++)box(u,2-k*.19,-1.827,.035,.035,.036,ivory);
+  }
+  for(let j=0;j<4;j++)box(3.5,1.11+j*.13,-.54,.76,.12,.49,j%2?ivory:'#99cacc');
+  fascia(-3.08,5.75,3.98,1);
+  solid(-3.08,.49,5.1,3.86,.92,1.09,blue);
+  for(let j=0;j<4;j++){
+    const u=-4.5+j*.95;
+    box(u,.97,5.1,.92,.22,1,oak);
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)round(u+a*.26,1.16,5.1+b*.26,.235,.23,.235,['#ec4339','#ffac22','#9ec953','#e6ce57'][j]);
+  }
+  // Front stationery island, with sharpened coloured pencils and bound notebooks.
+  solid(3,.5,5,3.45,.95,1.18,ink);box(3,1,5,3.61,.09,1.28,ivory);
+  d.sign('色えんぴつ ・ ノート',-12.39,rise+.57,-5,ivory,ink,2.52,Math.PI/2);
+  for(let j=0;j<8;j++){
+    const u=1.58+j*.2,h=1.75+.13*Math.sin(j*1.8);
+    round(u,(1+h)/2,5,.158,h-1,.158,colors[j]);
+    for(let k=0;k<5;k++){
+      const w=.15-.028*k;
+      round(u,h+.018+k*.035,5,w,.036,w,k<4?'#ebc58b':colors[j]);
+    }
+    round(u,1.24,5,.16,.046,.16,gold);
+  }
+  for(let j=0;j<6;j++){
+    const u=3.33+j*.21;
+    box(u,1.43,5,.19,.77,.66,colors[j]);box(u,1.45,5.34,.11,.33,.02,ivory);
+  }
+}
+
 function shops(d,trim,side) {
   const {box,slab,obstacle,block,glass,glow,sign}=d;
   const stoneLight=grandLobby(d,trim,side);
@@ -675,7 +801,8 @@ function shops(d,trim,side) {
   }
   shop(d,0,-7.4,-2.8,'ベーカリー','#91553d');
   shop(d,0,7.6,-2.2,'船の案内所',trim);
-  shop(d,rise,-7.35,-3.2,'本と文具','#4b6c70');
+  stationeryMall(d);
+  shop(d,rise,-7.35,4.35,'本と文具','#4b6c70');
   shop(d,rise,7.2,1,'海の雑貨','#a76745');
   for(const [x,z] of [[-8.5,5.9],[8.5,5.5],[-9.2,-8.2]]) {
     obstacle(x,.33,z,1.6,.66,1.1,'#987358');
@@ -688,7 +815,6 @@ function shops(d,trim,side) {
     box(4.25,.024,z-.20,.39,.021,.15,'#598179');
   }
   sign('2F  ショッピング',-5.9,rise+3.01,-5,'#fff6df',trim,3.2);
-  sign('売店・文具',-6.3,rise+2.67,-5.21,'#fff6df',trim,2.5,Math.PI);
   sign('↑  2F  商店',upX,2.66,4.84,'#fff7d9','#2d6863',1.98);
   sign('↓  1F  ロビー',downX,rise+2.23,-5.56,'#fff7d9','#8b5339',2,Math.PI);
   for(const f of [1,2]){
