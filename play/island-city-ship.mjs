@@ -1,11 +1,12 @@
 import * as T from 'three';
-import {addShipPool} from './island-pool.mjs?v=pool-loop-1';
+import {addShipPool} from './island-pool.mjs?v=pool-dive-1';
 import {shipPose,shipSpeed,shipToWorld} from './island-voyage.mjs?v=liner-sailing-1';
 
 const deck=90, towerX=-125, towerZ=-90, runwayZ=135;
 const ivory='#e5e3ce', silver='#becac4', brass='#d3a86a', ink='#20454e';
 const hullStations=[[-1100,105],[-1040,206],[-925,249],[-780,260],[575,260],[770,252],[890,228],[990,162],[1055,82],[1100,2]];
-const poolWater={x:900,z:65,rx:51.8,rz:16.65,innerX:35,innerZ:6.7,current:1.38,level:deck+.39};
+const poolWater={x:900,z:65,rx:51.8,rz:16.65,innerX:35,innerZ:6.7,current:1.38,level:deck+.39,depth:2.4,diveLayer:29,
+  bay:{first:95,last:110,x:919,z:26,rx:29,rz:15}};
 export const deckWalkLayout={deck,hull:hullStations,pool:poolWater};
 const towerLevels=[[0,32],[57,23],[124,16],[195,12],[227,11],[242,10.5],[287,4.8],[317,3.8]];
 const saloons=[[0,1760,216,0,26],[-25,1560,196,26,23],[-70,1300,170,49,21],[-105,860,138,70,14]];
@@ -946,10 +947,12 @@ function deckIllumination(resources){
       wash(x,z,15,11,.89);
     }
     for(const x of [858,879,900,921,942])for(const z of [42,87]){
+      if(z===42&&x>=900)continue;
       out.box(x,deck+3.13,z,.50,.16,.50,warm);
       wash(x,z,16,13,.65);
     }
     for(let i=0;i<36;i++){
+      if(i>=27&&i<=31)continue;
       const a=i*Math.PI/18,x=900+54.7*Math.cos(a),z=65+19.4*Math.sin(a);
       out.box(x,deck+.30,z,.43,.04,.43,aqua);wash(x,z,9,8,.19);
     }
@@ -1008,6 +1011,7 @@ function gardenFurnishings(out){
   }
   for(const x of [858,879,900,921,942]){
     for(const z of [42,87]){
+      if(z===42&&x>=900)continue;
       const side=z===42?-1:1;
       out.round(x,deck+1.95,z,.23,3.7,.23,'#b19c7b');
       for(const dx of [-3.3,3.3]){
@@ -1078,12 +1082,14 @@ function gardenSurfaces(group,resources,progress,lighting){
     return [900+x*Math.cos(a),h,65+z*Math.sin(a)];
   }
   for(let i=0;i<128;i++){
+    if(i>=poolWater.bay.first&&i<poolWater.bay.last)continue;
     const edge=(j,h)=>rim(j,poolWater.rx-.03,poolWater.rz-.03,h);
     quad(edge(i,.36),edge(i+1,.36),edge(i+1,.48),edge(i,.48),i%3?'#448c9d':'#8bc5ca');
     quad(edge(i,.48),edge(i+1,.48),rim(i+1,53.25,18.14,.48),rim(i,53.25,18.14,.48),i%2?'#fcf7e6':'#f4eddb');
     quad(rim(i,53.25,18.14,.48),rim(i+1,53.25,18.14,.48),rim(i+1,53.25,18.14,.36),rim(i,53.25,18.14,.36),'#cabd9d');
   }
   for(const cx of [858,879,900,921,942])for(const cz of [42,87]){
+    if(cz===42&&cx>=900)continue;
     for(let i=0;i<10;i++){
       const a=i*Math.PI/5,b=(i+1)*Math.PI/5;
       const tint=i%2?'#fff1d7':(cx===879||cx===921?'#478984':'#d47760');
@@ -1641,23 +1647,6 @@ function lionCorsair(group,resources,progress){
       new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()));
   }
   const gold='#cc9d54',wood='#80533a',keel='#253e46',rope='#605449';
-  solid(rod,[0,.36,0],[8.65,.72,22.4],'#68a6ae');
-  solid(rod,[0,.78,0],[8.4,.16,22.05],'#b6e6dc');
-  solid(rod,[0,.9,0],[8.1,.18,21.7],'#499fac');
-  for(const side of [-1,1]){
-    for(let i=0;i<18;i++){
-      const wave=(j,crest)=>{
-        const u=j/18;
-        return [side*(1+5.9*Math.sin(u*Math.PI*.7)+(crest?.65:0)),
-          1.02+(crest?Math.sin(u*Math.PI)**2*(1.8+.48*Math.cos(u*12)):0),17-33*u];
-      };
-      const a=wave(i,false),b=wave(i+1,false),c=wave(i+1,true),d=wave(i,true);
-      quad(a,b,c,d,'#6dcbd0');
-      const lip=v=>[v[0]+side*.34,Math.max(1.01,v[1]-.25),v[2]-.12];
-      quad(d,c,lip(c),lip(d),'#daf5eb');
-      quad(lip(d),lip(c),[c[0]+side*.62,1,c[2]],[d[0]+side*.62,1,d[2]],'#53aebb');
-    }
-  }
   const stations=[[-14,3.7,6],[-11,4.7,5.7],[-5,5.2,4.9],[2,5.25,4.8],[8,4.5,5.3],[13,2.8,6],[16,.12,7.1]];
   const levels=[[.08,.10],[.34,.52],[.62,.83],[.70,.89],[.92,1],[1,1.01]];
   function point([z,w,h],i,s){const [v,b]=levels[i];return [s*w*b,1+h*v+2.15*v,z];}
@@ -1753,7 +1742,7 @@ function lionCorsair(group,resources,progress){
   useDistanceBlend(canvasMat,progress);
   const sails=new T.Mesh(sailGeo,canvasMat);sails.position.y=2.15;ship.add(sails);
   resources.push(sailGeo,canvasMat,map);
-  ship.position.set(919,deck+.10,26);ship.rotation.y=Math.PI/2;ship.scale.set(1.24,1.16,1.12);group.add(ship);resources.push(geom,mat);
+  ship.position.set(poolWater.bay.x,deck-2.2,poolWater.bay.z);ship.rotation.y=Math.PI/2;ship.scale.set(1.24,1.16,1.12);group.add(ship);resources.push(geom,mat);
 }
 
 function bowEquipment(out){

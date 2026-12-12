@@ -58,6 +58,20 @@ export function createDeckNavigation(root,T,layout,aircraft=[]){
   }
   function water(x,z){
     const p=layout.pool;
+    const b=p.bay;
+    if(b&&z<=p.z&&Math.abs(x-b.x)<b.rx+bodyRadius){
+      if(z<b.z){
+        if(Math.hypot((x-b.x)/(b.rx+bodyRadius),(z-b.z)/(b.rz+bodyRadius))<=1)return true;
+      }else{
+        // The sides connect the two tips of the bay to the opening in the oval.
+        const side=(i,sign)=>{
+          const a=i*Math.PI/64,start=b.x+sign*b.rx;
+          const f=(z-b.z)/(p.z+p.rz*Math.sin(a)-b.z);
+          return start+(p.x+p.rx*Math.cos(a)-start)*f+sign*bodyRadius;
+        };
+        if(x>=side(b.first,-1)&&x<=side(b.last,1))return true;
+      }
+    }
     return ((x-p.x)/(p.rx+bodyRadius))**2+((z-p.z)/(p.rz+bodyRadius))**2<1;
   }
   function floor(x,z,previous=layout.deck){
@@ -162,7 +176,7 @@ export function createDeckWalk(navigation){
   function enterPool(){
     if(!atPool())return false;
     const a=Math.atan2((position.z-pool.z)/pool.rz,(position.x-pool.x)/pool.rx),lane=.72;
-    swim={a,lane,time:0,stroke:0,vx:0,vz:0,fast:false,from:position};
+    swim={a,lane,dive:0,diving:false,time:0,stroke:0,vx:0,vz:0,fast:false,from:position};
     position=riverPoint(a,lane);yaw=heading(a,lane);pitch=-.10;
     target=null;keys.clear();stick={x:0,z:0};
     return true;
@@ -187,6 +201,8 @@ export function createDeckWalk(navigation){
   function paddle(dt,dx,dz,speed){
     const before=heading(swim.a,swim.lane);
     swim.time+=dt;
+    const goal=swim.diving&&swim.time>=.72?1:0;
+    swim.dive+=clamp(goal-swim.dive,-dt/.86,dt/.86);
     const k=1-Math.exp(-5*dt);
     swim.vx+=(dx*speed-swim.vx)*k;swim.vz+=(dz*speed-swim.vz)*k;
     if(target){
@@ -216,7 +232,12 @@ export function createDeckWalk(navigation){
     if(!navigation.valid(at.x,at.z,at.y))return false;
     swim=null;active=true;suspended=false;position={...at,y:navigation.floor(at.x,at.z,at.y)};target=null;keys.clear();stick={x:0,z:0};return true;
   }
-  return {start,atPool,enterPool,leavePool,get swimming(){return !!swim;},stop(){swim=null;active=false;suspended=false;keys.clear();target=null;stick={x:0,z:0};},
+  return {start,atPool,enterPool,leavePool,
+    toggleDive(){if(!swim||!active||suspended)return false;swim.diving=!swim.diving;return true;},
+    get diving(){return !!swim?.diving;},
+    get bottom(){return pool?.level-pool?.depth;},
+    get diveLayer(){return pool?.diveLayer;},
+    get swimming(){return !!swim;},stop(){swim=null;active=false;suspended=false;keys.clear();target=null;stick={x:0,z:0};},
     suspend(){suspended=true;keys.clear();target=null;stick={x:0,z:0};},resume(at){return start(at);},
     look(dx,dy){yaw-=dx*.004;pitch=clamp(pitch-dy*.003,-1.15,1.15);},
     key(k,down){down?keys.add(k.toLowerCase()):keys.delete(k.toLowerCase());if(down)target=null;},
@@ -255,9 +276,12 @@ export function createDeckWalk(navigation){
         const t=Math.min(1,swim.time/.72),f=t*t*(3-2*t);
         const bob=.034*Math.sin(swim.time*2.7)+.043*Math.sin(swim.stroke);
         x=swim.from.x+(x-swim.from.x)*f;z=swim.from.z+(z-swim.from.z)*f;
-        y=(swim.from.y+eyeHeight)*(1-f)+(pool.level+.32+bob)*f;
+        const dive=swim.dive**2*(3-2*swim.dive);
+        const height=.32+bob-(pool.depth*.64+bob*.65)*dive;
+        // Keep the near plane clear of the moving surface on either side.
+        y=(swim.from.y+eyeHeight)*(1-f)+(pool.level+(height<0?Math.min(-.055,height):Math.max(.055,height)))*f;
       }
-      return {position:[x,y,z],target:[x-Math.sin(yaw)*30*Math.cos(pitch),y+Math.sin(pitch)*30,z-Math.cos(yaw)*30*Math.cos(pitch)],fov:69};
+      return {underwater:!!swim&&y<pool.level,position:[x,y,z],target:[x-Math.sin(yaw)*30*Math.cos(pitch),y+Math.sin(pitch)*30,z-Math.cos(yaw)*30*Math.cos(pitch)],fov:69};
     },
     get active(){return active&&!suspended;},get suspended(){return active&&suspended;},get position(){return position&&{...position};},get running(){return swim?swim.fast:running;}};
 }
