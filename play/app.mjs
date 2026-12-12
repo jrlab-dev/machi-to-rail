@@ -445,7 +445,7 @@ function swimAction(){
   const leaving=deckWalker.swimming;
   if(!(leaving?deckWalker.leavePool():deckWalker.enterPool()))return false;
   viewAdjustment=neutralAdjustment();setDestMenu(false);canvas.focus();
-  $('#view-name').textContent=leaving?'甲板を自由に歩く':'プールで泳ぐ';
+  $('#view-name').textContent=leaving?'甲板を自由に歩く':'流れるプール';
   $('#toast').classList.add('toast-away');
   syncFreeWalkControls();return true;
 }
@@ -1964,9 +1964,10 @@ function moveCamera(v){if(!cableMode(camMode)){cableActive=false;cableStop=null;
     camera.fov=shot.fov;
   }else if(onShipDeck()&&viewingDeckPark){
     const deckY=voyageModule.shipDeckHeight;
-    pos=shipPoint(981,deckY+35,131);
-    target=shipPoint(camera.aspect<1?912:904,deckY+8,camera.aspect<1?48:49);
-    camera.fov=camera.aspect<1?69:56;
+    const portrait=camera.aspect<1.28;
+    pos=portrait?shipPoint(990,deckY+57,87):shipPoint(933,deckY+39,134);
+    target=portrait?shipPoint(915,deckY+1,65):shipPoint(898,deckY+1,65);
+    camera.fov=portrait?61:Math.max(47,84/camera.aspect);
   }else if(onShipDeck()&&isIsland(town)){
     // See the arriving aircraft just behind the rim, with the lifeboats and waterline below it.
     const plane=deckArrival==='plane',deckY=voyageModule.shipDeckHeight;
@@ -2313,9 +2314,9 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
       const service=viewTrain===1?oppositeState:trainState,i=service.station;
       const inner=isIsland(town)?viewTrain===0:viewTrain===1;
       const line=inner?'内回り · ':'外回り · ';
-      $('#service-info').textContent=onShipDeck()?(freeWalking()&&deckWalker.swimming?'水面を押して泳ぐ・ドラッグで見回す':
+      $('#service-info').textContent=onShipDeck()?(freeWalking()&&deckWalker.swimming?'手をはなすと流れるよ · 水面を押して泳ぐ':
         freeWalking()&&deckWalker.atPool()?'プールサイド · ボタンで水に入れます':
-        viewingDeckPark?'船首のプール':deckVisitActive()?shipVisitLabel(islandRenderer.visit):'甲板から未来島空港へ'):camMode==='airport-gate'?gateStatus():onAirportFlight()?
+        viewingDeckPark?'島をめぐる流れるプール':deckVisitActive()?shipVisitLabel(islandRenderer.visit):'甲板から未来島空港へ'):camMode==='airport-gate'?gateStatus():onAirportFlight()?
         islandRenderer?.boarding?.active?islandRenderer.boarding.label:(trainState.playing?(returnFlight?'未来島空港へ':flightDecision==='ship'?'沖の船へ':flightKind()==='plane'?'未来島遊覧便':'線路をめぐるヘリ'):'遊覧を一時停止中')+' · あと'+Math.ceil(endOfFlight(flightTiming())-flightSeconds)+'秒':
         isTokyo(town)&&camMode==='station'&&!autoCamera&&!replay?
           (tokyoViews[tokyoView]+' · 次は '+tokyoViews[(tokyoView+1)%tokyoViews.length]):

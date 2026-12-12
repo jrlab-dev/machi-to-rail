@@ -21,15 +21,134 @@ function rippleMap(T){
   return t;
 }
 
+function palmIsland(T,group,resources,pool,progress,blend,night){
+  const vertices=[],colors=[],tau=2*Math.PI;
+  const vec=(x,y,z)=>new T.Vector3(x,y,z);
+  const point=(o,r,a,h)=>vec(o.x+r*Math.cos(a),o.y+h,o.z+r*Math.sin(a));
+  const palette=new Map();
+  function tri(a,b,c,paint){
+    if(!palette.has(paint))palette.set(paint,new T.Color(paint));
+    const col=palette.get(paint);
+    for(const v of [a,b,c]){vertices.push(v.x,v.y,v.z);colors.push(col.r,col.g,col.b);}
+  }
+  function quad(a,b,c,d,color){tri(a,b,c,color);tri(a,c,d,color);}
+  let seed=137;
+  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+  function coast(a,r,y){
+    const f=r*(1+(1-r)*(.081*Math.sin(a*9)+.06*Math.cos(15*a)));
+    return vec(pool.innerX*f*Math.cos(a),y,pool.innerZ*f*Math.sin(a));
+  }
+  const tiers=[[1.002,-.08],[.993,.055,'#c39f68'],[.95,.20,'#edd098'],[.83,.37,'#ffe1a6'],[.74,.48,'#9abc58'],[.46,.72,'#66a64b'],[0,.96,'#72ae54']];
+  for(let i=0;i<128;i++){
+    const a=tau*i/128,b=tau*(i+1)/128;
+    for(let j=1;j<tiers.length;j++){
+      const [r,y]=tiers[j-1],[s,h,color]=tiers[j];
+      quad(coast(a,r,y),coast(a,s,h),coast(b,s,h),coast(b,r,y),color);
+    }
+  }
+  const stone=new T.IcosahedronGeometry(1,0),attr=stone.attributes.position;
+  function pebble(o,x,y,z,color){
+    const p=i=>vec(o.x+x*attr.getX(i),o.y+y*attr.getY(i),o.z+z*attr.getZ(i));
+    for(let i=0;i<attr.count;i+=3)tri(p(i),p(i+1),p(i+2),color);
+  }
+  function trunk(p,q,r,s,color,n=7){
+    for(let i=0;i<n;i++){
+      const a=tau*i/n,b=tau*(i+1)/n;
+      quad(point(p,r,a,0),point(q,s,a,0),point(q,s,b,0),point(p,r,b,0),color);
+    }
+  }
+  function palm(x,z,h,lean,angle){
+    const base=vec(x,.34,z),p=t=>point(base,lean*t*(1.6-.6*t),angle,h*t);
+    for(let i=0;i<16;i++)trunk(p(i/16),p((i+1)/16),.34-i*.012,.31-i*.012,i%2?'#95643a':'#b68250');
+    const crown=p(1);
+    for(let j=0;j<13;j++){
+      const a=angle+j*2.4,len=h*(.42+random()*.16);
+      const b=1.2+(j%3)*.59,drop=1.91+(j%2)*.36;
+      const leaf=t=>point(crown,len*t,a,len*(b*t-drop*t*t)*.53);
+      const tone=['#21704d','#479344','#69b646','#33894e','#8bbb41'][j%5];
+      for(const side of [-1,1])for(let k=0;k<10;k++){
+        const t=k/10,u=(k+1)/10;
+        const wing=(s,f)=>point(leaf(s),side*len*.135*Math.sin(Math.PI*s)**.66*f,a+Math.PI/2,-.17*f);
+        quad(leaf(t),leaf(u),wing(u,1),wing(t,.76),tone);
+      }
+    }
+    for(let i=0;i<4;i++)pebble(point(crown,.23,i*1.67,-.23),.21,.29,.22,'#be8d34');
+  }
+  for(const tree of [[-24,0,5.9,1.6,2.6],[-20,-1.5,7.6,1.7,4.1],[-11,2.0,6.5,1.75,1.35],[-2,-1.6,8.7,2.1,4.2],[4,.7,7.3,1.6,.8],[16,-2,6.3,1.3,4.7],[22,1.1,7.9,2.2,.6],[25,.5,5.4,1.5,2.9]])palm(...tree);
+  for(let j=0;j<26;j++){
+    const a=j*tau/26+.041*Math.sin(j*2.8),o=coast(a,.73,.45);
+    if(j%3!==0)for(let i=0;i<4;i++){
+      const size=.27+random()*.48;
+      pebble(point(o,random()*1.05,random()*tau,0),size*1.3,size,size,['#ad977c','#988771','#c6ad8d','#887867'][i]);
+    }
+    const shrub=coast(a,.61,.52);
+    for(let i=0;i<13;i++){
+      const theta=i*2.4,len=.56+random()*.88;
+      const tip=point(shrub,len,theta,.32+random()*.87);
+      const ridge=point(shrub,len*.45,theta,tip.y-shrub.y);
+      for(const dir of [-1,1])quad(shrub,ridge,tip,point(ridge,.22*dir,theta+1.57,-.15),i%2?'#13795a':'#5fa836');
+    }
+    for(let i=0;i<6;i++)pebble(point(shrub,.56,i*2.4,.78+random()*.4),.16,.19,.15,j%2?'#ff8061':'#ffcf47');
+  }
+  for(let i=0;i<14;i++){
+    const o=coast((i+.5)*tau/14,.86,.26);
+    trunk(o,point(o,0,0,.49),.11,.085,'#51463a');
+    trunk(point(o,0,0,.49),point(o,0,0,.78),.125,.125,'#fff6b8');
+    trunk(point(o,0,0,.78),point(o,0,0,.93),.2,.02,'#896b42');
+  }
+  stone.dispose();
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,side:T.DoubleSide});
+  blend(mat,progress);
+  const reveal=mat.onBeforeCompile;
+  mat.customProgramCacheKey=()=>'pool-island';
+  mat.onBeforeCompile=shader=>{
+    reveal(shader);shader.uniforms.islandNight=night;
+    shader.vertexShader='varying vec3 palmPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npalmPos=position;');
+    shader.fragmentShader='uniform float islandNight; varying vec3 palmPos;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      vec2 bank=palmPos.xz/vec2(35.,6.7);
+      float lamp=pow(max(0.,-cos(atan(bank.y,bank.x+.00001)*14.)),5.);
+      float light=.18+.8*lamp*smoothstep(.42,.87,length(bank));
+      totalEmissiveRadiance+=islandNight*diffuseColor.rgb*light*vec3(1.,.78,.51);
+      if(diffuseColor.g>.88)totalEmissiveRadiance+=islandNight*vec3(2.4,1.56,.62);`);
+  };
+  const island=new T.Mesh(geo,mat);island.position.set(pool.x,pool.level,pool.z);
+  island.name='流れるプールのヤシの島';island.userData.poolSurface=true;
+  group.add(island);resources.push(geo,mat);
+}
+
+function channelGeometry(T,pool){
+  const n=128,rows=24,geo=new T.RingGeometry(0,1,n,rows),pos=geo.attributes.position,uv=geo.attributes.uv;
+  let length=0,lastX,lastZ;
+  for(let i=0;i<=n;i++){
+    const a=i*Math.PI*2/n,c=Math.cos(a),s=Math.sin(a);
+    const x=c*(pool.innerX+pool.rx)/2,z=s*(pool.innerZ+pool.rz)/2;
+    if(i)length+=Math.hypot(x-lastX,z-lastZ);
+    lastX=x;lastZ=z;
+    for(let j=0;j<=rows;j++){
+      const lane=j/rows,k=j*(n+1)+i;
+      pos.setXYZ(k,c*T.MathUtils.lerp(pool.innerX,pool.rx,lane),0,s*T.MathUtils.lerp(pool.innerZ,pool.rz,lane));
+      uv.setXY(k,length,lane);
+    }
+  }
+  for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)/length);
+  const idx=geo.index.array;
+  for(let i=0;i<idx.length;i+=3)[idx[i],idx[i+2]]=[idx[i+2],idx[i]];
+  geo.computeBoundingSphere();return {geo,length};
+}
+
 const vertexShader=`
   uniform float seconds;
+  varying vec2 course;
   varying vec3 waterPoint;
   varying vec3 localEye;
   varying vec3 world;
   void main(){
     vec3 p=position;
     p.y+=.009*sin(p.x*3.1+p.z*1.4+seconds*2.)+.007*cos(p.z*5.2-p.x*1.2-seconds*2.7);
-    waterPoint=p;
+    course=uv;waterPoint=p;
     world=(modelMatrix*vec4(p,1.)).xyz;
     localEye=(cameraPosition-modelMatrix[3].xyz)*mat3(modelMatrix);
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
@@ -37,8 +156,9 @@ const vertexShader=`
 const fragmentShader=`
   uniform sampler2D ripples,mirror;
   uniform mat4 mirrorVP;
-  uniform float seconds,dusk,night,hasMirror;
+  uniform float seconds,dusk,night,hasMirror,turns;
   uniform vec3 rings[5];
+  varying vec2 course;
   varying vec3 waterPoint,localEye,world;
   float grout(vec2 p){
     vec2 edge=abs(fract(p+.5)-.5),aa=max(vec2(.002),fwidth(p));
@@ -50,11 +170,19 @@ const fragmentShader=`
     vec2 p=waterPoint.xz;
     vec3 V=normalize(localEye-waterPoint);
     float t=seconds,dist=length(localEye-waterPoint);
-    vec2 q=p*.19;
+    float lane=course.y;
+    float arc=course.x-t*turns;
+    vec2 drift=vec2(arc*27.,lane*2.);
+    vec3 flow=texture2D(ripples,drift).rgb;
+    vec2 q=p*.19+(flow.rg-.5)*.051;
     vec2 s=texture2D(ripples,q+vec2(t*.021,-t*.014)).rg-.5;
     vec2 f=texture2D(ripples,q.yx*.69+vec2(t*.019,t*.025)+s*.046).rg-.5;
     vec2 slope=(s+f.yx)*.136+.029*vec2(sin(2.4*p.x+1.2*p.y+t*1.85),cos(2.9*p.y-1.35*p.x-t*1.59));
-    float foam=0.;
+    vec2 bands=vec2(arc*16.,lane*4.+flow.r*.08);
+    float froth=texture2D(ripples,bands).b;
+    float banks=1.-smoothstep(.018,.18,min(lane,1.-lane));
+    float trails=smoothstep(.73,.99,flow.r)*smoothstep(.42,.88,froth);
+    float foam=banks*(.06+.45*froth)+trails*.66;
     for(int i=0;i<5;i++){
       float age=t-rings[i].z;
       vec2 delta=p-rings[i].xy;
@@ -67,6 +195,7 @@ const fragmentShader=`
     float radius=length(p/vec2(51.8,16.65));
     float beach=smoothstep(-49.,-18.,p.x);
     float depth=(.46+beach*1.38)*(1.-.56*smoothstep(.72,1.,radius));
+    depth*=.38+.62*smoothstep(.0,.32,lane);
     vec3 bend=refract(-V,N,.751);
     vec2 bed=p+bend.xz*depth/max(.45,-bend.y);
     float edge=length(bed/vec2(51.8,16.65));
@@ -80,9 +209,11 @@ const fragmentShader=`
     tiles*=1.-line*.32;
     tiles=mix(tiles,vec3(.045,.32,.48),smoothstep(.975,.99,edge));
     vec3 base=tiles*(.73+.44*beams)+vec3(.063,.26,.23)*beams;
-    float lamps=pow(max(0.,cos(atan(p.y/16.65,p.x/51.8+.00001)*18.)),6.)*smoothstep(.56,1.,radius);
+    float lamps=pow(max(0.,cos(atan(p.y/16.65,p.x/51.8+.00001)*18.)),6.)*smoothstep(.68,1.,lane);
+    base=mix(vec3(.51,.78,.54),base,smoothstep(0.,.11,lane));
+    lamps+=pow(max(0.,-cos(atan(p.y/6.7,p.x/35.)*14.)),4.)*(1.-smoothstep(.0,.24,lane));
     base*=mix(vec3(1.),vec3(.84,.66,.58),dusk);
-    base=mix(base,base*vec3(.22,.33,.48)+vec3(.14,.66,.87)*lamps,night);
+    base=mix(base,base*vec3(.22,.33,.48)+vec3(.13,.47,.62)*lamps,night);
     vec3 sky=mix(vec3(.51,.77,.95),vec3(.98,.49,.29),dusk);
     sky=mix(sky,vec3(.021,.041,.085),night);
     vec4 proj=mirrorVP*vec4(world,1.);
@@ -104,11 +235,12 @@ const fragmentShader=`
   }`;
 
 export function addShipPool(T,group,resources,pool,progress,blend){
-  const geometry=new T.RingGeometry(0,1,128,26).rotateX(-Math.PI/2).scale(pool.rx,1,pool.rz);
+  const {geo:geometry,length}=channelGeometry(T,pool);
   const ripples=rippleMap(T);
   const rings=Array.from({length:5},()=>new T.Vector3(0,0,-10));
-  const uniforms={seconds:{value:0},night:{value:0},dusk:{value:0},ripples:{value:ripples},
+  const uniforms={turns:{value:pool.current/length},seconds:{value:0},night:{value:0},dusk:{value:0},ripples:{value:ripples},
     rings:{value:rings},mirror:{value:null},mirrorVP:{value:new T.Matrix4()},hasMirror:{value:0}};
+  palmIsland(T,group,resources,pool,progress,blend,uniforms.night);
   const mat=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms});
   blend(mat,progress);
   mat.customProgramCacheKey=()=>'ship-pool';

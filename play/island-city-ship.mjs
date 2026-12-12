@@ -1,11 +1,11 @@
 import * as T from 'three';
-import {addShipPool} from './island-pool.mjs?v=pool-swim-1';
+import {addShipPool} from './island-pool.mjs?v=pool-loop-1';
 import {shipPose,shipSpeed,shipToWorld} from './island-voyage.mjs?v=liner-sailing-1';
 
 const deck=90, towerX=-125, towerZ=-90, runwayZ=135;
 const ivory='#e5e3ce', silver='#becac4', brass='#d3a86a', ink='#20454e';
 const hullStations=[[-1100,105],[-1040,206],[-925,249],[-780,260],[575,260],[770,252],[890,228],[990,162],[1055,82],[1100,2]];
-const poolWater={x:900,z:65,rx:51.8,rz:16.65,level:deck+.39};
+const poolWater={x:900,z:65,rx:51.8,rz:16.65,innerX:35,innerZ:6.7,current:1.38,level:deck+.39};
 export const deckWalkLayout={deck,hull:hullStations,pool:poolWater};
 const towerLevels=[[0,32],[57,23],[124,16],[195,12],[227,11],[242,10.5],[287,4.8],[317,3.8]];
 const saloons=[[0,1760,216,0,26],[-25,1560,196,26,23],[-70,1300,170,49,21],[-105,860,138,70,14]];
