@@ -58,6 +58,10 @@ export function createTokyoRenderer(loader,onError){
   let group=root,disposed=false,landmark=null;
   function material(color,kind='plain'){
     if(materials.has(kind))return materials.get(kind);
+    if(kind==='plain'||kind==='lamp'){
+      const m=kind==='lamp'?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.83});
+      materials.set(kind,m);instanceTints.set(m,[]);return m;
+    }
     const key=kind+'/'+color;
     if(!materials.has(key)){
       const art=createSurfaceArt(kind,textures);
@@ -223,7 +227,7 @@ export function createTokyoRenderer(loader,onError){
       group.add(sign);
     }
   }
-  group=root;
+  const undergroundPlatforms=new T.Group();root.add(undergroundPlatforms);group=undergroundPlatforms;
   for(const station of tokyoStations.filter(t=>t.underground)){
     const [x,y,a,z]=tokyoPose(station.s);
     const mid=tokyoTrackSpacing/2;
@@ -281,7 +285,94 @@ export function createTokyoRenderer(loader,onError){
     trees.push([x,y,z,scale]);
     for(const side of [-1,1])beam([x,z-2.1*scale,-y],[x+side*1.15*scale,z,-y+side*.55*scale],.16*scale,.20*scale,'#82715a');
   }
+  // Leave a clear walk along the axis of the central portico.
+  function promenade(){
+    const pools=[],shadows=[];
+    function spots(name,points,light){
+      const c=document.createElement('canvas');c.width=c.height=64;
+      const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);
+      const tint=light?'255,198,98':'37,44,30';
+      for(const [stop,alpha] of [[0,.54],[.54,.26],[1,0]])r.addColorStop(stop,'rgba('+tint+','+alpha+')');
+      g.fillStyle=r;g.fillRect(0,0,64,64);
+      const map=new T.CanvasTexture(c);textures.push(map);map.colorSpace=T.SRGBColorSpace;
+      const m=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,blending:light?T.AdditiveBlending:T.NormalBlending});
+      materials.set(name,m);
+      const mesh=new T.InstancedMesh(new T.PlaneGeometry(),m,points.length);
+      points.forEach(([x,y,z,w,d],i)=>{
+        dummy.position.set(x,z,-y);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.set(w,d,1);dummy.updateMatrix();
+        mesh.setMatrixAt(i,dummy.matrix);
+      });
+      surface.add(mesh);
+    }
+    function lamp(x,y){
+      pools.push([x,y,11.32,12,12]);
+      box(x,y,13.91,.16,.16,5.36,'#384c50');
+      box(x,y,11.62,.42,.42,.77,'#465253');
+      box(x,y,16.65,.64,.64,.66,'#ffedbc',0,0,'lamp');
+      box(x,y,17.04,.87,.87,.13,'#3b5055');
+    }
+    for(const sign of [-1,1]){
+      const X=u=>sign*u;
+      for(const x of [9,10,28,32])box(X(x),-146,11.26,x===10?.35:.62,74,.038,'#897f74');
+      for(let i=0;i<8;i++){
+        const y=-117-i*8;
+        box(X(19),y,11.27,17.5,.36,.052,'#b6ab9c');
+        if(i%2===0)lamp(X(29.7),y);
+      }
+      for(const y of [-122,-170]){
+        box(X(67),y,11.53,62,2.6,.34,'#cbbfae');
+        box(X(67),y,11.84,61,2,.49,'#526d44');
+        for(let i=0;i<20;i++)box(X(38.5+i*3),y,12.13,2.55,1.5,.21,['#e78568','#ffe6bc','#c54d53','#eca69a'][i%4]);
+      }
+      for(let j=0;j<5;j++){
+        const x=X(40+13*j);
+        tree(x,-127,15.3,1.3+.16*Math.sin(x));box(x,-127,12.9,.42,.42,3.2,'#785f47');
+        shadows.push([x+1,-126,11.49,9,7]);
+        for(const y of [-118,-174]){
+          box(x,y,11.5,3.95,.72,.56,'#706859');
+          box(x,y,11.86,4.4,.94,.18,'#ae7042');
+        }
+        lamp(x,-113);
+      }
+      for(let j=0;j<7;j++)box(X(13+j*2.25),-110,11.69,.28,.28,.94,'#555959');
+    }
+    // Small groups keep the central route open.
+    for(const [x,y,n] of [[-8,-104,3],[6,-101,2],[-18,-123,2],[16,-129,3],[-42,-115,2],[45,-114,3],[23,-149,2],[-4,-116,1],[37,-109,2],[-65,-107,3],[74,-117,2]]){
+      for(let j=0;j<n;j++){
+        const u=x+j*.95,v=y+Math.sin(x+j),k=j===2?.76:1;
+        const coat=['#9c4836','#365673','#e4c465','#5a897c','#ebdfca'][Math.abs(x+j)%5];
+        for(const dx of [-.11,.11])box(u+dx,v,11.25+.32*k,.15,.21,.64*k,'#363e48');
+        box(u,v,11.25+.97*k,.49*k,.33,.79*k,coat);
+        box(u,v,11.25+1.52*k,.32*k,.33,.35*k,'#cd9673');
+        box(u,v,11.25+1.69*k,.36*k,.36,.16*k,'#473830');
+        if(j===0)box(u-.49,v,11.59,.38,.33,.65,'#926046');
+        shadows.push([u+.32,v+.24,11.295,1.85,1.15]);
+      }
+    }
+    spots('footlights',pools,true);spots('shade',shadows,false);
+    const board=document.createElement('canvas');board.width=512;board.height=96;
+    const ctx=board.getContext('2d');ctx.fillStyle='#233734';ctx.fillRect(0,0,512,96);
+    ctx.strokeStyle=ctx.fillStyle='#ffedbe';ctx.lineWidth=3;ctx.strokeRect(5,5,502,86);
+    ctx.font='bold 56px serif';ctx.textAlign='center';ctx.fillText('東 京 駅',256,67);
+    const map=new T.CanvasTexture(board);map.colorSpace=T.SRGBColorSpace;textures.push(map);
+    const m=new T.MeshBasicMaterial({map});materials.set('plaque',m);
+    const plaque=new T.Mesh(new T.PlaneGeometry(6.4,1.01),m);
+    plaque.position.set(0,17.26,99.29);surface.add(plaque);
+  }
+  function viaductEdge(){
+    for(const [y,top] of [[-20.87,18],[-4.54,18]]){
+      for(const h of [.35,1.05])box(503,y,top+h,714,.12,.11,'#809297');
+      box(503,y,top-.55,714,.28,1.35,'#b3aea3');
+      for(let x=146;x<=860;x+=6)box(x,y,top+.46,.115,.13,1.28,'#728589');
+    }
+    for(let x=265;x<885;x+=24){
+      const y=29+Math.sin(x)*1.7;
+      tree(x,y,18.9,1.45+.23*Math.sin(x));box(x,y,14.9,.47,.47,7.8,'#786551');
+    }
+  }
+
   function stationSquare(){
+    promenade();
     // GSI orthophoto: the central plaza opens west, with the avenue between two towers.
     box(0,-139,11.11,292,115,.23,'#ffffff',0,0,'granite');
     box(0,-280,11.15,33,220,.23,'#ffffff',0,0,'granite');
@@ -357,6 +448,7 @@ export function createTokyoRenderer(loader,onError){
     import('./urban-route-scenes.mjs?v=rail-93').then(({dressTokyo})=>{
       if(!disposed)dressTokyo(T,surface,existingBlocks);
     });
+    viaductEdge();
     plazaCrowns(surface,materials,trees);
     for(let x=250;x<900;x+=22){
       box(x,-5.8,14.4,1.6,2.4,6.55,'#aca69d');
@@ -367,7 +459,7 @@ export function createTokyoRenderer(loader,onError){
   let stage=0;
   async function loadStation(){
     try{
-      const r=await fetch(new URL('./assets/tokyo-marunouchi.glb.gz',import.meta.url));
+      const r=await fetch(new URL('./assets/tokyo-marunouchi.glb.gz?v=plaza-1',import.meta.url));
       if(!r.ok)throw Error('駅舎を読みこめませんでした');
       const buffer=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       if(disposed)return;
@@ -378,13 +470,33 @@ export function createTokyoRenderer(loader,onError){
     }catch(e){if(!disposed)onError('東京駅舎の読みこみに失敗しました。'+e.message);}
   }
   function releaseLandmark(){landmark?.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [].concat(o.material))m.dispose();});}
-  loadStation();
-  return {root,update(body,mode,hidden){
+  let requested=false;
+  return {root,update(body,mode,hidden,phase='day',tour=false){
     root.visible=!hidden;if(hidden)return;interior.update(body);
-    if(stage<stages.length){group=surface;stages[stage++]();flush();}
+    const approach=!body||body[3]>0||mode==='orbit'||mode==='station';
+    if(approach&&!requested){requested=true;loadStation();}
+    if(requested&&stage<stages.length){group=surface;stages[stage++]();flush();}
     const overview=mode==='orbit'||mode==='station';
+    const lights=materials.get('footlights');
+    if(lights)lights.opacity=phase==='day'?0:phase==='night'?.85:.32;
+    if(landmark && landmark.userData.phase!==phase){
+      landmark.userData.phase=phase;
+      landmark.traverse(o=>{
+        const m=o.material;
+        if(!m?.emissive)return;
+        const glass=m.name.includes('窓ガラス');
+        m.emissive.set(glass?'#ffcb74':'#ff8644');
+        m.emissiveIntensity=phase==='day'?0:glass?1.18:m.name.includes('赤レンガ')?.31:.048;
+      });
+    }
+    undergroundPlatforms.visible=interior.root.visible=!tour;
     surface.visible=overview||(body?.[3]??0)>2.8;
-    for(const section of sections){const [x,y]=section.userData.center;section.visible=overview||!body||Math.hypot(x-body[0],y-body[1])<600;}
+    for(const section of sections){
+      const [x,y]=section.userData.center;
+      // The parallel return tunnel is sealed off along the straight.
+      const otherTunnel=body&&body[3]<1&&body[0]>-1130&&body[0]<830&&Math.abs(body[1]-y)>200;
+      section.visible=tour?section.userData.center[3]>0:overview||!body||(!otherTunnel&&Math.hypot(x-body[0],y-body[1])<600);
+    }
   },dispose(){
     disposed=true;root.remove(interior.root);interior.dispose();releaseLandmark();cube.dispose();for(const m of materials.values())m.dispose();textures.forEach(t=>t.dispose());
     root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.landmarkGeometry||o.userData.terrain||o.geometry?.type==='PlaneGeometry')o.geometry.dispose();});
