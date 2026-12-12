@@ -1,12 +1,14 @@
 import * as T from 'three';
-import {addShipPool} from './island-pool.mjs?v=pool-lamp-1';
+import {addShipPool} from './island-pool.mjs?v=pool-cove-1';
 import {shipPose,shipSpeed,shipToWorld} from './island-voyage.mjs?v=liner-sailing-1';
 
 const deck=90, towerX=-125, towerZ=-90, runwayZ=135;
 const ivory='#e5e3ce', silver='#becac4', brass='#d3a86a', ink='#20454e';
 const hullStations=[[-1100,105],[-1040,206],[-925,249],[-780,260],[575,260],[770,252],[890,228],[990,162],[1055,82],[1100,2]];
 const poolWater={x:900,z:65,rx:51.8,rz:16.65,innerX:35,innerZ:6.7,current:1.38,level:deck+.39,depth:2.4,diveLayer:29,
-  bay:{first:95,last:110,x:919,z:26,rx:29,rz:15}};
+  bay:{x:909,z:40.5,rz:35}};
+const poolSeats=[[859,83.5],[879,87.7],[900,88.8],[921,87.7],[941,83.5],
+  [859,33.6],[878,25.6],[930,27.2],[941,33.6]];
 export const deckWalkLayout={deck,hull:hullStations,pool:poolWater};
 const towerLevels=[[0,32],[57,23],[124,16],[195,12],[227,11],[242,10.5],[287,4.8],[317,3.8]];
 const saloons=[[0,1760,216,0,26],[-25,1560,196,26,23],[-70,1300,170,49,21],[-105,860,138,70,14]];
@@ -894,7 +896,7 @@ function deckIllumination(resources){
         if(deckPower>0. && deckPoint.y>=89.96 && deckPoint.y<99.){
           vec2 p=deckPoint.xz;
           float spill=texture2D(deckGlow,p/vec2(2048.,512.)+.5).r;
-          float pool=1.-smoothstep(.98,1.08,length((p-vec2(900.,65.))/vec2(52.,16.7)));
+          float pool=1.-smoothstep(.98,1.08,length((p-vec2(900.,65.))/vec2(52.,p.y<65.?35.:16.7)));
           vec3 light=vec3(.075,.088,.115)+spill*vec3(.61,.43,.24);
           light=mix(light,vec3(.13,.55,.75),pool);
           totalEmissiveRadiance+=deckPower*diffuseColor.rgb*light*(1.-smoothstep(92.,99.,deckPoint.y));
@@ -946,14 +948,13 @@ function deckIllumination(resources){
       out.box(x,deck+1.09,z,.32,.33,.32,warm);
       wash(x,z,15,11,.89);
     }
-    for(const x of [858,879,900,921,942])for(const z of [42,87]){
-      if(z===42&&x>=900)continue;
+    for(const [x,z] of poolSeats){
       out.box(x,deck+3.13,z,.50,.16,.50,warm);
       wash(x,z,16,13,.65);
     }
     for(let i=0;i<36;i++){
-      if(i>=27&&i<=31)continue;
-      const a=i*Math.PI/18,x=900+54.7*Math.cos(a),z=65+19.4*Math.sin(a);
+      const a=i*Math.PI/18,x=poolWater.x+(poolWater.rx+2.9)*Math.cos(a);
+      const z=poolWater.z+((i>18?poolWater.bay.rz:poolWater.rz)+2.75)*Math.sin(a);
       out.box(x,deck+.30,z,.43,.04,.43,aqua);wash(x,z,9,8,.19);
     }
     out.finish();
@@ -1009,19 +1010,16 @@ function gardenFurnishings(out){
     for(let j=0;j<7;j++)
       out.put('leaf',x-7.8+j*2.6,deck+.99,z+(j%2?.38:-.38),2.8,1.05,1.8,['#bd6767','#deb36e','#a885a6'][i%3]);
   }
-  for(const x of [858,879,900,921,942]){
-    for(const z of [42,87]){
-      if(z===42&&x>=900)continue;
-      const side=z===42?-1:1;
-      out.round(x,deck+1.95,z,.23,3.7,.23,'#b19c7b');
-      for(const dx of [-3.3,3.3]){
-        const cx=x+dx;
-        out.box(cx,deck+.71,z-side*2.3,1.58,.55,3.7,'#b89168');
-        out.box(cx,deck+1.04,z-side*2.45,1.49,.16,3.07,'#e6ddbd');
-        out.beam(new T.Vector3(cx-.63,deck+1.05,z-side*1.8),new T.Vector3(cx-.63,deck+1.64,z-side*.35),.18,'#a67e55');
-        for(let k=0;k<5;k++)
-          out.box(cx,deck+1.08+k*.135,z-side*(1.8-k*.33),1.53,.18,.36,'#ede2c5');
-      }
+  for(const [x,z] of poolSeats){
+    const side=z<poolWater.z?-1:1;
+    out.round(x,deck+1.95,z,.23,3.7,.23,'#b19c7b');
+    for(const dx of [-3.3,3.3]){
+      const cx=x+dx;
+      out.box(cx,deck+.71,z-side*2.3,1.58,.55,3.7,'#b89168');
+      out.box(cx,deck+1.04,z-side*2.45,1.49,.16,3.07,'#e6ddbd');
+      out.beam(new T.Vector3(cx-.63,deck+1.05,z-side*1.8),new T.Vector3(cx-.63,deck+1.64,z-side*.35),.18,'#a67e55');
+      for(let k=0;k<5;k++)
+        out.box(cx,deck+1.08+k*.135,z-side*(1.8-k*.33),1.53,.18,.36,'#ede2c5');
     }
   }
 }
@@ -1069,27 +1067,29 @@ function gardenSurfaces(group,resources,progress,lighting){
     strip([x,walkZ(x)],[x,z],1.35,.225,'#deccac');
     oval(x,z,6.8,3.2,.235,'#d5c0a0');
   }
-  oval(900,65,67,30,.24,'#ad8862');
-  oval(900,65,66.4,29.6,.26,'#d0ae80');
-  for(let z=38;z<=92;z+=2.8){
-    const span=66*Math.sqrt(1-((z-65)/29.4)**2);
-    strip([900-span,z],[900+span,z],.052,.275,'#ae916e');
+  const centre=poolWater.z+(poolWater.rz-poolWater.bay.rz)/2;
+  const half=(poolWater.rz+poolWater.bay.rz)/2+13;
+  oval(poolWater.x,centre,67,half,.24,'#ad8862');
+  oval(poolWater.x,centre,66.4,half-.4,.26,'#d0ae80');
+  for(let z=centre-half+2;z<centre+half-1;z+=2.8){
+    const span=66*Math.sqrt(1-((z-centre)/(half-.6))**2);
+    strip([poolWater.x-span,z],[poolWater.x+span,z],.052,.275,'#ae916e');
   }
-  oval(900,65,54,18.8,.32,'#8f9c97');
-  oval(900,65,53.6,18.5,.36,'#f3f0de');
   function rim(i,x,z,h){
     const a=i*Math.PI/64;
-    return [900+x*Math.cos(a),h,65+z*Math.sin(a)];
+    if(i>64)z+=poolWater.bay.rz-poolWater.rz;
+    return [poolWater.x+x*Math.cos(a),h,poolWater.z+z*Math.sin(a)];
   }
   for(let i=0;i<128;i++){
-    if(i>=poolWater.bay.first&&i<poolWater.bay.last)continue;
+    const mid=[poolWater.x,.36,poolWater.z];
+    tri(mid,rim(i+1,53.6,18.5,.36),rim(i,53.6,18.5,.36),'#f3f0de');
+    quad(rim(i,53.6,18.5,.36),rim(i+1,53.6,18.5,.36),rim(i+1,54,18.8,.26),rim(i,54,18.8,.26),'#8f9c97');
     const edge=(j,h)=>rim(j,poolWater.rx-.03,poolWater.rz-.03,h);
     quad(edge(i,.36),edge(i+1,.36),edge(i+1,.48),edge(i,.48),i%3?'#448c9d':'#8bc5ca');
     quad(edge(i,.48),edge(i+1,.48),rim(i+1,53.25,18.14,.48),rim(i,53.25,18.14,.48),i%2?'#fcf7e6':'#f4eddb');
     quad(rim(i,53.25,18.14,.48),rim(i+1,53.25,18.14,.48),rim(i+1,53.25,18.14,.36),rim(i,53.25,18.14,.36),'#cabd9d');
   }
-  for(const cx of [858,879,900,921,942])for(const cz of [42,87]){
-    if(cz===42&&cx>=900)continue;
+  for(const [cx,cz] of poolSeats){
     for(let i=0;i<10;i++){
       const a=i*Math.PI/5,b=(i+1)*Math.PI/5;
       const tint=i%2?'#fff1d7':(cx===879||cx===921?'#478984':'#d47760');
@@ -1626,7 +1626,7 @@ function corsairFlag(){
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
 }
 
-function lionCorsair(group,resources,progress){
+function lionCorsair(group,resources,progress,night){
   const positions=[],colors=[],matrices=new T.Object3D(),box=new T.BoxGeometry(),
     ball=new T.SphereGeometry(1,14,10),rod=new T.CylinderGeometry(1,1,1,10);
   function face(a,b,c,color){
@@ -1658,6 +1658,7 @@ function lionCorsair(group,resources,progress){
       spar(point(a,5,s),point(b,5,s),.14,gold);
       const [px,py,pz]=point(a,5,s),[qx,qy,qz]=point(b,5,s);
       spar([px,py+1,pz],[qx,qy+1,qz],.09,wood);
+      solid(ball,[px,py+1.18,pz],[.16,.22,.16],'#ffe6a0');
       for(const t of [0,.5]){const x=px+(qx-px)*t,y=py+(qy-py)*t,z=pz+(qz-pz)*t;spar([x,y,z],[x,y+1,z],.075,gold);}
     }
     quad(point(a,5,-1),point(a,5,1),point(b,5,1),point(b,5,-1),'#bc9367');
@@ -1733,7 +1734,19 @@ function lionCorsair(group,resources,progress){
     geom.setAttribute(name,new T.Float32BufferAttribute(data,3));
   box.dispose();ball.dispose();rod.dispose();
   const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.78});
-  useDistanceBlend(mat,progress);const ship=new T.Mesh(geom,mat);ship.name='海賊旗と獅子の船首像';
+  useDistanceBlend(mat,progress);
+  const revealHull=mat.onBeforeCompile;
+  mat.customProgramCacheKey=()=>'pool-hull';
+  mat.onBeforeCompile=shader=>{
+    revealHull(shader);shader.uniforms.linerNight=night;
+    shader.vertexShader='varying float hullHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhullHeight=position.y;');
+    shader.fragmentShader='uniform float linerNight; varying float hullHeight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      vec3 glow=mix(vec3(.16,.64,.8),vec3(.64,.39,.2),smoothstep(2.,7.,hullHeight));
+      totalEmissiveRadiance+=linerNight*diffuseColor.rgb*glow;
+      if(diffuseColor.r>.96&&diffuseColor.g>.74&&diffuseColor.b<.46)
+        totalEmissiveRadiance+=linerNight*vec3(3.6,2.1,.81);`);
+  };
+  const ship=new T.Mesh(geom,mat);ship.name='海賊旗と獅子の船首像';
   const sailGeo=new T.BufferGeometry();
   sailGeo.setAttribute('position',new T.Float32BufferAttribute(sailPositions,3));
   sailGeo.setAttribute('uv',new T.Float32BufferAttribute(sailUV,2));
@@ -2275,7 +2288,7 @@ export function createCityShip({waterLevel=-1}={}){
       scanner.box(0,0,0,2.2,2,23,ivory);
       scanner.box(1.15,0,0,.22,1.5,22,ink);
       scanner.finish();
-      lionCorsair(streets,resources,progress);
+      lionCorsair(streets,resources,progress,night);
       bowPlating(streets,resources,progress);sternLettering(streets,resources,progress);
       lobbyShipModel(streets,cityKit,resources);
       lobbyDoors=createLobbyDoors(streets,cityKit,resources);lobbyDoors(westDoor,eastDoor);

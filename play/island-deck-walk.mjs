@@ -58,21 +58,8 @@ export function createDeckNavigation(root,T,layout,aircraft=[]){
   }
   function water(x,z){
     const p=layout.pool;
-    const b=p.bay;
-    if(b&&z<=p.z&&Math.abs(x-b.x)<b.rx+bodyRadius){
-      if(z<b.z){
-        if(Math.hypot((x-b.x)/(b.rx+bodyRadius),(z-b.z)/(b.rz+bodyRadius))<=1)return true;
-      }else{
-        // The sides connect the two tips of the bay to the opening in the oval.
-        const side=(i,sign)=>{
-          const a=i*Math.PI/64,start=b.x+sign*b.rx;
-          const f=(z-b.z)/(p.z+p.rz*Math.sin(a)-b.z);
-          return start+(p.x+p.rx*Math.cos(a)-start)*f+sign*bodyRadius;
-        };
-        if(x>=side(b.first,-1)&&x<=side(b.last,1))return true;
-      }
-    }
-    return ((x-p.x)/(p.rx+bodyRadius))**2+((z-p.z)/(p.rz+bodyRadius))**2<1;
+    const rz=z<p.z&&p.bay?p.bay.rz:p.rz;
+    return ((x-p.x)/(p.rx+bodyRadius))**2+((z-p.z)/(rz+bodyRadius))**2<1;
   }
   function floor(x,z,previous=layout.deck){
     if(!insideDeck(x,z)||water(x,z))return null;
