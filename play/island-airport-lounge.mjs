@@ -1,4 +1,4 @@
-import {gatePoint,planeLanding,heliLanding} from './island-entry.mjs?v=align-1';
+import {gatePoint,planeLanding,heliLanding,padPoint} from './island-entry.mjs?v=heli-slide-1';
 import * as T from 'three';
 
 // Elevated airside concourse, facing the apron. Heights below are walking surfaces.
@@ -240,7 +240,7 @@ export function buildAirportLounge(root,box,round,resources){
     }else{
       const lower=ramp(start,heliLanding,2.35,color);
       directionMark(lower,lower.length*.54,0,color,1);
-      const padPath=path(heliLanding,gatePoint('heli',2.1,-1.10));
+      const padPath=path(heliLanding,padPoint(.95));
       strip(padPath,0,padPath.length,-.17,.17,.018,'#bb7941');
       directionMark(padPath,padPath.length*.68,0,'#fff1c2',1.1);
     }

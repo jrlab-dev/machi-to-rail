@@ -1,8 +1,8 @@
-import {entries} from './island-entry.mjs?v=align-1';
+import {entries} from './island-entry.mjs?v=heli-slide-1';
 import {airlinerPose,offshoreFlight} from './island-air-traffic.mjs?v=island-air-1';
-import {createHelicopter} from './island-helicopter.mjs?v=align-1';
+import {createHelicopter} from './island-helicopter.mjs?v=heli-slide-1';
 import * as T from 'three';
-import {buildAirportLounge} from './island-airport-lounge.mjs?v=align-1';
+import {buildAirportLounge} from './island-airport-lounge.mjs?v=heli-slide-1';
 
 import {createAirlinerFactory} from './island-airliner.mjs';
 

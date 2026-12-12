@@ -1,4 +1,4 @@
-import {entries} from './island-entry.mjs?v=align-1';
+import {entries} from './island-entry.mjs?v=heli-slide-1';
 import * as T from 'three';
 
 function ease(t){
@@ -22,7 +22,7 @@ function makeDoor(craft,heli,deck){
   cut.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 doorLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndoorLocal=position;');
     shader.fragmentShader='varying vec3 doorLocal;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
-    if(doorLocal.z * ${side.toFixed(1)} > 0.0 && abs(doorLocal.x-${x}) < ${w/2} && abs(doorLocal.y-${y}) < ${h/2})discard;`);
+    if(doorLocal.z * ${side.toFixed(1)} > 0.0 && abs(doorLocal.x-(${x})) < ${w/2} && abs(doorLocal.y-${y}) < ${h/2})discard;`);
   };
   cut.customProgramCacheKey=()=>heli?'heli-entry':'plane-entry';
   const root=new T.Group(),leaf=new T.Group(),cube=new T.BoxGeometry(),materials=new Map();
@@ -66,20 +66,85 @@ function makeDoor(craft,heli,deck){
   for(const d of [-1,1]){
     box(root,d*w/2,0,-.62,.046,h+.036,1.25,ivory);
     box(root,0,d*(h/2+.022),-.62,w,.044,1.25,d<0?'#4d6267':ivory);
-    box(root,d*w/2,0,0,.044,h+.02,.045,trim);
+    if(!heli)box(root,d*w/2,0,0,.044,h+.02,.045,trim);
   }
-  box(root,0,-h/2-.022,.074,w+.09,.044,.25,'#e4ad48');
-  box(root,-w*.52,h/2+.019,-.025,w*2.15,.052,.064,trim);
-  panel(leaf,0,0,0,w+.034,h+.02,.068,.084,ivory);
-  panel(leaf,0,heli?-.51:-.593,.038,w+.032,heli?.42:.31,.013,.025,accent);
-  panel(leaf,0,heli?-.29:-.425,.045,w+.025,.024,.012,.01,'#d6a551');
-  const pane=heli?.71:.4;
-  panel(leaf,0,h*.19,.043,pane,h*.39,.034,pane*.36,'#54676d');
-  panel(leaf,0,h*.19,.069,pane-.064,h*.39-.068,.028,pane*.32,'#163a50');
-  panel(leaf,0,h*.295,.087,pane*.65,.04,.009,.018,'#8fbac1');
-  panel(leaf,w*.28,-.12,.07,.2,.068,.06,.024,trim);
-  if(heli||deck){
-    const rise=sill+(deck?(heli?.10:.01):-.06),n=heli?6:13,run=.295;
+  if(heli){
+    // Sample both ellipsoids used for the cabin and its orange belly. Surface
+    // patches have real curvature in both axes, even across the large window.
+    const skin=(u,v)=>Math.max(
+      1.55*Math.sqrt(Math.max(0,1-((x+u-.38)/3.75)**2-((y+v-2.23)/1.56)**2)),
+      1.52*Math.sqrt(Math.max(0,1-((x+u-.25)/3.5)**2-((y+v-1.63)/.60)**2)));
+    function patch(group,cx,cy,width,height,r,depth,tint){
+      const nx=Math.max(3,Math.ceil(width*9)),ny=Math.max(3,Math.ceil(height*20));
+      const geom=new T.PlaneGeometry(width,height,nx,ny),pos=geom.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const dy=pos.getY(i),edge=Math.max(0,Math.abs(dy)-height/2+r);
+        const inset=r-Math.sqrt(Math.max(0,r*r-edge*edge));
+        const u=cx+pos.getX(i)*(1-2*inset/width),v=cy+dy;
+        pos.setXYZ(i,u,v,z-skin(u,v)-depth);
+      }
+      const indices=geom.index.array;
+      for(let i=0;i<indices.length;i+=3)[indices[i],indices[i+1]]=[indices[i+1],indices[i]];
+      geom.computeVertexNormals();shapes.push(geom);
+      if(!materials.has(tint))materials.set(tint,new T.MeshStandardMaterial({color:tint}));
+      group.add(new T.Mesh(geom,materials.get(tint)));
+    }
+    // Recess the jambs to meet the curved skin, with a rubber seal on each side.
+    for(const m of root.children){
+      if(!m.isMesh||m.position.z>.63)continue;
+      if(m.scale.z>1){
+        const g=new T.BoxGeometry(m.scale.x,m.scale.y,m.scale.z,12,16,1);
+        const a=g.attributes.position;
+        for(let i=0;i<a.count;i++){
+          const localZ=m.position.z+a.getZ(i);
+          if(localZ<.06)a.setZ(i,a.getZ(i)+z-skin(m.position.x+a.getX(i),m.position.y+a.getY(i)));
+        }
+        g.computeVertexNormals();shapes.push(g);m.geometry=g;m.scale.setScalar(1);
+      }
+    }
+    for(const d of [-1,1]){
+      patch(root,d*w/2,0,.046,h+.035,.018,.025,'#253540');
+      patch(root,0,d*h/2,w+.04,.05,.018,.026,'#253540');
+    }
+    patch(leaf,0,0,w,h,.046,.032,'#f3eddd');
+    patch(leaf,0,-.615,w,.33,.023,.046,'#e96c33');
+    patch(leaf,0,.27,1.23,.86,.21,.048,'#3a4b50');
+    patch(leaf,0,.27,1.14,.77,.17,.066,'#214b60');
+    patch(leaf,0,.51,.86,.046,.02,.079,'#8fbac1');
+    panel(leaf,.57,-.22,.055,.28,.083,.049,.035,'#435960');
+    panel(leaf,.57,-.21,.085,.18,.029,.018,.012,'#becac8');
+    box(root,0,-h/2-.026,-.065,w-.04,.05,.39,'#536570');
+    box(root,0,-h/2-.009,.111,w-.07,.022,.046,'#e9b85f');
+    // Two short anti-slip treads braced against the skid, without a ground stairway.
+    for(const [v,d,width] of [[.47,.39,.88],[.94,.18,1.03]]){
+      box(root,0,v-y-.034,d,width,.068,.235,'#374c54');
+      box(root,0,v-y-.016,d+.116,width,.033,.018,'#edb355');
+      for(const off of [-.069,0,.069])box(root,0,v-y+.006,d+off,width-.046,.012,.018,'#829695');
+      for(const sign of [-1,1]){
+        if(v>.6){
+          // Tie each end into the skid and the lower fuselage.
+          box(root,sign*.355,.565-y,-.005,.057,.81,.061,'#43565d');
+          root.children.at(-1).rotation.x=Math.atan2(.335,.76);
+        }
+        const end=v<.6?.18:1.18,reach=v<.6?.56:.81;
+        box(root,sign*.355,(v+end)/2-y,d-reach/2,.053,.06,Math.hypot(v-end,reach),trim);
+        root.children.at(-1).rotation.x=Math.atan2(v-end,reach);
+      }
+    }
+  }else{
+    box(root,0,-h/2-.022,.074,w+.09,.044,.25,'#e4ad48');
+    box(root,-w*.52,h/2+.019,-.025,w*2.15,.052,.064,trim);
+    panel(leaf,0,0,0,w+.034,h+.02,.068,.084,ivory);
+    panel(leaf,0,-.593,.038,w+.032,.31,.013,.025,accent);
+    panel(leaf,0,-.425,.045,w+.025,.024,.012,.01,'#d6a551');
+    const pane=.4;
+    panel(leaf,0,h*.19,.043,pane,h*.39,.034,pane*.36,'#54676d');
+    panel(leaf,0,h*.19,.069,pane-.064,h*.39-.068,.028,pane*.32,'#163a50');
+    panel(leaf,0,h*.295,.087,pane*.65,.04,.009,.018,'#8fbac1');
+    panel(leaf,w*.28,-.12,.07,.2,.068,.06,.024,trim);
+  }
+  if(!heli&&deck){
+    const rise=sill+.01,n=13,run=.295;
     for(let i=0;i<n;i++){
       const height=-h/2-rise*i/n,offset=.32+i*run;
       box(root,0,height-.045,offset,w+.1,.09,run+.009,'#415864');
@@ -126,11 +191,14 @@ function makeDoor(craft,heli,deck){
   return {
     show(amount){
       root.visible=true;hull.material=cut;
-      leaf.position.set(-amount*(w+.09),0,side*(.065+.065*ease(amount*4)));
+      if(heli){
+        leaf.rotation.y=.225*amount;
+        leaf.position.set(-amount*(w+.11),0,-.164*ease(amount*5)+.18*amount*amount);
+      }else leaf.position.set(-amount*(w+.09),0,side*(.065+.065*ease(amount*4)));
     },
     hide(){root.visible=false;hull.material=original;},
     shot(aspect){
-      const distance=deck&&!heli?5.4:aspect<1?4.35:3.9;
+      const distance=deck&&!heli?5.4:heli?(aspect<1?5.2:4.4):aspect<1?4.35:3.9;
       return {pos:root.localToWorld(new T.Vector3(deck&&!heli?-3.25:-1.65,.29,side*distance)),
         target:root.localToWorld(new T.Vector3(-.24,heli?-.49:deck?-.94:-.12,0)),fov:aspect<1?69:52};
     },
@@ -144,13 +212,17 @@ export function createBoarding(island){
   function select(kind,deck){
     const heli=kind==='heli';
     const craft=heli?island.deckAircraft[1]:deck?island.deckAircraft[0]:island.root.getObjectByName('未来島・搭乗口01の旅客機');
-    const key=kind+(deck?'-deck':'-airport');
+    const key=heli?kind:kind+(deck?'-deck':'-airport');
     if(!doors.has(key))doors.set(key,makeDoor(craft,heli,deck));
     const next=doors.get(key);
-    if(current!==next)current?.hide();
+    if(current!==next&&current){if(current===doors.get('heli'))current.show(0);else current.hide();}
     current=next;
   }
-  function reset(){current?.hide();current=null;active=false;}
+  // The short footboards and the closed door stay on the shuttle in flight.
+  select('heli',false);
+  const shuttle=current;
+  shuttle.show(0);current=null;
+  function reset(){if(current===shuttle)shuttle.show(0);else current?.hide();current=null;active=false;}
   return {
     get active(){return active;},
     get label(){return boardingStep(fromDeck,elapsed).label;},
@@ -171,6 +243,6 @@ export function createBoarding(island){
     },
     shot(aspect){return current.shot(aspect);},
     reset,
-    dispose(){for(const door of doors.values())door.dispose();doors.clear();reset();}
+    dispose(){reset();for(const door of doors.values())door.dispose();doors.clear();}
   };
 }

@@ -53,7 +53,7 @@ export function createHelicopter(root,box,round,resources){
   add(ball,-.8,3.65,0,1.97,.57,.91,orange);
   for(const side of [-1,1]){
     // The passenger windows follow the rounded cabin, with a gasket and a slim upper reflection.
-    for(const cx of [-1.12,.03,1.13]){
+    for(const cx of side<0?[-1.62,-.18,1.15]:[-1.12,.03,1.13]){
       for(const [width,height,offset,tint] of [[.8,.83,.024,metal],[.71,.74,.048,glass],[.47,.046,.063,'#8fbac1']]){
         const pane=new T.Shape(),u=width/2,v=height/2,r=Math.min(.19,v);
         pane.moveTo(-u+r,-v);pane.lineTo(u-r,-v);pane.quadraticCurveTo(u,-v,u,-v+r);
