@@ -130,6 +130,20 @@ function resetDirector(){directorEpoch++;directorCandidates=null;directorCandida
 $('#seek').addEventListener('input',()=>{scenicLook=null;});
 const material=(color)=>new T.MeshStandardMaterial({color,roughness:.9});
 const ground=new T.Mesh(new T.PlaneGeometry(3000,3000),material('#72836c'));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;ground.receiveShadow=true;scene.add(ground);
+// A small, seamless meadow tile gives the original building plots a sense of scale.
+{
+  const pixels=new Uint8Array(64*64*4);
+  for(let i=0;i<4096;i++){
+    const x=i%64*Math.PI/32,y=(i>>6)*Math.PI/32;
+    let v=220+8*Math.sin(i*i*2.719);
+    for(let j=1;j<=13;j++)v+=4*Math.cos((j%7+1)*x+((j*j*5)%17-8)*y+j*2.7);
+    pixels.set([v,v,v,255],i*4);
+  }
+  const map=new T.DataTexture(pixels,64,64);
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(10,10);
+  map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
+  map.needsUpdate=true;ground.material.map=map;ground.material.color.set('#879e71');
+}
 const townRoot=new T.Group(),railRoot=new T.Group(),markers=new T.Group(),trainRoot=new T.Group();scene.add(townRoot,railRoot,markers,trainRoot);
 const skyMat=material('#cad6c1');const distant=new T.InstancedMesh(new T.BoxGeometry(1,1,1),skyMat,38),dummy=new T.Object3D();for(let i=0;i<38;i++){const a=i/38*Math.PI*2,h=14+(i*17%29);dummy.position.set(200+Math.cos(a)*900,h/2-.5,-140+Math.sin(a)*900);dummy.scale.set(18+i%5*4,h,18);dummy.updateMatrix();distant.setMatrixAt(i,dummy.matrix)}scene.add(distant);
 let paintDraft=null,paintDrafts=null,paintTouched=new Set(),paintTarget='main',mainPaint=null,otherPaint=null;

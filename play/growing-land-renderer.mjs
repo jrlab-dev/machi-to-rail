@@ -17,8 +17,8 @@ function append(buf,p,c){
   const index=buf.positions.length/3;buf.positions.push(...p);buf.colors.push(c.r,c.g,c.b);return index;
 }
 function waterTint(T,depth,x,y,coast){
-  const sod=new T.Color(coast?'#a6d6c9':'#9bcbc0'),deep=new T.Color(coast?'#539daa':'#589caa');
-  return sod.lerp(deep,Math.min(1,.24+depth)).multiplyScalar(1+.032*Math.sin(x*.014-y*.021));
+  const sod=new T.Color(coast?'#b0e6cd':'#a1dac4'),deep=new T.Color(coast?'#287f9b':'#39899b');
+  return sod.lerp(deep,Math.min(1,.08+depth*.96)).multiplyScalar(1+.074*Math.sin(x*.014-y*.021));
 }
 function terrainCell(T,land,i,j,coarse,ground,water){
   const coast=land.kind==='coast',ci=coast?j:i,cj=coast?i:j;
@@ -32,7 +32,7 @@ function terrainCell(T,land,i,j,coarse,ground,water){
     for(const u of cuts){
       const [x,,z]=point(land,u,v,0),value=landSurfaceAt(land,x,-z);
       const c=new T.Color(value.color);
-      if(!value.water)c.multiplyScalar(.99+.013*Math.cos(x*.023+z*.019));
+      if(!value.water)c.multiplyScalar(1+.085*Math.cos(x*.023+z*.019)+.052*Math.sin(z*.058-x*.034));
       ids.push(append(ground,[x,value.height,z],c));
     }
     rows.push(ids);

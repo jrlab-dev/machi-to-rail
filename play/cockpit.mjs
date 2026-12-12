@@ -79,6 +79,8 @@ export function createCockpit(camera){
   map.colorSpace=T.SRGBColorSpace;screen.material.map=map;
   // These surfaces are fixed to the driver's eye, ahead of every world-space bonnet.
   [desk,arm,blade,...frame,...seals,screen].forEach((part,i)=>{
+    // Draw the solid cab after transparent world effects, including platform glows.
+    part.material.transparent=true;
     part.material.depthTest=part.material.depthWrite=false;
     part.renderOrder=100+i;
   });

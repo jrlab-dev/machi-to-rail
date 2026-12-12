@@ -36,7 +36,13 @@ export function createMountainRenderer(){
  ribbon(MOUNTAIN_RIVER,p=>riverWidth(p[1])+9,-.45,shore);
  ribbon(MOUNTAIN_RIVER,p=>riverWidth(p[1]),0,riverMat);
  const bankPoint=(p,offset)=>{const x=p.x-Math.sin(p.yaw)*offset,y=p.y+Math.cos(p.yaw)*offset;return [x,y,mountainHeight(x,y)+.4];};
- const street=[],lane=[];for(let d=RIVER_TOWN_START-50;d<RIVER_TOWN_START+1030;d+=5){const p=riverFrame(d);street.push(bankPoint(p,riverWidth(p.y)/2+17));}
+ const street=[],lane=[];for(let d=RIVER_TOWN_START-50;d<RIVER_TOWN_START+1030;d+=5){const p=riverFrame(d);const q=bankPoint(p,riverWidth(p.y)/2+17);
+  // Keep the riverside road clear of the end of the valley track and its mast.
+  if(Math.abs(q[0]-258)<40&&Math.abs(q[1]-100)<34){
+   q[0]+=8*Math.pow(1-((q[1]-100)/34)**2,2);
+   q[2]=Math.max(...[-3,0,3].map(dx=>mountainHeight(q[0]+dx,q[1])))+.36;
+  }
+  street.push(q);}
  ribbon(street,6.4,0,road);for(let i=0;i<street.length;i+=4)ribbon(street.slice(i,i+2),.18,.02,cream);
  for(let d=RIVER_TOWN_START-30;d<RIVER_TOWN_START+520;d+=5){const p=riverFrame(d);lane.push(bankPoint(p,-riverWidth(p.y)/2-13));}ribbon(lane,3.2,0,path);
  for(const d of[RIVER_TOWN_START+100,RIVER_TOWN_START+430]){const p=riverFrame(d),span=riverWidth(p.y)+38,a=bankPoint(p,-span/2),b=bankPoint(p,span/2),height=Math.max(a[2],b[2])+1;beam([a[0],a[1],height],[b[0],b[1],height],3.8,stone);for(const side of[-1,1])beam([a[0]+Math.cos(p.yaw)*side*2,a[1]+Math.sin(p.yaw)*side*2,height+2],[b[0]+Math.cos(p.yaw)*side*2,b[1]+Math.sin(p.yaw)*side*2,height+2],.17,red);}
@@ -127,6 +133,10 @@ export function createMountainRenderer(){
   if(name)label(name,p[0],p[3]+10,p[1]-10);
  }
  station('温泉街',MOUNTAIN_ROUTES[0],38);station('山腹',MOUNTAIN_ROUTES[3],MOUNTAIN_MIDDLE);station('',MOUNTAIN_ROUTES[3],MOUNTAIN_MIDDLE,-1);station('見晴らし',MOUNTAIN_ROUTES[3],MOUNTAIN_ROUTES[3].length-36);
+ const end=MOUNTAIN_ROUTES[0].sample(0);
+ for(const side of [-1,1])stationBox(end,.32,.49,side*.69,.46,1.24,.24,wood);
+ stationBox(end,.42,.89,0,.29,.42,2.45,red);
+ stationBox(end,.58,.89,0,.045,.14,2.24,cream);
  // Exchange station and sculpture garden between the first two reversals.
  const museumYaw=MOUNTAIN_MUSEUM.pose[2],museumLevel=MOUNTAIN_MUSEUM.pose[3];
  const museumBox=(a,b,h,w,d,height,m)=>{const p=museumPoint(a,b);return box(p[0],museumLevel+h,p[1],w,height,d,m,museumYaw);};
@@ -170,6 +180,27 @@ export function createMountainRenderer(){
   for(let f=0;f<floors;f++)for(const side of [-1,1])for(let j=0;j<5;j++)box(x-10+j*5,base+1.7+f*3.2,y+side*(d/2+.25),2.6,1.7,.12,windowPane(f,j,x));
   for(let f=0;f<floors;f++)for(const side of [-1,1])for(let j=0;j<3;j++)box(x+side*(w/2+.25),base+1.7+f*3.2,y-6+j*6,.12,1.7,2.5,windowPane(f,j,x));
   box(x,base+1.5,y-d/2-.4,5,3,.2,glass);box(x,base+3.2,y-d/2-1.7,9,.3,4,roof);
+  // Recessed guest rooms, layered eaves and a sheltered inn entrance.
+  const trim=floors%2?wood:roof,front=y-d/2;
+  for(let f=1;f<=floors;f++){
+    const lip=f===floors?1.6:f%2?.55:.9;
+    box(x,base+f*3.2,y,w+2*lip,.27,d+2*lip,trim);
+  }
+  for(const sign of [-1,1]){
+    box(x+sign*(w/2-.6),base+h/2,front-.35,1.1,h,.75,wood);
+    box(x+sign*3.8,base+1.6,front-3.12,.36,3.2,.36,wood);
+    box(x+sign*1.2,base+2.46,front-.86,2.27,.89,.12,red);
+  }
+  box(x,base+.23,front-1.91,8.9,.22,3.8,stone);
+  box(x,base+3.46,front-1.75,9.55,.24,4.25,trim);
+  // A stepped approach follows the hillside down to the bus road.
+  const curb=MOUNTAIN_ROAD.reduce((a,b)=>Math.hypot(b.p[0]-x,b.p[1]-122)<Math.hypot(a.p[0]-x,a.p[1]-122)?b:a).p;
+  const foot=curb[1]+MOUNTAIN_ROAD_WIDTH/2,run=front-3.7-foot;
+  for(let j=0;j<28;j++){
+    const v=foot+run*j/28,next=v+run/28;
+    const top=Math.max(curb[2],mountainHeight(x,v)+.27,mountainHeight(x,next)+.27);
+    box(x,top-.65,(v+next)/2,3.3,1.3,run/28+.015,stone);
+  }
   label(name,x,base+h+3,y);
  }
  label('川沿いの温泉街',280,48,65);

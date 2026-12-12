@@ -19,7 +19,7 @@ export function createIsland(){
     if(!poses.has(shape))poses.set(shape,[]);poses.get(shape).push([dummy.matrix.clone(),color]);
   }
   const box=(...args)=>put('box',...args),round=(...args)=>put('round',...args);
-  const lamps=[];
+  const lamps=[],decks=[];
   let seed=9274;const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
   function tree(x,z,size){
     round(x,2,z,.55,4,.55,'#79624a');put('leaf',x,4.5,z,size,size*1.25,size,['#477856','#628c53','#3c7964'][Math.floor(rand()*3)],rand()*3);
@@ -184,6 +184,7 @@ export function createIsland(){
   function platform({name,s,accent},i,outer){
     const [x,y,a]=(outer?islandOuterRoute:islandRoute).sample(s);
     const side=Math.round(Math.cos(a))*(outer?-1:1),z=-y-side*4.55;
+    decks.push([x,z]);
     for(const dx of [-22,0,22]){
       box(x+dx,6.65,z,1.05,10.8,1.8,'#c0c8bf');
       box(x+dx,11.70,z,1.4,.65,5.5,'#9cacaa');
@@ -194,8 +195,9 @@ export function createIsland(){
     for(const dx of [-15,0,15]){box(x+dx,13.55,z,3.25,.26,.7,'#b68b60');box(x+dx,13.26,z,2,.5,.31,'#697978');}
     // Segmented canopy, recessed light strips and timber seat backs.
     for(const dx of [-20,-10,0,10,20]){
-      box(x+dx,17.69,z,8.8,.12,3.6,'#5c8897');
+      box(x+dx,17.69,z,8.8,.12,3.6,'#416d81');
       for(const offset of [-1,1])box(x+dx,17.77,z+offset*.62,8.8,.05,.07,'#b2d5d9');
+      for(const cross of [-1,1])box(x+dx+cross*1.47,17.77,z,.075,.05,3.6,'#a1c6cd');
       lamps.push([x+dx,17.17,z+side*3.38,9.6,.28,.12,'#ffebbf']);
     }
     for(const dx of [-15,0,15])box(x+dx,13.95,z-side*.32,3.25,.56,.11,'#a66f48');
@@ -213,6 +215,8 @@ export function createIsland(){
         box(x+dx,14.15,z-side*2.65,7,.95,.09,'#91acaa');box(x+dx,14.68,z-side*2.65,7.2,.09,.12,'#c8d5c8');
       }
       box(x+dx,17.02,z,3.9,.06,.19,'#fff1bd');
+      lamps.push([x+dx,16.98,z,3.86,.04,.17,'#fff1bd']);
+      lamps.push([x+dx,13.054,z+side*2.75,1.6,.055,.09,'#ffe5aa']);
     }
     const tex=document.createElement('canvas');tex.width=640;tex.height=128;const c=tex.getContext('2d');
     const next=islandStations[(i+(outer?-1:1)+islandStations.length)%islandStations.length];
@@ -262,6 +266,17 @@ export function createIsland(){
     lights.setColorAt(i,new T.Color(color));
   });
   root.add(lights);labels.push(lights,lights.material);
+  // One low-resolution light wash across all platforms, with no shadow lights.
+  const patch=new T.PlaneGeometry(48,5.95,16,4).rotateX(-Math.PI/2),tints=[];
+  const pos=patch.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const k=(1-(pos.getZ(i)/2.975)**2)*(.52-.48*Math.cos(pos.getX(i)*Math.PI/6));
+    tints.push(k,k*.78,k*.49);
+  }
+  patch.setAttribute('color',new T.Float32BufferAttribute(tints,3));
+  const wash=new T.InstancedMesh(patch,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),decks.length);
+  decks.forEach(([x,z],i)=>wash.setMatrixAt(i,new T.Matrix4().makeTranslation(x,13.012,z)));
+  wash.name='island-platform-light';wash.visible=false;root.add(wash);labels.push(patch,wash,wash.material);
   const mat=new T.MeshStandardMaterial({roughness:.78}),scenery=[],bounds={minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity};
   for(const [shape,rows] of poses){
     const mesh=new T.InstancedMesh(shapes[shape],mat,rows.length);
@@ -354,5 +369,6 @@ export function createIsland(){
     },
     update(t,body,oppositeBody,flight,heli,surface,hideBoardedHeli,phase='day'){
       lights.visible=phase!=='day'&&!farDetail;
+      wash.visible=lights.visible;wash.material.opacity=phase==='night'?.48:.2;
       updateSea(t);airport.update(t,body,oppositeBody,flight,heli,surface,hideBoardedHeli);},dispose(){releaseShip();Object.values(shapes).forEach(g=>g.dispose());mat.dispose();labels.forEach(a=>a.dispose());}};
 }

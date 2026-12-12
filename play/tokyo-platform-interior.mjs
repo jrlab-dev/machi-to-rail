@@ -112,7 +112,7 @@ export function createPlatformInteriors(box,flush,setGroup){
     const [x,y,a]=tokyoPose(station.s),c=Math.cos(a),cool=station.name==='八重洲地下';
     const hall=new T.Group();hall.name=station.name+'・ホーム内装';root.add(hall);halls.push([hall,x,y]);setGroup(hall);
     const accent=cool?'#386b80':'#9d624a',seat=cool?'#3b8490':'#a5664e',metal='#6e787b',ivory='#e7e3d6';
-    function part(u,v,h,l,w,b,col,kind){box(x+c*u,y+c*v,h,l,w,b,col,a,0,kind);}
+    function part(u,v,h,l,w,b,col,kind='lamp'){box(x+c*u,y+c*v,h,l,w,b,col,a,0,kind);}
     const panels=new Map(),seats=[],dummy=new T.Object3D();
     function face(mat,u,v,h,w,b,rot=0,floor=false){
       const o=dummy;o.rotation.set(0,0,0);o.position.set(x+c*u,h,-y-c*v);o.rotation.order='YXZ';o.rotation.y=a+rot;
@@ -175,7 +175,7 @@ export function createPlatformInteriors(box,flush,setGroup){
         face(dispenser,u+7,7.85,2.28,1.20,2.08);
       }
     }
-    const enamel=new T.MeshStandardMaterial({color:seat,roughness:.40,metalness:.05});materials.push(enamel);
+    const enamel=new T.MeshStandardMaterial({color:seat,emissive:seat,emissiveIntensity:.54,roughness:.40,metalness:.05});materials.push(enamel);
     const benchSeats=new T.InstancedMesh(shell,enamel,seats.length);
     seats.forEach((pose,i)=>benchSeats.setMatrixAt(i,pose));benchSeats.computeBoundingSphere();hall.add(benchSeats);
     for(const [mat,poses] of panels){
