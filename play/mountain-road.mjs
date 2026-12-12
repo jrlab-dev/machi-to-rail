@@ -145,16 +145,23 @@ export function mountainTurntableState(time){
 }
 const museumGateTimes=busStops.map(at=>at+busDelay);
 const lightGateTimes=[cycleTime(busStops[1]-lightOffset),cycleTime(busStops[0]-lightOffset)+extra];
-const gateTimes=[...museumGateTimes,...museumGateTimes.map(at=>serviceTime(at-camperLead)),
- ...lightGateTimes,...lightGateTimes.map(at=>serviceTime(at-MOUNTAIN_LIGHT_OFFSET))].sort((a,b)=>a-b);
-export function advanceMountainRoadTime(time,dt,closed){
+// The timetable uses every stop. A separately driven car observes only its own two approaches.
+const vehicleGates=new Map([
+ [MOUNTAIN_BUS_ID,museumGateTimes],
+ [MOUNTAIN_CAMPER_ID,museumGateTimes.map(at=>serviceTime(at-camperLead))],
+ [MOUNTAIN_MINIBUS_ID,lightGateTimes],
+ ['nbox',lightGateTimes.map(at=>serviceTime(at-MOUNTAIN_LIGHT_OFFSET))]
+]);
+for(const events of vehicleGates.values())events.sort((a,b)=>a-b);
+const gateTimes=[...vehicleGates.values()].flat().sort((a,b)=>a-b);
+export function advanceMountainRoadTime(time,dt,closed,id){
  if(!closed)return time+dt;
- const base=Math.floor(time/serviceCycle)*serviceCycle;
- for(const event of gateTimes){
+ const events=vehicleGates.get(id)??gateTimes,base=Math.floor(time/serviceCycle)*serviceCycle;
+ for(const event of events){
   const stop=base+event;
   if(stop>=time-1e-7)return Math.min(time+dt,stop);
  }
- return Math.min(time+dt,base+serviceCycle+gateTimes[0]);
+ return Math.min(time+dt,base+serviceCycle+events[0]);
 }
 function museumVehicleFrame(t,id,halfWheelbase){
  if(t>=preludeTravel)return vehicleFrame(busTime(t),id,halfWheelbase);

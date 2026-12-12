@@ -48,3 +48,32 @@ export function mountainSceneryCamera(v,{carLength=20.9,aspect=1.6,height=()=>0}
  for(let i=0;i<5;i++){position=clearMountainTerrain(position,subject,height,20);for(const c of cars)position=clearMountainTerrain(position,[c.body[0],c.body[3]+2,-c.body[1]],height,20);position=fit(position,target,points,Math.max(.3,aspect),fov);}
  return {position,target,fov};
 }
+
+// Four station views, with room in the foreground for the train.
+const stops=[
+ ['温泉街',[258,46,-68],[222,28,-106]],
+ ['森の美術館前',[-45,114,-440],[2,90,-459]],
+ ['山腹',[-220,163,-620],[-180,146,-651]],
+ ['見晴らし',[553,195,-686],[585,176,-731]]
+];
+export function mountainStationShot(index,aspect){
+ const [name,eye,target]=stops[index];
+ const extra=Math.max(0,Math.min(1,(1.26-aspect)/.76));
+ return {name,position:eye.map((v,i)=>v+(v-target[i])*extra*.46),target:[...target],fov:50+extra*21};
+}
+export function mountainNextStation(s){
+ const up=s.trip>0;
+ if(s.leg===3)return up?(s.middlePassed?3:2):(s.middlePassed?1:2);
+ if(s.leg===2)return s.middlePassed?(up?2:0):1;
+ return up?1:0;
+}
+export function mountainStationIndex(s){
+ const at=stops.findIndex(([name])=>name===s.label);
+ return (s.dwell>0||s.waiting)&&at>=0?at:mountainNextStation(s);
+}
+export function mountainService(s,index){
+ const train='列車'+(index+1)+' · ';
+ if(s.waiting)return train+s.label+' · 対向列車を待っています';
+ if(s.dwell>0)return train+s.label+' · '+(s.stopKind==='switch'?'折返し準備':'停車中')+(s.playing?' '+Math.ceil(s.dwell)+'秒':'');
+ return train+'次は '+stops[mountainNextStation(s)][0]+' · '+(s.playing?Math.round(s.speed*3.6)+' km/h':'停止中');
+}

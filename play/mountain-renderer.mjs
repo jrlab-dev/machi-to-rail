@@ -45,6 +45,7 @@ export function createMountainRenderer(){
  for(let i=0;i<180;i++){const p=riverFrame(RIVER_TOWN_START-100+terrainRandom(i+91)*1550),offset=(terrainRandom(i+42)-.5)*riverWidth(p.y)*1.25;obj.position.set(p.x-Math.sin(p.yaw)*offset,p.height-.2,-p.y-Math.cos(p.yaw)*offset);obj.rotation.set(i*.7,i,0);const size=.5+terrainRandom(i+610)*1.7;obj.scale.set(size*1.5,size*.6,size);obj.updateMatrix();rocks.setMatrixAt(i,obj.matrix);}rocks.instanceMatrix.needsUpdate=true;
  const ballastCanvas=document.createElement('canvas');ballastCanvas.width=ballastCanvas.height=128;const bc=ballastCanvas.getContext('2d');bc.fillStyle='#6d6b5e';bc.fillRect(0,0,128,128);for(let i=0;i<3200;i++){const c=Math.floor(70+terrainRandom(i)*95);bc.fillStyle=`rgb(${c},${c-3},${c-12})`;bc.fillRect(terrainRandom(i+1)*128,terrainRandom(i+2)*128,1+terrainRandom(i+3)*3,1+terrainRandom(i+4)*2);}const ballastTexture=new T.CanvasTexture(ballastCanvas);ballastTexture.colorSpace=T.SRGBColorSpace;ballastTexture.wrapS=ballastTexture.wrapT=T.RepeatWrapping;textures.push(ballastTexture);const ballastMat=mat('#c0bba7',{map:ballastTexture});
  function trackBed(points){const vs=[],ix=[];for(let i=0;i<points.length;i++){const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],yaw=Math.atan2(b[1]-a[1],b[0]-a[0]);for(const vertex of mountainBedSection(p,yaw))vs.push(...vertex);if(i)for(let j=0;j<3;j++){const k=i*4+j;ix.push(k-4,k,k-3,k-3,k,k+1);}}const g=geo(new T.BufferGeometry());g.setAttribute('position',new T.Float32BufferAttribute(vs,3));const uv=[];for(let i=0;i<vs.length;i+=3)uv.push(vs[i]/5,vs[i+2]/5);g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();root.add(new T.Mesh(g,ballastMat));}
+ const railTop=mat('#bdc9cf',{roughness:.48,metalness:.16,emissive:'#839ab1',emissiveIntensity:.15});
  const trackPoints=[];
  for(const row of MOUNTAIN_TRACKS){
   const points=row.points;for(let i=0;i<points.length;i++){const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];trackPoints.push([p[0],p[1],Math.atan2(b[1]-a[1],b[0]-a[0]),p[2],Math.atan2(b[2]-a[2],Math.hypot(b[0]-a[0],b[1]-a[1]))]);}
@@ -54,7 +55,7 @@ export function createMountainRenderer(){
    for(let i=1;i<span.length;i++){const a=span[i-1],b=span[i],yaw=Math.atan2(b[1]-a[1],b[0]-a[0]);for(const side of [-1,1])beam([a[0]-Math.sin(yaw)*side*2.7,a[1]+Math.cos(yaw)*side*2.7,a[2]-1.8],[b[0]-Math.sin(yaw)*side*2.7,b[1]+Math.cos(yaw)*side*2.7,b[2]-1.8],.7,rail);}
    for(const p of [span[0],span.at(-1)]){const base=mountainSurfaceHeight(p[0],p[1]),h=p[2]-1.3-base;if(h>0)box(p[0],base+h/2,p[1],3,h,6,stone);}
   }
-  trackBed(points);ribbon(points,.035,5.7,rail);for(const side of[-1,1])ribbon(points.map((p,i)=>{const next=points[Math.min(i+1,points.length-1)],prev=points[Math.max(0,i-1)],a=Math.atan2(next[1]-prev[1],next[0]-prev[0]);return[p[0]-Math.sin(a)*side*.57,p[1]+Math.cos(a)*side*.57,p[2]];}),.075,.015,rail);
+  trackBed(points);ribbon(points,.035,5.7,rail);for(const side of[-1,1])ribbon(points.map((p,i)=>{const next=points[Math.min(i+1,points.length-1)],prev=points[Math.max(0,i-1)],a=Math.atan2(next[1]-prev[1],next[0]-prev[0]);return[p[0]-Math.sin(a)*side*.57,p[1]+Math.cos(a)*side*.57,p[2]];}),.115,.024,railTop);
  }
  const ties=new T.InstancedMesh(cube,wood,trackPoints.length);root.add(ties);trackPoints.forEach((p,i)=>{obj.position.set(p[0],p[3]-.1,-p[1]);obj.rotation.set(0,p[2],p[4]);obj.scale.set(.22,.13,2.3);obj.updateMatrix();ties.setMatrixAt(i,obj.matrix);});ties.instanceMatrix.needsUpdate=true;
  for(let i=0;i<trackPoints.length;i+=18){const p=trackPoints[i],x=p[0]-Math.sin(p[2])*3,y=p[1]+Math.cos(p[2])*3;if(inSummitCrossingSpace(x,y,1))continue;beam([x,y,p[3]],[x,y,p[3]+6.2],.16,rail);beam([x,y,p[3]+5.9],[p[0],p[1],p[3]+5.9],.12,rail);}
@@ -64,19 +65,80 @@ export function createMountainRenderer(){
  box(270,bridgeHeight-1.8,723,240,1.5,12.2,stone);
  for(const side of[-1,1]){const y=723+side*6;beam([150,y,bridgeHeight],[390,y,bridgeHeight],.45,red);beam([150,y,bridgeHeight+11],[390,y,bridgeHeight+11],.45,red);for(let x=150;x<390;x+=24){beam([x,y,bridgeHeight],[x,y,bridgeHeight+11],.35,red);beam([x,y,bridgeHeight],[x+24,y,bridgeHeight+11],.3,red);beam([x,y,bridgeHeight+11],[x+24,y,bridgeHeight],.3,red);}}
  for(const x of[150,390]){const base=mountainHeight(x,720);box(x,(bridgeHeight-2+base)/2,723,6,bridgeHeight-2-base,13,stone);}label('山あいの大橋',270,bridgeHeight+20,720);
- function station(name,r,d,side=1){const p=r.sample(d);const g=new T.Group();g.position.set(p[0],p[3],-p[1]);g.rotation.y=p[2];root.add(g);const local=(x,y,z,w,h,depth,m)=>{const o=new T.Mesh(cube,m);o.position.set(x,y,z);o.scale.set(w,h,depth);g.add(o);};const z=side===1?4.3:-10.3;local(0,.25,z,62,.8,5,stone);local(0,4.4,z,38,.35,5.8,roof);for(const x of[-16,0,16])local(x,2.5,z+side*1.7,.18,3.5,.18,wood);local(0,1.2,z+side*1.7,6,.2,.6,wood);if(name)label(name,p[0],p[3]+10,p[1]-10);}
+ const deckStone=mat('#aba590',{emissive:'#efba7a'});
+ const platformLight=mat('#fff1c4',{emissive:'#ffda90'}),edge=mat('#edb646',{emissive:'#ffac38'});
+ const windowLight=mat('#577986',{emissive:'#ffc782'}),windowDim=mat('#446474',{emissive:'#ffb669'});
+ const windowPane=(f,j,seed)=>[glass,windowLight,windowDim,glass,windowLight][Math.abs(Math.round(f*7+j*3+seed))%5];
+ function stationLighting(phase){
+  const power=phase==='night'?1:phase==='sunset'?.36:0;
+  platformLight.emissiveIntensity=.14+power;
+  edge.emissiveIntensity=power*.48;
+  deckStone.emissiveIntensity=power*.14;
+  red.emissive.set('#e76337');red.emissiveIntensity=power*.18;
+  roof.emissive.set('#7fa9aa');roof.emissiveIntensity=power*.073;
+  windowLight.emissiveIntensity=power*.8;
+  windowDim.emissiveIntensity=power*.26;
+ }
+ stationLighting('day');
+ // Keep every platform trim in the same static batches as the surrounding town.
+ function stationBox(p,x,h,z,w,t,d,m){
+  const c=Math.cos(p[2]),s=Math.sin(p[2]);
+  return box(p[0]+x*c+z*s,p[3]+h,p[1]+x*s-z*c,w,t,d,m,p[2]);
+ }
+ function platformDetails(name,p,z,side,half,len,top){
+  const add=(x,h,v,w,t,d,m)=>stationBox(p,x,h,z+side*v,w,t,d,m);
+  add(0,top+.017,.33-half,len*2-.38,.034,.24,edge);
+  add(0,top+.016,.065-half,len*2-.24,.032,.10,cream);
+  for(const u of [-15,-9,-3,3,9,15]){
+   add(u,4.12,-.66,4.6,.088,.19,platformLight);
+   add(u,4.05,.58,4.6,.095,.12,wood);
+  }
+  for(const u of [-11,11]){
+   add(u,top+.42,half-.68,3.8,.15,.6,wood);
+   add(u,top+.74,half-.42,3.8,.54,.09,wood);
+   for(const a of [-1.55,1.55])add(u+a,top+.19,half-.68,.12,.38,.43,rail);
+  }
+  const back=half-.34;
+  for(const x of [-2.5,2.5])add(x,3.28,back,.085,1.8,.085,wood);
+  add(0,2.78,back,6.54,1.31,.14,wood);
+  add(0,4.31,half+.38,37,.112,.12,platformLight);
+  for(const u of [-24,24]){
+   add(u,2.5,half-.44,.12,4,.12,wood);
+   add(u,4.44,half-1, .13,.12,1.28,wood);
+   add(u,4.28,half-1.42,.42,.24,.55,platformLight);
+  }
+  const c=document.createElement('canvas');c.width=512;c.height=96;
+  const ctx=c.getContext('2d');ctx.fillStyle='#fdf0cc';ctx.fillRect(0,0,512,96);
+  ctx.fillStyle='#155347';ctx.fillRect(0,82,512,14);ctx.font='bold 60px sans-serif';ctx.textAlign='center';ctx.fillText(name,256,63,485);
+  const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;textures.push(tx);
+  const m=new T.MeshBasicMaterial({map:tx});mats.push(m);
+  const board=new T.Mesh(geo(new T.PlaneGeometry(6.38,1.17)),m),v=z+side*(back-.085);
+  board.position.set(p[0]+v*Math.sin(p[2]),p[3]+2.78,-p[1]+v*Math.cos(p[2]));
+  board.rotation.y=p[2]+(side>0?Math.PI:0);root.add(board);
+  const rear=board.clone();rear.rotation.y+=Math.PI;
+  rear.position.x+=.17*side*Math.sin(p[2]);rear.position.z+=.17*side*Math.cos(p[2]);root.add(rear);
+ }
+ function station(name,r,d,side=1){
+  const p=r.sample(d),z=side===1?4.3:-10.3;
+  const local=(...args)=>stationBox(p,...args);
+  local(0,.25,z,62,.8,5,deckStone);local(0,4.4,z,38,.35,5.8,roof);
+  for(const x of[-16,-3.5,3.5,16])local(x,2.5,z+side*1.7,.18,3.5,.18,wood);
+  platformDetails(name||'山腹',p,z,side,2.5,31,.65);
+  if(name)label(name,p[0],p[3]+10,p[1]-10);
+ }
  station('温泉街',MOUNTAIN_ROUTES[0],38);station('山腹',MOUNTAIN_ROUTES[3],MOUNTAIN_MIDDLE);station('',MOUNTAIN_ROUTES[3],MOUNTAIN_MIDDLE,-1);station('見晴らし',MOUNTAIN_ROUTES[3],MOUNTAIN_ROUTES[3].length-36);
  // Exchange station and sculpture garden between the first two reversals.
  const museumYaw=MOUNTAIN_MUSEUM.pose[2],museumLevel=MOUNTAIN_MUSEUM.pose[3];
  const museumBox=(a,b,h,w,d,height,m)=>{const p=museumPoint(a,b);return box(p[0],museumLevel+h,p[1],w,height,d,m,museumYaw);};
- for(const side of[-4.6,12.6]){museumBox(0,side,.15,76,3.2,.7,stone);museumBox(0,side,4.3,36,4,.25,roof);for(const a of[-15,0,15])museumBox(a,side+(side<0?-1:1),2.2,.16,.16,4,wood);museumBox(-19,side,1,5,.55,.22,wood);}
+ for(const side of[-4.6,12.6]){museumBox(0,side,.15,76,3.2,.7,deckStone);museumBox(0,side,4.3,36,4,.25,roof);for(const a of[-15,0,15])museumBox(a,side+(side<0?-1:1),2.2,.16,.16,4,wood);museumBox(-19,side,1,5,.55,.22,wood);}
+ for(const offset of [-4.6,12.6])platformDetails('森の美術館前',MOUNTAIN_MUSEUM.pose,-offset,offset<0?1:-1,1.6,38,.5);
  const museumSign=museumPoint(0,-6.8);label('森の美術館前',museumSign[0],museumLevel+9,museumSign[1]);
  const pavingMuseum=mat('#d5d1bd'),museumWhite=mat('#ebe6d7'),bronze=mat('#987d54',{metalness:.55,roughness:.4});
  // The bus road runs along the garden front (MUSEUM_FRONT_ROAD_SIDE ±4); the plaza starts behind it at b=-24.5 and a crossing links the platform.
  museumBox(0,-52.75,-1.3,100,56.5,1.8,stone);museumBox(0,-52.75,-.35,100,56.5,.14,pavingMuseum);museumBox(0,(-4+MUSEUM_FRONT_ROAD_SIDE+4.2)/2,-.1,8,-4-(MUSEUM_FRONT_ROAD_SIDE+4.2),.25,pavingMuseum);
  const crossingWhite=mat('#e7e4d5');for(let b=MUSEUM_FRONT_ROAD_SIDE+3.5;b>MUSEUM_FRONT_ROAD_SIDE-3.6;b-=.9)museumBox(0,b,-.318,4,.45,.03,crossingWhite);
  // Low gallery on the far edge, with a recessed glazed frontage.
- museumBox(0,-70,2.8,44,17,6.2,museumWhite);museumBox(0,-60.9,2.8,38,.18,4.6,glass);museumBox(0,-68,6.1,48,22,.35,roof);
+ museumBox(0,-70,2.8,44,17,6.2,museumWhite);museumBox(0,-60.9,2.8,38,.18,4.6,windowLight);museumBox(0,-68,6.1,48,22,.35,roof);
  for(const a of[-19,-9,1,11,19])museumBox(a,-59,2.7,.3,.3,5.6,wood);
  museumBox(0,-58,.15,12,5,.9,stone);museumBox(0,-55,-.08,14,3,.4,stone);
  const plazaSign=museumPoint(0,-57);label('森の美術館・ちょうこくの庭',plazaSign[0],museumLevel+11,plazaSign[1]);
@@ -94,7 +156,7 @@ export function createMountainRenderer(){
   const p=riverFrame(d),hotel=i===2||i===7||i===10,w=hotel?30+terrainRandom(i)*7:14+terrainRandom(i)*9,depth=hotel?22:15,floors=hotel?4+i%2:2,h=floors*3.1,offset=-riverWidth(p.y)/2-20-depth/2,x=p.x-Math.sin(p.yaw)*offset,y=p.y+Math.cos(p.yaw)*offset,base=mountainHeight(x,y);plots.push({x,y,r:Math.max(w,depth)*.75});
   const b=(lx,ly,lz,bw,bh,bd,m)=>box(x+Math.cos(p.yaw)*lx-Math.sin(p.yaw)*lz,base+ly,y+Math.sin(p.yaw)*lx+Math.cos(p.yaw)*lz,bw,bh,bd,m,p.yaw);
   b(0,-.8,0,w+2,2,depth+2,stone);b(0,h/2,0,w,h,depth,hotelMats[i%4]);b(0,h+.4,0,w+2,.6,depth+2,roof);
-  for(let f=0;f<floors;f++)for(const side of[-1,1]){for(let j=0;j<4;j++)b(-w*.36+j*w*.24,1.6+f*3.1,side*(depth/2+.25),w*.15,1.6,.12,glass);if(hotel)b(0,.7+f*3.1,side*(depth/2+.5),w,.16,1.3,stone);}
+  for(let f=0;f<floors;f++)for(const side of[-1,1]){for(let j=0;j<4;j++)b(-w*.36+j*w*.24,1.6+f*3.1,side*(depth/2+.25),w*.15,1.6,.12,windowPane(f,j,i));if(hotel)b(0,.7+f*3.1,side*(depth/2+.5),w,.16,1.3,stone);}
   for(let f=0;f<floors;f++)for(const side of[-1,1])for(let j=0;j<2;j++)b(side*(w/2+.25),1.6+f*3.1,-depth*.2+j*depth*.4,.12,1.6,2.3,glass);
   b(0,1.2,depth/2+.6,3.2,2.4,1.3,wood);
   if(!hotel)for(const side of[-1,1]){const cap=b(0,h+1,side*depth/4,w+3,.3,depth*.58,roof);cap.rotateX(side*.32);}
@@ -105,14 +167,14 @@ export function createMountainRenderer(){
  for(const hotel of MOUNTAIN_HOTELS){const {x,y,width:w,depth:d,floors,base,name}=hotel,h=floors*3.2;
   plots.push({x,y,r:23});box(x,base+.1,y,w+4,.2,d+4,stone);
   box(x,base+h/2,y,w,h,d,hotelMats[floors%4]);box(x,base+h+.3,y,w+1,.6,d+1,roof);
-  for(let f=0;f<floors;f++)for(const side of [-1,1])for(let j=0;j<5;j++)box(x-10+j*5,base+1.7+f*3.2,y+side*(d/2+.25),2.6,1.7,.12,glass);
-  for(let f=0;f<floors;f++)for(const side of [-1,1])for(let j=0;j<3;j++)box(x+side*(w/2+.25),base+1.7+f*3.2,y-6+j*6,.12,1.7,2.5,glass);
+  for(let f=0;f<floors;f++)for(const side of [-1,1])for(let j=0;j<5;j++)box(x-10+j*5,base+1.7+f*3.2,y+side*(d/2+.25),2.6,1.7,.12,windowPane(f,j,x));
+  for(let f=0;f<floors;f++)for(const side of [-1,1])for(let j=0;j<3;j++)box(x+side*(w/2+.25),base+1.7+f*3.2,y-6+j*6,.12,1.7,2.5,windowPane(f,j,x));
   box(x,base+1.5,y-d/2-.4,5,3,.2,glass);box(x,base+3.2,y-d/2-1.7,9,.3,4,roof);
   label(name,x,base+h+3,y);
  }
  label('川沿いの温泉街',280,48,65);
  // A compact mountain resort sits on a connected terrace beyond the bridge.
- const summitBase=170.032,asphalt=mat('#777b76'),paving=mat('#c4c1ae'),white=mat('#e7e4d5'),yellow=mat('#eac44a'),dark=mat('#343e39');
+ const summitBase=170.032,asphalt=mat('#777b76'),paving=mat('#c4c1ae',{emissive:'#ffc484',emissiveIntensity:0}),white=mat('#e7e4d5'),yellow=mat('#eac44a'),dark=mat('#343e39');
  box(563,summitBase+.12,696,128,.22,24,paving);box(561,summitBase+.16,734,124,.25,4,paving);box(630,summitBase+.16,727,4,.25,60,paving);box(552,summitBase+.15,760,156,.25,7,asphalt);
  box(485,summitBase+.15,723,7,.25,88,asphalt);box(553,summitBase+.15,680,143,.25,7,asphalt);
  // Open shoulders reserve a 24 m corridor; leave the railway and gates unobstructed.
@@ -161,11 +223,11 @@ export function createMountainRenderer(){
  for(const [i,p]of summitPlots.entries()){
   const [x,y,w,d,floors,name]=p,h=floors*3.3,base=summitBase;plots.push({x,y,r:Math.max(w,d)});
   box(x,base+.04,y,w+5,.1,d+5,paving);if(y>775)box(x,base+.14,(760+y-d/2)/2,3,.2,y-d/2-760,paving);box(x,base-.6,y,w+1.6,1.4,d+1.6,stone);box(x,base+h/2,y,w,h,d,shopColors[i%3]);box(x,base+h+.3,y,w+1.6,.55,d+1.6,roof);
-  for(let f=0;f<floors;f++)for(const side of [-1,1])for(let j=0;j<4;j++)box(x-w*.35+j*w*.23,base+1.8+f*3.3,y+side*(d/2+.25),w*.14,1.5,.14,glass);
+  for(let f=0;f<floors;f++)for(const side of [-1,1])for(let j=0;j<4;j++)box(x-w*.35+j*w*.23,base+1.8+f*3.3,y+side*(d/2+.25),w*.14,1.5,.14,windowPane(f,j,i));
   box(x,base+1.4,y-d/2-.12,2.4,2.8,.2,wood);
   if(floors<3){for(const side of[-1,1]){const cap=box(x,base+h+.8,y+side*d/4,w+2,.3,d*.59,roof);cap.rotateX(side*.3);}}
   if(floors===1){box(x,base+2.9,y-d/2-1.3,w, .25,2.7,i%2?green:red);for(let j=0;j<3;j++){box(x-w*.32+j*w*.32,base+.7,y-d/2-1.2,2.5,1.4,1,wood);box(x-w*.32+j*w*.32,base+1.5,y-d/2-1.2,2,.2,.8,cream);}}
-  sign(name,x,base+(floors===1?4.1:3.4),y-d/2-.3,Math.min(w-1,16));
+  sign(name,x,base+(floors===1?4.1:3.4),y-d/2-.58,Math.min(w-1,16));
  }
  // Between the tea house and the inn. Local z goes from the station towards the hotel road.
  function buildStationeryCentre(){
@@ -288,6 +350,23 @@ export function createMountainRenderer(){
   return phase=>{light.emissiveIntensity=phase==='night'?1.4:phase==='sunset' ? .76 : .18;};
  }
  const mallLighting=buildStationeryCentre();
+ // Continue the station plaza past the buffers to the shops and the cable car.
+ box(610,summitBase+.13,720,5.4,.24,24,paving);
+ for(const side of [-1,1]){
+  box(610+side*2.42,summitBase+.26,720,.12,.024,24,cream);
+  for(const y of [711,721,731]){
+   const x=610+side*3;
+   box(x,summitBase+1.86,y,.15,3.66,.15,wood);
+   box(x,summitBase+3.84,y,.48,.72,.48,platformLight);
+   box(x,summitBase+4.26,y,.7,.15,.7,roof);
+   box(x,summitBase+.48,y,.57,.96,.57,stone);
+  }
+ }
+ for(const x of [514,540,566]){
+  box(x,summitBase+2.63,736.1,9,.12,.17,platformLight);
+
+  for(const u of [-4.45,4.45])box(x+u,summitBase+1.44,736.14,.11,2.78,.11,wood);
+ }
  // Low valley-facing terrace, benches and station access preserve the vista.
  for(let x=502;x<625;x+=8){box(x,summitBase+.7,667,.12,1.4,.12,wood);if(x<620)beam([x,667,summitBase+1.2],[x+8,667,summitBase+1.2],.13,wood);}
  for(const x of[526,555,596]){box(x,summitBase+.55,672,4,.25,1.1,wood);for(const dx of[-1.4,1.4])box(x+dx,summitBase+.25,672,.18,.5,.7,dark);}
@@ -326,5 +405,5 @@ export function createMountainRenderer(){
  const cable=createCableCarRenderer();root.add(cable.root);
  const ropeway=createRopewayRenderer();root.add(ropeway.root);
  // The lake ropeway (loaded later, see lakeway-renderer.mjs) shares the coarse outer ground and the tree materials.
- return {root,ready:Promise.all(textureLoads),cable,ropeway,outer:outerMesh,forest:{leaf:leafMaterial,stem:wood,leafGeo,stemGeo},setPhase(phase){mallLighting(phase);cable.setPhase(phase);ropeway.setPhase(phase);},update(mode,control,states,visual,time=0,cableTime=time,ropewayTime=cableTime){cable.update(cableTime);ropeway.update(ropewayTime);turntable.rotation.y=mountainTurntableState(visual?.trafficTime??0).angle;const crossing=summitCrossingState(visual);crossingArms.forEach(p=>p.rotation.z=-p.userData.side*(1-crossing.close)*Math.PI/2);crossingLights.forEach((m,i)=>m.emissiveIntensity=crossing.alarm&&Math.floor(time*2)%2===i%2?2:.05);for(const label of labels)label.visible=mode==='orbit';if(states)signals.forEach((m,j)=>{const block=[0,1,1,0][j],owner=Array.isArray(control?.owners)?control.owners[block]:control?.owner,s=owner===null||owner===undefined?null:states[owner],direction=visual?.mountainSignals?.[block]??s?.trip,green=direction===(j===0||j===2?1:-1),color=green?'#40c96b':'#bb3028';m.color.set(color);m.emissive.set(color);});},dispose(){for(const b of staticBatches)b.dispose();cable.dispose();ropeway.dispose();leaves.dispose();stems.dispose();ties.dispose();rocks.dispose();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();},treeCount:ti};
+ return {root,ready:Promise.all(textureLoads),cable,ropeway,outer:outerMesh,forest:{leaf:leafMaterial,stem:wood,leafGeo,stemGeo},setPhase(phase){stationLighting(phase);paving.emissiveIntensity=phase==='night'?.068:0;mallLighting(phase);cable.setPhase(phase);ropeway.setPhase(phase);},update(mode,control,states,visual,time=0,cableTime=time,ropewayTime=cableTime){cable.update(cableTime);ropeway.update(ropewayTime);turntable.rotation.y=mountainTurntableState(visual?.trafficTime??0).angle;const crossing=summitCrossingState(visual);crossingArms.forEach(p=>p.rotation.z=-p.userData.side*(1-crossing.close)*Math.PI/2);crossingLights.forEach((m,i)=>m.emissiveIntensity=crossing.alarm&&Math.floor(time*2)%2===i%2?2:.05);for(const label of labels)label.visible=mode==='orbit';if(states)signals.forEach((m,j)=>{const block=[0,1,1,0][j],owner=Array.isArray(control?.owners)?control.owners[block]:control?.owner,s=owner===null||owner===undefined?null:states[owner],direction=visual?.mountainSignals?.[block]??s?.trip,green=direction===(j===0||j===2?1:-1),color=green?'#40c96b':'#bb3028';m.color.set(color);m.emissive.set(color);});},dispose(){for(const b of staticBatches)b.dispose();cable.dispose();ropeway.dispose();leaves.dispose();stems.dispose();ties.dispose();rocks.dispose();for(const g of geos)g.dispose();for(const m of mats)m.dispose();for(const t of textures)t.dispose();},treeCount:ti};
 }

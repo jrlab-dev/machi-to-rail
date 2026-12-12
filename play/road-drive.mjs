@@ -12,7 +12,7 @@ export function createRoadDrive(){
    const active=driver?.id===id;
    const target=active?driver.target:1;
    car.rate+=Math.sign(target-car.rate)*Math.min(Math.abs(target-car.rate),dt*(target<car.rate?1.6:.7));
-   car.time=advance(car.time,dt*car.rate);
+   car.time=advance(car.time,dt*car.rate,id);
    const lane=active?driver.lane:0;
    car.lane+=Math.sign(lane-car.lane)*Math.min(Math.abs(lane-car.lane),dt*.9*car.rate);
   }
