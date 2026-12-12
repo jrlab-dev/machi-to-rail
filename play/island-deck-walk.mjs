@@ -132,7 +132,13 @@ export function createDeckWalk(navigation){
     stick(x,z){stick={x,z};if(x||z)target=null;},clearInput(){keys.clear();stick={x:0,z:0};target=null;},
     toggleRun(){running=!running;return running;},
     teleport(at,facing=yaw){if(!active||suspended||!navigation.valid(at.x,at.z,at.y))return false;position={x:at.x,y:navigation.floor(at.x,at.z,at.y),z:at.z};yaw=facing;pitch=0;target=null;keys.clear();stick={x:0,z:0};return true;},
-    goTo(p){if(active&&!suspended&&navigation.valid(p.x,p.z,position.y)){target={x:p.x,z:p.z};return true;}return false;},
+    goTo(p){
+      if(!active||suspended||!navigation.valid(p.x,p.z,position.y))return false;
+      const points=navigation.route?.(position,p)??[p];
+      target=null;
+      for(let i=points.length-1;i>=0;i--)target={x:points[i].x,z:points[i].z,next:target};
+      return true;
+    },
     tick(dt){
       if(!active||suspended)return;
       dt=clamp(dt,0,.1);
@@ -141,7 +147,7 @@ export function createDeckWalk(navigation){
       const l=Math.hypot(x,z);if(l>1){x/=l;z/=l;}
       // Screen-relative: forward is the view direction (-sin,-cos), right is (cos,-sin).
       let dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=-x*Math.sin(yaw)+z*Math.cos(yaw),speed=running?6:1.4;
-      if(target){dx=target.x-position.x;dz=target.z-position.z;const distance=Math.hypot(dx,dz);if(distance<.15){target=null;return;}speed=Math.min(speed,distance/dt);dx/=distance;dz/=distance;}
+      if(target){dx=target.x-position.x;dz=target.z-position.z;const distance=Math.hypot(dx,dz);if(distance<.15){target=target.next;return;}speed=Math.min(speed,distance/dt);dx/=distance;dz/=distance;}
       const previous=position;position=navigation.move(position,dx*speed*dt,dz*speed*dt);
       if(target&&Math.hypot(position.x-previous.x,position.z-previous.z)<.001)target=null;
     },

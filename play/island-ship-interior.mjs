@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {createDeckWalk, bodyRadius} from './island-deck-walk.mjs?v=deck-walk-1';
+import {createDeckWalk, bodyRadius} from './island-deck-walk.mjs?v=grand-fountain-2';
 
 export const shipFloorNames = {1:'入口・ショップ',2:'ショッピング',3:'レストラン',4:'オフィス',8:'オフィス'};
 const liftX = 7.6, liftZ = -8.6, rise = 5.2;
@@ -96,8 +96,8 @@ function decor(scene) {
     const tiles = walking.filter(r=>r.y===y);
     const blockers=solid.filter(r=>r.y+r.h/2>y+.22 && r.y-r.h/2<y+1.8);
     const inside = (r,x,z,p) => Math.abs(r.x-x) < r.w/2+p && Math.abs(r.z-z) < r.d/2+p;
-    const valid = (x,z) => tiles.some(r=>inside(r,x,z,-bodyRadius)) && !blockers.some(r=>inside(r,x,z,bodyRadius));
-    return {valid,floor:()=>y,move(p,dx,dz){
+    const valid = (x,z) => (floor!==1 || Math.hypot(x,z-fountainZ)>=basinRadius+bodyRadius) && tiles.some(r=>inside(r,x,z,-bodyRadius)) && !blockers.some(r=>inside(r,x,z,bodyRadius));
+    return {valid,route:floor===1?aroundFountain:null,floor:()=>y,move(p,dx,dz){
       const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
       for(let i=0;i<steps;i++){
         if(valid(p.x+dx/steps,p.z))p={...p,x:p.x+dx/steps};
@@ -190,19 +190,47 @@ function shop(d,y,x,z,title,accent) {
   sign(title,x,y+2.86,z+1.98,'#fff6df',accent,3.7);
 }
 
+const fountainZ=15.2, basinRadius=4.6;
+
+// For floor taps across the basin, follow the shortest visible part of its outer walkway.
+function aroundFountain(start,end){
+  const clearance=basinRadius+bodyRadius;
+  function crosses(a,b){
+    const dx=b.x-a.x,dz=b.z-a.z;
+    const t=clamp((-a.x*dx+(fountainZ-a.z)*dz)/(dx*dx+dz*dz||1),0,1);
+    return Math.hypot(a.x+t*dx,a.z+t*dz-fountainZ)<clearance;
+  }
+  if(!crosses(start,end))return [end];
+  const count=24,r=clearance+.37;
+  const ring=Array.from({length:count},(_,i)=>({x:r*Math.cos(i*2*Math.PI/count),z:fountainZ+r*Math.sin(i*2*Math.PI/count)}));
+  let best=null,shortest=Infinity;
+  for(let i=0;i<count;i++){
+    if(crosses(start,ring[i]))continue;
+    for(const dir of [-1,1]){
+      const path=[];let length=Math.hypot(start.x-ring[i].x,start.z-ring[i].z);
+      for(let k=0;k<count&&length<shortest;k++){
+        const p=ring[(i+dir*k+count)%count];path.push(p);
+        if(!crosses(p,end)){
+          const total=length+Math.hypot(p.x-end.x,p.z-end.z);
+          if(total<shortest){best=[...path,end];shortest=total;}
+        }
+        length+=2*r*Math.sin(Math.PI/count);
+      }
+    }
+  }
+  return best||[end];
+}
+
 function lobbyFountain(d,side){
-  const x=side==='west'?7.9:-7.9,z=14.1,waterY=.57;
+  const x=0,z=fountainZ,waterY=.78;
   const stone=side==='west'?'#cdbba0':'#bccdc6',brass='#b5935c';
   for(const [height,radius,thickness,color] of [
-    [.09,2.10,.18,'#516466'],[.27,2.00,.22,stone],[.405,2.02,.05,brass],
-    [.49,2.07,.12,stone],[.56,2.10,.075,'#e3d8be'],
-    [.75,.44,.37,'#667c78'],[1.02,.30,.32,brass],[1.20,.52,.12,stone],[1.29,.40,.10,brass]
+    [.10,basinRadius,.20,'#516466'],[.36,4.48,.32,stone],[.54,4.53,.06,brass],
+    [.65,4.55,.16,stone],[.76,basinRadius,.08,'#e3d8be'],
+    [1.02,1.04,.60,'#607a79'],[1.57,.73,.54,stone],[1.89,.96,.15,brass],
+    [2.05,1.25,.21,stone],[2.21,1.56,.15,stone],[2.33,1.78,.105,brass],
+    [2.393,1.63,.045,'#72aaa6'],[2.83,.41,.84,stone],[3.31,.57,.16,brass]
   ])d.round(x,height,z,radius*2,thickness,radius*2,color);
-  // Narrow horizontal strips approximate the round basin for the walking controller.
-  for(let i=-4;i<=4;i++){
-    const offset=i*.46,halfWidth=Math.sqrt(2.10**2-offset**2);
-    d.block(x,.31,z+offset,2*halfWidth,.62,.46);
-  }
 
   const clock={value:0};
   const surface=new T.ShaderMaterial({
@@ -213,21 +241,21 @@ function lobbyFountain(d,side){
       void main(){
         float radius=length(local);
         float angle=mod(atan(local.y,local.x)+0.392699,0.785398)-0.392699;
-        float impact=length(vec2(radius*cos(angle)-1.53,radius*sin(angle)));
+        float impact=length(vec2(radius*cos(angle)-3.66,radius*sin(angle)));
         float ripples=pow(.5+.5*cos(impact*32.-clock*6.),5.)*exp(-3.6*impact);
         float shimmer=.5+.5*sin(local.x*12.+sin(local.y*8.+clock)*1.5-clock);
-        vec3 col=mix(vec3(.052,.27,.29),vec3(.13,.54,.52),radius/1.92);
+        vec3 col=mix(vec3(.052,.27,.29),vec3(.13,.54,.52),radius/4.37);
         col+=vec3(.39,.42,.35)*(ripples+.10*shimmer);
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`
   });
-  const pool=new T.Mesh(new T.CircleGeometry(1.91,64),surface);
+  const pool=new T.Mesh(new T.CircleGeometry(4.37,96),surface);
   pool.rotation.x=-Math.PI/2;pool.position.set(x,waterY+.035,z);pool.name='噴水の水面';d.detail(pool);
 
   // One curved stream is reused eight times. Moving highlights travel from spout to impact.
-  const path=new T.QuadraticBezierCurve3(new T.Vector3(.27,1.34,0),
-    new T.Vector3(.88,3.68,0),new T.Vector3(1.53,waterY+.035,0));
+  const path=new T.QuadraticBezierCurve3(new T.Vector3(1.44,2.40,0),
+    new T.Vector3(2.63,5.62,0),new T.Vector3(3.66,waterY+.035,0));
   const material=new T.ShaderMaterial({
     uniforms:{clock},
     vertexShader:`varying vec2 flow;
@@ -240,10 +268,20 @@ function lobbyFountain(d,side){
         #include <colorspace_fragment>
       }`
   });
-  const jets=new T.InstancedMesh(new T.TubeGeometry(path,24,.043,6,false),material,8);
-  const matrix=new T.Matrix4();
-  for(let i=0;i<8;i++)jets.setMatrixAt(i,matrix.makeRotationY(i*Math.PI/4));
-  jets.name='噴水の八本の水流';jets.position.set(x,0,z);d.detail(jets);
+  const jets=new T.InstancedMesh(new T.TubeGeometry(path,32,.065,7,false),material,16);
+  const matrix=new T.Matrix4(),scale=new T.Vector3();
+  for(let i=0;i<8;i++){
+    jets.setMatrixAt(i,matrix.makeRotationY(i*Math.PI/4));
+    // The crown rises from the central finial and falls inside the upper bowl.
+    matrix.makeRotationY((i+.5)*Math.PI/4).scale(scale.set(.36,1.86,.36));
+    matrix.setPosition(0,2.42-(waterY+.035)*1.86,0);
+    jets.setMatrixAt(i+8,matrix);
+  }
+  jets.name='中央大噴水の上下二段の水流';jets.position.set(x,0,z);d.detail(jets);
+  d.round(0,4.08,z,.55,1.48,.55,stone);
+  d.round(0,4.93,z,.86,.22,.86,brass);
+  d.round(0,5.19,z,1.23,.31,1.23,stone);
+  d.round(0,5.35,z,1.28,.07,1.28,brass);
   return clock;
 }
 
@@ -265,7 +303,7 @@ function grandLobby(d,trim,side){
   }
   for(let z=8;z<hallFront;z+=2.5)box(0,.027,z,12,.007,.021,'#bfb7a2');
   // A square terrazzo inset holds an eight-point brass and slate compass rose.
-  d.panel(0,.049,16.1,7,7,0,512,512,g=>{
+  d.panel(0,.049,23.2,4.8,4.8,0,512,512,g=>{
     g.fillStyle='#d9cdb5';g.fillRect(0,0,512,512);
     g.translate(256,256);
     for(const [r,color] of [[252,'#a89168'],[247,'#384f51'],[239,'#d8c8a6'],[210,'#997e55'],[207,'#e6d8b9']]){
@@ -390,12 +428,12 @@ function grandLobby(d,trim,side){
   box(deskX,3.45,deskZ-.54,3.61,.91,.17,frame);
   sign(header,deskX,3.45,deskZ-.44,'#fff2cb',frame,3.45);
 
-  // Two suspended paths are the lobby's visual focus. Cables end at the skylight beams.
+  // The suspended paths frame the fountain beneath the skylight.
   for(const [index,color] of [[0,'#bf9d5d'],[1,'#91b4b3']]){
     const radius=index===0?5.65:4.15;
     const points=Array.from({length:28},(_,i)=>{
       const t=i*Math.PI/14;
-      return [.45+radius*Math.cos(t),9.18+index*1.16+1.31*Math.sin(t+.76+index),10.65+radius*.47*Math.sin(t)];
+      return [.45+radius*Math.cos(t),9.18+index*1.16+1.31*Math.sin(t+.76+index),fountainZ+radius*.47*Math.sin(t)];
     });
     ribbon(points,index===0?.129:.103,color);
     for(const i of [3,12,23]){
