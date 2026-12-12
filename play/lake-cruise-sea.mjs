@@ -1,9 +1,9 @@
 import * as T from 'three';
 import {createCityShip} from './island-city-ship.mjs?v=deck-gallery-1';
 import {shipPose,shipToWorld} from './island-voyage.mjs?v=glass-lobby-2f-1';
-import {cruiseKit,createCruiseBoat} from './lake-cruise-model.mjs?v=lake-lift-4';
-import {makeLowerShore} from './lake-cruise-shore.mjs?v=lake-lift-4';
-import {recovery,seaHarbour,openSeaExit,farApproach,oceanReturnStart,smooth,mix} from './lake-cruise-route.mjs?v=lake-lift-4';
+import {cruiseKit,createCruiseBoat} from './lake-cruise-model.mjs?v=cruise-water-4';
+import {makeLowerShore} from './lake-cruise-shore.mjs?v=cruise-water-4';
+import {recovery,seaHarbour,openSeaExit,farApproach,oceanReturnStart,smooth,mix} from './lake-cruise-route.mjs?v=cruise-water-4';
 
 function atShip(p,pose){
   const {x,y,z}=shipToWorld({x:p[0],y:p[1],z:p[2]},pose);
@@ -109,14 +109,26 @@ export function makeCruiseSea(kit){
   const fill=new T.HemisphereLight(0xd0e9fc,0x677d69,2.05);scene.add(fill);
   const sun=new T.DirectionalLight(0xffefd6,2.2);sun.position.set(-160,340,-290);scene.add(sun);
   scene.add(coast,ship.root);scene.fog=new T.Fog('#d8e7e9',2400,10000);
-  const skyUniforms={top:{value:new T.Color('#8bb4d8')},low:{value:new T.Color('#d7edf0')},dusk:{value:0}};
+  const skyUniforms={top:{value:new T.Color('#8bb4d8')},low:{value:new T.Color('#d7edf0')},dusk:{value:0},skyTime:{value:0}};
   const skySphere=new T.Mesh(new T.SphereGeometry(14500,32,16),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms:skyUniforms,
     vertexShader:'varying vec3 ray; void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader:`varying vec3 ray; uniform vec3 top; uniform vec3 low; uniform float dusk;
+    fragmentShader:`varying vec3 ray; uniform vec3 top; uniform vec3 low; uniform float dusk,skyTime;
+    float cloudNoise(vec2 p){
+      vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      vec4 n=(i.x+vec4(0.,1.,0.,1.))*13.17+(i.y+vec4(0.,0.,1.,1.))*73.35;
+      vec4 v=fract(sin(n)*4375.5);
+      return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y);
+    }
     void main(){vec3 d=normalize(ray);vec3 c=mix(low,top,smoothstep(-.08,.64,d.y));
       float sunward=pow(max(dot(d,normalize(vec3(-.6,.15,.72))),0.0),9.0);
       c+=vec3(.15,.045,.005)*sunward*dusk;
+      if(d.y>.012){
+        vec2 q=1.28*d.xz/(d.y+.048)+vec2(skyTime*.007,0.);
+        float cloud=.57*cloudNoise(q)+.27*cloudNoise(q*2.21)+.16*cloudNoise(q*5.23);
+        float cover=smoothstep(.49,.74,cloud)*smoothstep(.012,.13,d.y);
+        c=mix(c,low*1.36,cover*.7);
+      }
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -124,30 +136,10 @@ export function makeCruiseSea(kit){
   }));
   skySphere.frustumCulled=false;skySphere.renderOrder=-1000;scene.add(skySphere);
   const {box}=kit,{floor,x}=recovery;
-  const water=box(scene,0,-.65,0,33000,1.15,33000,'#398a9e');
-  const waterTime={value:0};
-  water.material.onBeforeCompile=shader=>{
-    shader.uniforms.cruiseWaterTime=waterTime;
-    shader.vertexShader='varying vec2 cruiseSea;\n'+shader.vertexShader.replace('#include <worldpos_vertex>',
-      '#include <worldpos_vertex>\n cruiseSea=(modelMatrix*vec4(transformed,1.0)).xz;');
-    shader.fragmentShader='uniform float cruiseWaterTime; varying vec2 cruiseSea;\n'+shader.fragmentShader.replace(
-      '#include <color_fragment>',`#include <color_fragment>
-      float wave=sin(cruiseSea.x*.14+cruiseSea.y*.07-cruiseWaterTime*1.8);
-      float chop=sin(cruiseSea.y*.25-cruiseSea.x*.05+cruiseWaterTime*2.2);
-      float detail=1.0-smoothstep(130.0,750.0,distance(cruiseSea,cameraPosition.xz));
-      diffuseColor.rgb*=1.0+detail*(wave*.05+chop*.04);
-      diffuseColor.rgb+=vec3(.035,.045,.047)*detail*smoothstep(1.45,1.9,wave+chop);`);
-  };
-  const ripples=new T.Group();scene.add(ripples);
-  for(let i=0;i<36;i++){
-    const x=Math.sin(i*11.3)*310+i*14-230,z=30+(i*19)%340;
-    box(ripples,x,-.04,z,5+i%11,.028,.46,'#76aeb3').rotation.y=i*.31;
-  }
-  kit.bake(ripples);
   const lift=makeLowerShore(coast,kit),liftUpper=200;
   const rig=crane(kit,ship.root);
   coast.position.set(seaHarbour.x,0,seaHarbour.z);coast.rotation.y=seaHarbour.yaw;
-  ripples.position.copy(coast.position);ripples.rotation.y=seaHarbour.yaw;
+
   const localCoast=p=>atShip(p,seaHarbour);
   const nearApproach=[x-135,0,outerBerth+65];
   const oceanStart=localCoast([0,0,openSeaExit]);
@@ -165,7 +157,7 @@ export function makeCruiseSea(kit){
       if(phase==='lowering')y=liftUpper*(1-smooth(p));
       if(phase==='raising')y=liftUpper*smooth(p);
       if(phase==='harbour'||phase==='harbourHome')position=mix(port,[0,0,openSeaExit],phase==='harbour'?p:1-p);
-      lift.setHeight(y,seconds);
+      lift.setHeight(y);
       lift.setGate(['harbour','harbourHome'].includes(phase)?1:phase==='seaGate'?smooth(p):phase==='seaGateHome'?1-smooth(p):0);
       position=localCoast([position[0],y,position[2]]);
       heading=localCoast([0,y,openSeaExit+1]);
@@ -201,7 +193,7 @@ export function makeCruiseSea(kit){
     const yaw=Math.atan2(heading[0]-position[0],heading[2]-position[2]);
     return {p:position,yaw,frame};
   }
-  return {scene,pose,update(camera,seconds,phase){
+  return {scene,platform:lift.platform,pose,update(camera,seconds,phase){
     const dark=phase==='night',dusk=phase==='sunset';
     const sky=dark?'#132d43':dusk?'#e6a782':'#cfe5ed';
     if(scene.userData.light!==phase){
@@ -212,10 +204,8 @@ export function makeCruiseSea(kit){
       fill.intensity=dark?.92:dusk?1.66:2.05;
       sun.intensity=dark?.27:dusk?1.15:2.2;
       sun.color.set(dark?'#8da7dd':dusk?'#ffd09b':'#ffefd6');
-      water.material.color.set(dark?'#244b65':dusk?'#57959c':'#398a9e');
     }
-    skySphere.position.copy(camera.position);
-    waterTime.value=seconds;
+    skySphere.position.copy(camera.position);skyUniforms.skyTime.value=seconds;
     if(ship.root.visible)ship.update(camera.position.distanceTo(ship.root.position),seconds);
   },dispose(){skySphere.geometry.dispose();skySphere.material.dispose();ship.dispose();}};
 }

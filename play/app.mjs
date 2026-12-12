@@ -1704,7 +1704,7 @@ async function openLakeCruise(reverse=false){
   const seconds=simulationTime;
   const embarkAtLake=lakewayStop==='湖';
   try{
-    const {createLakeCruise}=await import('./lake-cruise.mjs?v=lake-lift-4');
+    const {createLakeCruise}=await import('./lake-cruise.mjs?v=cruise-water-4');
     if(reverse){
       if(!onShipDeck()||!await switchTown('mountain'))return;
       shipCruiseReturn=false;
@@ -1721,7 +1721,7 @@ async function openLakeCruise(reverse=false){
         transferWatch=null;lakewayActive=true;
       },
       async onEnter(seaSeconds){
-        const [,berth]=await Promise.all([loadVoyage(),import('./lake-cruise-sea.mjs?v=lake-lift-4')]);
+        const [,berth]=await Promise.all([loadVoyage(),import('./lake-cruise-sea.mjs?v=cruise-water-4')]);
         cruiseBerthFactory=berth.mountRecoveredCruise;
         if(!await switchTown('island'))throw Error('未来島を開けませんでした。');
         simulationTime=seaSeconds;
@@ -2108,7 +2108,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
   if(islandRenderer?.shipVisible&&!shipInterior)islandRenderer.updateShip(camera.position,shipFrame,simulationTime);
   farTrains.update(!!islandRenderer?.farDetail,[carParts,oppositeParts]);
   syncCruiseEntry();
-  const cruiseScene=lakeCruise?.tick(Math.min(.12,elapsed),camera,lightingPhase);
+  const cruiseScene=lakeCruise?.tick(Math.min(.12,elapsed),camera,lightingPhase,renderer);
   if(cruiseScene)renderer.render(cruiseScene,camera);
   else renderer.render(shipInterior?.scene||scene,camera);frameCount++;
   // 最初の絵が本当に描き終わるまで読み込み表示を残す（readPixels で描画の完了を待つ）。

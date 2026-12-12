@@ -138,6 +138,20 @@ export function createCruiseBoat({box,cylinder,sign,mesh,strut,bake}){
       cylinder(cabin,s*3.6,1.66,z,.225,.1,steel);
     }
   }
+  // Timber handrail, coiled mooring lines and brass capstans seen from the deck.
+  for(const side of [-1,1]){
+    for(const [x,z,u,v] of [[3.43,5.8,2.66,8.3],[2.66,8.3,.9,11],[.9,11,0,11.85]]){
+      strut(cabin,[side*x,2.5,z],[side*u,2.5,v],.108,'#96562e');
+      strut(cabin,[side*x,2.02,z],[side*u,2.02,v],.041,steel);
+    }
+    cylinder(cabin,side*1.45,1.76,8.2,.208,.085,'#c89451');
+    for(let i=0;i<4;i++){
+      const coil=mesh(cabin,new T.TorusGeometry(.27+i*.068,.035,6,32),'#e1bc85');
+      coil.position.set(side*1.45,1.44,8.2);coil.rotation.x=Math.PI/2;
+    }
+    box(cabin,side*2.18,4.44,-6.71,1.28,.32,2.22,cream);
+    for(let i=0;i<6;i++)box(cabin,side*2.18,4.61,-7.46+i*.3,1.04,.045,.11,dark);
+  }
   box(cabin,0,1.93,11.85,.085,1.04,.085,steel);
   box(cabin,0,4.41,1.6,2.6,.25,2.8,dark);
   for(const s of [-1,1])box(cabin,s*.62,4.55,1.6,1.16,.05,2.59,'#699fad');
@@ -169,28 +183,69 @@ export function createCruiseWake(){
   geometry.setAttribute('position',new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));
   geometry.setAttribute('foam',new T.BufferAttribute(paint,3).setUsage(T.DynamicDrawUsage));
   const material=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,polygonOffset:true,
-    polygonOffsetFactor:-3,uniforms:{clock:{value:0}},
+    polygonOffsetFactor:-3,uniforms:{clock:{value:0},luma:{value:1}},
     vertexShader:`attribute vec3 foam; varying vec3 wake; varying vec3 world;
       void main(){wake=foam;world=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform float clock; varying vec3 wake; varying vec3 world;
+    fragmentShader:`uniform float clock,luma; varying vec3 wake; varying vec3 world;
+      float hash(vec2 p){
+        vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+        a+=dot(a,a.yzx+33.33);
+        return fract((a.x+a.y)*a.z);
+      }
+      float noise2(vec2 p){
+        vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+      }
       void main(){
-        float rail=exp(-pow((abs(wake.x)-.70)*5.0,2.));
-        float churn=pow(max(0.,1.-abs(wake.x)*1.25),2.5)*.63;
-        float rip=sin(world.x*4.1+world.z*1.8+clock*3.)*sin(world.z*3.4-world.x*2.2);
-        float foam=(rail*.72+churn)*wake.y*(.64+max(0.,rip)*.36);
-        gl_FragColor=vec4(vec3(.80,.93,.94),foam*.66);
+        vec2 p=world.xz;
+        float swirl=noise2(p*.83+clock*.39)-.5;
+        float fleck=noise2(p*3.5+swirl*2.-clock*.6);
+        float d=abs(wake.x)+swirl*.26;
+        float rail=exp(-pow(abs(d-.74)*9.,2.))+.39*exp(-pow(abs(d-.54)*12.,2.));
+        float churn=pow(max(0.,1.-d*1.62),1.4);
+        float foam=(rail+churn)*wake.y*smoothstep(.14,.93,fleck+swirl*.56+.11);
+        gl_FragColor=vec4(vec3(.76,.95,.97)*luma,min(.92,foam));
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
   const root=new T.Mesh(geometry,material);root.frustumCulled=false;root.renderOrder=4;
   geometry.setDrawRange(0,0);
+  // Droplets follow short ballistic arcs outwards from both sides of the bow.
+  const seeds=new Float32Array(192*3);
+  for(let i=0;i<192;i++)seeds.set([(i*.618034)%1,(i*.754878)%1,i%2?1:-1],3*i);
+  const sprayGeometry=new T.BufferGeometry();
+  sprayGeometry.setAttribute('position',new T.BufferAttribute(seeds,3));
+  const sprayMaterial=new T.ShaderMaterial({
+    uniforms:{clock:material.uniforms.clock,luma:material.uniforms.luma,thrust:{value:0}},
+    transparent:true,depthWrite:false,
+    vertexShader:`uniform float clock,thrust;varying float fade;
+    void main(){
+      float age=fract(position.x+clock*(1.18+.67*position.y));
+      float run=1.4+position.y*4.1+age*4.5;
+      float x=min(run*.68,3.2)+age*(.7+position.x*1.6);
+      vec3 p=vec3(position.z*x,.06+thrust*age*(1.-age)*(1.5+position.x*2.3),12.2-run);
+      vec4 v=modelViewMatrix*vec4(p,1.);
+      gl_Position=projectionMatrix*v;
+      gl_PointSize=clamp((34.+position.y*52.)/max(1.,-v.z),1.,6.);
+      fade=thrust*(1.-age)*.86;
+    }`,
+    fragmentShader:`uniform float luma; varying float fade;
+    void main(){
+      gl_FragColor=vec4(vec3(.82,.96,1.)*luma,fade*(1.-smoothstep(.15,.5,length(gl_PointCoord-.5))));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+  });
+  const spray=new T.Points(sprayGeometry,sprayMaterial);
+  spray.frustumCulled=false;spray.renderOrder=5;root.add(spray);
   let previous=null,previousTime=0,nextSample=0;
-  function update(body,yaw,time,flowing){
+  function update(body,yaw,time,flowing,power,lighting){
     if(previous&&time<previousTime)clear();
     if(flowing&&time>=nextSample){
       const x=body.x-Math.sin(yaw)*7,z=body.z-Math.cos(yaw)*7;
       if(!previous||Math.hypot(x-previous[0],z-previous[1])>.36){
-        points.unshift({x,z,y:body.y+.075,yaw,born:time});
+        points.unshift({x,z,y:body.y+.075,yaw,born:time,strength:.12+.88*power});
         if(points.length>sampleCount)points.pop();
         previous=[x,z];
       }
@@ -200,20 +255,23 @@ export function createCruiseWake(){
     while(points.length&&time-points.at(-1).born>11)points.pop();
     let i=0;
     function vertex(sample,side){
-      const age=time-sample.born,width=2.65+age*1.12,j=i*3;
+      const age=time-sample.born,width=6.65+age*(1.18+sample.strength),j=i*3;
       positions[j]=sample.x+Math.cos(sample.yaw)*width*side;
       positions[j+1]=sample.y;
       positions[j+2]=sample.z-Math.sin(sample.yaw)*width*side;
-      paint[j]=side;paint[j+1]=Math.max(0,1-age/11)**1.38;i++;
+      paint[j]=side;paint[j+1]=sample.strength*Math.max(0,1-age/11)**1.38;i++;
     }
     for(let j=1;j<points.length;j++){
       const a=points[j-1],b=points[j];
       vertex(a,-1);vertex(a,1);vertex(b,1);
       vertex(a,-1);vertex(b,1);vertex(b,-1);
     }
+    spray.position.copy(body);spray.rotation.y=yaw;
+    spray.visible=flowing&&power>.04;sprayMaterial.uniforms.thrust.value=power;
+    material.uniforms.luma.value=lighting==='night'?.22:lighting==='sunset'?.73:1;
     material.uniforms.clock.value=time;
     geometry.setDrawRange(0,i);geometry.attributes.position.needsUpdate=true;geometry.attributes.foam.needsUpdate=true;
   }
   function clear(){points.length=0;previous=null;nextSample=0;geometry.setDrawRange(0,0);}
-  return {root,update,clear,dispose(){root.removeFromParent();geometry.dispose();material.dispose();}};
+  return {root,update,clear,dispose(){root.removeFromParent();geometry.dispose();material.dispose();sprayGeometry.dispose();sprayMaterial.dispose();}};
 }

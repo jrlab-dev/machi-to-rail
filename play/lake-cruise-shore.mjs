@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {lakePoint,liftBerth,townBerth} from './lake-cruise-route.mjs?v=lake-lift-4';
+import {lakePoint,liftBerth,townBerth} from './lake-cruise-route.mjs?v=cruise-water-4';
 
 const concrete='#83938b',steel='#355961',deepSteel='#264954',stone='#b1aa92',wood='#946e53';
 const ivory='#efe0bd',gold='#e7ae56',glass='#6c99a0';
@@ -257,24 +257,7 @@ export function makeLowerShore(root,kit){
   const gate=waterGate(root,kit,16.8);
   const platform=new T.Group();root.add(platform);
   box(platform,0,-1.47,0,22,1.42,33,'#405f68');
-  const surface=box(platform,0,-.07,0,20.8,.095,31.6,{color:'#298997',roughness:.28});
-  const clock={value:0};
-  surface.material.onBeforeCompile=shader=>{
-    shader.uniforms.tankTime=clock;
-    shader.vertexShader='varying vec2 tankUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n tankUV=position.xz*vec2(20.8,31.6);');
-    shader.fragmentShader='varying vec2 tankUV; uniform float tankTime;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      vec2 q=tankUV;
-      q+=.26*sin(q.yx*2.6+tankTime)+.13*cos(q*3.8-q.yx*2.4-tankTime);
-      q.y+=.31*sin(q.x*2.3+q.y*1.3+tankTime*.7);
-      float ripple=sin(q.x*3.7+q.y*2.2+tankTime*1.5+sin(q.y*1.7-tankTime));
-      float wave=sin(q.y*4.5-q.x*1.8-tankTime*2.2+ripple);
-      float hull=length((q-vec2(0.,.2))/vec2(4.,11.5));
-      float shade=smoothstep(.7,1.36,hull);
-      float wall=min(10.4-abs(tankUV.x),15.8-abs(tankUV.y));
-      diffuseColor.rgb*=mix(.35,1.,shade)*(.87+.13*wave+.1*ripple);
-      diffuseColor.rgb+=vec3(.12,.23,.21)*(smoothstep(1.58,2.,wave+ripple)+.45*exp(-wall*3.));`);
-  };
+  const sill=new T.Group();platform.add(sill);
   for(const x of [-10.8,10.8]){
     box(platform,x,.8,0,1.1,2.7,33,deepSteel);
     box(platform,x,2.18,0,1.35,.21,33,gold);
@@ -304,10 +287,10 @@ export function makeLowerShore(root,kit){
     }
     box(platform,s*10.8,3.3,0,.12,.12,31,ivory);
     {
-      const z=16*s;
-      box(platform,0,-1.1,z,22,1.9,.8,deepSteel);
-      box(platform,0,-.05,z,22,.25,.84,gold);
-      for(let i=-9;i<=9;i+=2)box(platform,i,-1,z*1.028,.88,.5,.1,gold).rotation.z=.45;
+      const z=16*s,edge=s>0?sill:platform;
+      box(edge,0,-.82,z,22,2.35,.8,deepSteel);
+      box(edge,0,.38,z,22,.16,.84,gold);
+      for(let i=-9;i<=9;i+=2)box(edge,i,-.54,z*1.028,.88,.5,.1,gold).rotation.z=.45;
     }
     // Fender piles and painted channel lights.
     for(let z=24;z<120;z+=8){
@@ -325,6 +308,17 @@ export function makeLowerShore(root,kit){
     cylinder(fixed,s*14.5,20.7,121,2.4,.55,steel);
     cylinder(fixed,s*14.5,22,121,1.35,2.2,strip);
     cylinder(fixed,s*14.5,23.7,121,2,1.4,paint,.2);
+    // Lantern glazing, gallery railings, access door and footing.
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,b=a+Math.PI/6;
+      const at=(angle,r,y)=>[s*14.5+Math.sin(angle)*r,y,121+Math.cos(angle)*r];
+      strut(fixed,at(a,2.23,21),at(a,2.23,22.1),.09,steel);
+      strut(fixed,at(a,2.23,22.1),at(b,2.23,22.1),.11,steel);
+      if(i%2===0)strut(fixed,at(a,1.38,21),at(a,1.38,23.1),.14,deepSteel);
+    }
+    for(const y of [1.4,5.6,8.5])cylinder(fixed,s*14.5,y,121,3.96,.33,steel);
+    box(fixed,s*14.5,9.65,118.55,1.28,2.4,.18,deepSteel);
+    for(const y of [13,16,19])box(fixed,s*14.5,y,121-(2.35-(y-13)*.085),.68,1,.21,steel);
     for(let i=0;i<4;i++){
       const x=s*(22+i*8),z=156+i*38;
       cylinder(fixed,x,.25,z,1.3,1.4,paint,.79);
@@ -333,10 +327,9 @@ export function makeLowerShore(root,kit){
     }
   }
   for(const g of [weights,ropes,returns,platform,fixed])bake(g);
-  return {setHeight(y,seconds){
-    clock.value=seconds;
+  return {platform,setHeight(y){
     platform.position.y=y;weights.position.y=206-y;
     ropes.position.y=y+3;ropes.scale.y=217-ropes.position.y;
     returns.position.y=weights.position.y+4;returns.scale.y=217-returns.position.y;
-  },setGate:gate};
+  },setGate(open){gate(open);sill.position.y=-1.45*open;}};
 }
