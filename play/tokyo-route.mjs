@@ -1,12 +1,17 @@
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
-const straight=2200, radius=140, turn=Math.PI*radius;
+const straight=3000, radius=360, turn=Math.PI*radius;
+const descent=3840,downhill=640;
+export const tokyoGround=[-1850,2406,-650,1150];
+export const tokyoTower={x:1650,y:330};
+// Open the ground over both ramps. End each cutting under the tunnel roof.
+export const tokyoCuttings=[[625,805],[descent+245,descent+downhill-215]];
 export const tokyoLength=2*(straight+turn);
 const wrap=d=>(d%tokyoLength+tokyoLength)%tokyoLength;
 export const tokyoStations=[
   {name:'丸の内地下',s:260,underground:true},
   {name:'東京',s:1250,underground:false},
   {name:'有楽町',s:2010,underground:false},
-  {name:'八重洲地下',s:3540,underground:true}
+  {name:'八重洲地下',s:straight+turn+1700,underground:true}
 ];
 export const isTokyo=town=>town?.tokyo==='marunouchi-loop-v1';
 export function tokyoPose(distance){
@@ -16,8 +21,8 @@ export function tokyoPose(distance){
   else if(s<straight+turn){a=(s-straight)/radius;x=straight+radius*Math.sin(a);y=radius*(1-Math.cos(a));}
   else if(s<2*straight+turn){x=2*straight+turn-s;y=2*radius;a=Math.PI;}
   else{a=Math.PI+(s-2*straight-turn)/radius;x=radius*Math.sin(a);y=radius*(1-Math.cos(a));}
-  const rising=s<1800,span=rising?600:640;
-  const t=Math.min(1,Math.max(0,rising?(s-420)/span:(2820-s)/span));
+  const rising=s<1800,span=rising?600:downhill;
+  const t=Math.min(1,Math.max(0,rising?(s-420)/span:(descent+downhill-s)/span));
   return [x-1250,y,a,18*t*t*(3-2*t),Math.atan((rising?1:-1)*108*t*(1-t)/span)];
 }
 export const tokyoRoute={closed:true,length:tokyoLength,parts:[],sample:tokyoPose};

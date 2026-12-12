@@ -3,7 +3,99 @@ import {glassHall,plazaCrowns} from './tokyo-landmarks.mjs?v=rail-90';
 import {createSurfaceArt} from './tokyo-surface-art.mjs?v=rail-90';
 import {createSurfaceDetails,platformSlab} from './tokyo-surface-platform.mjs?v=rail-90';
 import {createPlatformInteriors} from './tokyo-platform-interior.mjs?v=rail-97';
-import {tokyoStations,tokyoLength,tokyoTrackSpacing,tokyoInnerDistance,tokyoPose} from './tokyo-route.mjs?v=rail-90';
+import {tokyoGround,tokyoCuttings,tokyoTower,tokyoStations,tokyoLength,tokyoTrackSpacing,tokyoInnerDistance,tokyoPose} from './tokyo-route.mjs?v=rail-90';
+
+// Use the same instance batches as the viaduct. The four splayed trusses
+// narrow into a continuous shaft just below the first observation deck.
+function towerPark(box,beam,tree){
+  const {x,y}=tokyoTower,red='#e43816',ivory='#fff5dd',slate='#383f45';
+  const angle=.31,c=Math.cos(angle),s=Math.sin(angle);
+  const point=(u,v,h)=>[x+c*u-s*v,11+h,-y-s*u-c*v];
+  function block(u,v,h,w,d,b,color,kind){
+    const [X,Z,Y]=point(u,v,h);
+    box(X,-Y,Z,w,d,b,color,angle,0,kind);
+  }
+  function bar(a,b,r,color=red){beam(point(...a),point(...b),r,r,color,'steel');}
+  block(0,0,.05,256,246,.14,'#779654');
+  block(0,0,.14,132,132,.12,'#c2bda7');
+  block(0,0,.19,17,246,.08,'#decfb3');
+  block(0,0,.19,256,17,.08,'#decfb3');
+  for(const side of [-1,1]){
+    for(let i=-5;i<=5;i++){
+      if(!i)continue;
+      for(const [u,v] of [[i*19,side*99],[side*108,i*17]]){
+        const [X,,Y]=point(u,v,0);
+        const size=2.4+.55*Math.sin(X);
+        box(X,-Y,14.4,.68,.68,6.6,'#74553b');tree(X,-Y,18.5,size);
+      }
+    }
+  }
+  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+  for(const [u,v] of corners){
+    block(u*50,v*50,2.3,18,18,4.25,'#a59c90');
+    block(u*50,v*50,4.6,16,16,.5,slate);
+  }
+  block(0,0,8,47,46,15.6,'#e1d7c3');
+  block(0,0,13,48,47,4,'#43717e');
+  block(0,0,16,51,50,1.3,ivory);
+  block(0,0,74,6,6,116,'#bd3624','steel');
+  // [height, half span, width of each corner leg]
+  const levels=[[4,56,13],[20,48,12],[36,41,11],[52,35,10],[68,30,9],[84,26,8],[100,23,7],[116,20,6],[132,18,5],[147,15,4],[161,13,3],[175,11,2],[189,9,2],[203,7,2],[217,6,2],[231,5,2],[245,4,2]];
+  for(let face=0;face<4;face++){
+    const [u,v]=corners[face],[U,V]=corners[(face+1)%4];
+    const edge=([h,r],t)=>[r*(u+(U-u)*t),r*(v+(V-v)*t),h];
+    for(let i=0;i<levels.length-1;i++){
+      const a=levels[i],b=levels[i+1],w=i<8?1.08:.75;
+      const color=i>=12&&i<14?ivory:red;
+      bar(edge(a,0),edge(b,0),2.1*w,color);
+      if(i<4){
+        for(const sign of [0,1]){
+          const t=a[2]/(2*a[1]),p=b[2]/(2*b[1]);
+          const l=edge(a,sign?t:1-t),m=edge(b,sign?p:1-p);
+          bar(l,m,1.35,color);
+          bar(l,edge(b,1-sign),.91,color);
+          bar(m,edge(a,1-sign),.91,color);
+          bar(l,edge(a,1-sign),.94,color);
+        }
+      }else{
+        bar(edge(a,0),edge(a,1),w,color);
+        bar(edge(a,0),edge(b,1),w*.82,color);
+        bar(edge(a,1),edge(b,0),w*.82,color);
+      }
+    }
+    // Curved lower arch and its vertical hangers.
+    const arc=t=>{
+      const q=(2*t-1)**2,r=30+11*q;
+      return edge([64-27*q,r],.5+(t-.5)*(1-11/r));
+    };
+    for(let i=0;i<12;i++){
+      bar(arc(i/12),arc((i+1)/12),1.68);
+      bar(arc(i/12),edge(levels[4],i/12),.86);
+    }
+  }
+  for(const [h,w] of [[134,48],[226,23]]){
+    block(0,0,h-6,w-5,w-5,5,red,'steel');
+    block(0,0,h,w,w,11,ivory);
+    for(const z of [-2,2])block(0,0,h+z,w+.6,w+.6,2.9,'#345969');
+    for(const z of [-5,0,5])block(0,0,h+z,w+1,w+1,.66,'#ffcd73','lamp');
+    for(const sign of [-1,1]){
+      for(let j=-3;j<=3;j++){
+        block(sign*(w/2+.4),j*w/8,h,.6,.55,10,ivory);
+        block(j*w/8,sign*(w/2+.4),h,.55,.6,10,ivory);
+      }
+    }
+    for(const [u,v] of corners){
+      block(u*w/2,v*w/2,h+6,1.2,1.2,1.5,'#ff3822','lamp');
+    }
+    block(0,0,h+6,w+2,w+2,1.4,red,'steel');
+  }
+  for(let i=0;i<7;i++){
+    const w=6-i*.78;
+    block(0,0,249+i*8,w,w,8.2,i%2?ivory:red,'steel');
+    if(i<4)block(0,0,245+i*8,w+3,w+3,1.2,red,'steel');
+  }
+  block(0,0,302,2,2,2.6,'#ff2211','lamp');
+}
 
 function facadeTexture(){
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=512;
@@ -58,7 +150,7 @@ export function createTokyoRenderer(loader,onError){
   let group=root,disposed=false,landmark=null;
   function material(color,kind='plain'){
     if(materials.has(kind))return materials.get(kind);
-    if(kind==='plain'||kind==='lamp'){
+    if(kind==='plain'||kind==='steel'||kind==='lamp'){
       const m=kind==='lamp'?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.83});
       materials.set(kind,m);instanceTints.set(m,[]);return m;
     }
@@ -275,10 +367,10 @@ export function createTokyoRenderer(loader,onError){
     box(x,y,base+height+.21,w+.25,d+.25,.55,'#a4afb0');
     box(x-w*.13,y,base+height+1.6,w*.35,d*.38,2.7,'#849397');
   }
-  function beam(a,b,width,height,color){
+  function beam(a,b,width,height,color,kind){
     const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],length=Math.hypot(dx,dy,dz);
     box((a[0]+b[0])/2,-(a[2]+b[2])/2,(a[1]+b[1])/2,length,width,height,color,
-      Math.atan2(-dz,dx),Math.asin(dy/length));
+      Math.atan2(-dz,dx),Math.asin(dy/length),kind);
   }
   const trees=[];
   function tree(x,y,z,scale){
@@ -400,11 +492,86 @@ export function createTokyoRenderer(loader,onError){
     glassHall(surface,materials,(a,b,w,h)=>beam(a,b,w,h,'#dae0da'));
     for(let i=0;i<4;i++)building(520+i*47,-108,40,42,36+i%2*8,'#c2c5be');
   }
+  function towerDistrict(){
+    // The outer promenade follows the track. Paint lawns, paths and planted
+    // borders together so the whole garden takes a single draw call.
+    const garden=document.createElement('canvas');garden.width=garden.height=1024;
+    const g=garden.getContext('2d');
+    g.translate(512,512);g.scale(512/288,512/288);
+    function ring(r,tint,width){
+      g.beginPath();g.arc(0,0,r,0,2*Math.PI);g.strokeStyle=tint;g.lineWidth=width;g.stroke();
+    }
+    g.fillStyle='#75935d';g.fillRect(-288,-288,576,576);
+    for(let k=0;k<12;k++){
+      g.rotate(Math.PI/6);
+      g.fillStyle=k%2?'#88a660':'#90ab69';
+      g.beginPath();g.arc(0,0,236,0,Math.PI/6);g.lineTo(0,0);g.fill();
+      g.fillStyle='#d4c09c';g.fillRect(-6,-266,12,266);
+      g.fillStyle='#e9d8ac';g.fillRect(-4,-266,8,266);
+    }
+    for(const [r,t,w] of [[284,'#696f67',8],[266,'#516d48',25],[248,'#e6d3ac',12],[235,'#5e7c47',6],[196,'#d4c19d',6],[168,'#72934b',14]])ring(r,t,w);
+    for(let j=0;j<24;j++){
+      g.rotate(Math.PI/12);g.fillStyle=j%2?'#de9b68':'#f3cd82';
+      g.fillRect(-13,-238,26,5);
+    }
+    const map=new T.CanvasTexture(garden);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.MirroredRepeatWrapping;map.anisotropy=4;textures.push(map);
+    const grass=new T.MeshStandardMaterial({map,roughness:1});
+    const lawn=new T.Mesh(new T.CircleGeometry(288,80),grass);
+    lawn.userData.landmarkGeometry=true;lawn.rotation.x=-Math.PI/2;
+    lawn.position.set(1695,11.015,-355);materials.set('garden',grass);surface.add(lawn);
+    for(let j=0;j<96;j++){
+      const a=j*Math.PI/48,c=Math.cos(a),s=Math.sin(a);
+      const x=1695+266*c,y=355+266*s,k=2.6+Math.sin(5*j)*.7;
+      box(x,y,14.4,.7,.7,6.8,'#65513c');tree(x,y,18.6,k);
+      if(j%2===0){
+        const u=1695+242*c,v=355+242*s;
+        box(u,v,13.1,.32,.32,4.2,'#424948');box(u,v,15.5,1.3,1.3,.8,'#ffdc89',0,0,'lamp');
+      }
+    }
+    towerPark(box,beam,tree);
+    // Keep the station approach and the view across the inside of the bend open.
+    const colors=['#d2d9d8','#ede2cf','#a2bdc9','#c3c3b7'];
+    for(let i=0;i<12;i++){
+      const x=1160+i*103;
+      for(const [j,y] of [-434,-303,-183,-78,89,196,338,470,570,878,1010].entries()){
+        if(y>0&&y<800&&i>1&&i<10)continue;
+        const k=i*17+j*43;
+        const low=y===-78||y===89||(i===10&&y>0&&y<800);
+        const height=low?11+k%9:28+k%84;
+        building(x+(k%21),y,46+k%19,39+k%28,height,colors[k%4]);
+      }
+    }
+    for(let i=0;i<18;i++){
+      const x=-755+i*101;
+      for(const y of [545,645,827,955]){
+        const k=i*37+y;
+        building(x+k%24,y,46+k%23,49+k%18,22+k%92,colors[k%4]);
+      }
+    }
+    for(let i=0;i<15;i++){
+      const x=1390+i*62;
+      building(x,-507,38,48,70+(i*47)%105,colors[i%4]);
+      building(x,1090,39,49,70+(i*67)%113,colors[(i+1)%4]);
+    }
+    for(const y of [-125,-245,-365,813,940])box(1700,y,11.04,1200,16,.12,'#6c777c');
+    for(let i=0;i<12;i++)box(1120+i*103,-248,11.06,11,440,.12,'#777e7f');
+    for(const y of [-34,40]){
+      box(1375,y,11.03,640,14,.11,'#687379');
+      for(let i=0;i<32;i++)box(1065+20*i,y,11.11,8,.33,.03,'#f3e4c6');
+    }
+    for(let i=0;i<52;i++){
+      const [x,y,a]=tokyoPose(2220+i*31);
+      const u=x-57*Math.sin(a),v=y+57*Math.cos(a);
+      if(Math.hypot(u-1695,v-355)<283)continue;
+      box(u,v,14,.46,.46,6,'#69503c');tree(u,v,17.9,1.8+.25*Math.cos(i));
+    }
+    plazaCrowns(surface,materials,trees);
+  }
   function streetGrid(){
-    const bounds=[-1550,1330,-650,680];
+    const bounds=tokyoGround;
     const outline=new T.Shape();
     outline.moveTo(bounds[0],bounds[2]);outline.lineTo(bounds[1],bounds[2]);outline.lineTo(bounds[1],bounds[3]);outline.lineTo(bounds[0],bounds[3]);outline.closePath();
-    for(const [start,end] of [[625,1030],[2160,2615]]){
+    for(const [start,end] of tokyoCuttings){
       const left=[],right=[];
       for(let d=start;d<=end;d+=5){const [x,y,a]=tokyoPose(d);
         left.push(new T.Vector2(x-(tokyoTrackSpacing+4.1)*Math.sin(a),y+(tokyoTrackSpacing+4.1)*Math.cos(a)));
@@ -413,11 +580,12 @@ export function createTokyoRenderer(loader,onError){
       outline.holes.push(new T.Path([...left,...right.reverse()]));
     }
     const geo=new T.ShapeGeometry(outline),uv=geo.attributes.uv;
-    for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)-bounds[0])/2880,(uv.getY(i)-bounds[2])/1330);
+    for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)+1550)/2880,(uv.getY(i)+650)/1330);
     geo.rotateX(-Math.PI/2);
     const map=new T.TextureLoader().load(new URL('./assets/tokyo-aerial.webp',import.meta.url).href);
-    map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;textures.push(map);
-    const groundMat=new T.MeshBasicMaterial({map,color:'#e6e9e4'});materials.set('aerial',groundMat);
+    map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.MirroredRepeatWrapping;map.anisotropy=4;textures.push(map);
+    // Leave depth precision for the lawn and pavement at long viewing distances.
+    const groundMat=new T.MeshBasicMaterial({map,color:'#e6e9e4',polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2});materials.set('aerial',groundMat);
     const terrain=new T.Mesh(geo,groundMat);terrain.position.y=10.97;terrain.userData.terrain=true;group.add(terrain);
     for(const y of [-195,-312,210,315]){
       box(100,y,11.05,2050,13,.11,'#727b7e');
@@ -449,13 +617,12 @@ export function createTokyoRenderer(loader,onError){
       if(!disposed)dressTokyo(T,surface,existingBlocks);
     });
     viaductEdge();
-    plazaCrowns(surface,materials,trees);
     for(let x=250;x<900;x+=22){
       box(x,-5.8,14.4,1.6,2.4,6.55,'#aca69d');
       box(x,-2.6,16.6,2.0,8.3,.65,'#9e9990');
     }
   }
-  const stages=[tokyoPlatforms,stationSquare,streetGrid];
+  const stages=[tokyoPlatforms,stationSquare,streetGrid,towerDistrict];
   let stage=0;
   async function loadStation(){
     try{
@@ -477,6 +644,13 @@ export function createTokyoRenderer(loader,onError){
     if(approach&&!requested){requested=true;loadStation();}
     if(requested&&stage<stages.length){group=surface;stages[stage++]();flush();}
     const overview=mode==='orbit'||mode==='station';
+    const aerial=materials.get('aerial');
+    if(aerial)aerial.color.set(phase==='day'?'#e6e9e4':phase==='night'?'#394562':'#c99876');
+    const steel=materials.get('steel');
+    if(steel){
+      steel.emissive.set('#ff5212');
+      steel.emissiveIntensity=phase==='day'?0:phase==='night'?.94:.38;
+    }
     const lights=materials.get('footlights');
     if(lights)lights.opacity=phase==='day'?0:phase==='night'?.85:.32;
     if(landmark && landmark.userData.phase!==phase){

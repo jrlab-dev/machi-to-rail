@@ -11,7 +11,7 @@ import {hitDecorationIndex} from './train-decoration-3d.mjs?v=rail-90';
 import {decoratePaint} from './train-decorated-paint.mjs?v=train-lamps-1';
 import {setupDecorationEditor} from './train-decoration-editor.mjs?v=rail-90';
 import {getCollection,collectionStorage} from './collection-store.mjs?v=rail-90';
-import {tokyoTourShot} from './tokyo-auto-camera.mjs?v=rail-92';
+import {tokyoTourShot} from './tokyo-auto-camera.mjs?v=tower-1';
 import {islandStationShot,islandTourIndex,islandTourShot,helicopterShot} from './island-camera.mjs?v=island-tour-1';
 import {suspendedShot} from './suspended-camera.mjs?v=rail-92';
 import {startHorn,bindHorn,loadHornSample} from './cab-horn.mjs?v=steam-sound-1';
@@ -30,7 +30,7 @@ import {createGateWalk} from './island-gate-walk.mjs?v=heli-slide-1';
 import {createIslandTrain} from './island-train.mjs?v=train-lamps-1';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
-import {createTokyoRenderer} from './tokyo-renderer.mjs?v=plaza-1';
+import {createTokyoRenderer} from './tokyo-renderer.mjs?v=tower-1';
 import {stepMountainDirector} from './mountain-auto-camera.mjs?v=ropeway-2';
 import {crossingAudibility} from './crossing-audibility.mjs?v=rail-90';
 import {windowMode,adjustableMode,neutralAdjustment,dragAdjustment,zoomAdjustment,passengerView,hideViewedTrain,adjustedCamera,bindViewGestures} from './camera-adjustment.mjs?v=island-tour-1';
@@ -1272,7 +1272,7 @@ let mountainCameraPose=null,mountainCameraKey=null;
 let connectorMode=false,connectorStart=null;
 function setMode(next){selectedRoadPort=null;if(next!=='build'){tool=null;selected=null;landUI?.leave();firstFieldRail=null;}orbitGoal=null;if(next!=='build'){connectorMode=false;connectorStart=null;stationTool=false;}if(next==='build'&&town.trip){say('特急の旅は20駅の固定コースです。');return;}if(next==='build'&&isStationLoop(town)){say(loopName(town)+'は'+loopStations(town).length+'駅をめぐる専用コースです。');return;}if(next==='build'&&isMountain(town)){say('登山鉄道は地形に合わせた固定コースです。電車の色や音を変えて楽しめます。');return;}if(recording&&next==='build'){say('録画を終えてから編集してください。');return}if(next!==mode)viewGestures.cancel();if(replay&&next==='build')exitReplay();if(mode==='build'&&next!=='build')orbit.pitch=.88;mode=next;$('#editor').hidden=next!=='build';$('#memories').hidden=next!=='memories';document.body.classList.toggle('editing',next==='build');for(const b of $$('header nav button'))b.classList.toggle('active',b.id==='mode-'+next);if(next==='build'){invalidateAutoRecord(true);intercityFleet?.stop();if(isIntercity(town))fit();setAutoCamera(false);trainState.playing=false;trainState.speed=0;camMode='orbit';$('#window-view').value='';orbit.pitch=1.47;$$('[data-camera]').forEach(b=>b.classList.toggle('active',b.dataset.camera==='orbit'));$('#view-name').textContent='街全体';finishJourney();ui();palette();}updateMarkers();}
 let tokyoView=0;
-const tokyoViews=['丸の内広場','中央口','駅舎のドーム','東京駅ホーム'];
+const tokyoViews=['丸の内広場','中央口','駅舎のドーム','東京駅ホーム','赤い鉄塔'];
 let shiomiStop=0;
 const shiomiViews=[[163,22,16,95,21,0,52],[583,9,-35,534,5,-37,51],[1019,28,48,1043,22,52,57],[1479,47,-17,1505,38,-12,54],[2072,24,40,2140,22,4,51]];
 let mountainStopIndex=0,islandStopIndex=null;
@@ -1685,7 +1685,7 @@ function updateAutoCamera(){
  if(town.trip||isIsland(town)||isTokyo(town)||isSuspended(town)){
   const island=isIsland(town),tokyo=isTokyo(town);
   const tripKind=viewTrain===1?(town.tripService==='local'?'express':'local'):(town.tripService||'express');
-  const shot=town.trip?tripTourShot(v,camera.aspect,tripKind):island?islandTourShot(v,camera.aspect):tokyo?tokyoTourShot(v,time):suspendedShot(v,camera.aspect);
+  const shot=town.trip?tripTourShot(v,camera.aspect,tripKind):island?islandTourShot(v,camera.aspect):tokyo?tokyoTourShot(v,camera.aspect):suspendedShot(v,camera.aspect);
   if(director.shotId!==shot.id||director.mode!==shot.mode||directorCut<0){
    director={...director,shotId:shot.id,mode:shot.mode,landmark:shot.landmark,reason:town.trip?'trip-location':island?'island-location':tokyo?'tokyo-location':'suspended-location',cut:director.cut+1};
    directorCut=director.cut;autoRenderedPose=null;setCamera(shot.mode,true);applyVisual(lastVisual);
@@ -1992,6 +1992,8 @@ function moveCamera(v){if(!cableMode(camMode)){cableActive=false;cableStop=null;
     pos=new T.Vector3(0,18,164);target=new T.Vector3(0,22,94);camera.fov=portrait?63:45;
   }else if(!autoCamera&&!replay&&tokyoView===2){
     pos=new T.Vector3(80,portrait?33:29,portrait?157:142);target=new T.Vector3(122,portrait?26:27,88);camera.fov=portrait?64:49;
+  }else if(!autoCamera&&!replay&&tokyoView===4){
+    pos=new T.Vector3(2095,portrait?144:127,portrait?173:158);target=new T.Vector3(1650,portrait?83:91,-330);camera.fov=portrait?52:46;
   }else if(!autoCamera&&!replay){
     pos=new T.Vector3(-76,20.87,-3.4);target=new T.Vector3(-48,20.24,-.5);camera.fov=portrait?74:61;
   }else if(undergroundStationAt(p)){pos=world(-14.8,2.78,-2.55);target=world(-5.2,2.72,-9.25);camera.fov=portrait?75:66;}else{pos=new T.Vector3(-78,portrait?81:65,194);target=new T.Vector3(0,22,71);camera.fov=portrait?68:58;}}
