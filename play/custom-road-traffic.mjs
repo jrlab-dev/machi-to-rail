@@ -1,7 +1,7 @@
-import {BUILDING_TYPES, point, transform} from './core.mjs?v=family-wagon-2';
+import {BUILDING_TYPES, point, transform} from './core.mjs?v=town-edit-1';
 import {CLEARANCE, railHeight} from './rail-elevation.mjs?v=rail-90';
 import {canonicalRoadType, roadPorts, validateRoadNetwork} from './road-network.mjs?v=rail-90';
-import {propBox, rectsOverlap, roadRects, stationFootprint, stationGeometry} from './free-station.mjs?v=rail-97';
+import {propBox, rectsOverlap, roadRects, stationFootprint, stationGeometry} from './free-station.mjs?v=town-edit-1';
 import {selectedVehicles} from './traffic-selection.mjs?v=camp-kitchen-1';
 
 const level = -.415, lane = 1.55, speed = 3.5, tau = 2*Math.PI;

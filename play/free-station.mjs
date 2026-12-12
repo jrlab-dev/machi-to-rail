@@ -1,6 +1,6 @@
 // 自由編集の駅（設計書/自由編集の駅_20261126.md）。描画を持たない計算だけの部品。
 // core.mjs とは循環 import になるので、core の値はモジュールの上の段では使わない（関数の中だけで使う）。
-import {allPorts,matches,sampleItem,makeRoute,sampleRoute,formationAdvance,formationLength,formationFitsRoute,distanceOnRoute,BUILDING_TYPES,ROAD_TYPES} from './core.mjs?v=rail-97';
+import {allPorts,matches,sampleItem,makeRoute,sampleRoute,formationAdvance,formationLength,formationFitsRoute,distanceOnRoute,BUILDING_TYPES,ROAD_TYPES} from './core.mjs?v=town-edit-1';
 import {ROAD_CATALOG} from './road-network.mjs?v=rail-90';
 import {CLEARANCE} from './rail-elevation.mjs?v=rail-90';
 
@@ -42,7 +42,13 @@ const KIND_WORD={building:'たてもの',road:'どうろ',rail:'せんろ',tree:
 export const KIND_ORDER=['building','road','rail','tree','station'];
 
 const pieceLength=(kit,it)=>kit.pieces[it.piece].routes[0].length;
-const isStraight=(kit,it)=>!!it&&STRAIGHTS.includes(it.piece)&&!kit.pieces[it.piece]?.procedural;
+function isStraight(kit,it){
+ if(!it)return false;
+ const piece=kit.pieces[it.piece];
+ if(!piece||piece.procedural)return false;
+ // 地上の接続レールは、両端と両制御点が直線上なら通常の直線と同じ扱い。
+ return STRAIGHTS.includes(it.piece)||!!piece.connector&&piece.routes[0].control.every(p=>Math.abs(p[1])<1e-7);
+}
 // 置けない理由（タップした線路の種類）。
 export function railReason(kit,it){
  if(!it)return 'noRail';
@@ -210,7 +216,7 @@ export function normalizeStations(raw,rails,kit){
   if(out.length>=STATION_MAX)break;
   try{
    if(!s||typeof s!=='object'||typeof s.id!=='string'||!/^st-[1-9]\d{0,5}$/.test(s.id)||ids.has(s.id))continue;
-   if(!Array.isArray(s.rails)||!s.rails.length||s.rails.length>STATION_SPAN_MAX/10||!s.rails.every(Number.isInteger))continue;
+   if(!Array.isArray(s.rails)||!s.rails.length||s.rails.length>rails.length||!s.rails.every(Number.isInteger))continue;
    if(!STATION_SIDES.includes(s.side)||!validStationName(s.name))continue;
    const st={id:s.id,rails:[...s.rails],side:s.side,name:s.name};
    index??=portIndex(rails,kit);
@@ -244,8 +250,8 @@ export function freeStopTarget(route,stop,dir,formation,carLength){
 export function nextFreeStop(route,state,formation,carLength,stops){
  let best=null;
  stops.forEach((stop,k)=>{const t=freeStopTarget(route,stop,state.dir,formation,carLength);let r=(t-state.s)*(state.dir<0?-1:1);if(route.closed)r=((r%route.length)+route.length)%route.length;else if(r<-1e-6)return;r=Math.max(0,r);
-  // 発車したばかり（depart）なら、今出た駅は「次」にしない（輪なら一周先）。走りの計算は depart の間これを使わないので動きは同じ。
-  if(state.stationPhase==='depart'&&r<1){if(!route.closed)return;r+=route.length;}
+  // 発車したばかり（depart）なら、今出た駅は「次」にしない（輪なら一周先）。
+  if(state.stationPhase==='depart'&&(state.departed||0)<1&&r<1){if(!route.closed)return;r+=route.length;}
   if(!best||r<best.r)best={k,t,r};});
  return best;
 }
@@ -258,7 +264,8 @@ export function advanceFreeService(route,state,formation,dt,limit,carLength,stop
  if(s.stationPhase==='dwell'){s.speed=0;s.dwell=Math.max(0,(s.dwell??STATION_DWELL)-dt);if(s.dwell<=0){s.stationPhase='depart';s.departed=0;}return s;}
  if(s.stationPhase==='depart'&&(s.departed||0)>30)s.stationPhase='cruise';
  const half=formationLength(formation,carLength,GAP)/2,brake=4,next=nextFreeStop(route,s,formation,carLength,stops);
- const approaching=s.stationPhase!=='depart'&&next&&next.r<160;
+ // 直前に出た駅は nextFreeStop が除外済み。発車後30m以内にも隣の駅があり得る。
+ const approaching=next&&next.r<160;
  let target=limit;if(approaching)target=Math.min(target,Math.sqrt(2*1.2*Math.max(0,next.r-.015)));
  if(!route.closed){const remaining=s.dir>0?route.length-half-s.s:s.s-half;target=Math.min(target,Math.sqrt(Math.max(0,2*brake*remaining)));}
  s.speed=Math.max(0,s.speed+Math.max(-brake*dt,Math.min(acceleration*dt,target-s.speed)));
@@ -284,7 +291,8 @@ export function reverseFreeService(route,state,formation,carLength,stops){
 }
 // ドアの側。今の animateDoors の規則（+1＝車両の進む向きの右）を向きを問わない形にしたもの。2＝両側。
 export function freeDoorSide(car,g){
- const [lx]=toLocal(g,car.body[0],car.body[1]);if(Math.abs(lx)>g.length/2)return {side:0};
+ const [lx,ly]=toLocal(g,car.body[0],car.body[1]);
+ if(Math.abs(lx)>g.length/2||Math.abs(ly)>=3||Math.abs(car.body[3]??0)>=3)return {side:0};
  if(g.side==='both')return {side:2};
  const [tx,ty]=toWorld(g,lx,(g.side==='right'?-1:1)*PLATFORM.centerline),dx=tx-car.body[0],dy=ty-car.body[1],a=car.body[2]+(car.tail?Math.PI:0);
  return {side:Math.sign(dx*Math.sin(a)-dy*Math.cos(a))||0};
@@ -295,7 +303,7 @@ export function activeStations(town,activeDistrict){return activeDistrict?[]:(to
 // ---- 段階3・4：走行中の表示・ドア・視点で使う小さな計算 ----
 // 列車のどれかの車両がホームの横（線路の中心から3m以内）にいる駅。いなければ null。
 export function freeStationOf(cars,geometries){
- for(const g of geometries||[])for(const c of cars||[]){const b=c?.body;if(!b?.every?.(Number.isFinite))continue;const [lx,ly]=toLocal(g,b[0],b[1]);if(Math.abs(lx)<=g.span/2&&Math.abs(ly)<3)return g;}
+ for(const g of geometries||[])for(const c of cars||[]){const b=c?.body;if(!b?.every?.(Number.isFinite)||Math.abs(b[3]??0)>=3)continue;const [lx,ly]=toLocal(g,b[0],b[1]);if(Math.abs(lx)<=g.span/2&&Math.abs(ly)<3)return g;}
  return null;
 }
 // 編成がホームより長いか（ホームから外れた車両はドアを開けない）。

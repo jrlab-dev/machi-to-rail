@@ -1,8 +1,8 @@
 import {largeTown} from './large-town.mjs?v=rail-97';
 import {elevatedTown} from './elevated-town.mjs?v=rail-97';
-import {ROAD_TYPES,makeRoute,sampleRoute} from './core.mjs?v=rail-97';
+import {ROAD_TYPES,makeRoute,sampleRoute} from './core.mjs?v=town-edit-1';
 import {parallelRoute} from './district.mjs?v=rail-97';
-import {roadRects,stationGeometry,stationFootprint} from './free-station.mjs?v=rail-97';
+import {roadRects,stationGeometry,stationFootprint} from './free-station.mjs?v=town-edit-1';
 
 // Each row follows an existing neighbourhood. World +Z points south.
 const streets={

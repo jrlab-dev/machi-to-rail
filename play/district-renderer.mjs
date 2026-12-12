@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {sampleRoute,ROAD_TYPES} from './core.mjs?v=rail-97';
+import {sampleRoute,ROAD_TYPES} from './core.mjs?v=town-edit-1';
 import {STATION} from './district.mjs?v=rail-97';
 import {CROSSING,mountainHeight} from './district-landscape.mjs?v=rail-97';
 
