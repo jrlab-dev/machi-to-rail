@@ -20,7 +20,7 @@ export function createDeckNavigation(root,T,layout,aircraft=[]){
   }
   const instance=new T.Matrix4();
   root.traverseVisible(mesh=>{
-    if(!mesh.isMesh||/西東ロビーの可動ガラス戸/.test(mesh.name))return;
+    if(!mesh.isMesh||mesh.userData.deckLight||/西東ロビーの可動ガラス戸/.test(mesh.name))return;
     // Moving lift and belt surfaces are visited through the existing guided sequence.
     let ancestor=mesh;
     while(ancestor&&ancestor!==root){if(/塔のガラスエレベーター/.test(ancestor.name))return;ancestor=ancestor.parent;}

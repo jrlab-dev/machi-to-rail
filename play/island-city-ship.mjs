@@ -236,7 +236,7 @@ function streetBlocks(){
 }
 const blocks=streetBlocks();
 
-function buildHull(root,resources){
+function buildHull(root,resources,lighting){
   const pos=[],colors=[];
   function face(a,b,c,d,tint){
     const color=new T.Color(tint);
@@ -306,6 +306,7 @@ function buildHull(root,resources){
       }`);
   };
   material.customProgramCacheKey=()=>'liner-steel-plates';
+  lighting?.shade(material);
   const hull=new T.Mesh(g,material);hull.name='藍色の船殻と甲板';root.add(hull);
 }
 
@@ -506,6 +507,7 @@ function towerInterior(city,kit,resources,progress){
     if(shades)geometry.setAttribute('color',new T.Float32BufferAttribute(shades,3));
     geometry.computeVertexNormals();const mesh=new T.Mesh(geometry,material);mesh.name=name;
     group.add(mesh);resources.push(geometry,material);useDistanceBlend(material,progress);
+    if(shades)kit.lighting.shade(material);
   }
   out.finish();
   surface('塔の玄関・中央昇降路を囲む展望床',positions,
@@ -873,7 +875,106 @@ function seaTerminal(out){
 }
 const walkZ=x=>80+6.1*Math.sin((x+394)/58)+1.7*Math.sin((x+394)/32);
 
+function deckIllumination(resources){
+  const power={value:0},map={value:null};
+  function shade(material){
+    const compile=material.onBeforeCompile,key=material.customProgramCacheKey();
+    material.customProgramCacheKey=()=>key+'-promenade';
+    material.onBeforeCompile=shader=>{
+      compile.call(material,shader);
+      shader.uniforms.deckPower=power;shader.uniforms.deckGlow=map;
+      shader.vertexShader='varying vec3 deckPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          deckPoint=(instanceMatrix*vec4(position,1.)).xyz;
+        #else
+          deckPoint=position;
+        #endif`);
+      shader.fragmentShader='varying vec3 deckPoint; uniform float deckPower; uniform sampler2D deckGlow;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        if(deckPower>0. && deckPoint.y>=89.96 && deckPoint.y<99.){
+          vec2 p=deckPoint.xz;
+          float spill=texture2D(deckGlow,p/vec2(2048.,512.)+.5).r;
+          float pool=1.-smoothstep(.98,1.08,length((p-vec2(900.,65.))/vec2(52.,16.7)));
+          vec3 light=vec3(.075,.088,.115)+spill*vec3(.61,.43,.24);
+          light=mix(light,vec3(.13,.55,.75),pool);
+          totalEmissiveRadiance+=deckPower*diffuseColor.rgb*light*(1.-smoothstep(92.,99.,deckPoint.y));
+        }`);
+    };
+  }
+  function build(group,kit){
+    const pixels=new Uint8Array(1024*256);
+    function wash(x,z,rx,rz,strength){
+      const cx=x*.5+511.5,cz=z*.5+127.5;
+      for(let j=Math.max(0,Math.ceil(cz-rz/2));j<=Math.min(255,cz+rz/2);j++)
+        for(let i=Math.max(0,Math.ceil(cx-rx/2));i<=Math.min(1023,cx+rx/2);i++){
+          const f=1-4*(((i-cx)/rx)**2+((j-cz)/rz)**2);
+          if(f>0){const n=j*1024+i;pixels[n]=Math.min(255,pixels[n]+Math.round(255*strength*f*f));}
+        }
+    }
+    const lamps=new T.Group();lamps.name='甲板の歩行灯';group.add(lamps);
+    const material=new T.MeshBasicMaterial({toneMapped:false});
+    resources.push(material);
+    const out=batch(lamps,{...kit,material}),warm='#ffe2a2',aqua='#8fe7e6';
+    for(let x=-840;x<=820;x+=52)for(const z of [33,-205]){
+      out.box(x+.9,deck+6.96,z,1.95,.065,.51,warm);
+      wash(x+.9,z,28,22,.62);
+    }
+    for(let x=-880;x<=830;x+=12)for(const z of [22,-91,-214])wash(x,z,15,13,.38);
+    for(let z=-88;z<=22;z+=10)wash(-123,z,10,12,.46);
+    for(const [a,b] of kit.beltLights)out.beam(a,b,.15,'#f1c985');
+    for(const x of [-920,-665,-407,-125,151,405,660,880])
+      for(let z=-210;z<=26;z+=18)wash(x,z,10,21,.25);
+    for(const {doorX:x,z,depth} of skybridgeDistricts){
+      const front=z+depth/2-1.5;
+      out.box(x,deck+5.08,front+.235,7.28,.12,.09,warm);
+      for(const side of [-1,1]){
+        out.box(x+side*5.7,deck+6.92,front-11.5,.24,.05,21,warm);
+        out.box(x+side*4.4,deck+.682,22,.14,.03,15,warm);
+      }
+      for(const dz of [-13,0,11,21])wash(x,front+dz,16,15,.58);
+    }
+    for(const side of [-1,1]){
+      const x=towerX+side*3.18;
+      out.beam(new T.Vector3(x,91.54,-45),new T.Vector3(x,93.97,-63),.068,warm);
+      out.box(x,94,-72,.14,.09,18,warm);
+      out.box(-410+side*3.55,90.28,36,.09,.025,19,aqua);
+      for(const z of [13,23])out.box(towerX+side*3.14,96.85,towerZ+z,.31,.52,.31,warm);
+    }
+    for(let z=32;z<62;z+=6)out.box(-413.96,91.38,z,.11,.13,3.6,warm);
+    for(const z of [26,38,51,63])wash(-413,z,12,12,.53);
+    for(const [x,z] of gardenLamps()){
+      out.box(x,deck+1.09,z,.32,.33,.32,warm);
+      wash(x,z,15,11,.89);
+    }
+    for(const x of [858,879,900,921,942])for(const z of [42,87]){
+      out.box(x,deck+3.13,z,.50,.16,.50,warm);
+      wash(x,z,16,13,.65);
+    }
+    for(let i=0;i<36;i++){
+      const a=i*Math.PI/18,x=900+54.7*Math.cos(a),z=65+19.4*Math.sin(a);
+      out.box(x,deck+.30,z,.43,.04,.43,aqua);wash(x,z,9,8,.19);
+    }
+    out.finish();
+    for(const mesh of lamps.children){mesh.userData.deckLight=true;mesh.raycast=()=>{};}
+    map.value=new T.DataTexture(pixels,1024,256,T.RedFormat);
+    map.value.minFilter=map.value.magFilter=T.LinearFilter;map.value.needsUpdate=true;
+    resources.push(map.value);
+    return lamps;
+  }
+  return {shade,build,power};
+}
+function* gardenLamps(){
+  let side=1;
+  for(let x=-390;x<810;x+=15){
+    yield [x,walkZ(x)+side*3.15];side=-side;
+  }
+}
+
 function gardenFurnishings(out){
+  for(const [x,z] of gardenLamps()){
+    out.box(x,deck+.55,z,.24,.8,.24,ink);
+    out.box(x,deck+1.09,z,.30,.32,.30,ivory);
+    out.box(x,deck+1.29,z,.39,.10,.39,brass);
+  }
   for(let i=0;i<39;i++){
     const x=-379+i*30.5,z=i%2===0?66.6:94.0;
     if(Math.abs(z-walkZ(x))<8)continue;
@@ -921,7 +1022,7 @@ function gardenFurnishings(out){
   }
 }
 
-function gardenSurfaces(group,resources,progress){
+function gardenSurfaces(group,resources,progress,lighting){
   const pos=[],colors=[];
   function tri(a,b,c,tint){
     const color=new T.Color(tint);
@@ -1011,7 +1112,7 @@ function gardenSurfaces(group,resources,progress){
   geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.computeVertexNormals();
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,side:T.DoubleSide});
-  useDistanceBlend(mat,progress);
+  useDistanceBlend(mat,progress);lighting.shade(mat);
   const mesh=new T.Mesh(geom,mat);mesh.name='甲板庭園とプール';group.add(mesh);resources.push(geom,mat);
 }
 
@@ -1041,6 +1142,7 @@ function pedestrianTransit(group,kit,resources){
       box(length/2,.76,edge,length-.8,.3,.24,'#8ba69e');
       box(length/2,1.49,edge,length-2.8,.12,.19,'#405955');
       box(length/2,1.36,edge,length-2.8,.09,.13,'#c6ae7f');
+      kit.beltLights.push([at(1.42,1.365,edge),at(length-1.42,1.365,edge)]);
       const bays=Math.ceil((length-4)/5.6);
       for(let j=0;j<=bays;j++)box(2+(length-4)*j/bays,1.06,edge,.13,.68,.12,silver);
       for(const end of [0,length]){
@@ -1166,6 +1268,7 @@ function pedestrianTransit(group,kit,resources){
   beltGeometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   beltGeometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));beltGeometry.computeVertexNormals();
   const beltMaterial=new T.MeshStandardMaterial({map:texture,roughness:.72,side:T.DoubleSide});
+  kit.lighting.shade(beltMaterial);
   group.add(new T.Mesh(beltGeometry,beltMaterial));resources.push(texture,beltGeometry,beltMaterial);
 
   const car=new T.Group();car.name='塔のガラスエレベーター';group.add(car);
@@ -1358,6 +1461,7 @@ function pedestrianTransit(group,kit,resources){
   }
   const personGeo=figureGeometry(figure({pos:[],colors:[]}));
   const personMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.95});
+  kit.lighting.shade(personMat);
   const riderMat=new T.MeshBasicMaterial({vertexColors:true});
   const riderGeo=figureGeometry(figure({pos:[],colors:[]},{shirt:'#e5412f',pants:'#23345c',hair:'#2b211c',size:1.04}));
   const rider=new T.Mesh(riderGeo,riderMat);rider.name='かごの乗客（主人公）';rider.visible=false;group.add(rider);
@@ -2135,22 +2239,23 @@ export function createCityShip({waterLevel=-1}={}){
   const kit={box:new T.BoxGeometry(),round:new T.CylinderGeometry(.5,.5,1,24),leaf:new T.IcosahedronGeometry(.5,0),
     material:new T.MeshStandardMaterial({roughness:.77}),up:new T.Vector3(0,1,0)};
   resources.push(kit.box,kit.round,kit.leaf,kit.material);
-  buildHull(root,resources);
+  const lighting=deckIllumination(resources);
+  buildHull(root,resources,lighting);
   const wakeTime=shipWake(root,resources,waterLevel);
   const base=batch(root,kit);
   const night={value:0},windows=passengerGlass(root,kit,resources,night);
   deckOutline(base,windows);base.finish();windows.finish();
   linerCrest(root,resources);
   const progress={value:0};
-  const cityKit={...kit,material:kit.material.clone()};
+  const cityKit={...kit,material:kit.material.clone(),lighting,beltLights:[]};
   resources.push(cityKit.material);
-  useDistanceBlend(cityKit.material,progress);
+  useDistanceBlend(cityKit.material,progress);lighting.shade(cityKit.material);
   const farKit={...kit,material:kit.material.clone()};
   resources.push(farKit.material);useDistanceBlend(farKit.material,progress,true);
   const far=new T.Group();far.name='客船の四段の船室';root.add(far);
   const outline=batch(far,farKit);saloonFronts(outline);saloonMast(outline);outline.finish();
   let lobbyDoors=null,westDoor=0,eastDoor=0;
-  let beacon=null,deckLights=null,city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null,walker=null;
+  let beacon=null,deckLights=null,walkLights=null,city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null,walker=null;
   let radar;
   function updateVisit(state){
     westDoor=Number.isFinite(state?.lobbyDoors?.west)?state.lobbyDoors.west:0;
@@ -2180,7 +2285,7 @@ export function createCityShip({waterLevel=-1}={}){
       basicCity(mid);tower(mid);lattice(mid);airfield(mid);seaTerminal(mid);gardenFurnishings(mid);
       sternGalleries(city,mid,resources,progress);hullFittings(mid);mid.finish();
       towerInterior(city,cityKit,resources,progress);
-      gardenSurfaces(city,resources,progress);
+      gardenSurfaces(city,resources,progress,lighting);
       facades(city,resources,progress,night);
     }
     if(city)city.visible=t>0;
@@ -2202,6 +2307,12 @@ export function createCityShip({waterLevel=-1}={}){
     }
     if(streets){
       streets.visible=distance<2000;
+      lighting.power.value=night.value*(1-T.MathUtils.smoothstep(distance,1400,1900));
+      if(lighting.power.value>0&&!walkLights)walkLights=lighting.build(streets,cityKit);
+      if(walkLights){
+        walkLights.visible=lighting.power.value>0;
+        walkLights.children[0].material.color.setScalar(lighting.power.value);
+      }
       radar.rotation.y=seaSeconds*1.27;
     }
     if(transit&&streets.visible)transit.moveBelts(beltTravel??(performance.now()*.008),walker);
