@@ -1,6 +1,6 @@
 import {outerBerth,innerBerth,recoveryPose} from './lake-cruise-recovery.mjs?v=recovery-3';
 import * as T from 'three';
-import {createCityShip} from './island-city-ship.mjs?v=mirai-hull-3';
+import {createCityShip} from './island-city-ship.mjs?v=tower-light-2';
 import {shipPose,shipToWorld} from './island-voyage.mjs?v=glass-lobby-2f-1';
 import {cruiseKit,createCruiseBoat} from './lake-cruise-model.mjs?v=cruise-water-4';
 import {makeLowerShore} from './lake-cruise-shore.mjs?v=cruise-water-4';

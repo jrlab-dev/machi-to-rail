@@ -613,6 +613,60 @@ function linerCrest(root,resources){
   resources.push(map,mat,geo);
 }
 
+// One light shared by the distant mast and the detailed observation tower.
+function towerBeacon(root,resources){
+  const rotor=new T.Group();rotor.name='電波塔の回転灯';
+  rotor.position.set(towerX,deck+399,towerZ);root.add(rotor);
+  const common={transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false};
+  function add(geometry,vertexShader,fragmentShader){
+    const material=new T.ShaderMaterial({...common,vertexShader,fragmentShader});
+    const mesh=new T.Mesh(geometry,material);rotor.add(mesh);
+    resources.push(geometry,material);
+    return mesh;
+  }
+  // The cone widens downrange. Fade its silhouette and far end in the air.
+  const cone=new T.CylinderGeometry(59,2.3,740,32,1,true);
+  cone.translate(0,370,0).rotateZ(-Math.PI/2-.055);
+  add(cone,`
+    varying float reach;
+    varying float edge;
+    void main(){
+      vec4 p=modelViewMatrix*vec4(position,1.);
+      reach=uv.y;
+      edge=dot(normalMatrix*normal,normalize(-p.xyz));
+      gl_Position=projectionMatrix*p;
+    }`,`
+    varying float reach;
+    varying float edge;
+    void main(){
+      float beam=smoothstep(0.,.88,edge);
+      float fade=(1.-smoothstep(.01,1.,reach))/(1.+reach*3.);
+      gl_FragColor=vec4(mix(vec3(1.,.90,.62),vec3(.64,.84,1.),reach),beam*fade*.65);
+    }`);
+  // Face the halo towards the camera and brighten it as the lamp sweeps past.
+  const halo=add(new T.PlaneGeometry(1,1),`
+    varying vec2 offset;
+    varying float facing;
+    void main(){
+      vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);
+      vec3 axis=normalize(mat3(modelViewMatrix)*vec3(1.,-.055,0.));
+      facing=smoothstep(.88,1.,dot(axis,normalize(-p.xyz)));
+      p.xyz-=normalize(p.xyz)*2.4;
+      offset=position.xy*2.;
+      p.xy+=offset*(20.+23.*facing)*clamp(-p.z/1050.,.53,3.);
+      gl_Position=projectionMatrix*p;
+    }`,`
+    varying vec2 offset;
+    varying float facing;
+    void main(){
+      float r=length(offset);
+      float glow=exp(-6.*r)*(.73+facing)+1.3*exp(-160.*r*r);
+      gl_FragColor=vec4(1.,.9,.67,glow*(1.-smoothstep(.65,1.,r)));
+    }`);
+  halo.frustumCulled=false;
+  return rotor;
+}
+
 function nightEquipment(city,kit,resources,progress){
   const group=new T.Group();group.name='展望塔と滑走路の夜間照明';city.add(group);
   const material=new T.MeshBasicMaterial({toneMapped:false});
@@ -2224,7 +2278,7 @@ export function createCityShip({waterLevel=-1}={}){
   const far=new T.Group();far.name='客船の四段の船室';root.add(far);
   const outline=batch(far,farKit);saloonFronts(outline);saloonMast(outline);outline.finish();
   let lobbyDoors=null,westDoor=0,eastDoor=0;
-  let deckLights=null,city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null,walker=null;
+  let beacon=null,deckLights=null,city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null,walker=null;
   let radar;
   function updateVisit(state){
     westDoor=Number.isFinite(state?.lobbyDoors?.west)?state.lobbyDoors.west:0;
@@ -2238,7 +2292,12 @@ export function createCityShip({waterLevel=-1}={}){
     walker=Number.isFinite(state?.walker?.x)&&Number.isFinite(state?.walker?.z)?state.walker:null;
     if(transit){transit.setHeight(liftHeight,liftDoor);transit.setRider(rider);}
   }
-  function update(distance,seaSeconds=performance.now()/1000,phase='day'){
+  function update(distance,seaSeconds=performance.now()/1000,phase='day',beaconSeconds=seaSeconds){
+    if(phase==='night'&&!beacon)beacon=towerBeacon(root,resources);
+    if(beacon){
+      beacon.visible=phase==='night';
+      beacon.rotation.y=(beaconSeconds%8)*Math.PI/4;
+    }
     night.value=phase==='night'?1:phase==='sunset'?.54:0;
     wakeTime.value=seaSeconds;
     const t=T.MathUtils.clamp((2800-distance)/900,0,1);
