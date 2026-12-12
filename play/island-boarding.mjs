@@ -1,3 +1,4 @@
+import {entries} from './island-entry.mjs?v=align-1';
 import * as T from 'three';
 
 function ease(t){
@@ -14,9 +15,8 @@ export function boardingStep(fromDeck,t){
   return {amount,label,done:t>=closeAt+1.48};
 }
 
-function makeDoor(craft,heli){
-  const side=heli?-1:1,x=heli?.03:9.52,y=heli?2.21:3.23,z=heli?1.68:1.72;
-  const w=heli?1.06:.87,h=heli?1.84:1.52;
+function makeDoor(craft,heli,deck){
+  const {side,x,sill,z,w,h}=entries[heli?'heli':'plane'],y=sill+h/2;
   const hull=craft.children[0],original=hull.material,cut=original.clone();
   // Clip only this aircraft's local skin, including the helicopter's overlapping window.
   cut.onBeforeCompile=shader=>{
@@ -32,35 +32,109 @@ function makeDoor(craft,heli){
     const mesh=new T.Mesh(cube,materials.get(color));
     mesh.scale.set(width,height,depth);mesh.position.set(a,b,c*side);group.add(mesh);
   }
-  const trim='#536775',ivory='#f7f3e6',accent=heli?'#ee7135':'#156575';
-  box(root,0,0,-1.17,w,h,.05,'#213649');
-  box(root,0,.12,-1.11,w*.69,h*.69,.06,'#475d67');
-  box(root,0,h*.36,-1.06,w*.60,.055,.04,'#ffde90');
-  for(const d of [-1,1]){
-    box(root,d*w/2,0,-.58,.056,h+.06,1.18,trim);
-    box(root,0,d*h/2,-.58,w,.056,1.18,d<0?'#919da1':ivory);
-    box(root,d*(w/2+.02),0,0,.055,h+.10,.045,ivory);
+  const shapes=[];
+  function panel(group,a,b,c,width,height,depth,r,color){
+    const rect=new T.Shape(),u=width/2,v=height/2;
+    rect.moveTo(-u+r,-v);rect.lineTo(u-r,-v);rect.quadraticCurveTo(u,-v,u,-v+r);
+    rect.lineTo(u,v-r);rect.quadraticCurveTo(u,v,u-r,v);
+    rect.lineTo(-u+r,v);rect.quadraticCurveTo(-u,v,-u,v-r);
+    rect.lineTo(-u,-v+r);rect.quadraticCurveTo(-u,-v,-u+r,-v);
+    const g=new T.ExtrudeGeometry(rect,{depth,bevelEnabled:false,curveSegments:5});
+    shapes.push(g);
+    if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.46}));
+    const m=new T.Mesh(g,materials.get(color));
+    m.position.set(a,b,c*side-depth/2);group.add(m);
   }
-  box(root,0,-h/2,.055,w+.09,.055,.18,'#e4ad48');
-  box(root,-w*.53,h/2+.033,-.015,w*2.17,.062,.07,trim);
-  box(leaf,0,0,0,w,h,.07,ivory);
-  box(leaf,0,-h*.32,.04,w,heli?.33:.085,.022,accent);
-  box(leaf,0,h*.19,.05,w*.57,h*.34,.03,trim);
-  box(leaf,0,h*.19,.07,w*.48,h*.29,.026,'#1e485f');
-  box(leaf,0,h*.29,.09,w*.4,.029,.01,'#8fbac1');
-  box(leaf,w*.28,-.12,.081,.21,.046,.08,trim);
+  const trim='#536775',ivory='#f7f3e6',accent=heli?'#ee7135':'#156575';
+  box(root,0,0,-1.26,w,h,.05,'#233949');
+  // Lit cabin lining and seat, recessed behind the door seal.
+  box(root,0,.19,-1.2,w*.96,h*.7,.06,'#c6c3b1');
+  panel(root,.12,.22,-1.14,w*.46,.45,.04,.12,'#345363');
+  panel(root,.12,.23,-1.10,w*.37,.35,.04,.1,'#81c1cf');
+  // Keep the doorway open down the middle. A side console sits against the far wall.
+  const seatX=-w/2+.115;
+  panel(root,seatX,-h/2+.56,-1.04,.22,.8,.15,.07,'#27505d');
+  panel(root,seatX,-h/2+.84,-.951,.20,.19,.035,.04,'#d8ddd3');
+  box(root,seatX,-h/2+.30,-.93,.22,.14,.32,'#305e69');
+  box(root,seatX,-h/2+.125,-.95,.20,.25,.24,trim);
+  for(const d of [-1,1]){
+    box(root,d*(w/2-.036),-.06,-.25,.032,h*.6,.034,'#b6b5a8');
+    for(const e of [-1,1])box(root,d*(w/2-.036),-.06+e*h*.30,-.22,.04,.042,.115,trim);
+    box(root,d*(w/2-.063),-h/2+.008,-.62,.036,.013,1.22,'#d8c79c');
+  }
+  box(root,0,h/2-.08,-.52,w*.65,.035,.13,'#fff4bf');
+  for(const d of [-1,1]){
+    box(root,d*w/2,0,-.62,.046,h+.036,1.25,ivory);
+    box(root,0,d*(h/2+.022),-.62,w,.044,1.25,d<0?'#4d6267':ivory);
+    box(root,d*w/2,0,0,.044,h+.02,.045,trim);
+  }
+  box(root,0,-h/2-.022,.074,w+.09,.044,.25,'#e4ad48');
+  box(root,-w*.52,h/2+.019,-.025,w*2.15,.052,.064,trim);
+  panel(leaf,0,0,0,w+.034,h+.02,.068,.084,ivory);
+  panel(leaf,0,heli?-.51:-.593,.038,w+.032,heli?.42:.31,.013,.025,accent);
+  panel(leaf,0,heli?-.29:-.425,.045,w+.025,.024,.012,.01,'#d6a551');
+  const pane=heli?.71:.4;
+  panel(leaf,0,h*.19,.043,pane,h*.39,.034,pane*.36,'#54676d');
+  panel(leaf,0,h*.19,.069,pane-.064,h*.39-.068,.028,pane*.32,'#163a50');
+  panel(leaf,0,h*.295,.087,pane*.65,.04,.009,.018,'#8fbac1');
+  panel(leaf,w*.28,-.12,.07,.2,.068,.06,.024,trim);
+  if(heli||deck){
+    const rise=sill+(deck?(heli?.10:.01):-.06),n=heli?6:13,run=.295;
+    for(let i=0;i<n;i++){
+      const height=-h/2-rise*i/n,offset=.32+i*run;
+      box(root,0,height-.045,offset,w+.1,.09,run+.009,'#415864');
+      box(root,0,height-.008,offset+.12,w+.1,.018,.047,'#ffca66');
+      for(const d of [-1,1]){
+        box(root,d*(w/2+.01),height-.12,offset,.06,.2,run+.012,'#809498');
+      }
+    }
+    for(const d of [-1,1]){
+      const a=d*(w/2+.025);
+      box(root,a,-h/2-rise/2-.04,.32+run*(n-1)/2,.085,.105,Math.hypot(run,rise/n)*n,trim);
+      root.children.at(-1).rotation.x=side*Math.atan2(rise/n,run);
+      box(root,a,-h/2-rise*.5,.32,.07,rise,.07,trim);
+      box(root,a,-h/2-rise+.035,.32+run*(n-1)/2,.10,.07,run*n,'#33434b');
+      for(const i of [1,n-1])box(root,a,-h/2-rise*i/n+.38,.32+run*i,.045,.88,.045,trim);
+      box(root,a,-h/2-rise/2+.81,.32+run*n/2,.055,.05,Math.hypot(run,rise/n)*(n-2)+.11,'#c6d5d4');
+      root.children.at(-1).rotation.x=side*Math.atan2(rise/n,run);
+    }
+  }
+  // Batch stationary pieces and the moving panel separately.
+  const finish=group=>{
+    const points=[],normals=[],colors=[];
+    for(const child of [...group.children]){
+      if(!child.isMesh)continue;
+      const {index,attributes:{position,normal}}=child.geometry;
+      child.updateMatrix();
+      const nm=new T.Matrix3().getNormalMatrix(child.matrix),v=new T.Vector3();
+      for(let j=0;j<(index?.count??position.count);j++){
+        const i=index?index.getX(j):j;
+        v.fromBufferAttribute(position,i).applyMatrix4(child.matrix).toArray(points,points.length);
+        v.fromBufferAttribute(normal,i).applyMatrix3(nm).normalize().toArray(normals,normals.length);
+        child.material.color.toArray(colors,colors.length);
+      }
+      group.remove(child);
+    }
+    const g=new T.BufferGeometry();
+    for(const [key,array] of [['position',points],['normal',normals],['color',colors]])g.setAttribute(key,new T.Float32BufferAttribute(array,3));
+    group.add(new T.Mesh(g,finishMat));
+    return g;
+  };
+  const finishMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.48});
+  const fixed=finish(root),moving=finish(leaf);
+  shapes.forEach(g=>g.dispose());cube.dispose();materials.forEach(m=>m.dispose());
   return {
     show(amount){
       root.visible=true;hull.material=cut;
-      leaf.position.set(-amount*(w+.09),0,side*(.06+.13*ease(amount*4)));
+      leaf.position.set(-amount*(w+.09),0,side*(.065+.065*ease(amount*4)));
     },
     hide(){root.visible=false;hull.material=original;},
     shot(aspect){
-      const distance=aspect<1?3.55:2.74;
-      return {pos:root.localToWorld(new T.Vector3(-.91,.16,side*distance)),
-        target:root.localToWorld(new T.Vector3(-.34,0,0)),fov:aspect<1?69:52};
+      const distance=deck&&!heli?5.4:aspect<1?4.35:3.9;
+      return {pos:root.localToWorld(new T.Vector3(deck&&!heli?-3.25:-1.65,.29,side*distance)),
+        target:root.localToWorld(new T.Vector3(-.24,heli?-.49:deck?-.94:-.12,0)),fov:aspect<1?69:52};
     },
-    dispose(){this.hide();root.removeFromParent();cube.dispose();cut.dispose();materials.forEach(m=>m.dispose());}
+    dispose(){this.hide();root.removeFromParent();fixed.dispose();moving.dispose();cut.dispose();finishMat.dispose();}
   };
 }
 
@@ -70,8 +144,9 @@ export function createBoarding(island){
   function select(kind,deck){
     const heli=kind==='heli';
     const craft=heli?island.deckAircraft[1]:deck?island.deckAircraft[0]:island.root.getObjectByName('未来島・搭乗口01の旅客機');
-    if(!doors.has(craft))doors.set(craft,makeDoor(craft,heli));
-    const next=doors.get(craft);
+    const key=kind+(deck?'-deck':'-airport');
+    if(!doors.has(key))doors.set(key,makeDoor(craft,heli,deck));
+    const next=doors.get(key);
     if(current!==next)current?.hide();
     current=next;
   }
@@ -80,7 +155,7 @@ export function createBoarding(island){
     get active(){return active;},
     get label(){return boardingStep(fromDeck,elapsed).label;},
     gate({phase,kind,progress}){
-      if(!kind||progress<.80){reset();return;}
+      if(!kind||progress<.53){reset();return;}
       select(kind,false);
       current.show(ease((progress-.8)/.17));
     },

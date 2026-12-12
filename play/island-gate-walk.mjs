@@ -1,3 +1,4 @@
+import {gatePoint,planeLanding,heliLanding} from './island-entry.mjs?v=align-1';
 // World coordinates on the two passenger bridges; Y is the finished floor.
 const lobby=[1088,10.20,56.6];
 const entrance=[
@@ -6,10 +7,10 @@ const entrance=[
   [1092.35,10.20,54.43],lobby
 ];
 const routes={
-  plane:[lobby,[1085.82,10.20,49.65],[1083,10.20,44],[1078.2,9.00,34.4],[1085.4,7.50,32.7],[1089.24,7.255,26.0]],
-  heli:[lobby,[1094.62,10.20,49.65],[1098.2,10.20,42.45],[1102.3,8.30,34.2],[1108.3,7.13,33],[1107.03,7.13,29.16]]
+  plane:[lobby,[1085.82,10.20,49.65],[1083,10.20,44],[1078.2,9.00,34.4],planeLanding,gatePoint('plane',2.8,.062)],
+  heli:[lobby,[1094.62,10.20,49.65],[1098.2,10.20,42.45],[1102.3,8.30,34.2],heliLanding,gatePoint('heli',3.12,-1.10)]
 };
-const doors={plane:[1087,8.66,20.2],heli:[1105.8,9.38,25.5]};
+const doors={plane:gatePoint('plane',0,1.05),heli:gatePoint('heli',0,.82)};
 const blend=(a,b,t)=>a+(b-a)*t;
 const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 const speed=3.4;
@@ -88,8 +89,10 @@ export function createGateWalk(){
     tilt=blend(tilt,Math.atan2(door[1]-pos[1],Math.hypot(door[0]-pos[0],door[2]-pos[2])),end);
     yaw=blendAngle(.096,yaw,ease(distance/5.0));tilt=blend(-.10,tilt,ease(distance/5.0));
     if(phase==='boarding'){
-      const lean=.22*ease(seconds/(doorSeconds-fadeSeconds));
-      pos[0]+=Math.sin(yaw)*lean;pos[1]-=lean*.24;pos[2]-=Math.cos(yaw)*lean;
+      const u=ease(seconds/doorSeconds);
+      const lean=(kind==='heli'?2.85:2.58)*u;
+      if(kind==='heli')pos[1]+=.98*ease((u-.28)/.71);
+      pos[0]+=Math.sin(yaw)*lean;pos[1]-=lean*.064;pos[2]-=Math.cos(yaw)*lean;
     }
     if(phase==='back'){
       // Turn toward the concourse, then face the gates once back at the choice point.

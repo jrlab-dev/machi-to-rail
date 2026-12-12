@@ -52,8 +52,22 @@ export function createHelicopter(root,box,round,resources){
   add(ball,.25,1.63,0,3.5,.60,1.52,orange);
   add(ball,-.8,3.65,0,1.97,.57,.91,orange);
   for(const side of [-1,1]){
-    for(const x of [-1.12,.08,1.13])add(ball,x,2.63,side*(x<-.8?1.32:1.46),.49,.56,.18,glass);
-    add(cube,-.52,2.03,side*1.52,.27,.06,.055,metal);
+    // The passenger windows follow the rounded cabin, with a gasket and a slim upper reflection.
+    for(const cx of [-1.12,.03,1.13]){
+      for(const [width,height,offset,tint] of [[.8,.83,.024,metal],[.71,.74,.048,glass],[.47,.046,.063,'#8fbac1']]){
+        const pane=new T.Shape(),u=width/2,v=height/2,r=Math.min(.19,v);
+        pane.moveTo(-u+r,-v);pane.lineTo(u-r,-v);pane.quadraticCurveTo(u,-v,u,-v+r);
+        pane.lineTo(u,v-r);pane.quadraticCurveTo(u,v,u-r,v);pane.lineTo(-u+r,v);
+        pane.quadraticCurveTo(-u,v,-u,v-r);pane.lineTo(-u,-v+r);pane.quadraticCurveTo(-u,-v,-u+r,-v);
+        const g=new T.ExtrudeGeometry(pane,{depth:.21,bevelEnabled:false,curveSegments:4}),vtx=g.attributes.position;
+        for(let i=0;i<vtx.count;i++){
+          const x=cx+vtx.getX(i),y=2.58+vtx.getY(i)+(height<.1?.23:0);
+          const skin=1.55*Math.sqrt(1-((x-.38)/3.75)**2-((y-2.23)/1.56)**2);
+          vtx.setXYZ(i,x,y,skin+offset+vtx.getZ(i)-.21);
+        }
+        g.computeVertexNormals();add(g,0,0,0,1,1,side,tint);g.dispose();
+      }
+    }
     add(ball,-1.92,3.75,side*.68,.83,.24,.24,'#56636a');
     strut([-2.38,.18,side*1.38],[2.46,.18,side*1.38],.12,metal);
     strut([2.46,.18,side*1.38],[2.98,.46,side*1.38],.115,metal);

@@ -1,3 +1,4 @@
+import {gatePoint,planeLanding,heliLanding} from './island-entry.mjs?v=align-1';
 import * as T from 'three';
 
 // Elevated airside concourse, facing the apron. Heights below are walking surfaces.
@@ -30,13 +31,13 @@ export function buildAirportLounge(root,box,round,resources){
   function pane(p,t0,t1,s,low,high){
     quad(windows,p.point(t0,s,low),p.point(t1,s,low),p.point(t1,s,high),p.point(t0,s,high));
   }
-  function rail(p,t0,t1,s,top=1.08){
+  function rail(p,t0,t1,s,top=1.08,skipStart=false){
     pane(p,t0,t1,s,.13,top-.06);
     for(const y of [.13,top]){
       const v=.035;quad(solid,p.point(t0,s,y-v),p.point(t1,s,y-v),p.point(t1,s,y+v),p.point(t0,s,y+v),silver);
     }
     const n=Math.max(1,Math.ceil((t1-t0)/3.1));
-    for(let i=0;i<=n;i++){
+    for(let i=skipStart?1:0;i<=n;i++){
       const [x,y,z]=p.point(t0+(t1-t0)*i/n,s,top/2);
       box(x,y,z,.063,top,.063,steel);
     }
@@ -152,9 +153,9 @@ export function buildAirportLounge(root,box,round,resources){
     const top=1-r/4,bot=top-.25;
     uv.push(0,bot,1,bot,1,top,0,bot,1,top,0,top);
   }
-  for(const [kind,sign,color,dark,sx,sz,fx,fz,dx,dz] of [
-    [0,'旅客機','#157f88','#214e55',1083,44,1078.2,34.4,1085.4,32.7],
-    [1,'ヘリコプター','#b87437','#71502f',1098.2,42.45,1102.3,34.2,1108.3,33]
+  for(const [kind,sign,color,dark,sx,sz,fx,fz] of [
+    [0,'旅客機','#157f88','#214e55',1083,44,1078.2,34.4],
+    [1,'ヘリコプター','#b87437','#71502f',1098.2,42.45,1102.3,34.2]
   ]){
     const direction=path([sx,floor,sz],[fx,floor,fz]);
     const mid=direction.point(-3.30),p=path(mid,[fx,floor,fz]);
@@ -205,18 +206,41 @@ export function buildAirportLounge(root,box,round,resources){
     // Backlit outward route stripe, repeated at the lower gate and on its scanner.
     const [ix,iy,iz]=p.point(1.9,outerSide*1.46);
     box(ix,iy+.57,iz,.13,1.14,.14,color,p.yaw);
-    const landing=kind?7.13:7.50;
-    const lower=ramp([fx,endHeight,fz],[dx,landing,dz],2.35,color);
-    directionMark(lower,lower.length*.54,0,color,1);
+
+    const start=[fx,endHeight,fz];
     if(!kind){
-      const last=ramp([dx,landing,dz],[1090.1,7.20,24.5],2.15,color);
-      directionMark(last,last.length*.62,0,color,1);
-      for(const side of [-1,1]){
-        const [x,y,z]=last.point(last.length-.21,side*.82,.48);
-        box(x,y,z,.14,.95,.16,'#287e85');
+      // Both sections use the same bisector at the bend. Floor, glass and rail meet at one post.
+      const lower=path(start,planeLanding),last=path(planeLanding,gatePoint('plane',1.5));
+      const bend=Math.tan((lower.yaw-last.yaw)/2);
+      const before=lower.point,after=last.point;
+      lower.point=(t,s=0,h=0)=>{
+        const q=before(t-s*bend*t/lower.length,s,h);
+        q[1]=before(t,0,h)[1];return q;
+      };
+      last.point=(t,s=0,h=0)=>{
+        const q=after(t+s*bend*(1-t/last.length),s,h);
+        q[1]=after(t,0,h)[1];return q;
+      };
+      for(const part of [lower,last]){
+        prism(part,2.06,.30,cream);
+        for(const s of [-.9,.9]){
+          strip(part,0,part.length,s-.05,s+.05,.008,color);
+          rail(part,0,part.length,s,1.08,part===last);
+        }
       }
+      directionMark(lower,lower.length*.54,0,color,1);
+      directionMark(last,last.length*.62,0,color,1);
+      const lip=path(gatePoint('plane',1.5),gatePoint('plane',.14));
+      prism(lip,2.06,.24,cream);
+      for(const side of [-1,1]){
+        rail(lip,0,lip.length-.35,side*.9,1.08,true);
+        strip(lip,0,lip.length,side*.9-.05,side*.9+.05,.009,color);
+      }
+      strip(lip,lip.length-.13,lip.length,-.73,.73,.01,'#e4ad48');
     }else{
-      const padPath=path([dx,7.13,dz],[1106.4,7.13,27.25]);
+      const lower=ramp(start,heliLanding,2.35,color);
+      directionMark(lower,lower.length*.54,0,color,1);
+      const padPath=path(heliLanding,gatePoint('heli',2.1,-1.10));
       strip(padPath,0,padPath.length,-.17,.17,.018,'#bb7941');
       directionMark(padPath,padPath.length*.68,0,'#fff1c2',1.1);
     }

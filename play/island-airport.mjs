@@ -1,7 +1,8 @@
+import {entries} from './island-entry.mjs?v=align-1';
 import {airlinerPose,offshoreFlight} from './island-air-traffic.mjs?v=island-air-1';
-import {createHelicopter} from './island-helicopter.mjs?v=glass-lobby-2f-1';
+import {createHelicopter} from './island-helicopter.mjs?v=align-1';
 import * as T from 'three';
-import {buildAirportLounge} from './island-airport-lounge.mjs?v=airport-boarding-1';
+import {buildAirportLounge} from './island-airport-lounge.mjs?v=align-1';
 
 import {createAirlinerFactory} from './island-airliner.mjs';
 
@@ -66,8 +67,9 @@ export function createAirport(root,box,round,resources){
   // An open apron beside the pier keeps one aircraft in view from the train.
   box(1070,1.4,-1,57,.13,62,'#aaa99d');
   box(1075,2.43,9,58,2.03,48,'#a3a69d');
-  const gatePlane=aircraft(1080,12.5,-.70);
-  gatePlane.name='未来島・搭乗口01の旅客機';gatePlane.position.y=3.45;gatePlane.scale.setScalar(1.52);
+  const {origin:[gx,gy,gz],yaw,scale}=entries.plane;
+  const gatePlane=aircraft(gx,gz,yaw);
+  gatePlane.name='未来島・搭乗口01の旅客機';gatePlane.position.y=gy;gatePlane.scale.setScalar(scale);
   // Soft contact shadows give the wheels and skids a clear place on the pavement.
   const shadowCanvas=document.createElement('canvas');shadowCanvas.width=128;shadowCanvas.height=128;
   const shadowCtx=shadowCanvas.getContext('2d');

@@ -12,7 +12,6 @@ import {decoratePaint} from './train-decorated-paint.mjs?v=train-lamps-1';
 import {setupDecorationEditor} from './train-decoration-editor.mjs?v=rail-90';
 import {getCollection,collectionStorage} from './collection-store.mjs?v=rail-90';
 import {tokyoTourShot} from './tokyo-auto-camera.mjs?v=rail-92';
-import {helicopterPose} from './island-air-traffic.mjs?v=island-air-1';
 import {islandStationShot,islandTourIndex,islandTourShot,helicopterShot} from './island-camera.mjs?v=island-tour-1';
 import {suspendedShot} from './suspended-camera.mjs?v=rail-92';
 import {startHorn,bindHorn,loadHornSample} from './cab-horn.mjs?v=steam-sound-1';
@@ -23,10 +22,11 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createBoarding} from './island-boarding.mjs?v=doors-1';
-import {createIsland} from './island-renderer.mjs?v=island-tour-1';
+import {entries as aircraftEntries} from './island-entry.mjs?v=align-1';
+import {createBoarding} from './island-boarding.mjs?v=align-1';
+import {createIsland} from './island-renderer.mjs?v=align-1';
 import {createFarTrains} from './island-far-trains.mjs?v=far-trains-1';
-import {createGateWalk} from './island-gate-walk.mjs?v=airport-boarding-1';
+import {createGateWalk} from './island-gate-walk.mjs?v=align-1';
 import {createIslandTrain} from './island-train.mjs?v=train-lamps-1';
 import {tokyoRoute,tokyoStations,tokyoInnerRoute,tokyoInnerStations,initialTokyoInner,isTokyo} from './tokyo-route.mjs?v=rail-90';
 import {undergroundStationAt} from './tokyo-platform-interior.mjs?v=rail-97';
@@ -203,7 +203,8 @@ function endOfFlight(timing){
   return returnFlight?timing.returnEnd:flightDecision==='ship'?timing.shipEnd:timing.islandEnd;
 }
 function airportHeli(){
-  return helicopterPose(0,trainView(lastVisual,viewTrain===1)?.body,1105.5,25.5,7.07);
+  const {origin:[x,y,z],yaw}=aircraftEntries.heli;
+  return {x,y,z,yaw};
 }
 function showGateButtons(deck){
   const timing=kind=>voyageModule?.voyageTiming(kind);
