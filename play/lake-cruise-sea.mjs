@@ -1,3 +1,4 @@
+import {outerBerth,innerBerth,recoveryPose} from './lake-cruise-recovery.mjs?v=recovery-3';
 import * as T from 'three';
 import {createCityShip} from './island-city-ship.mjs?v=deck-gallery-1';
 import {shipPose,shipToWorld} from './island-voyage.mjs?v=glass-lobby-2f-1';
@@ -9,8 +10,7 @@ function atShip(p,pose){
   const {x,y,z}=shipToWorld({x:p[0],y:p[1],z:p[2]},pose);
   return [x,y,z];
 }
-const shipSide=recovery.z;
-const outerBerth=shipSide+23,innerBerth=shipSide-23;
+
 const outward=[0,0,125];
 const port=[0,0,0];
 function crane(kit,root){
@@ -21,8 +21,10 @@ function crane(kit,root){
   box(dock,x,87.7,276.8,65,5,47,hold);
   box(dock,x,90.22,277.8,64.8,.33,45.7,floor);
   box(dock,x,90.7,253.4,18,1.12,12.5,edge);
-  box(dock,x,117,277,63,3,37,hold);
-  box(dock,x,118.8,277,64,.66,38,steel);
+  for(const [dx,width] of [[0,26],[-23,16],[23,16]]){
+    box(dock,x+dx,117,277,width,3,37,hold);
+    box(dock,x+dx,118.8,277,width,.66,38,steel);
+  }
   box(dock,x-30,101,277,3,32,39,hold);
   box(dock,x+30,101,277,3,32,39,hold);
   for(const dx of [-26.7,26.7]){
@@ -57,50 +59,117 @@ function crane(kit,root){
       strut(dock,[x+dx,130,z],[x+dx,137,z+9.6],.69,beam);
     }
   }
+  // Open cable slots, illuminated runners and glazed galleries.
+  const aqua={color:'#87ffec',emissive:'#24daca',emissiveIntensity:1.6};
+  const glass={color:'#27748a',emissive:'#165365',metalness:.38,roughness:.21};
+  for(const side of [-1,1]){
+    const X=d=>x+side*d;
+    for(const z of [262,268,274,280,286,292]){
+      box(dock,X(27.9),102,z,1.4,23,.75,steel);
+      box(dock,X(27),100,z,.25,12,.24,aqua);
+      box(dock,X(26.9),107,z+2.8,1.1,3.3,5.3,glass);
+      box(dock,X(26.8),105,z+2.8,2,.42,5.8,edge);
+      box(dock,X(19),114.9,z,6,.25,.53,lamp);
+      box(dock,X(17),90.44,z,.44,.06,3.7,aqua);
+      strut(dock,[X(27),109,z],[X(21),115,z],.68,steel);
+    }
+    for(const d of [10,14]){
+      box(dock,X(d),90.49,279,.69,.22,40,hold);
+      box(dock,X(d),90.61,279,.32,.03,40,edge);
+    }
+    box(dock,X(25),110,296.9,1.2,19,.5,aqua);
+    box(dock,X(25),116,297,11,1.1,.65,beam);
+    box(dock,X(16),98.7,256.6,9,4,.38,glass);
+    for(let k=0;k<5;k++)box(dock,X(12+k*2),98.7,256.9,.14,4,.18,edge);
+    box(dock,X(10.7),102,256.7,18,.22,.45,lamp);
+    box(dock,X(21),45,300,1.6,81,2,hold);
+    box(dock,X(21),45,301.08,.42,81,.1,steel);
+    for(let h=5;h<=85;h+=20){
+      box(dock,X(21),h,280,2.5,1.6,42,steel);
+      if(h<85)strut(dock,[X(21),h,260],[X(21),h+20,300],1.8,hold);
+    }
+    for(let h=10;h<=80;h+=2){
+      box(dock,X(21),h,301.4,h%10?.78:2.4,.25,.24,h%10?edge:beam);
+      if(h%20===0)sign(dock,h+' m',X(18),h,301.6,4.6,2);
+    }
+  }
   bake(dock);
   const carriage=new T.Group();root.add(carriage);
-  box(carriage,x,130.2,0,59.8,2.44,4.2,steel);
-  for(const dx of [-14,14]){
-    box(carriage,x+dx,129.7,0,2.4,1.6,11,beam);
-    for(const dz of [-4.5,4.5])cylinder(carriage,x+dx,129,dz,.86,1.6,hold).rotation.z=Math.PI/2;
-  }
-  for(const dx of [-19,19]){
-    box(carriage,x+dx,129.25,0,10.9,.75,3.1,beam);
-    for(const z of [-4.5,4.5])cylinder(carriage,x+dx,128.6,z,.78,1.7,steel);
-  }
-  const tray=new T.Group();root.add(tray);
-  box(tray,0,-.97,0,31,1.45,11.75,hold);
-  box(tray,0,-.23,0,30.1,.11,11.37,floor);
-  for(const z of [-5.55,5.55]){
-    box(tray,0,.06,z,31.1,.53,.29,beam);
-    for(let u=-14;u<=14;u+=3.5)box(tray,u,.78,z,.15,1.16,.15,steel);
-    box(tray,0,1.35,z,31.1,.12,.12,steel);
-  }
-  for(const dx of [-14,14])for(const z of [-4.5,4.5]){
-    box(tray,dx,.33,z,1.1,.86,1.6,beam);
-    box(tray,dx,.77,z,.43,.28,.64,lamp);
-  }
-  for(const dx of [-6.5,6.5])for(const z of [-1.5,1.5]){
-    box(tray,dx,-.06,z,1.3,.33,1.2,'#263d43').rotation.x=Math.sign(z)*.25;
-  }
-  bake(tray);
-  const cables=[];
-  for(const dx of [-14,14])for(const dz of [-4.5,4.5])cables.push([dx,dz,box(root,0,0,0,.15,1,.15,'#667f84')]);
-  return (height,z,visible)=>{
-    tray.visible=visible;tray.position.set(x,height,z);carriage.position.z=z;
-    for(const [dx,dz,cable] of cables){
-      cable.visible=visible;
-      cable.position.set(x+dx,(129+height+.8)/2,z+dz);cable.scale.y=129-height-.8;
+  for(const dz of [-6,6]){
+    box(carriage,x,128.5,dz,59,.95,1.4,steel);
+    for(const dx of [-28,-14,14,28]){
+      box(carriage,x+dx,129,dz,3,2.5,2.2,beam);
+      cylinder(carriage,x+dx,128,dz,.93,1.7,hold).rotation.z=Math.PI/2;
     }
+  }
+  for(const dx of [-28,-14,14,28])box(carriage,x+dx,129,0,1.9,1.7,13,steel);
+  bake(carriage);
+  const tray=new T.Group();root.add(tray);
+  box(tray,0,-1.24,0,31,.86,12.7,hold);
+  for(let k=-15;k<=15;k++)box(tray,k,-.78,0,.93,.08,12.55,floor);
+  for(const z of [-6.25,6.25]){
+    box(tray,0,-.86,z,31.1,.54,.37,beam);
+    for(let i=-14;i<=14;i++){
+      box(tray,i,-.88,z*1.032,.35,.53,.055,hold).rotation.z=-.48;
+      if(i%3===0)box(tray,i,-1.38,z*1.02,1.5,.08,.1,aqua);
+    }
+    for(let u=-10;u<=10;u+=2)box(tray,u,-.16,z,.09,1.17,.09,steel);
+    for(const h of [.05,.45])box(tray,0,h,z,20,.075,.075,edge);
+  }
+  for(const dx of [-7,-3,1,5,8])box(tray,dx,-.69,0,.95,.13,5.8,'#20343c');
+  let lamps;
+  const signal={color:'#ffffff',emissive:'#ff8000',emissiveIntensity:2};
+  const cables=new T.Group();root.add(cables);
+  for(const dx of [-14,14])for(const dz of [-6,6]){
+    box(tray,dx,-.08,dz,1.75,1.35,1.38,beam);
+    cylinder(tray,dx,.68,dz,.64,1.27,steel).rotation.x=Math.PI/2;
+    lamps=box(tray,dx,.01,dz*1.124,1.28,.33,.14,signal).material;
+    for(const offset of [-.48,.48])box(cables,dx+offset,.5,dz,.115,1,.115,'#3b5158');
+  }
+  bake(cables);bake(tray);
+  const pads=[-1,1].map(side=>{
+    const arm=new T.Group();tray.add(arm);
+    for(const dx of [-6,-1,4]){
+      const inset=dx===4?.18:0;
+      box(arm,dx,.04,-side*inset,1.54,1.54,.51,beam);
+      box(arm,dx,.47,-side*(.36+inset),1.64,.79,.27,hold);
+      strut(arm,[dx,-.68,side*.8],[dx,.57,-side*inset],.33,steel);
+      box(arm,dx,.92,-side*inset,1.2,.17,.43,signal);
+    }
+    bake(arm);return arm;
+  });
+  const water=new T.Group();root.add(water);water.position.set(x,0,outerBerth);
+  const drops=new T.Group();water.add(drops);
+  for(let i=0;i<144;i++)box(drops,0,0,0,1,1,1,'#bdeaf2');
+  bake(drops);
+  const rain=drops.children[0],dummy=new T.Object3D();
+  rain.frustumCulled=false;
+  return ({tray:height,z,lock},visible,time=0)=>{
+    tray.visible=cables.visible=visible;tray.position.set(x,height,z);carriage.position.z=z;
+    cables.position.set(x,height+.68,z);cables.scale.y=128-height-.68;
+    pads.forEach((arm,i)=>arm.position.z=(i?1:-1)*(4.96-1.02*lock));
+    lamps.emissive.setHex(lock===1?0x10ff97:0xff7800);
+    lamps.emissiveIntensity=lock===1?1.65:1.2+.85*Math.sin(time*7);
+    water.visible=visible&&height>-2.59&&height<18;
+    if(!water.visible)return;
+    const flow=smooth((height-.6)/1.5)*(1-smooth((height-4)/14));
+    rain.count=Math.floor(144*flow);
+    for(let i=0;i<rain.count;i++){
+      const a=(time*.82+i*.618)%1,d=1.22*a;
+      dummy.position.set(14*Math.sin(i*37.1),height-1.19-4.905*d*d,(i%2?1:-1)*(6.42+d*.72));
+      dummy.scale.set(.06,.13+d*.79,.06);dummy.updateMatrix();rain.setMatrixAt(i,dummy.matrix);
+    }
+    rain.instanceMatrix.needsUpdate=true;
   };
 }
 export function mountRecoveredCruise(shipRoot){
   const kit=cruiseKit(),root=new T.Group();
   root.name='遊覧船の格納デッキ';
   const berth=crane(kit,root);
-  berth(recovery.floor,innerBerth,true);
+  const parked=recoveryPose('arrival',1);
+  berth(parked,true);
   const boat=createCruiseBoat(kit);
-  boat.position.set(recovery.x,recovery.floor,innerBerth);boat.rotation.y=Math.PI/2;
+  boat.position.set(recovery.x,parked.y,innerBerth);boat.rotation.y=Math.PI/2;
   root.add(boat);shipRoot.add(root);
   return {owner:shipRoot,dispose(){root.removeFromParent();kit.dispose();}};
 }
@@ -135,9 +204,11 @@ export function makeCruiseSea(kit){
     }`,
   }));
   skySphere.frustumCulled=false;skySphere.renderOrder=-1000;scene.add(skySphere);
-  const {box}=kit,{floor,x}=recovery;
+  const {box}=kit,{x}=recovery;
   const lift=makeLowerShore(coast,kit),liftUpper=200;
   const rig=crane(kit,ship.root);
+  const workLight=new T.PointLight(0xffe3b5,0,36);
+  ship.root.add(workLight);
   coast.position.set(seaHarbour.x,0,seaHarbour.z);coast.rotation.y=seaHarbour.yaw;
 
   const localCoast=p=>atShip(p,seaHarbour);
@@ -150,7 +221,8 @@ export function makeCruiseSea(kit){
     ship.root.position.set(frame.x,0,frame.z);ship.root.rotation.y=frame.yaw;
     ship.root.visible=!['lowering','raising','seaGate','seaGateHome','harbour','harbourHome'].includes(phase);
     coast.visible=!['cradle','hoist','stow','arrival','release','unstow','uncouple'].includes(phase);
-    let position,heading,y=0,berth=outerBerth,attached=false,cradle=false;
+    const recoveryState=recoveryPose(phase,p);
+    let position,heading,y=0;
     const back=['raising','seaGateHome','harbourHome','oceanHome','depart'].includes(phase);
     if(['lowering','raising','seaGate','seaGateHome','harbour','harbourHome'].includes(phase)){
       position=port;heading=outward;
@@ -171,27 +243,24 @@ export function makeCruiseSea(kit){
       const t=phase==='approach'?p:1-p;
       const lead=phase==='approach'?farApproach:oceanReturnStart;
       const local=t<.52?mix(lead,nearApproach,smooth(t/.52)):mix(nearApproach,[x,0,outerBerth],smooth((t-.52)/.48));
+      local[2]=outerBerth+(local[2]-outerBerth)*smooth((x-local[0]-29)/75);
       position=atShip(local,frame);
       heading=atShip([local[0]+100,0,local[2]-(local[2]-outerBerth)*.55],frame);
       if(phase==='depart'){
-        heading=atShip([local[0]-100,0,local[2]+60],frame);
+        const turn=(Math.PI-Math.atan(.6))*smooth((x-local[0]-28)/60);
+        heading=atShip([local[0]+100*Math.cos(turn),0,local[2]+100*Math.sin(turn)],frame);
         bridgeStart=position;
       }else bridgeStart=null;
     }else{
-      attached=true;cradle=true;
-      if(phase==='hoist')y=floor*smooth(p);
-      if(phase==='release')y=floor*(1-smooth(p));
-      if(['stow','arrival','unstow'].includes(phase))y=floor;
-      if(phase==='stow')berth=outerBerth+(innerBerth-outerBerth)*smooth(p);
-      if(phase==='arrival')berth=innerBerth;
-      if(phase==='unstow')berth=innerBerth+(outerBerth-innerBerth)*smooth(p);
-      position=atShip([x,y,berth],frame);
-      heading=atShip([x+100,y,berth],frame);
+      const {y,z}=recoveryState;
+      position=atShip([x,y,z],frame);
+      heading=atShip([x+100,y,z],frame);
     }
-    if(!attached)rig(-1,outerBerth,phase==='approach'||phase==='depart');
-    else rig(y,berth,cradle);
+    workLight.position.set(x+4,recoveryState.y+9,recoveryState.z+8);
+    workLight.intensity=recoveryState.attached?410:0;
+    rig(recoveryState,recoveryState.attached||phase==='approach'||phase==='depart',seconds);
     const yaw=Math.atan2(heading[0]-position[0],heading[2]-position[2]);
-    return {p:position,yaw,frame};
+    return {p:position,yaw,frame,recovery:recoveryState.attached?recoveryState:null};
   }
   return {scene,platform:lift.platform,pose,update(camera,seconds,phase){
     const dark=phase==='night',dusk=phase==='sunset';

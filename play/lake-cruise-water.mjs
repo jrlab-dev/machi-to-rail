@@ -66,7 +66,7 @@ void main(){
 }`;
 const fragmentShader=waves+`
 uniform vec3 sky,deep,lightColor;
-uniform float brightness,reflected;
+uniform float brightness,reflected,drain;
 uniform sampler2D mirror;
 uniform mat4 mirrorVP;
 float grain(vec2 p){
@@ -142,6 +142,12 @@ void main(){
     froth+=run*(exp(-broken*broken*1.72)+.34*exp(-pow(abs(broken-1.18)*2.,2.)));
     froth+=.71*power*exp(-abs(h.y+10.2)*.63)*(1.-smoothstep(2.6,3.8,abs(h.x)));
     froth+=.34*wet*exp(-abs(hull-1.)*16.);
+    if(drain>0.){
+      vec2 gap=abs(h)-vec2(3.35,12.4);
+      float edge=length(max(gap,0.))+min(max(gap.x,gap.y),0.)-3.-1.9*(1.-drain)+1.35*(noise-.5)+.42*sin(h.x+h.y*.91+t*2.);
+      float ripple=fract(edge*.32-t*.58);
+      froth+=drain*((.44+noise)*exp(-abs(edge)*1.24)+.55*smoothstep(.65,1.,ripple)*exp(-abs(edge)*.21));
+    }
     float lace=grain(q*8.7+micro*5.-t);
     float bubbles=smoothstep(.15,.82,froth*(.34+.87*noise+.51*lace));
     color=mix(color,vec3(.79,.96,.99)*brightness,bubbles*closeUp*.93);
@@ -163,7 +169,7 @@ export function cruiseWater(root){
   const u={},materials=[];
   for(const [key,value] of Object.entries({seconds:0,surge:0,power:0,wet:1,brightness:1,
     port:new T.Vector2(seaHarbour.x,seaHarbour.z),centre:new T.Vector2(),forward:new T.Vector2(),
-    sky:new T.Color(),deep:new T.Color(),lightColor:new T.Color(),reflected:0,mirror:null,mirrorVP:new T.Matrix4()}))u[key]={value};
+    sky:new T.Color(),deep:new T.Color(),lightColor:new T.Color(),drain:0,reflected:0,mirror:null,mirrorVP:new T.Matrix4()}))u[key]={value};
   function surface(type){
     const m=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:u,defines:{[type]:1},side:T.DoubleSide});
     materials.push(m);return m;
@@ -206,7 +212,7 @@ export function cruiseWater(root){
       ocean.visible=true;tank.visible=visible;
     }
   }
-  function update(seconds,light,boat,yaw,power,wet,scene,camera,renderer,phase,p){
+  function update(seconds,light,boat,yaw,power,wet,scene,camera,renderer,phase,p,recovery){
     const night=light==='night',dusk=light==='sunset';
     u.seconds.value=seconds;u.power.value=power;u.wet.value=wet;
     u.centre.value.set(boat.x,boat.z);u.forward.value.set(Math.sin(yaw),Math.cos(yaw));
@@ -215,6 +221,7 @@ export function cruiseWater(root){
     u.deep.value.set(night?'#10304b':dusk?'#245875':scene?'#075574':'#096787');
     u.lightColor.value.set(night?'#627b99':dusk?'#ffae66':'#ffefce');
     u.reflected.value=0;
+    u.drain.value=recovery?(1-recovery.float)*(1-smooth(boat.y/10)):0;
     if(!scene)return;
     const inLift=phase==='raising'||phase==='lowering';
     tank.visible=inLift&&boat.y>.24;
@@ -222,7 +229,10 @@ export function cruiseWater(root){
     const gate=phase==='seaGate'||phase==='seaGateHome';
     u.surge.value=gate?Math.sin(Math.PI*p)**.7:phase==='harbour'?(1-smooth(p*5))*.18:0;
     const range=u.centre.value.distanceTo(u.port.value);
-    if(inLift||gate||((phase==='harbour'||phase==='harbourHome')&&range<200)){
+    if(recovery&&boat.y<13){
+      reflect(renderer,camera,scene,0);
+      u.reflected.value*=1-smooth((boat.y-6)/7);
+    }else if(inLift||gate||((phase==='harbour'||phase==='harbourHome')&&range<200)){
       reflect(renderer,camera,scene,tank.visible?boat.y:0);
       u.reflected.value*=1-smooth((range-145)/55);
     }

@@ -1,5 +1,5 @@
 import {createHelm} from './lake-cruise-helm.mjs?v=helm-5';
-import {cruiseWater} from './lake-cruise-water.mjs?v=cruise-water-4';
+import {cruiseWater} from './lake-cruise-water.mjs?v=recovery-3';
 import * as T from 'three';
 import {cruiseKit,createCruiseBoat,createCruiseWake} from './lake-cruise-model.mjs?v=cruise-water-4';
 import {createShore} from './lake-cruise-shore.mjs?v=cruise-water-4';
@@ -8,7 +8,7 @@ import {cruiseClock,label,lakeSail,canalSail,routePoint,lakePoint,townBerth,smoo
 
 const localPhases=new Set(['boarding','crossing','town','canal','gate','lakeGateHome','canalHome','townHome','lakeHome','lakeArrival']);
 const lakeReturn=lakeSail.slice().reverse(),canalReturn=canalSail.slice().reverse();
-const exteriorDefault=new Set(['lowering','raising','hoist','release','stow','unstow','arrival']);
+const exteriorDefault=new Set(['lowering','raising','cradle','uncouple','hoist','release','stow','unstow','arrival']);
 const motoring=new Set(['crossing','lakeHome','canal','canalHome','harbour','harbourHome','ocean','oceanHome','approach','depart']);
 const townPath=[32,54,57,100,129].map(v=>lakePoint(townBerth[0],v,v<55?203.65:204.54));
 const resultPoint=routePoint(townPath,1);
@@ -96,11 +96,11 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     }
     if(phase!=='lakeArrival')button('遊覧を終了',()=>onExit());
   }
-  function changed(){cameraReset=viewOverride!==null||['seaGate','raising','hoist','uncouple','canalHome','depart'].includes(clock.phase);message='';viewOverride=null;ui();}
+  function changed(){cameraReset=viewOverride!==null||['seaGate','raising','cradle','canalHome','depart'].includes(clock.phase);message='';viewOverride=null;ui();}
   function advance(){clock.next();changed();}
   async function prepare(){
     if(sea)return;
-    load??=import('./lake-cruise-sea.mjs?v=cruise-water-4').then(m=>{
+    load??=import('./lake-cruise-sea.mjs?v=recovery-3').then(m=>{
       if(live){sea=m.makeCruiseSea(kit);water.attach(sea.scene,sea.platform);}
     }).catch(error=>{load=null;throw error;});
     await load;
@@ -168,7 +168,8 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     lastSeconds=seconds;lastPosition.copy(boat.position);
     const lifting=phase==='raising'||phase==='lowering';
     const wet=local||lifting||phase==='seaGate'||phase==='seaGateHome'||underway?1:0;
-    const amplitude=wet*(lifting?.36:local?.56:1);
+    if(pose.recovery?.info&&status.textContent!==pose.recovery.info)status.textContent=pose.recovery.info;
+    const amplitude=(pose.recovery?.float??wet)*(lifting?.36:local?.56:1);
     const t=seconds;
     boat.position.y+=amplitude*(.069*Math.sin(t*1.62)+.041*Math.sin(t*2.32+.5));
     boat.rotation.z=amplitude*(.019*Math.sin(t*1.87)+.008*Math.sin(t*3.1));
@@ -192,18 +193,27 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     }else if(walk){
       const shot=walkTime===1?resultPoint:routePoint(townPath,walkTime);
       desired.fromArray(shot.p);camTarget.copy(desired).add(new T.Vector3(Math.sin(shot.yaw)*22,0,Math.cos(shot.yaw)*22));
+    }else if(showOutside()&&pose.recovery){
+      const {lift,slide,lock}=pose.recovery;
+      const wide=smooth((lift-.04)/.49)*(1-smooth((lift-.58)/.42));
+      const zoom=Math.max(1,1.39/(camera.aspect*Math.tan((camera.aspect<1?77:62)*Math.PI/360)));
+      const side=(19+4*lock+17*wide+6*lift-8*slide)*zoom;
+      const along=12-6*lock-25*smooth(lift)+28*slide;
+      desired.copy(lastPosition).addScaledVector(boatFront,along);
+      desired.x-=boatFront.z*side;desired.z+=boatFront.x*side;
+      desired.y+=5-2*lock+6*smooth(lift/.12)+9*wide-2*slide;
+      camTarget.copy(lastPosition);camTarget.y+=1.85+2.5*lift+1.7*wide-2*slide;
     }else if(showOutside()){
-      const crane=phase==='hoist'||phase==='release'||phase==='stow'||phase==='unstow'||phase==='arrival';
       const lift=phase==='lowering'||phase==='raising';
       const portrait=camera.aspect<1;
       const nearGate=lift?1-smooth((boat.position.y-10)/30):0;
-      const side=crane?(portrait?68:48):lift?(portrait?26:13)*(1-nearGate):20;
-      desired.copy(lastPosition).addScaledVector(boatFront,crane?-9:lift?(phase==='raising'?-1:1)*((portrait?56:33)*(1-nearGate)+9*nearGate):-29);
+      const side=lift?(portrait?26:13)*(1-nearGate):20;
+      desired.copy(lastPosition).addScaledVector(boatFront,lift?(phase==='raising'?-1:1)*((portrait?56:33)*(1-nearGate)+9*nearGate):-29);
       desired.x-=boatFront.z*side;
       desired.z+=boatFront.x*side;
-      desired.y+=crane?9+Math.max(0,85-boat.position.y)*.22:lift?24+nearGate*(portrait?16:4):11;
-      camTarget.copy(lastPosition).addScaledVector(boatFront,crane||lift?0:24);
-      camTarget.y+=crane?Math.max(3,(100-boat.position.y)*.18):lift?1:4;
+      desired.y+=lift?24+nearGate*(portrait?16:4):11;
+      camTarget.copy(lastPosition).addScaledVector(boatFront,lift?0:24);
+      camTarget.y+=lift?1:4;
     }else if(phase==='town'||phase==='townHome'){
       const plaza=lakePoint(townBerth[0],76,208.25);
       desired.copy(lastPosition).addScaledVector(boatFront,-7);
@@ -212,19 +222,19 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     }else{
       desired.copy(lastPosition).addScaledVector(boatFront,5.45);desired.y+=3.1;
       camTarget.copy(desired).addScaledVector(boatFront,70);camTarget.y-=2;
-      if(['hoist','release','stow','unstow','arrival'].includes(phase)){
+      if(pose.recovery){
         camTarget.x+=boatFront.z*65;camTarget.z-=boatFront.x*65;camTarget.y+=14;
       }
     }
     // Keep the passenger viewpoint ahead of the windscreen even at high speed.
-    if(onBridge()||cameraReset||(!walk&&!showOutside()&&phase!=='town'&&phase!=='townHome')){
+    if(onBridge()||pose.recovery||cameraReset||(!walk&&!showOutside()&&phase!=='town'&&phase!=='townHome')){
       camera.position.copy(desired);cameraReset=false;
     }
     else camera.position.lerp(desired,1-Math.exp(-15*dt));
     camera.near=onBridge()?.055:originalNear.value;
     camera.lookAt(camTarget);camera.fov=onBridge()?(camera.aspect<1?87:67):camera.aspect<1?77:62;camera.far=local?5200:15500;camera.updateProjectionMatrix();
     if(!local)sea.update(camera,seconds,lighting);
-    water.update(seconds,lighting,lastPosition,angle,power,wet,local?null:sea.scene,camera,renderer,phase,p);
+    water.update(seconds,lighting,lastPosition,angle,power,pose.recovery?1-smooth(pose.p[1]/2):wet,local?null:sea.scene,camera,renderer,phase,p,pose.recovery);
     canvas.dataset.lakeCruise=phase;
     const shade=phase==='gate'?smooth((p-.7)/.3):phase==='lowering'?1-smooth(p*12):
       phase==='raising'?smooth((p-.94)/.06):phase==='lakeGateHome'?1-smooth(p*3):0;
