@@ -1704,7 +1704,7 @@ async function openLakeCruise(reverse=false){
   const seconds=simulationTime;
   const embarkAtLake=lakewayStop==='湖';
   try{
-    const {createLakeCruise}=await import('./lake-cruise.mjs?v=cruise-water-4');
+    const {createLakeCruise}=await import('./lake-cruise.mjs?v=helm-5');
     if(reverse){
       if(!onShipDeck()||!await switchTown('mountain'))return;
       shipCruiseReturn=false;

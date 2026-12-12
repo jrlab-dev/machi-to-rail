@@ -1,7 +1,9 @@
+import {createHelm} from './lake-cruise-helm.mjs?v=helm-5';
 import {cruiseWater} from './lake-cruise-water.mjs?v=cruise-water-4';
 import * as T from 'three';
 import {cruiseKit,createCruiseBoat,createCruiseWake} from './lake-cruise-model.mjs?v=cruise-water-4';
 import {createShore} from './lake-cruise-shore.mjs?v=cruise-water-4';
+import {cruisePace} from './lake-cruise-navigation.mjs?v=helm-5';
 import {cruiseClock,label,lakeSail,canalSail,routePoint,lakePoint,townBerth,smooth} from './lake-cruise-route.mjs?v=cruise-water-4';
 
 const localPhases=new Set(['boarding','crossing','town','canal','gate','lakeGateHome','canalHome','townHome','lakeHome','lakeArrival']);
@@ -17,13 +19,20 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
   root.add(shore.root,boat,wake.root);
   const water=cruiseWater(root),lastPosition=new T.Vector3();
   let lastSeconds=seaTime,power=0;
+  const helm=createHelm(boat,kit);
+  const reverseLegs=new Set(['lakeHome','canalHome','harbourHome','oceanHome','depart','raising','seaGateHome','lakeGateHome']);
+  let preference='helm',slow=false,pace=1,kmh=0;
+  const touring=()=>motoring.has(clock.phase)||['boarding','gate','seaGate','lakeGateHome','seaGateHome'].includes(clock.phase);
+  const view=()=>viewOverride??(exteriorDefault.has(clock.phase)?'outside':touring()?preference:'cabin');
+  const onBridge=()=>!walk&&view()==='helm';
+  const originalNear={camera:null,value:0};
   boat.rotation.order='YXZ';
   const camTarget=new T.Vector3(),desired=new T.Vector3(),boatFront=new T.Vector3();
   const status=panel.querySelector('output'),actions=panel.querySelector('.lake-cruise-actions');
   const curtain=panel.parentElement.querySelector('#lake-cruise-curtain');
   let sea=null,load=null,live=true,busy=false,paused=false,walk=false,walkTime=0,walkDirection=0;
   let viewOverride=null,cameraReset=true,seconds=seaTime,angle=null,message='';
-  const showOutside=()=>viewOverride??exteriorDefault.has(clock.phase);
+  const showOutside=()=>view()==='outside';
   function button(text,action,primary=false){
     const b=document.createElement('button');
     b.type='button';b.textContent=text;b.classList.toggle('primary',primary);
@@ -48,6 +57,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
   function ui(){
     const phase=clock.phase;
     panel.hidden=false;
+    panel.classList.toggle('bridge',onBridge());
     status.textContent=message||(walk?label.walk:label[phase]);
     actions.replaceChildren();
     if(busy)return;
@@ -67,7 +77,22 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
       button(paused?'再開する':'一時停止',()=>{paused=!paused;ui();});
     }
     if(!walk&&!['lakeArrival'].includes(phase)){
-      button(showOutside()?'客席から見る':'船の外から見る',()=>{viewOverride=!showOutside();cameraReset=true;ui();});
+      if(motoring.has(phase)){
+        button(slow?'巡航に戻す':'徐行する',()=>{slow=!slow;ui();},true);
+      }
+      const menu=document.createElement('select');
+      menu.setAttribute('aria-label','遊覧船の視点');
+      for(const [key,title] of [['helm','操船席'],['cabin','客席'],['outside','船の外']]){
+        const option=document.createElement('option');
+        option.value=key;option.textContent=title;menu.append(option);
+      }
+      menu.value=view();
+      menu.onchange=()=>{
+        viewOverride=menu.value;
+        if(touring())preference=menu.value;
+        cameraReset=true;ui();
+      };
+      actions.append(menu);
     }
     if(phase!=='lakeArrival')button('遊覧を終了',()=>onExit());
   }
@@ -93,6 +118,13 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     catch(error){console.error(error);message='甲板に移動できませんでした。もう一度お試しください。';}
     finally{busy=false;if(live)ui();}
   }
+  function bridgeRoute(phase,p){
+    const target={crossing:'湖の町',lakeHome:'湖駅',canal:'水上エレベーター',canalHome:'湖の町',
+      harbour:'港の出口',harbourHome:'海側水門',ocean:'接近航路',oceanHome:'港の入口',approach:'海上都市船',depart:'沖の航路'}[phase];
+    if(!target)return label[phase];
+    const remaining=Math.ceil(clock.duration*(1-p)/(slow?.42:1));
+    return target+'まで約'+remaining+'秒';
+  }
   function lakePose(phase,p){
     if(phase==='crossing')return routePoint(lakeSail,smooth(p));
     if(phase==='canal')return routePoint(canalSail,smooth(p));
@@ -104,14 +136,20 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
   }
   function tick(dt,camera,lighting,renderer){
     let phase=clock.phase;
-    if(!paused&&!busy&&!walk){seconds+=dt;if(clock.update(dt))changed();}
+    if(!originalNear.camera){originalNear.camera=camera;originalNear.value=camera.near;}
+    if(!paused&&!busy&&!walk){
+      pace=motoring.has(phase)?cruisePace(pace,slow,dt):1;
+      const step=dt*pace;
+      seconds+=step;if(clock.update(step))changed();
+    }
     if(walk)walkTime=Math.max(0,Math.min(1,walkTime+dt*walkDirection*.045));
     phase=clock.phase;
     const p=clock.progress,local=localPhases.has(phase)||!sea;
     const pose=local?lakePose(phase,p):sea.pose(phase,p,seconds);
     if(local)shore.setGate(phase==='gate'?1-smooth(p):phase==='lakeGateHome'?smooth(p):1);
     const parent=local?root:sea.scene;
-    if(boat.parent!==parent){parent.add(boat,wake.root);wake.clear();cameraReset=true;}
+    const switched=boat.parent!==parent;
+    if(switched){parent.add(boat,wake.root);wake.clear();cameraReset=true;}
     boat.position.fromArray(pose.p);
     if(phase==='lowering'||phase==='raising'){
       const info=label[phase]+' · 海面から '+Math.round(boat.position.y)+' m';
@@ -119,11 +157,13 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     }
     angle??=pose.yaw;
     const turn=pose.yaw-angle;
-    angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*(cameraReset?1:1-Math.exp(-dt*2));
+    const correction=Math.atan2(Math.sin(turn),Math.cos(turn));
+    angle+=correction*(switched?1:1-Math.exp(-Math.max(0,seconds-lastSeconds)*2));
     boat.rotation.y=angle;
     const elapsed=seconds-lastSeconds;
     const underway=motoring.has(phase);
-    const speed=elapsed>0&&underway?boat.position.distanceTo(lastPosition)/elapsed:0;
+    const speed=elapsed>0&&underway&&!switched?Math.hypot(boat.position.x-lastPosition.x,boat.position.z-lastPosition.z)/dt:0;
+    if(elapsed>0)kmh=underway?speed*3.6:0;
     if(elapsed>0)power+=(smooth(speed/14)-power)*(1-Math.exp(-elapsed*3.4));
     lastSeconds=seconds;lastPosition.copy(boat.position);
     const lifting=phase==='raising'||phase==='lowering';
@@ -135,7 +175,21 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     boat.rotation.x=amplitude*.009*Math.sin(t*1.58+.8)-.012*power;
     wake.update(lastPosition,angle,seconds,underway,power,lighting);
     boatFront.set(Math.sin(angle),0,Math.cos(angle));
-    if(walk){
+    helm.frameGroup.visible=helm.base.visible=onBridge();
+    if(onBridge()){
+      const portrait=camera.aspect<1;
+      const route=bridgeRoute(phase,p);
+      if(underway){
+        const info=portrait?label[phase]:route;
+        if(status.textContent!==info)status.textContent=info;
+      }
+      helm.update(seconds,lastPosition,angle,kmh,pose.frame,reverseLegs.has(phase),slow,phase,
+        underway?Math.max(-2.6,Math.min(2.6,correction*7)):0,elapsed,camera.aspect,lighting==='night',route);
+      const distance=portrait?Math.max(1.52,.855/camera.aspect):Math.max(1.36,1.54/camera.aspect);
+      desired.set(0,portrait?3.21:3.1,4.18-distance).applyQuaternion(boat.quaternion).add(boat.position);
+      camTarget.copy(desired).addScaledVector(boatFront,30);
+      camTarget.y-=portrait?3.4:7.5;
+    }else if(walk){
       const shot=walkTime===1?resultPoint:routePoint(townPath,walkTime);
       desired.fromArray(shot.p);camTarget.copy(desired).add(new T.Vector3(Math.sin(shot.yaw)*22,0,Math.cos(shot.yaw)*22));
     }else if(showOutside()){
@@ -163,11 +217,12 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
       }
     }
     // Keep the passenger viewpoint ahead of the windscreen even at high speed.
-    if(cameraReset||(!walk&&!showOutside()&&phase!=='town'&&phase!=='townHome')){
+    if(onBridge()||cameraReset||(!walk&&!showOutside()&&phase!=='town'&&phase!=='townHome')){
       camera.position.copy(desired);cameraReset=false;
     }
     else camera.position.lerp(desired,1-Math.exp(-15*dt));
-    camera.lookAt(camTarget);camera.fov=camera.aspect<1?77:62;camera.far=local?5200:15500;camera.updateProjectionMatrix();
+    camera.near=onBridge()?.055:originalNear.value;
+    camera.lookAt(camTarget);camera.fov=onBridge()?(camera.aspect<1?87:67):camera.aspect<1?77:62;camera.far=local?5200:15500;camera.updateProjectionMatrix();
     if(!local)sea.update(camera,seconds,lighting);
     water.update(seconds,lighting,lastPosition,angle,power,wet,local?null:sea.scene,camera,renderer,phase,p);
     canvas.dataset.lakeCruise=phase;
@@ -179,6 +234,9 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
   function dispose(){
     live=false;panel.hidden=true;delete canvas.dataset.lakeCruise;curtain.style.opacity='0';
     window.removeEventListener('keydown',press);window.removeEventListener('keyup',release);window.removeEventListener('blur',clearWalk);
+    panel.classList.remove('bridge');
+    if(originalNear.camera){originalNear.camera.near=originalNear.value;originalNear.camera.updateProjectionMatrix();}
+    helm.dispose();
     boat.removeFromParent();shore.root.removeFromParent();wake.dispose();water.dispose();sea?.dispose();kit.dispose();
   }
   if(reverse){
