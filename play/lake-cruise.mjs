@@ -100,7 +100,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
   function advance(){clock.next();changed();}
   async function prepare(){
     if(sea)return;
-    load??=import('./lake-cruise-sea.mjs?v=recovery-3').then(m=>{
+    load??=import('./lake-cruise-sea.mjs?v=mirai-hull-3').then(m=>{
       if(live){sea=m.makeCruiseSea(kit);water.attach(sea.scene,sea.platform);}
     }).catch(error=>{load=null;throw error;});
     await load;

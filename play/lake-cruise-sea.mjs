@@ -1,6 +1,6 @@
 import {outerBerth,innerBerth,recoveryPose} from './lake-cruise-recovery.mjs?v=recovery-3';
 import * as T from 'three';
-import {createCityShip} from './island-city-ship.mjs?v=deck-gallery-1';
+import {createCityShip} from './island-city-ship.mjs?v=mirai-hull-3';
 import {shipPose,shipToWorld} from './island-voyage.mjs?v=glass-lobby-2f-1';
 import {cruiseKit,createCruiseBoat} from './lake-cruise-model.mjs?v=cruise-water-4';
 import {makeLowerShore} from './lake-cruise-shore.mjs?v=cruise-water-4';
@@ -174,7 +174,7 @@ export function mountRecoveredCruise(shipRoot){
   return {owner:shipRoot,dispose(){root.removeFromParent();kit.dispose();}};
 }
 export function makeCruiseSea(kit){
-  const scene=new T.Scene(),coast=new T.Group(),ship=createCityShip();
+  const scene=new T.Scene(),coast=new T.Group(),ship=createCityShip({waterLevel:0});
   const fill=new T.HemisphereLight(0xd0e9fc,0x677d69,2.05);scene.add(fill);
   const sun=new T.DirectionalLight(0xffefd6,2.2);sun.position.set(-160,340,-290);scene.add(sun);
   scene.add(coast,ship.root);scene.fog=new T.Fog('#d8e7e9',2400,10000);
@@ -275,6 +275,6 @@ export function makeCruiseSea(kit){
       sun.color.set(dark?'#8da7dd':dusk?'#ffd09b':'#ffefd6');
     }
     skySphere.position.copy(camera.position);skyUniforms.skyTime.value=seconds;
-    if(ship.root.visible)ship.update(camera.position.distanceTo(ship.root.position),seconds);
+    if(ship.root.visible)ship.update(camera.position.distanceTo(ship.root.position),seconds,phase);
   },dispose(){skySphere.geometry.dispose();skySphere.material.dispose();ship.dispose();}};
 }

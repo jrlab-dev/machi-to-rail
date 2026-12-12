@@ -290,6 +290,17 @@ function buildHull(root,resources){
     shader.vertexShader='varying vec3 platePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nplatePoint=position;');
     shader.fragmentShader='varying vec3 platePoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      // Painted ribbons follow the steel around the narrowing bow.
+      if(platePoint.y>2.9 && platePoint.y<39.){
+        float x=platePoint.x,y=platePoint.y;
+        float line=8.+3.6*sin(x*.009)+16.*smoothstep(610.,1060.,x);
+        float aa=clamp(fwidth(y)*.5,.11,2.);
+        float trim=1.-smoothstep(.42,.42+aa,abs(y-line-2.8));
+        float wave=1.-smoothstep(1.9,1.9+aa,abs(y-line));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.025,.41,.44),wave);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.94,.57,.18),trim);
+        diffuseColor.rgb+=vec3(.03,.055,.064)*smoothstep(3.,36.,y);
+      }
       float nearSteel=1.-smoothstep(350.,1450.,length(vViewPosition));
       if(nearSteel>.001 && platePoint.y<48.){
         float s=platePoint.x+.26*abs(platePoint.z),y=platePoint.y;
@@ -542,7 +553,122 @@ function basicCity(out){
   out.box(854,deck+25,-30,117,2.8,59,ivory);
   out.box(850,deck+28,-30,62,4.5,30,silver);
 }
-function deckOutline(out){
+// One draw for all three passenger decks, including the curved bow sections.
+// The room pitch follows each segment's length. Lighting stays fixed to the ship.
+function passengerGlass(root,kit,resources,night){
+  const mat=new T.MeshStandardMaterial({color:'#275365',roughness:.26,metalness:.16});
+  resources.push(mat);
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.linerNight=night;
+    shader.vertexShader='varying vec3 cabin;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      cabin=vec3((position.x+.5)*length(instanceMatrix[0].xyz)/5.8,position.y+.5,
+        dot(instanceMatrix[3].xyz,vec3(.71,.51,.17)));`);
+    shader.fragmentShader='varying vec3 cabin; uniform float linerNight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      float room=fract(sin(floor(cabin.x)+floor(cabin.z)*71.3)*3762.16);
+      vec2 pane=fract(cabin.xy);
+      float aa=min(.25,fwidth(cabin.x)*.55);
+      float border=smoothstep(.02-aa,.06+aa,min(pane.x,1.-pane.x));
+      float glass=border*smoothstep(.06,.12,pane.y)*(1.-smoothstep(.88,.98,pane.y));
+      float shade=smoothstep(.63+.28*room,.67+.28*room,pane.y);
+      float curtain=(1.-smoothstep(.09,.17,min(pane.x,1.-pane.x)))*step(.5,room);
+      float sill=1.-smoothstep(.25,.29,pane.y);
+      float furnishing=sill*step(.25,room)*smoothstep(.25,.29,pane.x);
+      float rail=1.-smoothstep(.01,.034+aa*.4,abs(pane.y-.22));
+      float reflection=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+      vec3 sky=mix(vec3(.022,.069,.092),vec3(.15,.37,.45),pane.y*.6+reflection*.52);
+      vec3 interior=mix(vec3(.76,.29,.065),vec3(1.,.78,.44),room);
+      sky*=1.-.35*shade-.23*curtain-.44*furnishing;
+      vec3 glow=interior*smoothstep(.32,.52,room)*(.55+.4*pane.y)*(1.-shade*.58-curtain*.29-furnishing*.53);
+      diffuseColor.rgb=mix(vec3(.55,.62,.58),vec3(.018,.056,.075),glass*(1.-rail*.65));
+      totalEmissiveRadiance+=mix(sky*(.56+room*.33),glow+.09*sky,linerNight)*glass
+        + vec3(1.,.56,.22)*linerNight*(1.-smoothstep(.01,.06,pane.y));`);
+  };
+  const group=new T.Group();group.name='海を映す三層の客室';root.add(group);
+  return batch(group,{...kit,material:mat});
+}
+
+function linerCrest(root,resources){
+  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=128;
+  const c=canvas.getContext('2d');
+  c.fillStyle='#fff2cd';c.font='bold 89px sans-serif';c.textAlign='center';
+  c.fillText('M  I  R  A  I',598,96);
+  c.strokeStyle='#efbf73';c.lineWidth=6;
+  c.beginPath();c.arc(238,59,39,Math.PI,Math.PI*2);c.stroke();
+  for(const y of [64,81,98]){
+    c.beginPath();c.moveTo(169,y);c.bezierCurveTo(222,y-32,253,y+30,307,y-5);c.stroke();
+  }
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const mat=new T.MeshBasicMaterial({map,alphaTest:.2,side:T.DoubleSide});
+  const vertices=[],uv=[];
+  for(const s of [-1,1])for(const cx of [-583,439]){
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+      const y=16.6+14*v;
+      vertices.push(cx+s*(u-.5)*112,y,s*(260*(.91+.058*(y-3)/36)+.24));uv.push(u,v);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  const mesh=new T.Mesh(geo,mat);mesh.name='両舷の朝日と船名';root.add(mesh);
+  resources.push(map,mat,geo);
+}
+
+function nightEquipment(city,kit,resources,progress){
+  const group=new T.Group();group.name='展望塔と滑走路の夜間照明';city.add(group);
+  const material=new T.MeshBasicMaterial({toneMapped:false});
+  resources.push(material);useDistanceBlend(material,progress);
+  const out=batch(group,{...kit,material}),gold='#ffcb77',ice='#99edff';
+  for(const side of [-1,1]){
+    for(let x=-860;x<=860;x+=42){
+      out.box(x,deck+.8,runwayZ+side*34,1.6,.36,1.35,ice);
+    }
+    for(let dz=-26;dz<=26;dz+=4)out.box(side*886,deck+.73,runwayZ+dz,1.2,.25,1.5,gold);
+    for(let x=-763;x<570;x+=12){
+      out.box(x,86.85,side*260.14,9,.72,.54,gold);
+    }
+    for(let x=-740;x<770;x+=48){
+      out.box(x,deck+.08,side*231,1.28,.14,1.28,gold);
+    }
+  }
+  // Trace the three legs, leaving the glass lift sightline open.
+  for(let leg=0;leg<3;leg++)for(let i=1;i<towerLevels.length;i++){
+    const [a,r]=towerLevels[i-1],[b,s]=towerLevels[i],offset=i<3?2.5:1.7;
+    out.beam(towerPoint(leg,a,r+offset),towerPoint(leg,b,s+offset),1.32,ice);
+  }
+  for(const [y,r,color] of [[222,24.65,gold],[233,26.7,ice],[288,12.7,gold],[295,14.2,ice]]){
+    for(let i=0;i<36;i++){
+      if(y<240&&(i===8||i===9))continue;
+      out.beam(towerPoint(i/12,y,r),towerPoint((i+1)/12,y,r),1.38,color);
+    }
+  }
+  out.round(towerX,deck+408,towerZ,3.8,3.6,3.8,'#ff573c');
+  out.finish();return group;
+}
+
+function bridgeEquipment(out){
+  // Wing platforms stay above the existing deck routes.
+  const point=(x,y,z)=>new T.Vector3(x,y,z);
+  for(const side of [-1,1]){
+    const z=-30+side*26;
+    for(let j=0;j<20;j++)out.box(803+j*5.4,109,z,.48,9.8,.75,silver);
+    out.box(891,104,z+side*9,32,1.5,21,ivory);
+    out.box(891,107,z+side*10,25,4.9,17,'#285566');
+    out.box(891,110,z+side*10,29,1.2,19,ivory);
+    for(let i=-2;i<=2;i++)out.box(891+i*5.9,107,z+side*18.5,.45,5,.64,brass);
+    for(const dx of [-9,9])out.beam(point(891+dx,97,z),point(891+dx,104,z+side*17),.97,silver);
+    out.round(849,121,-30+side*19,9,3,9,ink);
+    out.put('leaf',849,125,-30+side*19,10,10,10,ivory);
+  }
+  for(let i=-5;i<=5;i++)out.box(908.65,109,-30+i*5,1,9.7,.46,ivory);
+  out.box(909,105,-30,1,1,54,brass);
+  out.round(872,131,-30,2,23,2,ivory);
+  for(const y of [125,132]){
+    out.box(872,y,-30,2,1.2,148-y,silver);
+    out.beam(point(872,y-4,-30),point(872,y,-30+(148-y)/2),.61,ivory);
+  }
+}
+
+function deckOutline(out,windows=out){
   // The overhanging white promenades sit above a continuous glazed saloon.
   // Their curved ends follow the narrowing hull towards the bow.
   for(let i=1;i<hullStations.length;i++){
@@ -551,7 +677,7 @@ function deckOutline(out){
       for(const [y,ratio] of [[55,.988],[69,.995],[80,.999]]){
         const dz=(bw-aw)*side*ratio;
         const z=(aw+bw)*side*ratio/2,length=Math.hypot(b-a,dz),yaw=-Math.atan2(dz,b-a);
-        out.box((a+b)/2,y,z,length,5.8,2.8,'#345769',yaw);
+        windows.box((a+b)/2,y,z,length,5.8,2.8,'#345769',yaw);
         out.box((a+b)/2,y-3.3,z+.55*side,length,1.15,5.4,ivory,yaw);
       }
     }
@@ -600,7 +726,7 @@ function lattice(out){
   }
 
 }
-function facades(root,resources,progress){
+function facades(root,resources,progress,night){
   const c=document.createElement('canvas');c.width=256;c.height=256;
   const g=c.getContext('2d');
   // Sixteen occupied rooms repeat as one texture. The finer sash and blind
@@ -678,6 +804,17 @@ function facades(root,resources,progress){
   geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.computeVertexNormals();
   const mat=new T.MeshStandardMaterial({map:texture,vertexColors:true,roughness:.66,side:T.DoubleSide});
   useDistanceBlend(mat,progress);
+  const blend=mat.onBeforeCompile;
+  mat.onBeforeCompile=shader=>{
+    blend(shader);shader.uniforms.linerNight=night;
+    shader.fragmentShader='uniform float linerNight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      vec2 cell=vMapUv*4.;
+      float lit=fract(sin(dot(floor(cell),vec2(53.71,29.1)))*728.51);
+      vec2 edge=abs(fract(cell)-vec2(.5,.56));
+      float pane=1.-smoothstep(.34,.41,max(edge.x,edge.y));
+      totalEmissiveRadiance+=linerNight*pane*smoothstep(.48,.74,lit)*vec3(1.,.61,.24)*diffuseColor.g*3.7;`);
+  };
+  mat.customProgramCacheKey=()=>'city-cabin-light';
   const mesh=new T.Mesh(geom,mat);mesh.name='ビルの各階と窓';root.add(mesh);resources.push(geom,texture,mat);
 }
 function airfield(out){
@@ -1827,9 +1964,13 @@ function maritimeDetails(out){
   for(const side of [-1,1]){
     for(let x=-732;x<=550;x+=78){
       const z=side*265;
-      out.put('leaf',x,61.5,z,15.4,4.1,5.6,'#db7846');
-      out.box(x,63.2,z,9.6,1.45,4.2,'#d9d9c6');
-      out.box(x,63.5,z+side*2.1,6.8,.58,.18,ink);
+      out.put('leaf',x,61.3,z,19,5,7,'#e36b23');
+      out.box(x,62.1,z,14.5,1.36,5.5,'#fc842e');
+      out.box(x,62.82,z,14.6,.23,5.62,ink);
+      out.box(x,63.6,z,11.85,1.44,4.67,ivory);
+      for(let k=-2;k<=2;k++)out.box(x+k*2.1,63.7,z+side*2.36,1.63,.86,.14,'#194050');
+      out.box(x,64.53,z,12.4,.45,5,'#f88b36');
+      out.box(x,64.9,z,2.8,.33,2.3,ivory);
       for(const dx of [-4.6,4.6]){
         out.beam(new T.Vector3(x+dx,65,side*259),new T.Vector3(x+dx,73,side*263.7),.9,ivory);
         out.box(x+dx,72.9,side*264.6,.74,.7,2.3,ivory);
@@ -1837,7 +1978,7 @@ function maritimeDetails(out){
       }
     }
   }
-  bowEquipment(out);
+  bowEquipment(out);bridgeEquipment(out);
   // Seaward maintenance strip: painted work bays, lashed stores and ventilation hatches.
   out.box(-26,deck+.11,207,1690,.18,43,'#a6a99d');
   for(const z of [186.5,227.5])out.box(-26,deck+.25,z,1690,.11,.56,'#e8d49c');
@@ -1955,7 +2096,7 @@ function promenade(out){
 
 // A narrow strip on each flank follows the waterline. Behind the transom the
 // strips diverge around a separate, widening band of aerated propeller wash.
-function shipWake(root,resources){
+function shipWake(root,resources,waterLevel){
   const pos=[],uv=[],wakeData=[],indices=[];
   const origin=shipPose(0),sternX=-1100;
   function ribbon(stations,kind,side){
@@ -2043,26 +2184,37 @@ function shipWake(root,resources){
       }
       float edges=smoothstep(.0,.09,u)*(1.-smoothstep(.83,1.,u));
       float foam=crest*(.40+.60*smoothstep(.17,.86,detail));
+      // The breaking edge hugs the waterline. Wind tears a second,
+      // faster layer of small foam islands off the travelling crests.
+      float fleck=waterNoise(advected*vec2(.61,.92)+vec2(wakeSeconds*.46,eddy*4.));
+      float flank=(1.-wakeBand.x)*smoothstep(300.,600.,behind)*(1.-smoothstep(1880.,2150.,behind));
+      float wash=filament(u-.136-.056*(eddy-.5),.13);
+      foam+=flank*wash*(.48+.68*fleck)+.64*crest*smoothstep(.27,.76,fleck+detail*.4);
+      water+=flank*wash*.58;
       diffuseColor.rgb=mix(vec3(.19,.49,.49),vec3(.86,.93,.87),min(1.,foam*1.65));
-      diffuseColor.a=clamp(wakeBand.y*edges*(water*.36+foam*.93),0.,.94);
+      diffuseColor.a=clamp(wakeBand.y*edges*(water*.51+foam*1.26),0.,.94);
     `);
   };
   material.customProgramCacheKey=()=>'city-ship-waterline';
   const mesh=new T.Mesh(geometry,material);mesh.name='船首波・舷側の引き波・船尾の航跡';
+  // The moving ocean can rise above the still island surface.
+  mesh.position.y=waterLevel+1+(waterLevel===0 ? .19 : 0);
   root.add(mesh);resources.push(geometry,material);
   return clock;
 }
 
-export function createCityShip(){
+export function createCityShip({waterLevel=-1}={}){
   const root=new T.Group();root.name='海上都市船';
   const resources=[];
   const kit={box:new T.BoxGeometry(),round:new T.CylinderGeometry(.5,.5,1,24),leaf:new T.IcosahedronGeometry(.5,0),
     material:new T.MeshStandardMaterial({roughness:.77}),up:new T.Vector3(0,1,0)};
   resources.push(kit.box,kit.round,kit.leaf,kit.material);
   buildHull(root,resources);
-  const wakeTime=shipWake(root,resources);
+  const wakeTime=shipWake(root,resources,waterLevel);
   const base=batch(root,kit);
-  deckOutline(base);base.finish();
+  const night={value:0},windows=passengerGlass(root,kit,resources,night);
+  deckOutline(base,windows);base.finish();windows.finish();
+  linerCrest(root,resources);
   const progress={value:0};
   const cityKit={...kit,material:kit.material.clone()};
   resources.push(cityKit.material);
@@ -2072,7 +2224,8 @@ export function createCityShip(){
   const far=new T.Group();far.name='客船の四段の船室';root.add(far);
   const outline=batch(far,farKit);saloonFronts(outline);saloonMast(outline);outline.finish();
   let lobbyDoors=null,westDoor=0,eastDoor=0;
-  let city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null,walker=null;
+  let deckLights=null,city=null,streets=null,transit=null,liftHeight=93.05,liftDoor=null,beltTravel=null,rider=null,walker=null;
+  let radar;
   function updateVisit(state){
     westDoor=Number.isFinite(state?.lobbyDoors?.west)?state.lobbyDoors.west:0;
     eastDoor=Number.isFinite(state?.lobbyDoors?.east)?state.lobbyDoors.east:0;
@@ -2085,7 +2238,8 @@ export function createCityShip(){
     walker=Number.isFinite(state?.walker?.x)&&Number.isFinite(state?.walker?.z)?state.walker:null;
     if(transit){transit.setHeight(liftHeight,liftDoor);transit.setRider(rider);}
   }
-  function update(distance,seaSeconds=performance.now()/1000){
+  function update(distance,seaSeconds=performance.now()/1000,phase='day'){
+    night.value=phase==='night'?1:phase==='sunset'?.54:0;
     wakeTime.value=seaSeconds;
     const t=T.MathUtils.clamp((2800-distance)/900,0,1);
     progress.value=t*t*(3-2*t);far.visible=t<1;
@@ -2096,19 +2250,29 @@ export function createCityShip(){
       sternGalleries(city,mid,resources,progress);hullFittings(mid);mid.finish();
       towerInterior(city,cityKit,resources,progress);
       gardenSurfaces(city,resources,progress);
-      facades(city,resources,progress);
+      facades(city,resources,progress,night);
     }
     if(city)city.visible=t>0;
+    if(city?.visible&&night.value&&!deckLights)deckLights=nightEquipment(city,cityKit,resources,progress);
+    if(deckLights)deckLights.visible=night.value>0;
     if(distance<1950&&!streets){
       streets=new T.Group();streets.name='甲板上の人の縮尺';root.add(streets);
       const near=batch(streets,cityKit);cityDetails(near);promenade(near);maritimeDetails(near);galleryRailings(near);near.finish();
+      radar=new T.Group();radar.position.set(872,143,-30);streets.add(radar);
+      const scanner=batch(radar,cityKit);
+      scanner.box(0,0,0,2.2,2,23,ivory);
+      scanner.box(1.15,0,0,.22,1.5,22,ink);
+      scanner.finish();
       lionCorsair(streets,resources,progress);
       bowPlating(streets,resources,progress);sternLettering(streets,resources,progress);
       lobbyShipModel(streets,cityKit,resources);
       lobbyDoors=createLobbyDoors(streets,cityKit,resources);lobbyDoors(westDoor,eastDoor);
       transit=pedestrianTransit(streets,cityKit,resources);transit.setHeight(liftHeight,liftDoor);transit.setRider(rider);
     }
-    if(streets)streets.visible=distance<2000;
+    if(streets){
+      streets.visible=distance<2000;
+      radar.rotation.y=seaSeconds*1.27;
+    }
     if(transit&&streets.visible)transit.moveBelts(beltTravel??(performance.now()*.008),walker);
   }
   return {root,update,updateVisit,dispose(){

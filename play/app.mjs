@@ -23,7 +23,7 @@ import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
-import {createIsland} from './island-renderer.mjs?v=airport-boarding-1';
+import {createIsland} from './island-renderer.mjs?v=mirai-hull-3';
 import {createFarTrains} from './island-far-trains.mjs?v=far-trains-1';
 import {createGateWalk} from './island-gate-walk.mjs?v=airport-boarding-1';
 import {createIslandTrain} from './island-train.mjs?v=rail-90';
@@ -402,7 +402,7 @@ async function startFreeWalk(){
   if(!onShipDeck()||islandRenderer?.visit?.phase!=='hub'||freeLoading)return;
   const owner=islandRenderer;freeLoading=true;
   try{
-    const [walkModule,{deckWalkLayout}]=await Promise.all([import('./island-deck-walk.mjs?v=deck-walk-1'),import('./island-city-ship.mjs?v=belt-loop-1')]);
+    const [walkModule,{deckWalkLayout}]=await Promise.all([import('./island-deck-walk.mjs?v=deck-walk-1'),import('./island-city-ship.mjs?v=mirai-hull-3')]);
     const {createDeckNavigation,createDeckWalk}=walkModule;deckWalkModule=walkModule;
     if(owner!==islandRenderer||!onShipDeck())return;
     if(!deckWalker){
@@ -1704,7 +1704,7 @@ async function openLakeCruise(reverse=false){
   const seconds=simulationTime;
   const embarkAtLake=lakewayStop==='湖';
   try{
-    const {createLakeCruise}=await import('./lake-cruise.mjs?v=recovery-3');
+    const {createLakeCruise}=await import('./lake-cruise.mjs?v=mirai-hull-3');
     if(reverse){
       if(!onShipDeck()||!await switchTown('mountain'))return;
       shipCruiseReturn=false;
@@ -1721,7 +1721,7 @@ async function openLakeCruise(reverse=false){
         transferWatch=null;lakewayActive=true;
       },
       async onEnter(seaSeconds){
-        const [,berth]=await Promise.all([loadVoyage(),import('./lake-cruise-sea.mjs?v=recovery-3')]);
+        const [,berth]=await Promise.all([loadVoyage(),import('./lake-cruise-sea.mjs?v=mirai-hull-3')]);
         cruiseBerthFactory=berth.mountRecoveredCruise;
         if(!await switchTown('island'))throw Error('未来島を開けませんでした。');
         simulationTime=seaSeconds;
@@ -2105,7 +2105,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
    tripSky.mesh.visible=manualTripPeriod===null||manualNight;
    if(tripSky.mesh.visible){tripSky.update(manualNight?tripSky.at(0):daylight,sun,ambient,renderer);scene.background=null;}
   }
-  if(islandRenderer?.shipVisible&&!shipInterior)islandRenderer.updateShip(camera.position,shipFrame,simulationTime);
+  if(islandRenderer?.shipVisible&&!shipInterior)islandRenderer.updateShip(camera.position,shipFrame,simulationTime,lightingPhase);
   farTrains.update(!!islandRenderer?.farDetail,[carParts,oppositeParts]);
   syncCruiseEntry();
   const cruiseScene=lakeCruise?.tick(Math.min(.12,elapsed),camera,lightingPhase,renderer);

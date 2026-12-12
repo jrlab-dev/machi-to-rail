@@ -286,7 +286,7 @@ export function createIsland(){
     prepareShip(){
       if(ship||loadingShip||performance.now()<retryAfter)return;
       loadingShip=true;const ticket=generation;
-      Promise.all([import('./island-city-ship.mjs?v=belt-loop-1'),import('./island-ship-visit.mjs?v=ship-interior-1')])
+      Promise.all([import('./island-city-ship.mjs?v=mirai-hull-3'),import('./island-ship-visit.mjs?v=ship-interior-1')])
         .then(([{createCityShip},{createShipVisit}])=>{
         if(ticket!==generation)return;
         ship=createCityShip();visit=createShipVisit();marks=offshoreBuoys();root.add(ship.root,marks);
@@ -295,12 +295,12 @@ export function createIsland(){
     },
     get shipRoot(){return ship?.root;},get deckAircraft(){return airport.deckAircraft;},
     releaseShip,get visit(){return visit;},get shipVisible(){return !!ship;},get farDetail(){return farDetail;},
-    updateShip(cameraPosition,frame,seaSeconds){
+    updateShip(cameraPosition,frame,seaSeconds,phase){
       followCamera(cameraPosition);
       if(!ship||!frame)return;
       ship.root.position.set(frame.x,frame.y,frame.z);
       ship.root.rotation.y=frame.yaw;
-      ship.update(cameraPosition.distanceTo(ship.root.position),seaSeconds);
+      ship.update(cameraPosition.distanceTo(ship.root.position),seaSeconds,phase);
       const state=visit.modelState();
       if(visit.freePosition){
         const p=visit.freePosition;
