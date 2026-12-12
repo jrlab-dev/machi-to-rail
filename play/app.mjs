@@ -2128,6 +2128,13 @@ function moveCamera(v){
   }else if(isSuspended(town)&&['front-exterior','follow'].includes(camMode)){
     const ahead=camMode==='front-exterior',factor=camera.aspect<1?1.18:1;
     pos=world((ahead?16.8:-26)*factor,ahead?2.85:3.65,(ahead?-7.6:-10)*factor);target=world(ahead?3.1:-4,2.65,0);camera.fov=camera.aspect<1?62:ahead?46:51;
+    // Stay on the open platform inside the terminal, clear of the outer wall and columns.
+    if(pos.x<145){
+      const weight=1-T.MathUtils.smoothstep(pos.x,117,145);
+      pos.z=T.MathUtils.lerp(pos.z,-8.6,weight);
+      pos.y=T.MathUtils.lerp(pos.y,p[3]+2.65,weight);
+      if(!ahead)target.lerp(world(-viewLength,2.65,0),weight);
+    }
   }
   if(!paintDraft&&isSuspended(town)&&p[0]>suspendedPortal[0]&&p[0]<suspendedPortal[1]&&['follow','front-exterior','trackside'].includes(camMode)){pos=world(10,3.5,2.7);target=world(0,2,0);camera.fov=66;}
   if(isTokyo(town)&&!paintDraft&&!['orbit','station'].includes(camMode)&&p[3]<8&&!['left','right','front','panorama'].includes(camMode)){pos=world(-viewLength*.65,3.9,2.4);target=world(12,2,0);camera.fov=63;}
