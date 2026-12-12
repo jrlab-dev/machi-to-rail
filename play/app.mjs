@@ -1162,7 +1162,7 @@ function loadAsset(asset){
  }
  return modelCache.get(asset);
 }
-async function loadTrain(key){const skyPreparation=isIntercity(town)&&!light&&lightingPhase==='day'?natureSky.prepare():Promise.resolve();soundscape?.reset();const ticket=++loadTicket;loadingModel=true;ui();say('電車を準備しています…');try{
+async function loadTrain(key){const skyPreparation=isIntercity(town)&&!light&&lightingPhase==='day'?natureSky.prepare():Promise.resolve();soundscape?.reset();const ticket=++loadTicket;loadingModel=true;ui();if(mode!=='build')say('電車を準備しています…');try{
   
 
   async function prepare(train,other=false){
