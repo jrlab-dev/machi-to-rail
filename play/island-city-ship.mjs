@@ -8,7 +8,6 @@ const poolWater={x:900,z:65,rx:51.8,rz:16.65};
 const poolSteps=Array.from({length:4},(_,j)=>({x:850+j*1.55,halfWidth:.29}));
 export const deckWalkLayout={deck,hull:hullStations,pool:poolWater,poolSteps};
 const towerLevels=[[0,32],[57,23],[124,16],[195,12],[227,11],[242,10.5],[287,4.8],[317,3.8]];
-// These are the four saloon decks of the original sea-city silhouette, in metres.
 const saloons=[[0,1760,216,0,26],[-25,1560,196,26,23],[-70,1300,170,49,21],[-105,860,138,70,14]];
 const saloonZ=-82;
 const mast=[[84,214,7.8],[214,308,5.8],[308,371,3.5],[371,408,2]];
@@ -28,10 +27,6 @@ function saloonFronts(out){
   }
 }
 
-// Cut actual streets out of the saloon footprint. The street faces, rooflines
-// and 38 m bays of the remaining blocks stay registered with the distant ship.
-// Both streets are carved through the liner terraces. Two occupied towers
-// face each other across each street, with a clear gap under their skybridge.
 const skybridgeDistricts=[
   {xs:[-373,-259],doorX:-364,z:-14,width:55,depth:47,heights:[89,82],bridge:63,trim:'#c39458',glazing:'#487a81',warm:true},
   {xs:[68,184],doorX:76,z:-18,width:51,depth:42,heights:[81,89],bridge:46,trim:'#92babe',glazing:'#507d92',warm:false}
@@ -40,7 +35,6 @@ function twinLobby(out,site){
   const {xs:[x],z,width:w,depth:d,doorX,trim,warm}=site;
   const front=z+d/2-1.5,back=front-23,roomHalf=11,opening=3.5,floor=deck+.62;
   const wall=warm?'#c7bfac':'#bfccc6',frame=warm?'#836e52':'#597f80';
-  // The central room is hollow. Only the two service wings and the rear core are solid.
   const left=x-(w-3)/2,right=x+(w-3)/2;
   for(const [a,b] of [[left,doorX-roomHalf],[doorX+roomHalf,right]]){
     if(b>a)out.box((a+b)/2,deck+3.78,z,b-a,6.96,d-3,'#477078');
@@ -52,7 +46,6 @@ function twinLobby(out,site){
     out.box(jamb,floor+2.22,front,.20,4.44,.31,trim);
     out.box(doorX+side*(roomHalf-.12),floor+3.10,(back+front)/2,.24,6.2,23,wall);
     out.box(doorX+side*(roomHalf-.29),floor+.46,(back+front)/2,.14,.78,23,frame);
-    // Fixed glazed sidelights and the stacked leaves of the open sliding door.
     const lightX=doorX+side*(opening+(roomHalf-opening)/2);
     out.box(lightX,floor+.28,front,roomHalf-opening,.55,.29,frame);
     out.box(lightX,floor+4.35,front,roomHalf-opening,.15,.29,silver);
@@ -72,17 +65,14 @@ function twinLobby(out,site){
     out.box(doorX,floor+.018,cz,20.6,.027,.045,'#a69f90');
   }
   if(warm){
-    // A small scale model of the city ship stands against a timber-lined wall.
     out.box(doorX,floor+2.45,back+.22,17.4,4.75,.39,'#74644f');
     for(let i=-8;i<=8;i++)out.box(doorX+i,floor+2.45,back+.46,.075,4.55,.08,'#a68a69');
     out.box(doorX,floor+.60,back+3.5,8.6,1.2,2.1,'#695e4c');
     out.box(doorX,floor+1.28,back+3.5,8.95,.16,2.4,'#c4b395');
 
   }else{
-    // Slatted frames and indoor planting echo the blue-green facade.
     out.box(doorX,floor+2.38,back+.18,18,4.7,.28,'#456f71');
     for(let i=-4;i<=4;i++)out.box(doorX+i*1.82,floor+2.45,back+.45,.10,4.4,.14,'#8bada5');
-    // A recessed seat separates two planting beds. Bronze ripples trace the harbour tide on the wall.
     for(let row=0;row<3;row++)for(let j=0;j<12;j++){
       const x=doorX-8+j*1.32,y1=floor+2.35+row*.39+Math.sin(j*.58+row*.5)*.52;
       const y2=floor+2.35+row*.39+Math.sin((j+1)*.58+row*.5)*.52;
@@ -162,21 +152,18 @@ function pairedTowers(out){
     const {xs,z,width:w,depth:d,heights,bridge,trim,glazing,warm}=site;
     for(const [i,x] of xs.entries()){
       const h=heights[i],crown=warm?9:13,body=h-crown,orientation=i===0?1:-1;
-      // Independent lobbies and entrance canopies give each tower a street address.
       out.box(x,deck+.31,z,w+5,.62,d+5,'#c6c6b7');
       if(i===0)twinLobby(out,site);
       else out.box(x,deck+3.95,z,w-3,7,d-3,'#395f67');
       out.box(x,deck+7.7,z,w+2,1.3,d+2,ivory);
       out.box(x+orientation*w*.16,deck+5.55,z+d*.5+1.9,w*.52,.7,7,trim);
       out.box(x,deck+(body+8)/2,z,w,body-8,d,glazing);
-      // Tinted glazing is recessed behind pale corner piers and fine shade fins.
       for(const side of [-1,1]){
         for(const end of [-1,1])out.box(x+side*(w/2-.55),deck+(body+7)/2,z+end*(d/2-.48),1.65,body-7,1.55,ivory);
         for(let f=12;f<body-1;f+=7.2)
           out.box(x,deck+f,z+side*(d*.5+.59),w-.9,.38,1.15,'#a6bcba');
       }
       if(warm){
-        // Slender bronze chevrons climb the two outer corners, mirrored across the plaza.
         for(const face of [-1,1]){
           const front=z+face*(d/2+1.05),outer=x-orientation*(w/2-2);
           for(let y=9;y<body-4;y+=22){
@@ -189,7 +176,6 @@ function pairedTowers(out){
         out.box(x-orientation*2.4,deck+body+crown*.46,z,w*.78,crown*.88,d*.76,'#4e777a');
         out.box(x-orientation*2.4,deck+h-.30,z,w*.86,.65,d*.84,trim);
       }else{
-        // An offset upper storey leaves a planted viewing terrace on the inward side.
         out.box(x,deck+body+.36,z,w+1.7,.88,d+1.6,ivory);
         out.box(x-orientation*w*.14,deck+body+crown*.49,z,w*.63,crown-.7,d*.8,glazing);
         out.box(x-orientation*w*.14,deck+h-.20,z,w*.69,.85,d*.86,ivory);
@@ -201,7 +187,6 @@ function pairedTowers(out){
     const floor=deck+bridge,height=warm?6.3:5.1,depth=warm?9.4:10.4;
     out.box(cx,floor-.63,z,len,1.26,depth+1.3,trim);
     out.box(cx,floor+height+.22,z,len,.55,depth+1.05,ivory);
-    // Glazed edges leave the silhouettes of the truss, both portals and the sky legible.
     for(const side of [-1,1]){
       const f=z+side*depth*.5;
       out.box(cx,floor+1.06,f,len,1.72,.38,'#609096');
@@ -218,7 +203,6 @@ function pairedTowers(out){
       }
     }
     for(const edge of [a,b])out.box(edge,floor+height/2,z,1.9,height+1.1,depth+1.65,'#597c80');
-    // Paving and a low planted court are shared at street level; the span above is open.
     out.box(cx,deck+.13,z,len,.24,depth*2.7,'#b9b8a4');
     for(const side of [-1,1]){
       out.box(cx,deck+.48,z+side*9.5,len*.72,.68,2.6,'#a7ba9b');
@@ -238,7 +222,6 @@ function streetBlocks(){
         [24,35],[145,157],[221,231],[400,411],[549,560],[654,665],[768,778]];
       if(side<0)cuts.push([245,424]);
       for(const {xs,width} of skybridgeDistricts){
-        // Cut out the rear row only along the gap, so it cannot fill the view under the bridge.
         cuts.push(side>0?[xs[0]-width/2-7,xs[1]+width/2+7]:[xs[0]+width/2-3,xs[1]-width/2+3]);
       }
       let a=left;
@@ -284,13 +267,10 @@ function buildHull(root,resources){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.79});resources.push(g,material);
-  // Welded strakes, drainage streaks and porthole rings only resolve near the hull.
-  // Keep the original paint and deck surface untouched at the discovery distance.
   material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 platePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nplatePoint=position;');
     shader.fragmentShader='varying vec3 platePoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      // Painted ribbons follow the steel around the narrowing bow.
       if(platePoint.y>2.9 && platePoint.y<39.){
         float x=platePoint.x,y=platePoint.y;
         float line=8.+3.6*sin(x*.009)+16.*smoothstep(610.,1060.,x);
@@ -317,7 +297,6 @@ function buildHull(root,resources){
         float glass=1.-smoothstep(.57,.81+fwidth(oval)*.5,oval);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.38,.35),nearSteel*rim);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.049,.102,.13),nearSteel*glass);
-        // Short draft-gauge ticks curve with the bow and stern steel.
         float station=min(abs(platePoint.x-1034.),abs(platePoint.x+1017.));
         float band=min(fract((y-1.)/1.8),1.-fract((y-1.)/1.8))*1.8;
         float tick=1.-smoothstep(.10,.17+fwidth(y)*.45,band);
@@ -330,7 +309,6 @@ function buildHull(root,resources){
   const hull=new T.Mesh(g,material);hull.name='藍色の船殻と甲板';root.add(hull);
 }
 
-// Each level shares three meshes across all static details.
 function batch(group,kit){
   const buckets={box:[],round:[],leaf:[]},dummy=new T.Object3D();
   function put(kind,x,y,z,w,h,d,color,rotation=0){
@@ -352,10 +330,29 @@ function batch(group,kit){
     dummy.scale.set(diameter,direction.length(),diameter);dummy.updateMatrix();
     buckets.round.push([dummy.matrix.clone(),color]);
   }
-  function finish(){
+  function finish(scaleDetails=false){
     for(const [kind,items] of Object.entries(buckets)){
       if(!items.length)continue;
       const mesh=new T.InstancedMesh(kit[kind],kit.material,items.length);
+      if(scaleDetails&&kind!=='leaf'){
+        const thin=[];let farCount=0;
+        for(const item of items){
+          const {x,y,z}=dummy.scale.setFromMatrixScale(item[0]);
+          const small=Math.max(x,y,z)<8&&((x<.35)+(y<.35)+(z<.35)>=2);
+          if(small)thin.push(item);else items[farCount++]=item;
+        }
+        if(thin.length){
+          const nearCount=items.length;
+          for(let j=0;j<thin.length;j++)items[farCount+j]=thin[j];
+          const eye=new T.Vector3(),size=new T.Vector2();
+          const bounds=new T.Box3(new T.Vector3(-1105,85,-270),new T.Vector3(1105,187,270));
+          mesh.onBeforeRender=(renderer,scene,camera)=>{
+            eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(dummy.matrix.copy(mesh.matrixWorld).invert());
+            const focal=renderer.getDrawingBufferSize(size).y*camera.projectionMatrix.elements[5]*.5;
+            mesh.count=camera.isPerspectiveCamera&&bounds.distanceToPoint(eye)>.42*focal?farCount:nearCount;
+          };
+        }
+      }
       items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));});
       mesh.computeBoundingSphere();group.add(mesh);
     }
@@ -393,14 +390,11 @@ function tower(out){
     const start=Math.max(244,base);
     if(top>start)out.round(towerX,deck+(start+top)/2,towerZ,width,top-start,width,'#889698');
   }
-  // Stacked observation galleries give the mast a recognisable outline.
   for(const [y,w,h,color] of [[288,25,3,ivory],[291.5,27,4,'#4d7886'],[295,28,2,brass],[317,11,8,ivory],
     [337,6,34,silver],[359,4.2,14,ivory],[370,3.9,8,'#bc6248'],[382,3.1,16,ivory],[396,1.8,12,'#cc7750'],[405,1.1,6,ivory]]){
     out.round(towerX,deck+y,towerZ,w,h,w,color);
   }
 }
-// The gallery wraps the open shaft. Its square well matches the car sills;
-// the ship's distant silhouette keeps its original continuous mast.
 function towerInterior(city,kit,resources,progress){
   const group=new T.Group();group.name='塔内の昇降路と展望室';city.add(group);
   const out=batch(group,kit),positions=[],colors=[];
@@ -412,7 +406,6 @@ function towerInterior(city,kit,resources,progress){
       positions.push(p.x,p.y,p.z);colors.push(color.r,color.g,color.b);
     }
   }
-  // entry: true for the boarding opening, or a half-angle for a narrower sight slot.
   function ring(inner,outer,top,thick,tint,entry=false,square=false){
     const n=48,gap=entry===true?.40:entry||0;
     for(let i=0;i<n;i++){
@@ -450,8 +443,6 @@ function towerInterior(city,kit,resources,progress){
       out.beam(vertex(side*2.78,y,0),vertex(side*4.4,y+.8,0),.19,'#939f95');
     }
   }
-  // Fishplates, paired rail clips and survey bands remain attached to the shaft.
-  // Closely spaced details slide past the cab while the horizon stays steady.
   for(let y=100;y<high-2;y+=5)for(const side of [-1,1]){
     const x=towerX+side*2.82;
     out.box(x,y,towerZ,.17,.50,.62,'#778d8b');
@@ -461,8 +452,6 @@ function towerInterior(city,kit,resources,progress){
       out.box(towerX+side*3.40,y+.025,towerZ+1.10,.06,.09,2.46,'#dec595');
     }
   }
-  // The gallery floor ends in a visible handrail (same brass rail and nickel
-  // posts as the entrance ramp) along its outer rim and both open stair-well edges.
   const floorTop=93.02,gap=[9*Math.PI/24,15*Math.PI/24];
   const railRun=(a,b)=>{
     const n=Math.max(1,Math.round(a.distanceTo(b)/2.15));
@@ -485,13 +474,10 @@ function towerInterior(city,kit,resources,progress){
     }
     out.box(towerX,y+3.11,towerZ+side*2.56,2.68,.21,.21,brass);
   }
-  // A two-bay glazed slot on the entrance side keeps the car in sight from
-  // outside as it passes through the galleries below the observatory.
   ring(16,21,deck+219.5,3,brass,.14);ring(17,24.5,deck+224.5,5,ivory,.14);
   ring(19,25.5,deck+232,8,'#477381',.14);
   ring(2.44,26.5,high,2.5,'#d4c9b0',.14,true);
   ring(2.8,26.5,high+4.15,.38,ivory,false,true);
-  // Brass inlays lead to the panoramic windows; overhead ribs follow the curve.
   for(const radius of [15.3,18.2,23.2])ring(radius,radius+.075,high+.008,.008,'#ad9874');
   for(let j=0;j<12;j++){
     const a=j*Math.PI/6,point=(r,y)=>vertex(r*Math.cos(a),y,r*Math.sin(a));
@@ -499,7 +485,6 @@ function towerInterior(city,kit,resources,progress){
     out.beam(point(13,high+3.62),point(23,high+3.62),.07,'#fff1cd');
   }
   const glass=[],slotGlass=[];
-  // The same slot crosses the observatory floor as a laminated glass strip.
   for(let i=11;i<13;i++)for(const y of [high,high-2.5]){
     const a=i*Math.PI/24,b=(i+1)*Math.PI/24,at=(angle,r)=>{
       const square=r<3?r/Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle))):r;
@@ -532,8 +517,6 @@ function basicCity(out){
   pairedTowers(out);
   for(const {tier,a,b,outer,inner,side,base,h,cx,width} of blocks){
     const x=(a+b)/2,w=b-a,z=(outer+inner)/2,d=Math.abs(outer-inner);
-    // Recess the shops below the first gallery so the deck's moving walkways
-    // and passengers pass beside them in an open arcade.
     const arcade=tier===0?6:0;
     if(arcade){
       const wall=side===1?outer-14:outer+4;
@@ -547,14 +530,11 @@ function basicCity(out){
       out.box(pier,deck+base+h*.54,outer+side*.8,4,h*.48,1.1,ivory);
     }
   }
-  // Low bow bridge with wraparound glazing and a floating roof.
   out.box(844,deck+7,-30,118,14,56,ivory);
   out.box(854,deck+19,-30,109,10,52,ink);
   out.box(854,deck+25,-30,117,2.8,59,ivory);
   out.box(850,deck+28,-30,62,4.5,30,silver);
 }
-// One draw for all three passenger decks, including the curved bow sections.
-// The room pitch follows each segment's length. Lighting stays fixed to the ship.
 function passengerGlass(root,kit,resources,night){
   const mat=new T.MeshStandardMaterial({color:'#275365',roughness:.26,metalness:.16});
   resources.push(mat);
@@ -613,7 +593,6 @@ function linerCrest(root,resources){
   resources.push(map,mat,geo);
 }
 
-// One light shared by the distant mast and the detailed observation tower.
 function towerBeacon(root,resources){
   const rotor=new T.Group();rotor.name='電波塔の回転灯';
   rotor.position.set(towerX,deck+399,towerZ);root.add(rotor);
@@ -624,7 +603,6 @@ function towerBeacon(root,resources){
     resources.push(geometry,material);
     return mesh;
   }
-  // The cone widens downrange. Fade its silhouette and far end in the air.
   const cone=new T.CylinderGeometry(59,2.3,740,32,1,true);
   cone.translate(0,370,0).rotateZ(-Math.PI/2-.055);
   add(cone,`
@@ -643,7 +621,6 @@ function towerBeacon(root,resources){
       float fade=(1.-smoothstep(.01,1.,reach))/(1.+reach*3.);
       gl_FragColor=vec4(mix(vec3(1.,.90,.62),vec3(.64,.84,1.),reach),beam*fade*.65);
     }`);
-  // Face the halo towards the camera and brighten it as the lamp sweeps past.
   const halo=add(new T.PlaneGeometry(1,1),`
     varying vec2 offset;
     varying float facing;
@@ -684,7 +661,6 @@ function nightEquipment(city,kit,resources,progress){
       out.box(x,deck+.08,side*231,1.28,.14,1.28,gold);
     }
   }
-  // Trace the three legs, leaving the glass lift sightline open.
   for(let leg=0;leg<3;leg++)for(let i=1;i<towerLevels.length;i++){
     const [a,r]=towerLevels[i-1],[b,s]=towerLevels[i],offset=i<3?2.5:1.7;
     out.beam(towerPoint(leg,a,r+offset),towerPoint(leg,b,s+offset),1.32,ice);
@@ -700,7 +676,6 @@ function nightEquipment(city,kit,resources,progress){
 }
 
 function bridgeEquipment(out){
-  // Wing platforms stay above the existing deck routes.
   const point=(x,y,z)=>new T.Vector3(x,y,z);
   for(const side of [-1,1]){
     const z=-30+side*26;
@@ -723,8 +698,6 @@ function bridgeEquipment(out){
 }
 
 function deckOutline(out,windows=out){
-  // The overhanging white promenades sit above a continuous glazed saloon.
-  // Their curved ends follow the narrowing hull towards the bow.
   for(let i=1;i<hullStations.length;i++){
     const [a,aw]=hullStations[i-1],[b,bw]=hullStations[i];
     for(const side of [-1,1]){
@@ -738,11 +711,8 @@ function deckOutline(out,windows=out){
   }
   out.box(0,deck+.26,runwayZ,1790,.42,64,'#495862');
 }
-// The entrance face keeps a narrow framed slot in line with the shaft, so the
-// glass car can be watched from outside the tower all the way up.
 const sightSlot=2.5;
 function faceX(y,r,x){
-  // Point on the leg 0–1 face at height y whose x offset from the shaft is x.
   const t=(r-x)/(1.5*r);
   return new T.Vector3(towerX+x,deck+y,towerZ+r*Math.sqrt(3)/2*t);
 }
@@ -772,7 +742,6 @@ function lattice(out){
         slotted(p,r,i<3?1.5:1,brass,cut);
       }
     }
-    // Slim mullions frame both edges of the slot up to the observatory.
     if(ay<242)for(const side of [-1,1]){
       const x=side*(sightSlot+.35),top=Math.min(by,242),rt=ar+(br-ar)*(top-ay)/(by-ay);
       out.beam(faceX(Math.max(ay,9),ay===0?ar+(br-ar)*9/by:ar,x),faceX(top,rt,x),.5,silver);
@@ -783,8 +752,6 @@ function lattice(out){
 function facades(root,resources,progress,night){
   const c=document.createElement('canvas');c.width=256;c.height=256;
   const g=c.getContext('2d');
-  // Sixteen occupied rooms repeat as one texture. The finer sash and blind
-  // lines mipmap into a single dark pane at approach distance.
   const glassColors=['#50778a','#577f89','#426577','#68838c','#527885'];
   for(let row=0;row<4;row++)for(let col=0;col<4;col++){
     const x=col*64,y=row*64,seed=(row*7+col*11+row*col)%17;
@@ -812,12 +779,9 @@ function facades(root,resources,progress,night){
   for(const {tier,a,b,outer,inner,side,base,h} of blocks){
     const low=base+h*.305,height=h*.47;
     const edge=outer+side*.73,back=inner-side*.73;
-    // Several floors of windows fit within one band of passenger windows.
     const palette=['#bdcbc8','#c6d3da','#c3c0ac','#a6c3c3'];
     const tint=palette[Math.abs(Math.round(a))%palette.length];
     wall([a,edge],[b,edge],height,tint,low);
-    // Glazed returns extend through the cream spandrels inside each street.
-    // Their tall stacks of rooms give the single outer band a second scale.
     for(const x of [a-.40,b+.40]){
       const start=tier===0?6.2:.55;
       wall([x,outer-side*2.5],[x,inner+side*2.5],h-start-1.25,tint,base+start);
@@ -862,11 +826,16 @@ function facades(root,resources,progress,night){
   mat.onBeforeCompile=shader=>{
     blend(shader);shader.uniforms.linerNight=night;
     shader.fragmentShader='uniform float linerNight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-      vec2 cell=vMapUv*4.;
-      float lit=fract(sin(dot(floor(cell),vec2(53.71,29.1)))*728.51);
-      vec2 edge=abs(fract(cell)-vec2(.5,.56));
-      float pane=1.-smoothstep(.34,.41,max(edge.x,edge.y));
-      totalEmissiveRadiance+=linerNight*pane*smoothstep(.48,.74,lit)*vec3(1.,.61,.24)*diffuseColor.g*3.7;`);
+      if(linerNight>0.){
+        vec2 cell=vMapUv*4.;
+        float lit=fract(sin(dot(floor(cell),vec2(53.71,29.1)))*728.51);
+        vec2 edge=abs(fract(cell)-vec2(.5,.56));
+        vec2 footprint=fwidth(cell);
+        float blur=smoothstep(.24,1.1,max(footprint.x,footprint.y));
+        float pane=1.-smoothstep(.34-.18*blur,.41+.18*blur,max(edge.x,edge.y));
+        float emission=mix(pane*smoothstep(.48,.74,lit),.22,blur);
+        totalEmissiveRadiance+=linerNight*emission*vec3(1.,.61,.24)*diffuseColor.g*3.7;
+      }`);
   };
   mat.customProgramCacheKey=()=>'city-cabin-light';
   const mesh=new T.Mesh(geom,mat);mesh.name='ビルの各階と窓';root.add(mesh);resources.push(geom,texture,mat);
@@ -882,7 +851,6 @@ function airfield(out){
     for(const x of [715,620])for(const z of [-14,14])out.box(sign*x,y,runwayZ+z,24,.12,2.8,ivory);
   }
   for(let x=-860;x<=860;x+=42)for(const z of [-34,34])out.round(x,y+.05,runwayZ+z,.9,.22,.9,'#efce7e');
-  // Set the helipad markings slightly above the deck without raising the landing surface.
   out.round(330,deck+.07,-155,50,.12,50,'#e6d4ab');
   out.round(330,deck+.15,-155,48,.10,48,'#50716c');
   out.round(330,deck+.23,-155,35,.10,35,ivory);out.round(330,deck+.31,-155,33.8,.10,33.8,'#50716c');
@@ -891,7 +859,6 @@ function airfield(out){
   for(let k=0;k<12;k++){const a=k*Math.PI/6;out.round(330+24*Math.cos(a),deck+.4,-155+24*Math.sin(a),.75,.4,.75,'#f2ba58');}
 }
 function seaTerminal(out){
-  // A glass concourse lines the airfield. Sawtooth roof and jetways stay clear of the runway and the helicopter approach.
   out.box(-486,deck+5,46,137,10,29,'#48818a');
   out.box(-486,deck+1,46,144,2.0,33,ivory);
   for(let x=-554;x<-414;x+=14){
@@ -900,7 +867,6 @@ function seaTerminal(out){
     out.beam(new T.Vector3(x,deck+10.8,29),new T.Vector3(x+9,deck+13.4,61),.8,brass);
   }
   for(const x of [-517,-457]){out.box(x,deck+4.3,68,4.3,3.6,15,ivory);out.box(x,deck+4.7,68,4.45,.9,14,'#547a7f');}
-  // Covered passenger terrace on the western side of the landing circle.
   out.box(269,deck+2.9,-156,34,5.8,16,'#648b8a');out.box(269,deck+6.2,-156,38,1,19,ivory);
   for(let x=246;x<=294;x+=8)out.box(x,deck+2.8,-140,.5,5.6,.5,'#78938f');
   out.box(270,deck+5.8,-140,51,.55,5,brass);
@@ -908,7 +874,6 @@ function seaTerminal(out){
 const walkZ=x=>80+6.1*Math.sin((x+394)/58)+1.7*Math.sin((x+394)/32);
 
 function gardenFurnishings(out){
-  // Two staggered groves bend around the path, with clearings at the benches.
   for(let i=0;i<39;i++){
     const x=-379+i*30.5,z=i%2===0?66.6:94.0;
     if(Math.abs(z-walkZ(x))<8)continue;
@@ -924,7 +889,6 @@ function gardenFurnishings(out){
     const back=bz+(i%2?-.51:.51);
     out.box(x,deck+1.43,back,3.1,.58,.14,'#b48b60');
   }
-  // Shaded seating pockets sit alongside the path between the flower beds.
   for(const x of [-244,67,384,695]){
     const z=walkZ(x)>80?68:92;
     for(const dx of [-4.5,4.5])for(const dz of [-1.65,1.65])
@@ -934,7 +898,6 @@ function gardenFurnishings(out){
     out.box(x,deck+.9,z,6.1,.32,1.0,'#b58f64');
     for(const dx of [-2.4,2.4])out.box(x+dx,deck+.55,z,.28,.57,.78,'#768778');
   }
-  // Raised planting beds use low foliage clusters in broad ribbons of colour.
   for(let i=0;i<14;i++){
     const x=-362+i*84,z=walkZ(x)>80?66:94;
     out.box(x,deck+.38,z,19,.6,3.5,'#d3c4a5');
@@ -958,7 +921,6 @@ function gardenFurnishings(out){
   }
 }
 
-// One vertex-coloured surface holds the curved path, tiled pool, water and striped parasols.
 function gardenSurfaces(group,resources,progress){
   const pos=[],colors=[];
   function tri(a,b,c,tint){
@@ -977,8 +939,6 @@ function gardenSurfaces(group,resources,progress){
       tri([cx,h,cz],[cx+rx*Math.cos(b),h,cz+rz*Math.sin(b)],[cx+rx*Math.cos(a),h,cz+rz*Math.sin(a)],tint);
     }
   }
-  // The pedestrian forecourt runs between the street and the runway garden.
-  // Staggered slabs and narrow brass courses read as individual paving at eye level.
   const paving=['#c5c1ac','#bebdaa','#c9c5b1','#c1bfac','#c7c3b0'];
   for(const [left,right] of [[-844,-560],[-406,811]]){
     quad([left,.09,30],[left,.09,61],[right,.09,61],[right,.09,30],'#93988e');
@@ -1004,7 +964,6 @@ function gardenSurfaces(group,resources,progress){
     strip([x,walkZ(x)],[x,z],1.35,.225,'#deccac');
     oval(x,z,6.8,3.2,.235,'#d5c0a0');
   }
-  // Rounded teak surround, white coping, pale beach shelf and deeper turquoise basin.
   oval(900,65,67,30,.24,'#ad8862');
   oval(900,65,66.4,29.6,.26,'#d0ae80');
   for(let z=38;z<=92;z+=2.8){
@@ -1013,7 +972,6 @@ function gardenSurfaces(group,resources,progress){
   }
   oval(900,65,54,18.8,.32,'#8f9c97');
   oval(900,65,53.6,18.5,.36,'#f3f0de');
-  // The shelf deepens to the east. Interpolated colours keep the water continuous.
   const waterRings=[[poolWater.x,poolWater.rx,poolWater.rz,'#a6e0d3'],[902,48,14.9,'#72d1c7'],
     [904,42.6,12.85,'#43bec0'],[911,28,8.9,'#29a7b2'],[913,0,0,'#239ead']];
   function waterPoint(r,i){
@@ -1057,8 +1015,6 @@ function gardenSurfaces(group,resources,progress){
   const mesh=new T.Mesh(geom,mat);mesh.name='甲板庭園とプール';group.add(mesh);resources.push(geom,mat);
 }
 
-// The two tower lines meet on an open transfer landing. Each other district
-// has shorter belt pairs, separated by pedestrian crossings and plazas.
 function pedestrianTransit(group,kit,resources){
   const structure=batch(group,kit),pos=[],uv=[];
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128;
@@ -1105,8 +1061,6 @@ function pedestrianTransit(group,kit,resources){
       [[-862,-480],[-466,-175],[-159,166],[180,494],[508,809]];
     for(const [a,b] of ranges){belt(a,z+3,b,z+3);belt(b,z-3,a,z-3);}
   }
-  // An open timber arcade frames the skybridge, then opens onto the sea garden.
-  // Its feet sit outside both belts and the crosswalk to the west lobby.
   for(const x of [-332,-326,-320,-314,-308]){
     const rib=z=>new T.Vector3(x,deck+4.35+3.10*Math.sin(Math.PI*(z-12)/20),z);
     for(const z of [12,32]){
@@ -1135,7 +1089,6 @@ function pedestrianTransit(group,kit,resources){
   }
   for(const {doorX,z,depth,trim,warm} of skybridgeDistricts){
     const edge=z+(depth+5)/2;
-    // Continuous level platform across both directions. The four belt ends have their own comb plates.
     structure.box(doorX,deck+.31,22.5,14,.62,15,'#c6c7b8');
     structure.box(doorX,deck+.31,(edge+15)/2,20,.62,15-edge,'#d4cbb9');
     for(const side of [-1,1]){
@@ -1154,17 +1107,13 @@ function pedestrianTransit(group,kit,resources){
   for(const x of [-920,-665,-407,-125,151,405,660,880]){
     structure.box(x,deck+.12,-92,10,.19,238,'#cfbea1');
   }
-  // Entry and transfer concourses, the final transverse belts and the foot ramp.
   structure.box(-410,deck+.16,33,12,.21,26,'#d7ccb1');
-  // Flush with the east/west belt ends at x=-131/-111 and the tower belt at z=16.
   structure.box(-121,deck+.31,23,20,.62,14,'#d7ccb1');
   structure.box(-122,deck+.15,-16,12,.21,75,'#d7ccb1');
   belt(-125,16,-125,-34);belt(-119,-34,-119,16);
   structure.box(-122,deck+.31,-39.5,11,.62,11,'#cec7ad');
   const low=93.05,high=324.5,liftX=towerX,liftZ=towerZ;
-  // Small destination blades face passengers coming along each belt.
   const labels=document.createElement('canvas');labels.width=512;labels.height=320;
-  // Walkable slopes from existing paving into the raised boarding/entrance floors.
   const rampVertices=[];
   function ramp(a,b,width){
     const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz),ox=-dz/length*width/2,oz=dx/length*width/2;
@@ -1190,7 +1139,6 @@ function pedestrianTransit(group,kit,resources){
       signUv.push((dx+1)/2,1-(row+1-dy)/5);
     }
     if(row===2){
-      // The lift entrance sign is also readable through the cabin doors on its reverse.
       const normal=new T.Vector3(-tangent.z,0,tangent.x);
       for(const [dx,dy] of [[1,0],[-1,0],[1,1],[1,1],[-1,0],[-1,1]]){
         signPos.push(x+dx*width/2*tangent.x-normal.x*.035,y+dy*.74,z+dx*width/2*tangent.z-normal.z*.035);
@@ -1213,7 +1161,7 @@ function pedestrianTransit(group,kit,resources){
   const atlas=new T.CanvasTexture(labels);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;
   const signMat=new T.MeshBasicMaterial({map:atlas,side:T.DoubleSide});
   group.add(new T.Mesh(signGeo,signMat));resources.push(signGeo,atlas,signMat);
-  structure.finish();
+  structure.finish(true);
   const beltGeometry=new T.BufferGeometry();
   beltGeometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   beltGeometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));beltGeometry.computeVertexNormals();
@@ -1242,7 +1190,6 @@ function pedestrianTransit(group,kit,resources){
       frame.box(side*2.17,1.51,end*2.13,.07,3,.07,nickel);
       frame.box(side*2.13,1.52,end*2.11,.019,2.92,.022,bronze);
     }
-    // Brackets keep the circular brass grab rail clear of the glass.
     rail([side*2.06,.96,-2.03],[side*2.06,.96,2.03],.074,bronze);
     for(const z of [-1.69,-.58,.58,1.69]){
       rail([side*2.06,.945,z],[side*2.20,.86,z],.039,nickel);
@@ -1260,12 +1207,9 @@ function pedestrianTransit(group,kit,resources){
     frame.box(0,.009,side*2.085,4.18,.016,.21,nickel);
     for(const z of [-.044,.016,.073])frame.box(0,.019,side*(2.085+z),4.10,.006,.011,rubber);
   }
-  // A compact altimeter sits on the sill, leaving the glazing above the rail clear.
   for(const z of [.04,.98])frame.box(2.165,.425,z,.095,.36,.065,'#718980');
   frame.box(2.085,.67,.525,.115,.43,1.29,bronze);
   frame.box(2.02,.67,.525,.030,.405,1.26,'#203b3d');
-  // A shallow laminated window shelf gives the rider a foreground reference.
-  // Clear copper-trimmed joints and polished end caps remain below the sightline.
   for(const side of [-1,1]){
     const ledges=side>0?[[-2.02,-.18],[1.23,2.02]]:[[-2.02,2.02]];
     for(const [a,b] of ledges){
@@ -1307,7 +1251,6 @@ function pedestrianTransit(group,kit,resources){
     dial.fillStyle='#d9b776';dial.fillRect(14,117,292*fraction,8);
     for(let j=0;j<=8;j++){dial.fillStyle='#becfc3';dial.fillRect(14+j*36.4,126,1,5);}
     dial.restore();
-    // A lit point travels up the same tower profile as the car.
     dial.strokeStyle='#82aba7';dial.lineWidth=3;dial.beginPath();
     for(const side of [-1,1]){
       dial.moveTo(67+side*33,113);dial.quadraticCurveTo(67+side*11,82,67+side*6,48);
@@ -1332,8 +1275,6 @@ function pedestrianTransit(group,kit,resources){
   const glassGeo=new T.BufferGeometry();glassGeo.setAttribute('position',new T.Float32BufferAttribute(glassPos,3));
   const glassMat=new T.MeshBasicMaterial({color:'#99d8df',transparent:true,opacity:.065,side:T.DoubleSide,depthWrite:false});
   car.add(new T.Mesh(glassGeo,glassMat));resources.push(glassGeo,glassMat);
-  // Screen-printed ceramic dots at the edges of the laminated side windows.
-  // The clear middle preserves the view down to the roofs and the water.
   const pane=document.createElement('canvas');pane.width=256;pane.height=128;
   const pg=pane.getContext('2d');
   for(let row=0;row<5;row++)for(let x=0;x<256;x+=8){
@@ -1350,21 +1291,16 @@ function pedestrianTransit(group,kit,resources){
     band.position.set(side*2.217,1.70,0);car.add(band);
   }
   resources.push(paneMap,paneMat,paneGeo);
-  // Warm cabin light: a lit ceiling inside, and a faint glow volume that only
-  // shows from outside (its faces point outwards), so the car reads by day.
   const lampGeo=new T.PlaneGeometry(3.6,3.45),lampMat=new T.MeshBasicMaterial({color:'#fff3d2'});
   const lamp=new T.Mesh(lampGeo,lampMat);lamp.rotation.x=Math.PI/2;lamp.position.y=2.955;lamp.name='かごの天井照明';car.add(lamp);
   const glowMat=new T.MeshBasicMaterial({color:'#ffd894',transparent:true,opacity:.08,depthWrite:false});
   const glow=new T.Mesh(kit.box,glowMat);glow.scale.set(4.38,2.62,4.26);glow.position.y=1.71;glow.name='かごの明かり';car.add(glow);
   resources.push(lampGeo,lampMat,glowMat);
   car.position.set(liftX,low,liftZ);
-  // The two glass leaves pocket behind the fixed sidelights. Board from the deck
-  // side at the bottom and exit through the opposite portal onto the gallery.
   const leaves=new T.InstancedMesh(kit.box,glassMat,4);
   const trim=new T.InstancedMesh(kit.box,kit.material,8),dummy=new T.Object3D();
   for(let i=0;i<8;i++)trim.setColorAt(i,new T.Color(i%2?'#b3c4b8':'#7c9592'));
   car.add(leaves,trim);leaves.frustumCulled=false;trim.frustumCulled=false;
-  // A short telescopic sill closes the joint only after the car has levelled.
   const sills=new T.InstancedMesh(kit.box,kit.material,2);sills.name='上下乗り場の可動敷居';
   for(let i=0;i<2;i++)sills.setColorAt(i,new T.Color('#b7b9a6'));
   group.add(sills);sills.frustumCulled=false;
@@ -1393,10 +1329,6 @@ function pedestrianTransit(group,kit,resources){
     sills.instanceMatrix.needsUpdate=true;leaves.instanceMatrix.needsUpdate=true;trim.instanceMatrix.needsUpdate=true;
   }
   setHeight(low);
-  // Opposing passengers make the relative motion visible at eye level. One
-  // instanced mesh carries all figures, with no per-person scene objects.
-  // figure(): the same box-and-leaf passenger, in any clothes, placed facing
-  // `yaw` (0 = +x) and scaled; several figures can share one geometry.
   function figure(out,{shirt='#75a6a2',pants='#495662',shoes='#424845',hair='#514940',skin='#ddb292',hand='#d9af90',x:ox=0,z:oz=0,yaw=0,size=1}={}){
     const c=Math.cos(yaw),s=Math.sin(yaw);
     function part(geometry,x,y,z,w,h,d,tint){
@@ -1426,9 +1358,6 @@ function pedestrianTransit(group,kit,resources){
   }
   const personGeo=figureGeometry(figure({pos:[],colors:[]}));
   const personMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.95});
-  // While the lift is watched from outside, the player (red shirt) and three
-  // other riders stand at the glass. Unlit colours keep them readable against
-  // the sky and the steel; they are hidden for the view from inside the car.
   const riderMat=new T.MeshBasicMaterial({vertexColors:true});
   const riderGeo=figureGeometry(figure({pos:[],colors:[]},{shirt:'#e5412f',pants:'#23345c',hair:'#2b211c',size:1.04}));
   const rider=new T.Mesh(riderGeo,riderMat);rider.name='かごの乗客（主人公）';rider.visible=false;group.add(rider);
@@ -1443,14 +1372,9 @@ function pedestrianTransit(group,kit,resources){
     rider.visible=riders.visible=!!pose;if(!pose)return;
     rider.position.set(pose.x,pose.y,pose.z);rider.rotation.y=-pose.yaw;
   }
-  // Each passenger loops one pair of opposing belts. At a belt end they step
-  // off over the comb plate, slow to a walk, turn across the landing and step
-  // onto the returning belt, so nobody appears or vanishes at an end.
-  // Positions are in belt-travel units; walkers move at walkRate of the belt.
   const walkRate=.24,easeOff=1,stepOff=1.8,landingFlush=new Set([-371,-357,-131,-111,69,83]);
   function landingY(endX,along,x,z){
     if(landingFlush.has(endX))return .62;
-    // Comb plate (to 1.3 m) and the step down onto the paving.
     let floor=.2;
     if(endX===-410&&z>20)floor=z>23.7&&z<26.3?Math.max(.265,.62-.355*Math.max(0,-410-x)/4):.265;
     else if((endX===-422||endX===238)&&z>25.45)floor=.25;
@@ -1459,7 +1383,6 @@ function pedestrianTransit(group,kit,resources){
     return comb+(floor-comb)*u;
   }
   function uTurn(endX,out,lane,r){
-    // From the belt at z=lane+out*r... out=+1 at an east end (east belt in, west belt back).
     const zIn=out>0?lane+r:lane-r,zOut=out>0?lane-r:lane+r,cx=endX+out*stepOff;
     const length=2*stepOff+Math.PI*r;
     const slow=2*easeOff/(1+walkRate),time=2*slow+(length-2*easeOff)/walkRate;
@@ -1473,7 +1396,6 @@ function pedestrianTransit(group,kit,resources){
       return {x,z,dx,dz,y:landingY(endX,Math.abs(x-endX),x,z)};
     }
     function at(t){
-      // Constant deceleration from belt speed to a walk, then the reverse on boarding.
       const accel=(1-walkRate)/slow;
       let d;
       if(t<slow)d=t-accel*t*t/2;
@@ -1501,7 +1423,6 @@ function pedestrianTransit(group,kit,resources){
   const people=new T.InstancedMesh(personGeo,personMat,rides.length);people.frustumCulled=false;
   rides.forEach((ride,j)=>people.setColorAt(j,new T.Color(['#ffdbbb','#eff4dc','#d1e2ed','#e9d1ce'][j%4])));
   group.add(people);resources.push(personGeo,personMat);
-  // Passengers step around the player's own position instead of through it.
   const keepClear=.9;
   function moveBelts(distance,walker=null){
     texture.offset.x=-(distance/4%1);
@@ -1542,7 +1463,6 @@ function cityDetails(out){
 
 }
 
-// Draw actual trapezoidal steel plates, leaving narrow dark expansion joints.
 function bowPlating(group,resources,progress){
   const positions=[],colors=[];
   const stations=[[1009,78],[1021,75],[1033,69],[1045,61],[1057,51],[1069,38],[1081,24],[1092,8]];
@@ -1560,7 +1480,6 @@ function bowPlating(group,resources,progress){
       }
     }
   }
-  // Broad triangular flukes point upward, with a raised central ridge catching the light.
   for(const side of [-1,1])for(const k of [-1,1]){
     const mounted=(x,y,d)=>[1038-.630*x+.776*d,y,side*(102.8+.776*x+.630*d)];
     const tips=[mounted(k*3.9,46.5,1.5),mounted(k*8.1,46.8,1.5),mounted(k*5.1,52.0,1.6)];
@@ -1584,27 +1503,22 @@ function corsairFlag(){
   const g=canvas.getContext('2d'),ink='#1b2631',ivory='#fff2ca',brass='#deb877';
   function fill(path,color){g.fillStyle=color;g.fill(new Path2D(path));}
   g.fillStyle=ink;g.fillRect(0,0,512,512);
-  // Woven panels and a double-stitched hem remain subdued behind the device.
   for(let x=0;x<512;x+=64){
     g.fillStyle=x%128?'#202e3a':'#24343e';g.fillRect(x,0,63,512);
   }
   g.strokeStyle='#927d61';g.lineWidth=2;g.setLineDash([7,6]);g.strokeRect(11,13,490,486);g.setLineDash([]);
-  // Hammer: a squared striking face and a split, curved claw.
   fill('M143 131 L162 116 L388 371 Q397 383 383 394 L372 398 Z','#c88c51');
   fill('M81 161 L74 142 L139 81 L156 80 L174 98 Q196 90 206 64 Q210 101 182 133 L165 128 L144 149 L133 142 L97 177 Z','#d3dcda');
-  // The saw runs from the open wooden grip to the broad right-hand tip.
   fill('M155 346 L177 365 L125 421 Q120 427 111 420 L84 398 Q77 390 86 381 L128 343 Q139 335 155 346 Z','#dbab6e');
   fill('M132 359 L150 373 L120 402 L102 389 Z',ink);
   g.save();g.translate(154,361);g.rotate(-Math.PI/4);
   g.beginPath();g.moveTo(0,-10);g.lineTo(368,-32);g.lineTo(368,20);
   for(let x=368;x>0;x-=16){g.lineTo(x-8,31);g.lineTo(x-16,18);}
   g.closePath();g.fillStyle='#d5e0dc';g.fill();
-  // Brass star inlaid directly in the steel, clear of the teeth.
   g.translate(337,-3);g.rotate(Math.PI/4);g.beginPath();
   for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?8:20;
     if(i)g.lineTo(r*Math.cos(a),r*Math.sin(a));else g.moveTo(r*Math.cos(a),r*Math.sin(a));}
   g.closePath();g.fillStyle='#ffc348';g.fill();g.strokeStyle='#725332';g.lineWidth=3;g.stroke();g.restore();
-  // One temple, one eye socket, a nasal bridge and a stepped jaw in left profile.
   const skull=new Path2D('M200 152 C222 122 287 120 319 147 C350 171 357 217 343 249 Q336 266 308 277 L297 300 L291 332 Q286 350 264 358 L220 352 L207 337 L194 338 L191 323 L178 324 L175 305 L162 304 L163 287 L148 279 L148 267 L162 246 Q156 233 166 218 L176 204 Q173 176 200 152 Z');
   g.strokeStyle=ink;g.lineWidth=13;g.lineJoin='round';g.stroke(skull);g.fillStyle=ivory;g.fill(skull);
   fill('M173 224 Q182 203 205 202 Q220 204 218 217 Q213 237 190 243 L174 239 Z',ink);
@@ -1618,7 +1532,6 @@ function corsairFlag(){
 }
 
 function lionCorsair(group,resources,progress){
-  // Local +Z is the bow. Bake the carving, rigging and cloth into one static mesh.
   const positions=[],colors=[],matrices=new T.Object3D(),box=new T.BoxGeometry(),
     ball=new T.SphereGeometry(1,14,10),rod=new T.CylinderGeometry(1,1,1,10);
   function face(a,b,c,color){
@@ -1639,7 +1552,6 @@ function lionCorsair(group,resources,progress){
       new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()));
   }
   const gold='#cc9d54',wood='#80533a',keel='#253e46',rope='#605449';
-  // A glazed wave plinth ties the attraction to the water across the pool apron.
   solid(rod,[0,.36,0],[8.65,.72,22.4],'#68a6ae');
   solid(rod,[0,.78,0],[8.4,.16,22.05],'#b6e6dc');
   solid(rod,[0,.9,0],[8.1,.18,21.7],'#499fac');
@@ -1674,7 +1586,6 @@ function lionCorsair(group,resources,progress){
   }
   for(const a of [stations[0],stations.at(-1)])for(let k=1;k<levels.length;k++)
     quad(point(a,k-1,-1),point(a,k-1,1),point(a,k,1),point(a,k,-1),wood);
-  // Set the cabins, carving and rigging on the newly raised gunwales.
   const upperParts=parts.length,upperFaces=positions.length;
   solid(box,[0,8,-10],[7.2,2.8,6],'#56686a');
   for(const x of [-2.5,-1.25,0,1.25,2.5])solid(box,[x,8.3,-6.96],[.92,1.2,.13],'#b4c5b6');
@@ -1688,7 +1599,6 @@ function lionCorsair(group,resources,progress){
     for(let col=0;col<12;col++)for(let row=0;row<8;row++){
       const u=col/6-1,v=row/8;
       const corners=[[u,v],[u+1/6,v],[u+1/6,v+.125],[u,v+.125]];
-      // Embroider both sides with the star on the viewer's right.
       for(const back of [false,true])for(const i of back?[2,1,0,3,2,0]:[0,1,2,0,2,3]){
         const [x,y]=corners[i];sailPositions.push(...cloth(x,y));
         const tangent=new T.Vector3(...cloth(x+.001,y)).sub(new T.Vector3(...cloth(x-.001,y)));
@@ -1703,7 +1613,6 @@ function lionCorsair(group,resources,progress){
   }
   spar([0,6.8,12],[0,8.4,16],.22,wood);
   spar([0,8.35,15.9],[0,20.5,4],.055,rope);
-  // A carved lion bust with overlapping copper locks, rounded ears and whisker pads.
   const head=17.2,y=9.1;
   for(let i=0;i<16;i++){
     const a=2*Math.PI*i/16;
@@ -1762,7 +1671,6 @@ function bowEquipment(out){
   const point=(x,y,z)=>new T.Vector3(x,deck+y,z);
   for(const side of [-1,1]){
     const z=side*32,y=3.05;
-    // Horizontal warping drum on bearings, with coiled rope and brake motor.
     out.box(1033,deck+.38,z,12,.48,14.5,'#485b5e');
     for(const dz of [-6,6]){
       out.box(1033,deck+1.7,z+dz,5.4,2.3,1.45,'#586f70');
@@ -1778,7 +1686,6 @@ function bowEquipment(out){
     }
     out.cylinder(axle(6.9),axle(8.65),2.55,'#687f7f');
     out.box(1030,deck+1.05,z+7.7,4.1,1.5,2.15,'#b29a65');
-    // Lead through paired fairlead rollers to the flared deck pipe.
     const guides=[point(1034,2.1,z),point(1047,.85,z),point(1061,.85,side*28),point(1072,.67,side*24)];
     for(let j=1;j<guides.length;j++)out.cylinder(guides[j-1],guides[j],.72,'#ad936c');
     out.box(1061,deck+.37,side*28,4.5,.4,7,'#495d61');
@@ -1788,7 +1695,6 @@ function bowEquipment(out){
     }
     out.round(1072,deck+.36,side*24,5.2,.39,3.5,'#9baa9f');
     out.round(1072,deck+.58,side*24,3.8,.12,2.1,'#36474e');
-    // The hawse pipe and stocked anchor lie against the sloping bow plating.
     const cx=1038,cz=side*102.8;
     const normal=new T.Vector3(.776,0,.630*side),tangent=new T.Vector3(-.630,0,.776*side);
     const mounted=(lateral,height,offset)=>new T.Vector3(cx,height,cz)
@@ -1808,9 +1714,6 @@ function bowEquipment(out){
   }
 }
 
-// Continuous rails follow the surveyed hull contour, including the narrowing foredeck.
-// Follow the existing aft quarters into a convex transom. Sharing vertices at the
-// mitres keeps the galleries continuous even where the hull turns almost 60°.
 function aftContour(){
   const rail=[[-965,-234],[-1002,-221],[-1040,-206],[-1100,-105],[-1103,-70],[-1105,0],
     [-1103,70],[-1100,105],[-1040,206],[-1002,221],[-965,234]];
@@ -1823,7 +1726,6 @@ function aftContour(){
     const after=outward(rail[Math.min(i,rail.length-2)],rail[Math.min(i+1,rail.length-1)]);
     const corner=before.clone().add(after).normalize();
     corner.multiplyScalar(1/corner.dot(before));
-    // The new overhang tapers into the original side promenade at each end.
     const taper=Math.min(1,Math.abs(x+965)/104);
     return (y,offset)=>new T.Vector3(x+corner.x*offset*taper,y,z+corner.y*offset*taper);
   });
@@ -1859,8 +1761,6 @@ function sternGalleries(group,out,resources,progress){
       out.beam(a(y+2.48,depth-.35),b(y+2.48,depth-.35),.33,'#dfd5b7');
     }
   }
-  // Three occupied observation decks face the wake. Each curved glass wall
-  // sits behind its balcony; the decks step back and narrow as they rise.
   const rear=-918,cz=-30;
   function rim(tier,i,offset=0){
     const angle=(i/20-.5)*Math.PI,w=96-tier*12;
@@ -1891,7 +1791,6 @@ function sternGalleries(group,out,resources,progress){
     quad(new T.Vector3(rear,base,a.z),new T.Vector3(rear,base,b.z),
       new T.Vector3(rear,top,b.z),new T.Vector3(rear,top,a.z),'#7a9494');
   }
-  // An open-sided timber pergola and planted windbreak distinguish the top balcony.
   for(const z of [-63,-1]){
     out.box(-957,deck+25.72,z,54,.66,8,'#9a9d87');
     for(let j=0;j<7;j++)out.put('leaf',-980+j*7.4,deck+27.0,z,8.7,2.9,6.7,j%2?'#527661':'#688268');
@@ -1901,7 +1800,6 @@ function sternGalleries(group,out,resources,progress){
   }
   for(const z of [-50,-13])out.box(-964.5,deck+33.4,z,56,.74,.84,'#987955');
   for(let x=-992;x<=-937;x+=4.6)out.box(x,deck+33.95,-31.5,1.75,.58,42,'#b49a73');
-  // An exterior stair on each side climbs from the open deck onto all three terraces.
   for(const side of [-1,1]){
     for(let tier=0;tier<3;tier++){
       const x=-934,top=deck+(tier+1)*8.5,end=cz+side*(96-tier*12-.50),run=13.8;
@@ -1934,15 +1832,12 @@ function hullFittings(out){
     out.beam(point(-1100.4,y,-105*r-.7),point(-1100.4,y,105*r+.7),d,paint);
   }
   for(const side of [-1,1]){
-    // High-tensile sheer strakes, a dark rubbing belt and recessed service ports
-    // catch the light as the bow turns. They follow the narrowing hull plating.
     for(let i=1;i<hullStations.length;i++){
       const [x0,w0]=hullStations[i-1],[x1,w1]=hullStations[i];
       for(const [y,r,d,paint] of [[15.5,.931,1.32,'#44606b'],[31.5,.956,1.12,'#3b5966'],[43.4,.976,2.05,'#526c72']]){
       out.beam(point(x0,y,side*(w0*r+.7)),point(x1,y,side*(w1*r+.7)),d,paint);
       }
     }
-    // Compact articulated stores davits and the two foredeck service booths.
     const x=992,z=side*61;
     out.round(x,deck+1.05,z,8.4,2.1,8.4,'#6b7977');
     out.round(x,deck+5.55,z,4.5,8.8,4.5,'#bd9d6c');
@@ -1976,8 +1871,6 @@ function sternLettering(group,resources,progress){
 
 function galleryRailings(out){
   const contour=aftContour();
-  // Slender saloon jambs, rail stanchions and concealed lighting complete
-  // each balcony at boarding distance. No new draws at discovery range.
   for(let j=1;j<contour.length;j++){
     const a=contour[j-1],b=contour[j],len=a(0,0).distanceTo(b(0,0)),n=Math.ceil(len/4.8);
     for(const [y,depth,h] of [[49,22,10.5],[63,16,9.8],[75.8,10,9.9]]){
@@ -2014,7 +1907,6 @@ function maritimeDetails(out){
       }
     }
   }
-  // Orange rescue tenders hang below their paired white gravity davits.
   for(const side of [-1,1]){
     for(let x=-732;x<=550;x+=78){
       const z=side*265;
@@ -2033,7 +1925,6 @@ function maritimeDetails(out){
     }
   }
   bowEquipment(out);bridgeEquipment(out);
-  // Seaward maintenance strip: painted work bays, lashed stores and ventilation hatches.
   out.box(-26,deck+.11,207,1690,.18,43,'#a6a99d');
   for(const z of [186.5,227.5])out.box(-26,deck+.25,z,1690,.11,.56,'#e8d49c');
   for(let x=-811;x<775;x+=96){
@@ -2053,12 +1944,8 @@ function maritimeDetails(out){
 
 function promenade(out){
   for(const {tier,a,b,outer,side,base,h} of blocks){
-    // The setbacks are occupied roof terraces. Broad exposed roofs carry roof
-    // gardens, skylights and mechanical penthouses at the scale of real buildings.
     const roof=deck+base+h,middle=(a+b)/2,inner=side===1?-43:-106;
     const upper=blocks.some(n=>n.tier===tier+1&&n.side===side&&middle>n.a&&middle<n.b);
-    // Along the colonnade each city block has a stone plinth, paving
-    // joints, a recessed entrance and bookend piers facing the pedestrian deck.
     if(tier===0&&b-a>16){
       const shop=outer+(side===1?-14:4),span=side===1?14:4;
       const z=shop+side*span/2;
@@ -2079,8 +1966,6 @@ function promenade(out){
       }
     }
     if(b-a>22){
-      // Projecting glazed oriels give each long elevation its own deep bays.
-      // All heads and sills stay inside the original saloon window band.
       for(let x=a+11;x<b-8;x+=38){
         const face=outer+side*1.42,cy=deck+base+h*.54,bay=Math.min(12,(b-a)*.34);
         out.box(x,cy,face,bay,h*.40,1.5,'#557b83');
@@ -2113,7 +1998,6 @@ function promenade(out){
         out.box(x,deck+4.46,shop,13,.55,3.1,['#bc8968','#76948a','#bbab7d'][Math.floor((x+1000)/18)%3]);
         out.box(x,deck+2.2,shop-side*.7,.23,4.1,.22,ivory);
       }
-      // Low parapets enclose the roof terrace without raising the old skyline.
       out.box(x,deck+base+h+.45,outer-side*.6,14,.9,.30,silver);
       if(tier>0&&Math.floor(x)%2===0){
         out.box(x,deck+base+.83,outer+side*3,6,.9,1.55,'#bba789');
@@ -2121,8 +2005,6 @@ function promenade(out){
       }
     }
   }
-  // Low terraced gardens form a second scale of city blocks, with walkways
-  // threading between the skyscrapers, rather than isolated tower models.
   for(const x of [-764,-508,-252,4,516,772]){
     const z=-64;
     out.box(x,deck+.46,z,95,.85,27,'#d0bda0');
@@ -2135,12 +2017,10 @@ function promenade(out){
     out.box(x+29,deck+2.6,z-4,10,4.4,6,'#b89573');
     out.box(x+29,deck+5,z-4,14,.7,8.5,'#d88a65');
   }
-  // Curved, glass-fronted bow decks break the rectangular street grid.
   for(const [y,w,d,color] of [[2.4,124,67,ivory],[6.2,117,61,'#568693'],[9.1,123,65,ivory],
     [12.7,100,50,'#72979d'],[15.2,107,54,ivory],[17,81,39,'#829976']]){
     out.round(956,deck+y,-29,w, y===2.4?4.8:3.4,d,color);
   }
-  // Light poles and benches beside the passenger terrace and along streets.
   for(let x=-840;x<=820;x+=52){
     for(const z of [33,-205]){
       out.box(x,deck+3.5,z,.34,7,.34,'#6d8081');out.box(x+.9,deck+7.1,z,2.2,.26,.6,ivory);
@@ -2148,8 +2028,6 @@ function promenade(out){
   }
 }
 
-// A narrow strip on each flank follows the waterline. Behind the transom the
-// strips diverge around a separate, widening band of aerated propeller wash.
 function shipWake(root,resources,waterLevel){
   const pos=[],uv=[],wakeData=[],indices=[];
   const origin=shipPose(0),sternX=-1100;
@@ -2157,7 +2035,6 @@ function shipWake(root,resources,waterLevel){
     const start=pos.length/3,across=6;
     for(let j=0;j<stations.length;j++){
       const [x,inner,outer,strength]=stations[j];
-      // Beyond the transom, each cross-section was shed at an earlier ship pose.
       const past=x<sternX?shipPose((x-sternX)/shipSpeed):null;
       for(let k=0;k<=across;k++){
         const u=k/across,z=side*(inner+(outer-inner)*u);
@@ -2173,8 +2050,6 @@ function shipWake(root,resources,waterLevel){
       }
     }
   }
-  // (x, inner edge, outer edge, foam strength), in metres. The bow meets at
-  // +X; all longitudinal noise travels towards -X on both sides of the hull.
   const sides=[[1127,0,3,0],[1121,0,16,.83],[1112,0,33,1],[1100,6,53,1],[1090,19,73,1],
     [1076,44,96,1],[1055,80,138,1],[1023,119,189,1],[990,156,226,.98],[940,180,250,.92],
     [890,206,271,.84],[770,219,287,.7],[575,225,311,.59],[260,224,321,.55],
@@ -2238,8 +2113,6 @@ function shipWake(root,resources,waterLevel){
       }
       float edges=smoothstep(.0,.09,u)*(1.-smoothstep(.83,1.,u));
       float foam=crest*(.40+.60*smoothstep(.17,.86,detail));
-      // The breaking edge hugs the waterline. Wind tears a second,
-      // faster layer of small foam islands off the travelling crests.
       float fleck=waterNoise(advected*vec2(.61,.92)+vec2(wakeSeconds*.46,eddy*4.));
       float flank=(1.-wakeBand.x)*smoothstep(300.,600.,behind)*(1.-smoothstep(1880.,2150.,behind));
       float wash=filament(u-.136-.056*(eddy-.5),.13);
@@ -2251,7 +2124,6 @@ function shipWake(root,resources,waterLevel){
   };
   material.customProgramCacheKey=()=>'city-ship-waterline';
   const mesh=new T.Mesh(geometry,material);mesh.name='船首波・舷側の引き波・船尾の航跡';
-  // The moving ocean can rise above the still island surface.
   mesh.position.y=waterLevel+1+(waterLevel===0 ? .19 : 0);
   root.add(mesh);resources.push(geometry,material);
   return clock;
@@ -2316,7 +2188,7 @@ export function createCityShip({waterLevel=-1}={}){
     if(deckLights)deckLights.visible=night.value>0;
     if(distance<1950&&!streets){
       streets=new T.Group();streets.name='甲板上の人の縮尺';root.add(streets);
-      const near=batch(streets,cityKit);cityDetails(near);promenade(near);maritimeDetails(near);galleryRailings(near);near.finish();
+      const near=batch(streets,cityKit);cityDetails(near);promenade(near);maritimeDetails(near);galleryRailings(near);near.finish(true);
       radar=new T.Group();radar.position.set(872,143,-30);streets.add(radar);
       const scanner=batch(radar,cityKit);
       scanner.box(0,0,0,2.2,2,23,ivory);
