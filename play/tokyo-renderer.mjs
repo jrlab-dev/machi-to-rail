@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {glassHall,plazaCrowns} from './tokyo-landmarks.mjs?v=rail-90';
-import {createSurfaceArt} from './tokyo-surface-art.mjs?v=rail-90';
+import {createSurfaceArt} from './tokyo-surface-art.mjs?v=metro-night-1';
 import {createSurfaceDetails,platformSlab} from './tokyo-surface-platform.mjs?v=rail-90';
 import {createPlatformInteriors} from './tokyo-platform-interior.mjs?v=rail-97';
 import {tokyoGround,tokyoCuttings,tokyoTower,tokyoStations,tokyoLength,tokyoTrackSpacing,tokyoInnerDistance,tokyoPose} from './tokyo-route.mjs?v=rail-90';
@@ -16,10 +16,10 @@ function towerPark(box,beam,tree){
     box(X,-Y,Z,w,d,b,color,angle,0,kind);
   }
   function bar(a,b,r,color=red){beam(point(...a),point(...b),r,r,color,'steel');}
-  block(0,0,.05,256,246,.14,'#779654');
-  block(0,0,.14,132,132,.12,'#c2bda7');
-  block(0,0,.19,17,246,.08,'#decfb3');
-  block(0,0,.19,256,17,.08,'#decfb3');
+  block(0,0,.05,256,246,.14,'#779654','lawn');
+  block(0,0,.14,132,132,.12,'#c2bda7','plaza');
+  block(0,0,.19,17,246,.08,'#decfb3','plaza');
+  block(0,0,.19,256,17,.08,'#decfb3','plaza');
   for(const side of [-1,1]){
     for(let i=-5;i<=5;i++){
       if(!i)continue;
@@ -150,7 +150,7 @@ export function createTokyoRenderer(loader,onError){
   let group=root,disposed=false,landmark=null;
   function material(color,kind='plain'){
     if(materials.has(kind))return materials.get(kind);
-    if(kind==='plain'||kind==='steel'||kind==='lamp'){
+    if(kind==='plain'||kind==='lawn'||kind==='plaza'||kind==='steel'||kind==='lamp'){
       const m=kind==='lamp'?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.83});
       materials.set(kind,m);instanceTints.set(m,[]);return m;
     }
@@ -377,25 +377,63 @@ export function createTokyoRenderer(loader,onError){
     trees.push([x,y,z,scale]);
     for(const side of [-1,1])beam([x,z-2.1*scale,-y],[x+side*1.15*scale,z,-y+side*.55*scale],.16*scale,.20*scale,'#82715a');
   }
+  function spots(name,points,light){
+    const c=document.createElement('canvas');c.width=c.height=64;
+    const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);
+    const tint=light?'255,198,98':'37,44,30';
+    for(const [stop,alpha] of [[0,.54],[.54,.26],[1,0]])r.addColorStop(stop,'rgba('+tint+','+alpha+')');
+    g.fillStyle=r;g.fillRect(0,0,64,64);
+    const map=new T.CanvasTexture(c);textures.push(map);map.colorSpace=T.SRGBColorSpace;
+    const m=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,blending:light?T.AdditiveBlending:T.NormalBlending});
+    materials.set(name,m);
+    const mesh=new T.InstancedMesh(new T.PlaneGeometry(),m,points.length);
+    points.forEach(([x,y,z,w,d],i)=>{
+      dummy.position.set(x,z,-y);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.set(w,d,1);dummy.updateMatrix();
+      mesh.setMatrixAt(i,dummy.matrix);
+    });
+    surface.add(mesh);
+  }
+  function streetLights(){
+    const pools=[];
+    function lamp(x,y){
+      box(x,y,14.65,.2,.2,7.3,'#526174');
+      box(x,y,18.47,1.35,1,.57,'#ffe3a4',0,0,'lamp');
+      pools.push([x,y,11.27,32,28]);
+    }
+    for(const y of [-195,-312,210,315]){
+      for(let x=-873;x<1090;x+=40)lamp(x,y+5);
+    }
+    for(const y of [-125,-245,-365,813,940]){
+      for(let x=1110;x<2280;x+=42)lamp(x,y+6);
+    }
+    for(const y of [-34,40])for(let x=1060;x<1690;x+=32)lamp(x,y+5);
+    for(let i=0;i<48;i++){
+      const a=i*Math.PI/24;
+      pools.push([1695+242*Math.cos(a),355+242*Math.sin(a),11.17,32,32]);
+    }
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8;
+      pools.push([tokyoTower.x+96*Math.cos(a),tokyoTower.y+96*Math.sin(a),11.35,51,49]);
+    }
+    for(const dx of [-45,45])for(const dy of [-45,45]){
+      pools.push([tokyoTower.x+dx,tokyoTower.y+dy,11.38,103,103]);
+    }
+    // Place lights beyond both tracks, including the full curve. Keep
+    // the catenary area and train clearance free.
+    for(let s=2160;s<=4035;s+=36){
+      const [x,y,a,h]=tokyoPose(s);
+      for(const offset of [-2.72,tokyoTrackSpacing+2.72]){
+        at(s,offset,-.28,.48,.55,.56,'#879091');
+        at(s,offset,2.42,.13,.15,4.84,'#6d7880');
+        at(s,offset,4.94,.85,.46,.34,'#ffe6ac','lamp');
+        pools.push([x-offset*Math.sin(a),y+offset*Math.cos(a),11.19,27,27]);
+      }
+    }
+    spots('streetlights',pools,true);
+  }
   // Leave a clear walk along the axis of the central portico.
   function promenade(){
     const pools=[],shadows=[];
-    function spots(name,points,light){
-      const c=document.createElement('canvas');c.width=c.height=64;
-      const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);
-      const tint=light?'255,198,98':'37,44,30';
-      for(const [stop,alpha] of [[0,.54],[.54,.26],[1,0]])r.addColorStop(stop,'rgba('+tint+','+alpha+')');
-      g.fillStyle=r;g.fillRect(0,0,64,64);
-      const map=new T.CanvasTexture(c);textures.push(map);map.colorSpace=T.SRGBColorSpace;
-      const m=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,blending:light?T.AdditiveBlending:T.NormalBlending});
-      materials.set(name,m);
-      const mesh=new T.InstancedMesh(new T.PlaneGeometry(),m,points.length);
-      points.forEach(([x,y,z,w,d],i)=>{
-        dummy.position.set(x,z,-y);dummy.rotation.set(-Math.PI/2,0,0);dummy.scale.set(w,d,1);dummy.updateMatrix();
-        mesh.setMatrixAt(i,dummy.matrix);
-      });
-      surface.add(mesh);
-    }
     function lamp(x,y){
       pools.push([x,y,11.32,12,12]);
       box(x,y,13.91,.16,.16,5.36,'#384c50');
@@ -441,6 +479,7 @@ export function createTokyoRenderer(loader,onError){
         shadows.push([u+.32,v+.24,11.295,1.85,1.15]);
       }
     }
+    for(let x=-124;x<=124;x+=16)pools.push([x,-102,11.36,27,23]);
     spots('footlights',pools,true);spots('shade',shadows,false);
     const board=document.createElement('canvas');board.width=512;board.height=96;
     const ctx=board.getContext('2d');ctx.fillStyle='#233734';ctx.fillRect(0,0,512,96);
@@ -515,7 +554,7 @@ export function createTokyoRenderer(loader,onError){
       g.fillRect(-13,-238,26,5);
     }
     const map=new T.CanvasTexture(garden);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.MirroredRepeatWrapping;map.anisotropy=4;textures.push(map);
-    const grass=new T.MeshStandardMaterial({map,roughness:1});
+    const grass=new T.MeshStandardMaterial({map,emissiveMap:map,roughness:1});
     const lawn=new T.Mesh(new T.CircleGeometry(288,80),grass);
     lawn.userData.landmarkGeometry=true;lawn.rotation.x=-Math.PI/2;
     lawn.position.set(1695,11.015,-355);materials.set('garden',grass);surface.add(lawn);
@@ -617,6 +656,7 @@ export function createTokyoRenderer(loader,onError){
       if(!disposed)dressTokyo(T,surface,existingBlocks);
     });
     viaductEdge();
+    streetLights();
     for(let x=250;x<900;x+=22){
       box(x,-5.8,14.4,1.6,2.4,6.55,'#aca69d');
       box(x,-2.6,16.6,2.0,8.3,.65,'#9e9990');
@@ -637,6 +677,11 @@ export function createTokyoRenderer(loader,onError){
     }catch(e){if(!disposed)onError('東京駅舎の読みこみに失敗しました。'+e.message);}
   }
   function releaseLandmark(){landmark?.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [].concat(o.material))m.dispose();});}
+  const cityLights=[
+    ['stone','#ffffff',1.24],['glass','#ffffff',.95],['shop','#ffcf94',1],
+    ['garden','#91a2ac',.58],['lawn','#34482d',1],['plaza','#8f6f48',.67],
+    ['ballast','#444658',.92],['standardBallast','#444658',.92]
+  ];
   let requested=false;
   return {root,update(body,mode,hidden,phase='day',tour=false){
     root.visible=!hidden;if(hidden)return;interior.update(body);
@@ -645,7 +690,16 @@ export function createTokyoRenderer(loader,onError){
     if(requested&&stage<stages.length){group=surface;stages[stage++]();flush();}
     const overview=mode==='orbit'||mode==='station';
     const aerial=materials.get('aerial');
-    if(aerial)aerial.color.set(phase==='day'?'#e6e9e4':phase==='night'?'#394562':'#c99876');
+    if(aerial)aerial.color.set(phase==='day'?'#e6e9e4':phase==='night'?'#64789b':'#c99876');
+    const brightness=phase==='night'?1:phase==='sunset'?.32:0;
+    for(const [key,light,power] of cityLights){
+      const m=materials.get(key);
+      if(!m)continue;
+      m.emissive.set(light);
+      m.emissiveIntensity=brightness*power;
+    }
+    const roads=materials.get('streetlights');
+    if(roads){roads.visible=brightness>0;roads.opacity=.73*brightness;}
     const steel=materials.get('steel');
     if(steel){
       steel.emissive.set('#ff5212');

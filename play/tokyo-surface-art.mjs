@@ -26,6 +26,34 @@ function trackBed(c,g,gauge){
     }
   }
 }
+// A single pattern per facade type. Floors and groups of rooms have
+// different light levels, with a stable offset for each building.
+function windowLights(kind,textures){
+  const c=document.createElement('canvas');c.width=c.height=512;
+  const g=c.getContext('2d'),stone=kind==='stone';
+  g.fillStyle='#000';g.fillRect(0,0,512,512);
+  let seed=stone?725:958;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(let j=0;j<32;j++){
+    const occupancy=.08+.7*rand(),cool=rand()<.48;
+    for(let i=0;i<32;){
+      const n=1+Math.floor(rand()*7),lit=rand()<occupancy;
+      const tone=cool?(rand()<.33?'#b1d4ff':'#fffcdf'):(rand()<.5?'#ffe8ab':'#ffbd68');
+      for(let k=0;k<n&&i<32;k++,i++){
+        const x=i*16+(stone?3:1),y=j*16+(stone?2:1),w=stone?10:13,h=stone?9:12;
+        g.globalAlpha=lit?.49+.5*rand():.1+.18*rand();
+        g.fillStyle=lit?tone:'#7bade2';g.fillRect(x,y,w,h);
+        if(lit){
+          g.fillStyle='#fff8ea';g.fillRect(x,y,w,2);
+          g.fillStyle='#261d2e';g.fillRect(x,y+h-3,w,3);
+        }
+      }
+    }
+  }
+  const map=new T.CanvasTexture(c);map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.colorSpace=T.SRGBColorSpace;textures.push(map);return map;
+}
+
 export function createSurfaceArt(kind,textures){
   if(!metres[kind])return null;
   const c=document.createElement('canvas');c.width=c.height=128;
@@ -80,13 +108,28 @@ export function createSurfaceArt(kind,textures){
   const map=new T.CanvasTexture(c);map.wrapS=map.wrapT=T.RepeatWrapping;
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;textures.push(map);
   const mat=new T.MeshStandardMaterial({map,roughness:.86});
+  const offices=kind==='glass'||kind==='stone';
+  if(offices)mat.emissiveMap=windowLights(kind,textures);
+  if(kind==='shop')mat.emissiveMap=map;
   const [u,v]=metres[kind];
   // Use the instance's metre dimensions instead of stretching one tile across a building.
   mat.onBeforeCompile=shader=>{
+    if(offices){
+      const varying='varying vec3 officeTint;\n';
+      shader.vertexShader=varying+shader.vertexShader;
+      shader.fragmentShader=varying+shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance *= officeTint;');
+    }
     shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
       vec3 size=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
       vec2 span=abs(normal.y)>.5 ? size.xz : abs(normal.x)>.5 ? size.zy : size.xy;
       vMapUv=uv*span/vec2(${u.toFixed(3)},${v.toFixed(3)});
+      ${offices ? `
+        vec2 shift=floor(mod(instanceMatrix[3].xz,32.));
+        float floorLight=fract(dot(shift,vec2(.347,.713)));
+        officeTint=mix(vec3(1.,.85,.65),vec3(.72,.89,1.),fract(shift.x*.316))*(.32+.96*floorLight);
+        if(abs(normal.y)>.5)officeTint=vec3(0.);
+        vEmissiveMapUv=(vMapUv*vec2(4.,2.)+shift)/32.;` : kind==='shop'?'vEmissiveMapUv=vMapUv;':''}
       ${track ? 'vMapUv=normal.y>.5 ? vec2(uv.x*floor(size.x/.62+.5)/4.,(uv.y-.5)*size.z/5.+.5) : vec2(vMapUv.x,.07+fract(vMapUv.y)*.10);' : ''}`);
   };
   mat.customProgramCacheKey=()=>kind;
