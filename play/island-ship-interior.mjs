@@ -61,13 +61,6 @@ function decor(scene) {
   function detail(mesh){
     group.add(mesh);details.push(mesh);
   }
-  function ribbon(points,radius,color){
-    const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),true);
-    const shape=new T.TubeGeometry(curve,84,radius,7,true);
-    const surface=new T.MeshStandardMaterial({color,metalness:.25,roughness:.37});
-    const mesh=new T.Mesh(shape,surface);
-    detail(mesh);
-  }
   function batch(items, surface=material, shape=geometry) {
     const mesh = new T.InstancedMesh(shape,surface,items.length);
     items.forEach(([x,y,z,w,h,d,color,a=0],i)=>{
@@ -106,7 +99,7 @@ function decor(scene) {
       return p;
     }};
   }
-  return {group,box,obstacle,block,round,glow,glass,ribbon,detail,slab,sign,panel,batch,finish,clear,navigation,
+  return {group,box,obstacle,block,round,glow,glass,detail,slab,sign,panel,batch,finish,clear,navigation,
     dispose(){clear();geometry.dispose();cylinder.dispose();material.dispose();lampMaterial.dispose();glassMaterial.dispose();group.removeFromParent();}};
 }
 
@@ -361,11 +354,116 @@ function lobbyFountain(d,side){
 
 // The entrance, rear glazing and balconies are one volume. The approach
 // remains open at eye level from the front doors to the escalator landing.
+// Approximate the skylight and gallery reflections on the polished stone without
+// rendering a second copy of the atrium. The camera and the floor share ship coordinates.
+function atriumStone(d,side){
+  const material=new T.ShaderMaterial({
+    uniforms:{inlay:{value:new T.Color(side==='west'?'#22464b':'#204757')},sun:{value:1}},
+    vertexShader:`varying vec3 world;
+      void main(){
+        world=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader:`varying vec3 world;uniform vec3 inlay;uniform float sun;
+      float stripe(float x,float w){return 1.-smoothstep(w,w+max(fwidth(x),.005),abs(x));}
+      void main(){
+        vec2 p=world.xz;
+        vec2 cell=floor(p/1.65);
+        vec2 joint=abs(fract(p/1.65)-.5);
+        float seed=fract(sin(dot(cell,vec2(13.12,71.78)))*483.05);
+        float grain=p.x*2.+p.y*1.3+seed*3.+sin(p.x*2.7+p.y*.8)*.45+sin(p.y*5.+p.x)*.12;
+        float vein=pow(.5+.5*sin(grain),16.);
+        vec3 ivory=vec3(.77,.686,.55)*(.93+.09*seed-.10*vein);
+        vec3 gold=vec3(.74,.46,.16);
+        vec3 col=ivory;
+        float r=length(p-vec2(0.,15.2));
+        float side=abs(p.x);
+        col=mix(col,inlay,stripe(r-5.02,.26));
+        col=mix(col,gold,max(stripe(r-4.86,.026),stripe(r-5.19,.026)));
+        col=mix(col,inlay,stripe(side-6.32,.19));
+        col=mix(col,gold,stripe(side-6.32,.036));
+        float diamond=abs(fract((p.y+.5)/1.65)-.5)+abs(side-7.43)*.606;
+        col=mix(col,inlay,1.-smoothstep(.22,.235,diamond));
+        col=mix(col,gold,1.-smoothstep(.105,.12,diamond));
+        col*=1.-.17*smoothstep(.49,.50,max(joint.x,joint.y));
+        col*=.57+.43*smoothstep(4.53,5.7,r);
+        vec3 view=normalize(cameraPosition-world);
+        vec2 ceiling=p-view.xz*min(46.,10./max(.05,view.y));
+        float panes=1.-smoothstep(6.,9.,abs(ceiling.x));
+        float bars=smoothstep(.015,.10,abs(fract(ceiling.y/3.5)-.5));
+        vec3 sheen=mix(vec3(.22,.14,.09),vec3(.77,.87,.89),panes*bars);
+        col=mix(col,sheen,.24*pow(1.-clamp(view.y,0.,1.),2.));
+        float sconce=length(vec2(side-10.9,mod(p.y-3.,8.)-4.));
+        col*=.64+.36*smoothstep(.52,1.45,sconce);
+        col*=mix(.45,1.,sun);
+        col+=vec3(.25,.155,.062)*exp(-sconce*.84);
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  const floor=new T.Mesh(new T.PlaneGeometry(43.6,18.34),material);
+  floor.rotation.x=-Math.PI/2;floor.position.set(0,.032,19.57);
+  floor.name='吹き抜けの象嵌大理石';d.detail(floor);
+  return material.uniforms.sun;
+}
+
+function crystalChandelier(d){
+  // Staggered concentric tiers hang clear of the highest fountain jets.
+  const drops=[];
+  for(const [radius,y,count,length] of [[4.65,10.75,80,1.28],[3.48,10.14,60,1.32],[2.22,9.60,40,1.08]]){
+    const ring=new T.Mesh(new T.TorusGeometry(radius,.083,8,96),
+      new T.MeshStandardMaterial({color:'#d0a054',roughness:.28,metalness:.32}));
+    ring.rotation.x=Math.PI/2;ring.position.set(0,y,fountainZ);d.detail(ring);
+    for(let i=0;i<count;i++){
+      const a=i*Math.PI*2/count,x=radius*Math.cos(a),z=fountainZ+radius*Math.sin(a);
+      const h=length*(.73+.21*Math.cos(8*a)+.06*(i%2));
+      if(i%(count/4)===0)d.box(x,(16+y)/2,z,.032,16-y,.032,'#998363');
+      d.glow(x,y-.12,z,.085,.18,.085,'#ffe4ac');
+      drops.push([x,y-.17-h/2,z,.12,h,.12,i%3===0?'#ffdf9a':'#fff4d7']);
+    }
+  }
+  const crystals=new T.InstancedMesh(new T.OctahedronGeometry(.5),new T.MeshStandardMaterial({
+    color:'#fff6d8',emissive:'#ffd28c',emissiveIntensity:.54,roughness:.18,metalness:.14
+  }),drops.length);
+  const m=new T.Matrix4();
+  drops.forEach(([x,y,z,w,h,depth,color],i)=>{
+    crystals.setMatrixAt(i,m.makeScale(w,h,depth).setPosition(x,y,z));
+    crystals.setColorAt(i,new T.Color(color));
+  });
+  crystals.name='三連のシャンデリア';d.detail(crystals);
+}
+
+function salonTrim(d,y,side){
+  const timber=side==='west'?'#684430':'#304e54',gold='#c39a60';
+  for(const dir of [-1,1]){
+    const x=dir*10.72;
+    d.box(x,y+.65,-.2,.14,1.3,21.2,timber);
+    for(const h of [.14,1.23,4.43]){
+      d.box(x-dir*.1,y+h,-.2,.16,.085,21.3,gold);
+    }
+    for(let i=0;i<10;i++){
+      const z=-9.62+i*2.12;
+      d.box(x-dir*.085,y+.68,z,.07,.83,1.94,side==='west'?'#875e45':'#436568');
+      d.box(x-dir*.14,y+.68,z,.05,.71,1.80,timber);
+    }
+    for(const z of [-7.5,-3.1,1.3,5.7,9.5]){
+      d.box(x-dir*.08,y+2.64,z,.23,1.25,.39,timber);
+      d.glow(x-dir*.24,y+2.67,z,.14,.87,.24,'#ffe4ab');
+      for(const h of [2.21,3.13])d.box(x-dir*.24,y+h,z,.24,.08,.34,gold);
+    }
+    d.glow(x-dir*.15,y+4.37,-.2,.10,.045,21.3,'#ffdfac');
+  }
+  for(const x of [-2.32,2.32]){
+    d.box(x,y+4.52,-.3,.22,.34,21.1,timber);
+    d.glow(x,y+4.34,-.3,.085,.024,20.95,'#ffe0ac');
+  }
+}
+
 function grandLobby(d,trim,side){
-  const {box,glow,glass,round,block,slab,sign,ribbon}=d;
+  const {box,glow,glass,round,block,slab,sign}=d;
   const length=hallFront-hallRear,mid=(hallFront+hallRear)/2;
   const stone=side==='west'?'#e3d4bc':'#d6ded8';
-  const brass=side==='west'?'#b99057':'#9daea3';
+  const brass='#c2995e';
   const frame='#31535b';
   const height=hallHeight;
   slab(0,0,mid,hallWidth,length,stone);
@@ -413,6 +511,15 @@ function grandLobby(d,trim,side){
       round(dir*10.9,5.10,z,1.07,.17,1.07,brass);
       round(dir*10.9,10.42,z,1.02,.20,1.02,brass);
       round(dir*10.9,15.12,z,1.15,.27,1.15,brass);
+      for(const h of [0,5.2,10.4]){
+        round(dir*10.9,h+.76,z,1.05,.10,1.05,'#cd9c55');
+        round(dir*10.9,h+4.36,z,1.12,.19,1.12,frame);
+        round(dir*10.9,h+4.55,z,1.26,.18,1.26,'#cca361');
+        const inset=dir*10.43;
+        box(inset,h+2.48,z,.16,1.74,.44,frame);
+        glow(inset-dir*.11,h+2.48,z,.12,1.40,.26,'#ffe9b5');
+        for(const edge of [-.75,.75])box(inset-dir*.11,h+2.48+edge,z,.21,.10,.43,'#d3a256');
+      }
     }
     // Mezzanine paths join the compact rear shopping ring at a continuous slab.
     const galleryX=dir*15.55;
@@ -426,8 +533,24 @@ function grandLobby(d,trim,side){
       box(railX,level+.99,z,.11,.08,d,frame);
       glass(railX,level+.50,z,.043,.85,d,'#95b8be');
       if(level===rise)block(railX,level+.55,z,.15,1.10,d);
-      glow(railX,level-.21,z,.082,.057,d,'#ffdead');
+      box(dir*8.94,level-.24,z,.26,.52,d,frame);
+      box(dir*8.79,level-.04,z,.095,.095,d,'#d5ac68');
+      glow(dir*8.786,level-.36,z,.065,.082,d,'#ffe2a7');
+      box(railX,level+1.06,z,.15,.075,d,'#e2b96c');
+      for(let a=railStart+.55;a<railEnd-.38;a+=1.05){
+        for(const tilt of [-.69,.69])box(railX,level+.54,a,.048,1.01,.043,'#bf985b',tilt);
+      }
       for(let a=railStart;a<railEnd;a+=2.1)box(railX,level+.47,a,.065,.92,.09,frame);
+    }
+    for(const h of [rise,rise*2,height]){
+      for(const x of [12.4,18.1]){
+        box(dir*x,h-.43,19.4,.26,.10,18.2,frame);
+        glow(dir*x,h-.49,19.4,.13,.04,18.1,'#ffeac4');
+      }
+      for(const z of [11.2,15,18.8,22.6,26.4]){
+        round(dir*15.25,h-.47,z,1.06,.18,1.06,brass);
+        glow(dir*15.25,h-.58,z,.65,.085,.65,'#fff0c9');
+      }
     }
     // Glazed storefront or exhibition fronts give depth to the side aisles.
     for(const z of [10.4,17.9,25.0])for(const y of [0,rise,rise*2]){
@@ -448,6 +571,14 @@ function grandLobby(d,trim,side){
       box(seatX,.29,z,3.5,.52,1.08,brass);
       box(seatX,.58,z,3.68,.18,1.24,side==='west'?'#765c51':'#407270');
       block(seatX,.35,z,3.68,.70,1.24);
+      const fabric=side==='west'?'#743e37':'#24605f';
+      box(seatX,.84,z-.53,3.67,.95,.22,fabric,-.10);
+      for(const end of [-1,1])box(seatX+end*1.72,.73,z,.25,.65,1.19,fabric);
+      for(let i=-2;i<=2;i++){
+        box(seatX+i*.63,.61,z+.04,.61,.22,.94,fabric);
+        box(seatX+i*.63,1.01,z-.36,.61,.58,.21,fabric,-.13);
+        box(seatX+i*.63,1.01,z-.245,.05,.05,.028,'#c69a59');
+      }
       const plantX=dir*17.5;
       round(plantX,.46,z,1.19,.91,1.19,frame);
       block(plantX,.44,z,1.18,.89,1.18);
@@ -458,6 +589,10 @@ function grandLobby(d,trim,side){
     box(dir*8.92,height-.22,mid,.26,.35,length,frame);
     glow(dir*9.10,height-.41,mid,.11,.047,length-1,'#ffebc5');
   }
+  box(0,rise-.21,10.54,18,.47,.14,frame);
+  for(const h of [-.40,.01,.84])box(0,rise+h,10.6,18,.065,.095,brass);
+  glow(0,rise-.29,10.62,17.98,.055,.07,'#ffe1a7');
+  for(let x=-8.75;x<9;x+=.50)box(x,rise+.42,10.55,.043,.78,.06,brass);
   // The rear wall rises past both galleries and meets the skylight.
   box(0,.34,hallRear,hallWidth,.66,.25,stone);
   for(const x of [-22,-17.6,-13.2,-8.8,-4.4,0,4.4,8.8,13.2,17.6,22]){
@@ -502,25 +637,13 @@ function grandLobby(d,trim,side){
   box(deskX,3.45,deskZ-.54,3.61,.91,.17,frame);
   sign(header,deskX,3.45,deskZ-.44,'#fff2cb',frame,3.45);
 
-  // The suspended paths frame the fountain beneath the skylight.
-  for(const [index,color] of [[0,'#bf9d5d'],[1,'#91b4b3']]){
-    const radius=index===0?5.65:4.15;
-    const points=Array.from({length:28},(_,i)=>{
-      const t=i*Math.PI/14;
-      return [.45+radius*Math.cos(t),9.18+index*1.16+1.31*Math.sin(t+.76+index),fountainZ+radius*.47*Math.sin(t)];
-    });
-    ribbon(points,index===0?.129:.103,color);
-    for(const i of [3,12,23]){
-      const [x,y,z]=points[i];
-      box(x,(height+y)/2,z,.032,height-y,.032,'#9f9f92');
-      glow(x,y,z,.22,.20,.22,'#ffdfa7');
-    }
-  }
+  crystalChandelier(d);
+  return atriumStone(d,side);
 }
 
 function shops(d,trim,side) {
   const {box,slab,obstacle,block,glass,glow,sign}=d;
-  grandLobby(d,trim,side);
+  const stoneLight=grandLobby(d,trim,side);
   for(let x=-9;x<=9;x+=1.5)box(x,.003,-.13,.022,.012,20.9,'#b8b2a4');
   for(let z=-9;z<=9;z+=1.5)box(0,.003,z,21,.012,.022,'#b8b2a4');
   box(0,.018,8.8,5.8,.019,2.8,'#949d91');
@@ -587,7 +710,7 @@ function shops(d,trim,side) {
     }
     for(let i=0;i<38;i++)items.push([x,0,0,1.18,.12,.33,i%5?'#a3aba3':'#bdbead']);
   }
-  return {steps:d.batch(items),lifts};
+  return {steps:d.batch(items),lifts,stoneLight};
 }
 
 export function createShipInterior({side,setFloorLabel,status}) {
@@ -620,10 +743,12 @@ export function createShipInterior({side,setFloorLabel,status}) {
     const y=floorY(next);
     if(next<=2){
       fountainWater=lobbyFountain(decorSet,side);
-      const model=shops(decorSet,trim,side);steps=model.steps;hallDoors=model.lifts[next-1];
+      const model=shops(decorSet,trim,side);
+      fountainWater.stoneLight=model.stoneLight;steps=model.steps;hallDoors=model.lifts[next-1];
     }else {
       decorSet.slab(0,y,-.2,21.6,21.6,'#d4d0c2');
       hallDoors=shell(decorSet,y,trim,next);
+      salonTrim(decorSet,y,side);
       build(decorSet,y,trim,next,side);
     }
     decorSet.finish();outside(y);
@@ -636,7 +761,7 @@ export function createShipInterior({side,setFloorLabel,status}) {
   }
   populate(1);
   walkFrom(pad(1,0,entryZ),0);
-  walker.look(0,-19);
+  walker.look(0,-64);
 
   function near(p=walker.position){
     if(!p||travel||loading)return null;
@@ -694,6 +819,7 @@ export function createShipInterior({side,setFloorLabel,status}) {
     if(fountainWater){
       fountainWater.clock.value=time;
       fountainWater.daylight.value=phase==='night'?0:phase==='sunset'?.58:1;
+      fountainWater.stoneLight.value=fountainWater.daylight.value;
     }
     if(steps){
       for(let i=0;i<76;i++){
