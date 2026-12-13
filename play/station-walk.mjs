@@ -99,18 +99,44 @@ function concourse(toTokyo,local){
  for(let i=0;i<19;i++)box(0,-4.492,13+i,7,.01,.018,'#989da0');
  for(let i=-4;i<=4;i++)box(i*.8,-4.49,22,.013,.014,18,'#989da0');
  for(let i=-1;i<=1;i++)box(i*.12,-4.47,22,.08,.04,18,'#f1b627');
+ const posters=new Image(),faces=[];
  for(const side of [-1,1]){
   box(side*3.51,-1.95,22,.25,5.4,18,'#fcf6e9');
   box(side*3.37,-3.5,22,.05,.31,18,accent);
   box(side*3.37,-4.24,22,.05,.48,18,'#5c7174');
   box(side*1.4,.59,22,.24,.08,20,'#fffdea',0,true);
   for(let i=0;i<=8;i++)box(side*3.36,-2.01,14+2*i,.04,5,.025,'#b4bfc0');
-  for(const [i,text] of ['湖と温泉の旅','未来島へ','海の見える街'].entries()){
-   const a=16+5*i,col=[wine,blue,green][i];
+  for(let i=0;i<3;i++){
+   const a=16+5*i;
    box(side*3.3,-2.22,a,.14,1.88,2.72,ink);
-   sign(side*3.22,-2.22,a,2.56,1.74,[[['♨','✈','⚓'][i],gold],[text]],col,-side*Math.PI/2);
+   if(i===0){
+    sign(side*3.22,-2.22,a,2.56,1.74,[['♨',gold],['湖と温泉の旅']],wine,-side*Math.PI/2);
+    continue;
+   }
+   const board=new T.Mesh(flat,new T.MeshBasicMaterial());
+   board.position.set(side*3.22,-2.22,-a);
+   board.rotation.y=-side*Math.PI/2;board.scale.set(2.56,1.74,1);
+   const canvas=document.createElement('canvas');
+   canvas.width=256;canvas.height=174;
+   const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas);
+   texture.colorSpace=T.SRGBColorSpace;board.material.map=texture;
+   owned.add(texture);owned.add(board.material);world.add(board);
+   const n=2*(i-1)+(side>0?1:0);
+   const paint=art=>{
+    ctx.fillStyle=['#ad3d20','#b12a65','#503e92','#086353'][n];
+    ctx.fillRect(0,0,256,174);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    if(art)ctx.drawImage(posters,side>0?96:0,(i-1)*52,96,52,0,0,256,123);
+    ctx.font='bold 39px system-ui,sans-serif';ctx.fillStyle=cream;
+    const title=['かんじモン','ふわポコ','ビッグファイブ診断','記憶の宮殿'][n];
+    ctx.fillText(title,128,art?149:87,244);
+    texture.needsUpdate=true;
+   };
+   paint(false);faces.push(paint);
   }
  }
+ posters.onload=()=>faces.forEach(paint=>paint(true));
+ posters.src=new URL('./assets/walk-posters.webp',import.meta.url).href;
  const labels=toTokyo?[['外回り　有楽町へ　↑',cream,green],['内回り　丸の内地下へ　↑',cream,blue]]:
   [[target,cream,wine],['山海温泉港方面　↑',cream,ink]];
  box(0,-.91,26.9,5.25,1.92,.2,ink);
@@ -128,7 +154,7 @@ function concourse(toTokyo,local){
   if(!toTokyo)return;
   platform.visible=false;
   sign(0,3.55,45.6,5.7,1.16,[['東京駅'],[directions[index],cream,index?blue:green]]);
- },dispose(){for(const item of owned)item.dispose();}};
+ },dispose(){posters.onload=null;for(const item of owned)item.dispose();}};
 }
 
 export function startWalk({renderer,camera,menu,quick,toTokyo,local,source,prepare,borrow,move,close}){
