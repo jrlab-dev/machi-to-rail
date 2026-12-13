@@ -1,1 +1,25 @@
 .article,.guide-links{box-sizing:border-box;max-width:52rem;margin:2rem auto;padding:0 clamp(1rem,4vw,2.5rem);font-family:system-ui,sans-serif;color:#183d36;line-height:1.8}.article h1{font-size:clamp(1.8rem,5vw,3rem);line-height:1.3}.article h2{margin-top:2rem;line-height:1.5}.article figure{margin:1.5rem 0}.article img{display:block;max-width:100%;width:100%;height:auto;border-radius:10px}.article figcaption{font-size:.9em;color:#49635b}.article a,.guide-links a,.domain-note a{color:#125544}.article button,.article .play{display:inline-block;color:white;background:#195849;border:0;border-radius:8px;padding:.75em 1.2em;font:inherit;cursor:pointer}.article li,.guide-links li{margin:.45em 0}.article input{max-width:100%}.article [hidden],.domain-note[hidden]{display:none}.domain-note{padding:.35em 1em;text-align:center;font:14px/1.6 system-ui;background:#edf5e8;color:#173e34}.article .guide-links{max-width:none;margin:2.5rem 0 0;padding:0}
+.article{line-break:strict;overflow-wrap:anywhere}
+.article h1,.article h2,.article .play,.choices span{word-break:auto-phrase;text-wrap:balance}
+.article a{text-underline-offset:.2em}
+.article a:focus-visible{outline:3px solid #b45109;outline-offset:4px}
+.article .play{font-weight:700;text-decoration:none;text-align:center;line-height:1.55}
+.article .play:hover{background:#103e34}
+.launch{border-radius:14px;background:#eef5ed;padding:1rem 1.15rem;margin:1.15rem 0}
+.launch>div{display:flex;align-items:center;gap:.35rem 1.2rem;flex-wrap:wrap}
+.launch .other{padding:.55rem 0;font-weight:650}
+.launch p{margin:.5rem 0 0;line-height:1.65}
+.choices{margin:1rem 0 2.5rem;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.article .choices li{margin:0}
+.choices a{display:block;height:100%;border-radius:12px;background:#f2f6ee;text-decoration:none;box-shadow:inset 0 0 0 1px #d7e4d9}
+.choices a:hover{background:#e2efdf;text-decoration:underline}
+.choices span{display:block;line-height:1.5;padding:.65rem .85rem .85rem;font-weight:700}
+.article .choices img{border-radius:12px 12px 0 0}
+@media(max-width:620px){
+.article{margin:1.15rem auto;padding:0 12px}
+.article h1{font-size:clamp(1.45rem,6.4vw,1.95rem);margin:.65em 0}
+.launch{padding:.85rem}.launch a{flex:1 0 auto;box-sizing:border-box;width:100%;text-align:center}
+.launch .other{padding:.55rem 0}.launch p{margin-top:.35rem;font-size:.95rem}
+.choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.choices span{padding:.55rem .65rem .7rem;font-size:.95rem}
+}

@@ -37,6 +37,14 @@ function start() {
   tag.async = true;
   tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
   document.head.appendChild(tag);
+  // ガイドの位置別に、ゲームへのリンクを押した操作だけを数える。
+  // 行き先のURL・リンク文字列・作品情報は送らない。読み込み完了と発車は別イベント。
+  if (location.pathname.startsWith('/guide/')) {
+    onClick('main.article a[href^="/play/"]', (link, event) => {
+      if (!event.isTrusted) return;
+      send(link.closest('.launch') ? 'guide_play_top' : 'guide_play_end');
+    });
+  }
   if (document.getElementById('world') && document.getElementById('play')) watchGame();
   if (document.getElementById('accept') && document.getElementById('receive')) watchMove();
 }
