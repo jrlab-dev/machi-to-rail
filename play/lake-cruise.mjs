@@ -1,6 +1,8 @@
 import {createHelm} from './lake-cruise-helm.mjs?v=helm-5';
 import {cruiseWater} from './lake-cruise-water.mjs?v=recovery-3';
 import * as T from 'three';
+import {LAKEWAY_YAWS} from './lakeway-data.mjs';
+import {QUAY} from './lakeway-terrain.mjs';
 import {cruiseKit,createCruiseBoat,createCruiseWake} from './lake-cruise-model.mjs?v=cruise-water-4';
 import {createShore} from './lake-cruise-shore.mjs?v=cruise-water-4';
 import {cruisePace} from './lake-cruise-navigation.mjs?v=helm-5';
@@ -13,10 +15,41 @@ const motoring=new Set(['crossing','lakeHome','canal','canalHome','harbour','har
 const townPath=[32,54,57,100,129].map(v=>lakePoint(townBerth[0],v,v<55?203.65:204.54));
 const resultPoint=routePoint(townPath,1);
 const townKey=new Map([['ArrowUp',1],['KeyW',1],['ArrowDown',-1],['KeyS',-1]]);
+// Follow the existing pier from the mooring back to the ropeway, with +Z toward the station.
+function lakePier(kit,parent){
+  const {box,bake,sign}=kit,gate=new T.Group();
+  gate.position.fromArray(lakeSail[0]);gate.rotation.y=LAKEWAY_YAWS[1]-Math.PI/2;
+  parent.add(gate);
+  const deck=QUAY.level+.45-lakeSail[0][1];
+  const ramp=new T.Group();gate.add(ramp);
+  const length=6.5;
+  box(ramp,0,deck-.31,10-length/2,2.3,.2,length,'#b48e61').rotation.x=-.064;
+  for(const side of [-1,1]){
+    for(let i=0;i<=4;i++)box(ramp,side*1.08,deck+.03+i*.1,3.6+1.6*i,.08,.94,.08,'#eeead2');
+    box(ramp,side*1.08,deck+.72,6.8,.1,.1,length,'#f6c55b').rotation.x=-.064;
+    for(const z of [17,22]){
+      box(gate,side*3.7,deck+2.35,z,.24,4.7,.24,'#21525a');
+      box(gate,side*3.7,deck+.33,z,.56,.66,.56,'#aaa796');
+    }
+    for(let i=0;i<3;i++)box(gate,side*.48,deck-.066,29+i*13,.15,.02,1.37,'#f4d581').rotation.y=-side*.83;
+  }
+  box(gate,0,deck+4.67,19.5,8.6,.32,6.3,'#257078');
+  box(gate,0,deck+4.39,19.5,7.9,.22,6.1,'#f6d192');
+  sign(gate,'湖駅 ロープウェイ',0,deck+3.98,16.23,7.1,1.55,Math.PI);
+  sign(gate,'遊覧船 のりば',0,deck+3.98,22.77,7.1,1.55);
+  bake(ramp);bake(gate);
+  return {ramp,look(eye,target,p){
+    const f=smooth(p),disembark=smooth(p*4);
+    eye.set(-2.5*(1-disembark),deck+1.65+5*(1-disembark),-7+f*90).applyQuaternion(gate.quaternion).add(gate.position);
+    target.set(0,deck+2+f*3,12+f*102).applyQuaternion(gate.quaternion).add(gate.position);
+  }};
+}
 export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onExit,onEnter}){
   const kit=cruiseKit(),shore=createShore(kit),boat=createCruiseBoat(kit);
   const clock=cruiseClock(reverse),wake=createCruiseWake();
   root.add(shore.root,boat,wake.root);
+  const pier=lakePier(kit,shore.root);
+  let disembark=null;
   const water=cruiseWater(root),lastPosition=new T.Vector3();
   let lastSeconds=seaTime,power=0;
   const helm=createHelm(boat,kit);
@@ -72,7 +105,10 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
       button('海上都市に入る',enter,true);
       button('遊覧船で山へ戻る',()=>{clock.home();changed();});
     }else if(phase==='lakeArrival'){
-      button('ロープウェイへ戻る',()=>onExit(),true);
+      if(disembark===null)button('ロープウェイへ戻る',()=>{
+        disembark=0;message='桟橋を渡って、湖駅へ';ui();
+      },true);
+      else button('先へ',()=>onExit(),true);
     }else{
       button(paused?'再開する':'一時停止',()=>{paused=!paused;ui();});
     }
@@ -129,6 +165,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     if(phase==='crossing')return routePoint(lakeSail,smooth(p));
     if(phase==='canal')return routePoint(canalSail,smooth(p));
     if(phase==='canalHome')return routePoint(canalReturn,smooth(p));
+    if(phase==='lakeArrival')return routePoint(lakeReturn,1);
     if(phase==='lakeHome')return routePoint(lakeReturn,smooth(p));
     if(phase==='town'||phase==='townHome')return routePoint(lakeSail,1);
     if(phase==='gate'||phase==='lakeGateHome')return routePoint(canalSail,1);
@@ -144,6 +181,11 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     }
     if(walk)walkTime=Math.max(0,Math.min(1,walkTime+dt*walkDirection*.045));
     phase=clock.phase;
+    pier.ramp.visible=phase==='lakeArrival'||phase==='boarding';
+    if(disembark!==null){
+      disembark=Math.min(1,disembark+dt/8);
+      if(disembark===1)queueMicrotask(()=>{if(live)onExit();});
+    }
     const p=clock.progress,local=localPhases.has(phase)||!sea;
     const pose=local?lakePose(phase,p):sea.pose(phase,p,seconds);
     if(local)shore.setGate(phase==='gate'?1-smooth(p):phase==='lakeGateHome'?smooth(p):1);
@@ -226,6 +268,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
         camTarget.x+=boatFront.z*65;camTarget.z-=boatFront.x*65;camTarget.y+=14;
       }
     }
+    if(phase==='lakeArrival')pier.look(desired,camTarget,disembark??0);
     // Keep the passenger viewpoint ahead of the windscreen even at high speed.
     if(onBridge()||pose.recovery||cameraReset||(!walk&&!showOutside()&&phase!=='town'&&phase!=='townHome')){
       camera.position.copy(desired);cameraReset=false;
@@ -236,7 +279,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     if(!local)sea.update(camera,seconds,lighting);
     water.update(seconds,lighting,lastPosition,angle,power,pose.recovery?1-smooth(pose.p[1]/2):wet,local?null:sea.scene,camera,renderer,phase,p,pose.recovery);
     canvas.dataset.lakeCruise=phase;
-    const shade=phase==='gate'?smooth((p-.7)/.3):phase==='lowering'?1-smooth(p*12):
+    const shade=disembark!==null?smooth((disembark-.91)/.09):phase==='gate'?smooth((p-.7)/.3):phase==='lowering'?1-smooth(p*12):
       phase==='raising'?smooth((p-.94)/.06):phase==='lakeGateHome'?1-smooth(p*3):0;
     curtain.style.opacity=String(shade);
     return local?null:sea.scene;

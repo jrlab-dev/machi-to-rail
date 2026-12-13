@@ -1,4 +1,23 @@
-const leg=7,openWater=3;
+const leg=7;
+export function passagePose(from,bus,progress){
+ const direction=from==='mountain'||from==='suspended'?1:-1;
+ const length=bus?192:320;
+ return {direction,z:direction*length*(progress-.5),heading:direction>0?0:Math.PI};
+}
+// One small still bridges a cut. Never keep two town scenes rendering at once.
+function dissolve(canvas){
+ if(!canvas?.width||document.hidden||!canvas.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const layer=document.createElement('canvas'),scale=Math.min(1,960/Math.max(canvas.width,canvas.height));
+ layer.width=canvas.width*scale;layer.height=canvas.height*scale;
+ const ctx=layer.getContext('2d');if(!ctx)return;
+ try{ctx.drawImage(canvas,0,0,layer.width,layer.height);}catch{return;}
+ layer.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:1001;pointer-events:none';
+ document.body.append(layer);
+ const clear=()=>{layer.remove();layer.width=layer.height=0;};
+ const fade=layer.animate([{opacity:1},{opacity:0}],{duration:460,easing:'ease-in-out'});
+ fade.onfinish=fade.oncancel=clear;
+}
+
 function engine(audio){
  if(!audio)return ()=>{};
  const {context:c,output}=audio,amp=c.createGain(),motor=c.createOscillator();
@@ -11,12 +30,13 @@ function engine(audio){
   if(speed<0){motor.onended=()=>{motor.disconnect();amp.disconnect();};motor.stop(now+.45);}
  };
 }
-export function startTransfer({from,menu,sound,prepare,move,close},{names,other,rideLabel,paint,dispose,bus=false}){
+export function startTransfer({from,menu,sound,prepare,move,close,renderer},{names,other,rideLabel,paint,dispose,bus=false}){
+ const duration=bus?9.6:9;
  const middle=bus?'tunnel':'sea',time={value:0};
  const throttle=engine(sound);
  const quiet=()=>{if(document.hidden)throttle(null);};
  document.addEventListener('visibilitychange',quiet);
- let port=from,state='',age=0,ready=null,finished=false,paused=false;
+ let port=from,origin=from,state='',age=0,ready=null,finished=false,paused=false,skip=false;
  const status=document.createElement('strong'),actions=document.createElement('div');
  status.setAttribute('aria-live','polite');menu.replaceChildren(status,actions);
  document.body.classList.add('on-ferry');menu.showModal();
@@ -24,7 +44,9 @@ export function startTransfer({from,menu,sound,prepare,move,close},{names,other,
   const b=document.createElement('button');b.textContent=label;b.onclick=fn;actions.append(b);
  }
  function enter(next){
-  state=next;age=0;paused=false;menu.dataset.leg=next;actions.replaceChildren();
+  if(next==='out')origin=port;
+  if((next===middle&&state==='out')||next==='in'||(next==='out'&&state==='arrived'))dissolve(renderer.domElement);
+  state=next;age=0;paused=false;skip=false;menu.dataset.leg=next;actions.replaceChildren();
   const there=other(port);
   if(next==='dock'||next==='arrived'){
    status.textContent=names[port]+(next==='dock'?(bus?'　バスのりば':'　船のりば'):'に着きました');
@@ -38,8 +60,8 @@ export function startTransfer({from,menu,sound,prepare,move,close},{names,other,
    button(names[port]+'に戻る',()=>enter('in'));
   }else{
    status.textContent=next==='out'?names[port]+(bus?'を出発　→　':'を出港　→　')+names[there]:next==='in'?names[port]+(bus?'に到着します':'に入港します'):names[there]+(bus?'へ　峠のトンネル':'へ航行中');
-   if(next!==middle)button('一時停止',e=>{paused=!paused;e.currentTarget.textContent=paused?'つづける':'一時停止';});
-   button('先へ',()=>{age=next===middle?openWater:leg;paused=false;});
+   button('一時停止',e=>{paused=!paused;e.currentTarget.textContent=paused?'つづける':'一時停止';});
+   button('先へ',()=>{skip=next===middle;age=skip?duration:leg;paused=false;});
   }
  }
  function preload(){
@@ -68,15 +90,25 @@ export function startTransfer({from,menu,sound,prepare,move,close},{names,other,
  menu.addEventListener('cancel',cancel);enter('dock');
  function draw(dt){
   if(!paused){age+=dt;time.value+=dt;}
+  if(state===middle&&skip&&finished&&!paused)age=duration;
+  if(state===middle&&!finished&&age>duration/2)age=duration/2;
   if(state==='out'&&age>=leg)enter(middle);
   else if(state==='in'&&age>=leg)enter('arrived');
-  else if(state===middle&&finished&&age>=openWater)enter('in');
+  else if(state===middle&&finished&&!paused&&age>=duration)enter('in');
   const mid=state===middle||state==='error',incoming=state==='in'||state==='arrived';
   const u=mid?1:state==='out'?age/leg:state==='in'?1-age/leg:0;
-  throttle(paused||state==='error'?null:Math.min(1,u*2));
-  paint({port,state,mid,incoming,u,time,age});
+  const progress=state==='error'?.5:mid?Math.min(1,age/duration):0;
+  const waiting=mid&&!finished&&progress>=.5;
+  if(state===middle){
+   const target=other(origin);
+   const place=bus?(progress<.32?(origin==='mountain'?'杉林の峠道':'海沿いの道'):progress<.68?'峠のトンネル':target==='mountain'?'温泉街の杉林':'海を望む橋'):
+    (progress<.35?'灯台の島へ':progress<.65?'灯台の横を通過':'海峡を抜けて');
+   const label=waiting?names[target]+'の準備中…':place+'　→　'+names[target];
+   if(status.textContent!==label)status.textContent=label;
+  }
+  throttle(paused||waiting||state==='error'?null:Math.min(1,u*2));
+  paint({port,state,mid,incoming,u,time,age,progress,origin});
   if(state===middle&&ready&&age>.16){void cross();ready=null;}
-  if(state===middle&&!finished&&age>=openWater&&actions.childElementCount){status.textContent=bus?'到着の準備中…':'入港の準備中…';actions.replaceChildren();}
  }
  return {draw};
 }
