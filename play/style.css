@@ -533,3 +533,19 @@ body.customizing #stage #toast{pointer-events:none}
  #stage .zoom button{height:32px;min-height:32px}
  #stage:has(#cab-control:not([hidden])) #toast{left:83px}
 }
+
+/* 連絡船の乗り場と航行中の案内 */
+#stage>#ferry-open{position:absolute;bottom:12px;left:10px;z-index:4;padding:7px 13px;min-height:44px;background:#164e59;color:white;border-radius:12px}
+#ferry-open[hidden]{display:none!important}
+#stage:has(>#ferry-open:not([hidden])):not(:has(#cab-control:not([hidden]))) #toast{bottom:66px;pointer-events:none}
+#ferry-menu{max-width:calc(100% - 16px);border:1px solid #fff8;border-radius:17px;background:#103d4bf5;color:white;text-align:center;padding:14px;box-shadow:0 5px 24px #00233842}
+#ferry-menu strong{display:block;font-size:16px;margin-bottom:7px}
+#ferry-menu button{color:white;background:#2c5967;min-height:44px;margin:3px;padding:7px 12px;border:1px solid #b4d6df80;border-radius:11px;font-size:14px}
+#ferry-menu button:first-of-type{background:#ffda83;color:#203544;font-weight:700}
+#ferry-menu::backdrop{background:#102c3a70}
+.on-ferry #ferry-menu{margin:auto auto max(10px,env(safe-area-inset-bottom));padding:9px 12px}
+.on-ferry #ferry-menu::backdrop{background:transparent}
+body.on-ferry:not(.customizing) #stage{inset:0!important;position:fixed;z-index:1000}
+.on-ferry #stage>:not(#world),.on-ferry main>:not(#stage),.on-ferry header{visibility:hidden!important}
+@media(max-width:410px){#ferry-menu button{padding:6px 8px;font-size:13px}#ferry-menu strong{font-size:14px}#flight-controls:has(#ferry-open:not([hidden])) button{font-size:11px}}
+@media(max-height:480px){.on-ferry #ferry-menu[open]{display:flex;align-items:center;gap:7px;padding:3px 8px}.on-ferry #ferry-menu strong{margin:0;font-size:13px}}

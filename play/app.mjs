@@ -7,7 +7,6 @@ import {readPackedModel} from './packed-model.mjs';
 import {createTripSky} from './san-kai-daylight.mjs?v=real-trip-1';
 import {lanes as tripLanes,newService,advanceTrip,tripLabel,tripStation} from './san-kai-service.mjs?v=rail-97';
 import {tripTourShot} from './san-kai-camera.mjs?v=trip-view-1';
-import {landscape as tripLandscape} from './san-kai-landscape.mjs?v=real-trip-1';
 import {clockText,stations as tripStops,services as tripPlans} from './san-kai-route.mjs?v=rail-97';
 import {createLand,landAt} from './growing-land.mjs?v=rail-94';
 import {hitDecorationIndex} from './train-decoration-3d.mjs?v=rail-90';
@@ -19,14 +18,12 @@ import {suspendedShot} from './suspended-camera.mjs?v=rail-92';
 import {startHorn,bindHorn,loadHornSample} from './cab-horn.mjs?v=steam-sound-1';
 import {attachHiddenRiders} from './hidden-riders.mjs?v=riding-1';
 import {isSuspended,suspendedStations,startSuspended,advanceSuspended,lineFor,platformCenter as suspendedPlatform,portal as suspendedPortal} from './suspended-route.mjs?v=rail-90';
-import {createSuspendedTown} from './suspended-renderer.mjs?v=shiomi-3';
 import {openRailDatabase} from './rail-database.mjs?v=rail-90';
 import {isIsland,islandRoute,islandStations,islandOuterRoute,islandOuterStations,initialIslandOuter,islandCarLength} from './island-route.mjs?v=rail-90';
 import {initialLoop,stepLoop} from './station-loop.mjs?v=rail-90';
 import {createTrafficAmbience} from './traffic-ambience.mjs?v=airliner-audio-1';
 import {entries as aircraftEntries} from './island-entry.mjs?v=heli-slide-1';
 import {createBoarding} from './island-boarding.mjs?v=heli-slide-1';
-import {createIsland} from './island-renderer.mjs?v=heli-slide-1';
 import {createFarTrains} from './island-far-trains.mjs?v=far-trains-1';
 import {createGateWalk} from './island-gate-walk.mjs?v=heli-slide-1';
 import {createIslandTrain} from './island-train.mjs?v=train-lamps-1';
@@ -56,12 +53,10 @@ import {prepareSteamMotion,animateSteamMotion} from './steam-motion.mjs?v=rail-9
 import {mountainStationIndex,mountainStationShot,mountainService,mountainExteriorCamera,clearMountainTerrain,smoothMountainCamera,mountainSceneryCamera} from './mountain-camera.mjs?v=mountain-tour-1';
 import {isMountain,mountainTown,mountainTypeAllowed,mountainRoute,initialMountainState,advanceMountain,mountainPoses,mountainLead,mountainPlatformCenter,mountainHeight,mountainSurfaceHeight} from './mountain-data.mjs?v=drive-view-1';
 import {initialMountainOpponent,advanceMountainPair} from './mountain-traffic.mjs?v=rail-90';
-import {createMountainRenderer} from './mountain-renderer.mjs?v=play-view-1';
 import {STATIONS,stationAt,platformZ,stationCamera,initialIntercityService,advanceIntercityService,reverseIntercityService} from './intercity-stations.mjs?v=rail-97';
 import {createIntercityTraffic} from './intercity-traffic.mjs?v=rail-97';
 import {createTrainPreview} from './train-preview.mjs?v=train-lamps-1';
 import {intercityTown,isIntercity,intercityZone,intercitySpeedLimit,intercityObstructs} from './intercity-data.mjs?v=rail-90';
-import {createIntercityRenderer} from './intercity-renderer.mjs?v=coast-5';
 import {isArrivalTemplateProp} from './arrival-city-layout.mjs?v=rail-93';
 import {elevatedSupportPlan} from './elevated-supports.mjs?v=rail-97';
 import {STATION_TEXT,planStation,chooseSide,stationGeometry,stationFootprint,townStationConflicts,stationsAfterRailRemoval,nextStationName,validStationName,activeStations,STATION_NAME_MAX,stopsOnRoute,advanceFreeService,initialFreeService,reverseFreeService,freeDoorSide,nextFreeStop,freeStationOf,formationOverhangs,freeServiceText,freeStationView,toLocal} from './free-station.mjs?v=town-edit-1';
@@ -107,6 +102,27 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let toastTimer=0;
 // 案内は7秒で薄く消す（読み上げ用に文字は残す）。stay=true の注意は次の案内まで残す。
 function say(s,stay=false){const t=$('#toast');t.textContent=s;t.classList.remove('toast-away');clearTimeout(toastTimer);if(!stay)toastTimer=setTimeout(()=>t.classList.add('toast-away'),7000);return s;}
+// Start only the requested town's scenery alongside the saved works and track kit.
+const sceneryURLs={
+ 'san-kai':'./san-kai-landscape.mjs?v=real-trip-1',
+ 'suspended':'./suspended-renderer.mjs?v=shiomi-3',
+ 'island':'./island-renderer.mjs?v=heli-slide-1',
+ 'mountain':'./mountain-renderer.mjs?v=play-view-1',
+ 'intercity':'./intercity-renderer.mjs?v=coast-5'
+};
+const failedModules=new Set();
+async function loadSceneryModule(spec){
+ // Browsers retain failed module loads. Give an explicit retry a fresh request URL.
+ let url=spec;
+ if(failedModules.has(spec)){
+  const path=typeof import.meta.resolve==='function'?import.meta.resolve(spec):new URL(spec,import.meta.url).href;
+  const fresh=new URL(path);fresh.searchParams.set('retry',String(Date.now()));url=fresh.href;
+ }
+ try{return await import(url);}
+ catch(e){failedModules.add(spec);throw e;}
+}
+const initialId=new URLSearchParams(location.search).get('town');
+if(Object.hasOwn(sceneryURLs,initialId))loadSceneryModule(sceneryURLs[initialId]).catch(()=>{});
 let collection;
 try{collection=await getCollection(new URLSearchParams(location.search).get('collection'));}
 catch(error){document.querySelector('#load-detail').textContent=error.message;throw error;}
@@ -247,6 +263,110 @@ flightView.onclick=()=>{
   }
 };
 const flightControls=document.querySelector('#flight-controls');
+const ferryButton=document.createElement('button'),ferryMenu=document.createElement('dialog');
+ferryButton.id='ferry-open';ferryButton.hidden=true;$('#stage').append(ferryButton);
+ferryMenu.id='ferry-menu';ferryMenu.setAttribute('aria-label','街を結ぶ連絡船');document.body.append(ferryMenu);
+let ferryRequest=null,ferryTrip=null,ferryOpening=false;
+const ferryPort=()=>isIsland(town)?'island':isSuspended(town)?'suspended':null;
+// Only a pier identifier, scoped to this tab and this collection. Never copy a town.
+const ferryResumeKey='rail-pier:'+(collection?.id||'');
+function rememberPier(id){
+ try{
+  if(id&&!townStore.temporary)sessionStorage.setItem(ferryResumeKey,id);
+  else sessionStorage.removeItem(ferryResumeKey);
+ }catch{}
+}
+function resumePier(){
+ try{
+  if(entryId==='resume'&&ferryPort()&&sessionStorage.getItem(ferryResumeKey)===ferryPort()){
+   dockTrain();openFerry();return;
+  }
+ }catch{}
+ rememberPier(null);
+}
+function ferryAvailable(){
+ return ferryPort()&&mode==='watch'&&!townBlocked()&&!paintDraft&&!journeyCapturing&&!lakeCruise&&
+   !onAirportFlight()&&!onShipDeck()&&camMode!=='airport-gate'&&!soundStationPreview;
+}
+function atPierStation(){
+ const st=viewTrain===1?oppositeState:trainState;
+ return st?.stationPhase==='dwell'&&st.station===(isIsland(town)?0:4);
+}
+function syncFerry(){
+ const available=ferryAvailable();
+ if(!available||ferryRequest?.owner!==town||ferryRequest?.train!==viewTrain)ferryRequest=null;
+ if(ferryButton.hidden===!!available)ferryButton.hidden=!available;
+ if(!available)return;
+ const parent=isIsland(town)?flightControls:$('#stage');
+ if(ferryButton.parentElement!==parent)parent.append(ferryButton);
+ const text=ferryRequest?'船の予約を取消':isIsland(town)?'潮見へ連絡船':'未来島へ連絡船';
+ if(ferryButton.textContent!==text)ferryButton.textContent=text;
+ if(ferryRequest&&atPierStation())openFerry();
+}
+function dockTrain(){
+ viewTrain=0;$('#view-train').value='0';
+ if(isSuspended(town)){
+  trainState=startSuspended(true);oppositeState=startSuspended();
+  route=lineFor(trainState);oppositeRoute=lineFor(oppositeState);
+ }else{
+  trainState=initialLoop(effectiveFormation(town),islandCarLength,islandStations);
+  oppositeState=initialIslandOuter(effectiveFormation(town,true));
+ }
+ setAutoCamera(false);setCamera('follow');applyVisual(visualState());ui();
+}
+async function openFerry(){
+ if(ferryOpening||ferryTrip||!ferryAvailable())return;
+ const owner=town;
+ ferryOpening=true;ferryRequest=null;airportRequest=null;
+ try{
+  const {createCrossing}=await loadSceneryModule('./harbor-crossing.mjs');
+  if(town!==owner||!ferryAvailable())return;
+  const from=ferryPort();
+  setAutoCamera(false);setCamera('follow');
+  const trip=createCrossing({from,scene,renderer,camera,menu:ferryMenu,phase:lightingPhase,
+   sound:audioEnabled&&audioContext?{context:audioContext,output:audioGain}:null,
+   updatePort(view,t){
+    if(suspendedRenderer){
+     suspendedRenderer.update(simulationTime+t,lightingPhase,view);
+     suspendedRenderer.ferry.visible=false;
+    }
+    islandRenderer?.update(simulationTime+t,lastVisual?.body,lastVisual?.opposite?.cars?.[0]?.body,null,null,0,false,lightingPhase);
+   },
+   prepare:async id=>{
+    const target=townStore.slots[id]||presetTown(id);
+    if(id==='island'?!isIsland(target):!isSuspended(target))throw Error('乗り場がありません。');
+    await prepareScenery(target);
+   },
+   async move(id){
+    if(!await switchTown(id))throw Error('街を切り替えられませんでした。');
+    rememberPier(id);dockTrain();
+   },
+   close(){
+    ferryTrip=null;rememberPier(null);dockTrain();
+    say(townStore.temporary?libraryError:(isIsland(town)?'未来島ゲート':'潮見海岸')+'です。発車すると電車が走ります。');
+   }});
+  trainState.playing=false;stopSceneAudio();ferryTrip=trip;rememberPier(from);
+ }catch(error){console.error(error);say('連絡船を準備できませんでした。もう一度お試しください。',true);}
+ finally{ferryOpening=false;}
+}
+ferryButton.onclick=()=>{
+ if(!ferryAvailable()||ferryOpening||ferryTrip)return;
+ if(ferryRequest){ferryRequest=null;say('船の予約を取り消しました。');return;}
+ if(atPierStation()){openFerry();return;}
+ const name=isIsland(town)?'未来島ゲート':'潮見海岸';
+ const heading=document.createElement('strong');heading.textContent=name+'から連絡船にのる';
+ ferryMenu.replaceChildren(heading);
+ for(const [label,act] of [['駅でおりる予約',()=>{
+    airportRequest=null;ferryRequest={owner:town,train:viewTrain};
+    if(!trainState.playing)$('#play').click();
+    say(name+'に着いたら船のりばへ移動します。');
+  }],['すぐ船のりばへ',openFerry],['とじる',()=>{}]]){
+  const button=document.createElement('button');button.textContent=label;
+  button.onclick=()=>{ferryMenu.close();act();};ferryMenu.append(button);
+ }
+ ferryMenu.showModal();
+};
+
 const airportIndex=islandStations.findIndex(stop=>stop.name==='未来島空港');
 function atAirport(){
   const train=viewTrain===1?oppositeState:trainState;
@@ -652,6 +772,7 @@ function syncFlightControls(){
   flightControls.querySelector('#flight-photo').hidden=!riding||!shipOffer.hidden||flightDecision==='ship';
 }
 boardButton.onclick=()=>{
+  ferryRequest=null;
   if(townBlocked()||journeyCapturing)return;
   if(shipInterior){exitShipInterior();return;}
   if(freeWalking()){stopFreeWalk();return;}
@@ -732,6 +853,17 @@ canvas.addEventListener('pointerup',e=>{
 });
 document.querySelector('#flight-photo').onclick=()=>document.querySelector('#photo').click();
 let tokyoRenderer=null,tokyoTourShot,undergroundStationAt,createTokyoRenderer;
+let tripLandscape,createSuspendedTown,createIsland,createMountainRenderer,createIntercityRenderer;
+// Prepare scenery before touching the live scene. Replay and file import use the same path.
+async function prepareScenery(next){
+ if(next.land)return prepareLand();
+ if(isTokyo(next))return prepareTokyo();
+ if(next.trip)tripLandscape??=(await loadSceneryModule(sceneryURLs['san-kai'])).landscape;
+ else if(isSuspended(next))createSuspendedTown??=(await loadSceneryModule(sceneryURLs['suspended'])).createSuspendedTown;
+ else if(isIsland(next))createIsland??=(await loadSceneryModule(sceneryURLs['island'])).createIsland;
+ else if(isMountain(next))createMountainRenderer??=(await loadSceneryModule(sceneryURLs['mountain'])).createMountainRenderer;
+ else if(isIntercity(next))createIntercityRenderer??=(await loadSceneryModule(sceneryURLs['intercity'])).createIntercityRenderer;
+}
 async function prepareTokyo(){
  if(createTokyoRenderer)return;
  const [cameraModule,platformModule,rendererModule]=await Promise.all([
@@ -1654,7 +1786,7 @@ async function switchTown(id,edit=false,imported=null,starting=false){
   let next;
   if(imported){if(!libraryWritable)throw Error(libraryError);libraryBefore=localStorage.getItem(LIBRARY_KEY);const latest=libraryBefore===null?trainLibrary:readLibrary(localStorage);merged=mergeRetainedScene(latest,imported,readPending(localStorage),{migrateLegacy:!imported.trainLibrary});next=merged.scene;}
   else next=clone(townStore.slots[id]||presetTown(id));
-  next=validateScene(next,KIT);if(next.land)await prepareLand();if(isTokyo(next))await prepareTokyo();if(!starting)await selectTownTraffic(next);if(ticket!==sceneLoadTicket)throw Error('街の切りかえを取り消しました。元の街は保存されています。');
+  next=validateScene(next,KIT);await prepareScenery(next);if(!starting)await selectTownTraffic(next);if(ticket!==sceneLoadTicket)throw Error('街の切りかえを取り消しました。元の街は保存されています。');
   town=next;changedScene=true;selected=null;selectedPort=null;selectedRoadPort=null;setMode('watch');setAutoCamera(false);changed('街を準備しています…');await Promise.all([loadTrain(town.train),trafficLoad]);
   if(ticket!==sceneLoadTicket)throw Error('街の切りかえを取り消しました。元の街は保存されています。');
   if(merged&&localStorage.getItem(LIBRARY_KEY)!==libraryBefore)throw Error('電車の保存庫が別の画面で変わりました。もう一度、街ファイルを読みこんでください。');
@@ -1695,7 +1827,7 @@ setupStoragePanel({
  exportReplay:()=>{if(journey?.frames.length>1)saveFile(journey,'わたしの街の走行.json');},
  erase:expected=>withStorageLock(async()=>{recoverStorage(localStorage);if(localStorage.getItem(REPLAY_KEY)!==expected)throw Error('走行記録が変わりました。閉じて、保存データをもう一度開いてください。');await commitStorage(localStorage,[[REPLAY_KEY,null]],{expected:[[REPLAY_KEY,expected]]});replayEpoch.suppress();replayStoreText=null;journey=null;captureElapsed=0;nextCapture=0;ui();})
 });
-async function enterReplay(data=journey){if(journeyCapturing){say('走行の記録を終えてから見返してください。');return;}if(townSwitchBusy||townImportBusy||sceneReading||loadingModel||paintBaseTown||recordStarting){say('準備が終わってから走行記録を開いてください。');return;}if(!data||data.frames.length<2)return;if(recording){say('録画を終えてから再生を始めてください。');return}const nextReplay=validateReplay(data,KIT);sceneReading=true;ui();try{const sceneTicket=++sceneLoadTicket;if(nextReplay.scene.land)await prepareLand();if(isTokyo(nextReplay.scene))await prepareTokyo();await selectTownTraffic(nextReplay.scene);if(sceneTicket!==sceneLoadTicket)return;if(!liveBackup)liveBackup={town:clone(town),trainState:clone(trainState),oppositeState:clone(oppositeState),mountainControl:clone(mountainControl),trafficTime};replay=nextReplay;town=clone(replay.scene);trainState.playing=false;trainState.speed=0;rebuildTown();rebuildRails();updateRoute();await Promise.all([loadTrain(town.train),trafficLoad]);replayTime=0;replayPlaying=true;$('#exit-replay').hidden=false;$('#replay-controls').hidden=false;setMode('memories');ui();say('走行を再生中です。視点は自由に変えられます。')}finally{sceneReading=false;ui();}}
+async function enterReplay(data=journey){if(journeyCapturing){say('走行の記録を終えてから見返してください。');return;}if(townSwitchBusy||townImportBusy||sceneReading||loadingModel||paintBaseTown||recordStarting){say('準備が終わってから走行記録を開いてください。');return;}if(!data||data.frames.length<2)return;if(recording){say('録画を終えてから再生を始めてください。');return}const nextReplay=validateReplay(data,KIT);sceneReading=true;ui();try{const sceneTicket=++sceneLoadTicket;await prepareScenery(nextReplay.scene);await selectTownTraffic(nextReplay.scene);if(sceneTicket!==sceneLoadTicket)return;if(!liveBackup)liveBackup={town:clone(town),trainState:clone(trainState),oppositeState:clone(oppositeState),mountainControl:clone(mountainControl),trafficTime};replay=nextReplay;town=clone(replay.scene);trainState.playing=false;trainState.speed=0;rebuildTown();rebuildRails();updateRoute();await Promise.all([loadTrain(town.train),trafficLoad]);replayTime=0;replayPlaying=true;$('#exit-replay').hidden=false;$('#replay-controls').hidden=false;setMode('memories');ui();say('走行を再生中です。視点は自由に変えられます。')}finally{sceneReading=false;ui();}}
 function exitReplay(){if(!replay)return;if(recording)stopRecord();town=liveBackup.town;trafficTime=liveBackup.trafficTime||0;const restoredPeer=liveBackup.oppositeState,restoredControl=liveBackup.mountainControl;const restored={...liveBackup.trainState,playing:false,speed:0};trainState={...restored};replay=null;liveBackup=null;replayPlaying=false;$('#exit-replay').hidden=true;$('#replay-controls').hidden=true;changed('自分の街にもどりました。');if((town.trip||isTokyo(town)||isIsland(town))&&restoredPeer){trainState=restored;oppositeState={...restoredPeer,playing:false,speed:0};}if(isSuspended(town)&&restoredPeer){trainState=restored;oppositeState={...restoredPeer,playing:false,speed:0};route=lineFor(trainState);oppositeRoute=lineFor(oppositeState);}if(isMountain(town)){trainState=restored;oppositeState=restoredPeer?{...restoredPeer,playing:false,speed:0}:initialMountainOpponent(oppositeCarLength);mountainControl=restoredControl||{owner:null,turn:1};route=mountainRoute(trainState);oppositeRoute=mountainRoute(oppositeState);}const savedTown=town;
  return Promise.all([loadTrain(town.train),trafficLoad]).then(result=>{
    if(town===savedTown&&twin&&restoredPeer&&!replay){trainState={...restored};oppositeState={...restoredPeer,playing:false,speed:0};}
@@ -1971,7 +2103,9 @@ function syncCruiseEntry(){
   }
   if(!recoveredCruise&&owner&&cruiseBerthFactory)recoveredCruise=cruiseBerthFactory(owner);
   cruiseStartButton.hidden=!(isMountain(town)&&camMode==='lakeway-ride'&&lakewayStop==='湖'&&!replay&&!journeyCapturing);
-  cruiseReturnButton.hidden=!(shipCruiseReturn&&onShipDeck()&&islandRenderer?.visit?.phase==='hub'&&!freeWalking()&&!replay);
+  const boardingLabel=shipCruiseReturn?'遊覧船で山へ戻る':'遊覧船で山の湖へ';
+  if(cruiseReturnButton.textContent!==boardingLabel)cruiseReturnButton.textContent=boardingLabel;
+  cruiseReturnButton.hidden=!(onShipDeck()&&!shipInterior&&!journeyCapturing&&!recording&&!recordStarting&&islandRenderer?.visit?.phase==='hub'&&!freeWalking()&&!replay);
 }
 function closeLakeCruise(message){
   lakeCruise?.dispose();lakeCruise=null;
@@ -1986,7 +2120,9 @@ async function openLakeCruise(reverse=false){
   try{
     const {createLakeCruise}=await import('./lake-cruise.mjs?v=night-lod-2');
     if(reverse){
-      if(!onShipDeck()||!await switchTown('mountain'))return;
+      const deckOwner=islandRenderer;
+      await Promise.all([import('./lake-cruise-sea.mjs?v=night-lod-2'),import('./lakeway-renderer.mjs?v=lakeway-3'),import('./lakeway-camera.mjs?v=lakeway-1'),import('./lakeway-terrain.mjs?v=lakeway-3'),prepareScenery(presetTown('mountain'))]);
+      if(deckOwner!==islandRenderer||!onShipDeck()||freeWalking()||shipInterior||islandRenderer?.visit?.phase!=='hub'||journeyCapturing||!await switchTown('mountain'))return;
       shipCruiseReturn=false;
       setCamera('lakeway-ride');ensureLakeway();await lakewayLoading;
     }
@@ -2377,7 +2513,7 @@ function cabSpeed(state,which,limit,dt){
 }
 let last=performance.now(),lodTime=0;
 const statsLabel=()=>town.trip?'特急の旅 · 20駅':isStationLoop(town)?`${loopName(town)} · ${loopStations(town).length}駅`:isMountain(town)?'登山鉄道 · 4駅 · 2両×2列車':`線路 ${town.rails.length} · 街 ${town.props.length}`+(town.rides?.length?' · のりもの '+town.rides.length:'');
-function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/1000,dt=Math.min(.06,elapsed);last=now;if(document.hidden)return;localUrbanAnchor?.userData.turnWheel?.(dt);localUrbanAnchor?.userData.spinMill?.(dt);const replayBefore=replayTime,clockRunning=!loadingModel&&!townSwitchBusy&&!townImportBusy&&!sceneReading&&!paintDraft&&mode!=='build';if(!replay&&clockRunning&&trainState.playing)simulationTime+=dt;if(!replay&&clockRunning&&isMountain(town))cableTime+=dt;cameraFrameDelta=clockRunning&&(replay?replayPlaying:trainState.playing)?dt:0;const roadKey=townStore.active;if(roadTownKey!==roadKey){roadDrive.reset();resetRoadView();roadTownKey=roadKey;}
+function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/1000,dt=Math.min(.06,elapsed);last=now;if(document.hidden)return;if(ferryTrip){ferryTrip.draw(Math.min(.1,elapsed));return;}localUrbanAnchor?.userData.turnWheel?.(dt);localUrbanAnchor?.userData.spinMill?.(dt);const replayBefore=replayTime,clockRunning=!loadingModel&&!townSwitchBusy&&!townImportBusy&&!sceneReading&&!paintDraft&&mode!=='build';if(!replay&&clockRunning&&trainState.playing)simulationTime+=dt;if(!replay&&clockRunning&&isMountain(town))cableTime+=dt;cameraFrameDelta=clockRunning&&(replay?replayPlaying:trainState.playing)?dt:0;const roadKey=townStore.active;if(roadTownKey!==roadKey){roadDrive.reset();resetRoadView();roadTownKey=roadKey;}
  if(camMode==='airport-gate'&&clockRunning&&!replay&&(gateWalk.phase==='enter'||trainState.playing)){
    const ready=gateWalk.advance(Math.min(.25,elapsed));
    if(ready){
@@ -2533,12 +2669,12 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
   }
   if(islandRenderer?.shipVisible&&!shipInterior)islandRenderer.updateShip(camera.position,shipFrame,simulationTime,lightingPhase);
   farTrains.update(!!islandRenderer?.farDetail,[carParts,oppositeParts]);
-  syncCruiseEntry();
+  syncCruiseEntry();syncFerry();
   const cruiseScene=lakeCruise?.tick(Math.min(.12,elapsed),camera,lightingPhase,renderer);
   if(cruiseScene)renderer.render(cruiseScene,camera);
   else renderer.render(shipInterior?.scene||scene,camera);frameCount++;
   // 最初の絵が本当に描き終わるまで読み込み表示を残す（readPixels で描画の完了を待つ）。
-  if(bootFrames>=0&&++bootFrames>=3){bootFrames=-1;try{const gl=renderer.getContext();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));}catch{}if($('#stats').textContent==='準備中')$('#stats').textContent=statsLabel();$('#loading').hidden=true;}
+  if(bootFrames>=0&&++bootFrames>=3){bootFrames=-1;try{const gl=renderer.getContext();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));}catch{}if($('#stats').textContent==='準備中')$('#stats').textContent=statsLabel();$('#loading').hidden=true;resumePier();}
   if(now-lastStats>1000){if(journeyCapturing)$('#replay-info').textContent='記録中 · '+Math.floor(captureElapsed)+'秒（最大10分）';fps=Math.round(frameCount*1000/(now-lastStats));frameCount=0;lastStats=now;$('#stats').textContent=`${statsLabel()} · ${fps} fps`;canvas.dataset.telemetry=JSON.stringify({sky:natureSky.status,intercity:isIntercity(town)?{...intercityZone(lastVisual?.body),locked:intercityLocked,lanes:4,trains:[lastVisual,lastVisual?.opposite,...(lastVisual?.returnTrains||[])].filter(Boolean).map(v=>({body:v.cars?.[0]?.body,speed:v.speed,count:v.cars?.length})),meeting:intercityFleet?.meeting}:null,arrivalCity:intercityRenderer?.cityStats(),mountain:isMountain(town)?{leg:trainState.leg,trip:trainState.trip,facing:trainState.facing,s:trainState.s,stop:trainState.stopKind,label:trainState.label,waiting:trainState.waiting,owner:mountainControl.owner,other:oppositeState,cars:lastVisual?.cars}:null,autoCamera,director:cameraDirectorTelemetry(),doors:{main:doorOpening(lastVisual?.service,lastVisual?.speed),opposite:doorOpening(lastVisual?.opposite?.service,lastVisual?.opposite?.speed),leaves:carParts.map(c=>c.doors?.map(d=>({side:d.userData.side,x:d.position.x}))||[])},camera:{train:viewTrain+1,body:trainView(lastVisual,viewTrain===1)?.body,speed:trainView(lastVisual,viewTrain===1)?.speed,mainVisible:trainRoot.visible,otherVisible:oppositeRoot.visible,mode:camMode,fov:camera.fov,position:camera.position.toArray(),direction:camera.getWorldDirection(new T.Vector3()).toArray()},traffic:(trafficEnabled||suspendedFleet)?traffic.frame:[],trafficTime:lastVisual?.trafficTime,fps,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,body:lastVisual?.body,speed:lastVisual?.speed,routeLength:route?.length,closed:route?.closed,district:activeDistrict,phase:lightingPhase,station:trainState.stationPhase,dwell:trainState.dwell,opposite:oppositeState?{s:oppositeState.s,speed:oppositeState.speed,phase:oppositeState.stationPhase}:null,trainModels:{main:trainRoot.userData.train,opposite:oppositeRoot.userData.train,mainCars:carParts.length,oppositeCars:oppositeParts.length,carLength,oppositeCarLength},warnings,frames:journey?.frames.length||0,replay:!!replay,gates:gateRows.map(g=>({uid:g.uid,angle:g.angle,alarm:g.alarm}))});if(recording)$('#record-time').textContent=` ${Math.floor((now-recordStart)/1000)}秒 / 30秒`;}
 }
 const trafficPicker=document.createElement('label');trafficPicker.id='traffic-picker';
@@ -3033,7 +3169,7 @@ try{if(navigator.locks?.request)await withStorageLock(()=>{replayStoreText=local
 replayStoreText=localStorage.getItem('rail-town-replay');
 try{townStore=readTownStore(localStorage,s=>validateScene(s,KIT));}catch(error){townStoreError=error.message;}
 try{liveTownText=localStorage.getItem('rail-town-v2');town=liveTownText!==null?validateScene(JSON.parse(liveTownText),KIT):townStore.slots[townStore.active]?clone(townStore.slots[townStore.active]):{...districtTown(KIT),train:'original',oppositeTrain:'original',trainDesign:designFor({}),oppositeTrainDesign:designFor({},true)};}catch(error){town=districtTown(KIT);townWritable=false;townStoreError='以前の街の保存データを読みこめません。上書きせず保護しています。今の画面はファイルに保存できます。';say(townStoreError);}
-const entryId=new URLSearchParams(location.search).get('town');
+const entryId=initialId;
 const entryChoice=TOWN_CHOICES.some(t=>t.id===entryId)&&entryId!=='mine';
 const freshEntry=entryChoice&&!townStore.raw&&liveTownText===null&&!townStoreError&&townWritable;
 if(freshEntry){
@@ -3070,7 +3206,7 @@ async function init(){try{await Promise.all(Object.keys(KIT.pieces).filter(k=>k!
   if(entryChoice&&townStore.active!==entryId){
     if(!await switchTown(entryId,false,null,true))throw Error('街を開けませんでした。');
   }else{
-  if(town.land)await prepareLand();if(isTokyo(town))await prepareTokyo();
+  await prepareScenery(town);
   activeDistrict=isDistrict(town,KIT);
   refreshTwin();
   const trainPreparation=loadTrain(town.train);
