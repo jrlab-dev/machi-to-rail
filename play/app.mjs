@@ -2284,7 +2284,7 @@ function moveCamera(v){
    if($('#view-name').textContent!==title)$('#view-name').textContent=title;
   }
   else if(camMode==='bridge-town'&&isMountain(town)){const shot=mountainSceneryCamera(v,{carLength:viewLength,aspect:camera.aspect,height:mountainSurfaceHeight});pos=new T.Vector3(...shot.position);target=new T.Vector3(...shot.target);camera.fov=shot.fov;}
-  else if(camMode==='traffic'){const view=traffic.camera(isMountain(town)?mountainTrafficVehicle:trafficVehicle,camera.aspect<1,roadLook.value);
+  else if(camMode==='traffic'){const view=traffic.camera(isMountain(town)?mountainTrafficVehicle:trafficVehicle,camera.aspect<1,roadLook.value,camera.aspect);
     if(roadDrive.driver&&view)$('#road-speed').value=view.speed+' km/h';
     pos=view?.position||world(30,20,10);target=view?.target||world(0,2,0);camera.fov=view?.fov??52;}
   else if(town.trip&&['station','station-doors'].includes(camMode)){
@@ -3211,7 +3211,7 @@ $('#replay').onclick=()=>enterReplay();$('#exit-replay').onclick=exitReplay;$('#
 window.addEventListener('storage',event=>{if(event.key===USAGE_KEY){if(!usageMemoryOnly){try{trainUsage=readUsage(localStorage);choicesKey='';}catch{usageMemoryOnly=true;}}return;}if((event.key==='rail-town-v2'&&event.newValue!==liveTownText)||(event.key==='rail-town-slots-v1'&&event.newValue!==townStore.raw)){townWritable=false;townStoreError='街が別の画面で変わりました。この画面の街はファイル保存できます。開き直してから切りかえてください。';say(townStoreError);ui();return;}if(event.key!==LIBRARY_KEY||savingTrain)return;try{trainLibrary=readLibrary(localStorage);libraryWritable=townWritable;libraryError=townWritable?'':townStoreError;ui();}catch{libraryWritable=false;libraryError='保存した電車を読みこめません。元のデータを守るため保存を止めています。';}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){soundscape?.reset();cablewayAudio?.reset();lakewayAudio?.reset();intercityFleet?.stop();trainState.playing=false;trainState.speed=0;if(oppositeState){oppositeState.playing=false;oppositeState.speed=0;}replayPlaying=false;stopRecord();finishJourney();if(audioContext)audioContext.suspend();ui()}else{last=performance.now();if(audioEnabled&&audioContext)audioContext.resume()}});window.addEventListener('pagehide',()=>{persist();finishJourney();stopRecord()});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();trainState.playing=false;stopRecord();say('3D表示を一時停止しました。画面を再読みこみすると保存した街から再開できます。')});
-new ResizeObserver(()=>{const r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}).observe($('#stage'));
+new ResizeObserver(()=>{const r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}).observe(canvas);
 try{if(navigator.locks?.request)await withStorageLock(()=>{replayStoreText=localStorage.getItem(REPLAY_KEY);recoverStorage(localStorage);});else if(localStorage.getItem('rail-save-journal-v2')!==null)throw Error('このブラウザでは保存の復旧を安全に行えません。対応ブラウザで開いてください。');}catch(e){townWritable=false;libraryWritable=false;townStoreError=e.message;libraryError=e.message;}
 replayStoreText=localStorage.getItem('rail-town-replay');
 try{townStore=readTownStore(localStorage,s=>validateScene(s,KIT));}catch(error){townStoreError=error.message;}

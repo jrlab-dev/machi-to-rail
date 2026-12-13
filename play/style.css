@@ -351,7 +351,6 @@ body #transport{position:relative;inset:auto;grid-row:3;height:auto;min-height:8
 #road-pedals{display:inline-flex;align-items:center;gap:3px}#road-controls button,#road-controls select{padding:4px 8px;min-height:40px}#road-speed{min-width:54px;font-variant-numeric:tabular-nums}
 
 #stage:has(#road-controls:not([hidden])) .zoom{bottom:110px}
-#stage:has(#road-controls:not([hidden])) #toast{bottom:110px}
 #road-controls{background:#f8faf4}
 
 #land-tools{margin:0 0 9px;border-bottom:1px solid #cad4bd;padding-bottom:7px}
@@ -537,7 +536,7 @@ body.customizing #stage #toast{pointer-events:none}
 /* 連絡船の乗り場と航行中の案内 */
 #stage>#ferry-open{position:absolute;bottom:12px;left:10px;z-index:4;padding:7px 13px;min-height:44px;background:#164e59;color:white;border-radius:12px}
 #ferry-open[hidden]{display:none!important}
-#stage:has(>#ferry-open:not([hidden])):not(:has(#cab-control:not([hidden]))) #toast{bottom:66px;pointer-events:none}
+#stage:has(>#ferry-open:not([hidden])):not(:has(#cab-control:not([hidden]),#road-controls:not([hidden]))) #toast{bottom:66px;pointer-events:none}
 #ferry-menu{max-width:calc(100% - 16px);border:1px solid #fff8;border-radius:17px;background:#103d4bf5;color:white;text-align:center;padding:14px;box-shadow:0 5px 24px #00233842}
 #ferry-menu strong{display:block;font-size:16px;margin-bottom:7px}
 #ferry-menu button{color:white;background:#2c5967;min-height:44px;margin:3px;padding:7px 12px;border:1px solid #b4d6df80;border-radius:11px;font-size:14px}
@@ -583,4 +582,57 @@ body.on-ferry:not(.customizing) #stage{inset:0!important;position:fixed;z-index:
 }
 @media(max-width:600px) and (max-height:650px){
  #stage:has(#cab-control:not([hidden])) #toast{top:58px;bottom:auto;left:8px;max-width:52%}
+}
+
+/* 車の運転中は速度計を操作欄の上に確保する */
+#stage:has(#road-controls:not([hidden])) .scene-label small{white-space:nowrap}
+@media(max-width:600px){
+ #stage:has(#road-controls:not([hidden])):has(#ferry-open:not([hidden])) .scene-label{max-width:calc(100% - 120px)}
+}
+#stage:has(#road-controls:not([hidden])) #toast{top:80px;bottom:auto;left:9px;transform:none;max-width:62%;font-size:11px;pointer-events:none}
+#stage:has(#road-controls:not([hidden])):has(#crossing-alert:not([hidden])) #toast{top:106px}
+@media(min-width:601px) and (min-height:501px){
+ #stage:has(#road-controls:not([hidden])) #toast,#stage:has(#road-controls:not([hidden])):has(#crossing-alert:not([hidden])) #toast{top:8px;left:50%;transform:translateX(-50%);max-width:35%}
+}
+@media(max-width:600px) and (max-height:820px) and (orientation:portrait){
+ #stage:has(#road-controls:not([hidden])):has(#road-pedals:not([hidden])) #world{height:calc(100% - 96px)}
+ #stage:has(#road-controls:not([hidden])) #road-controls{bottom:1px;width:min(340px,100%)}
+ #stage:has(#road-controls:not([hidden])) .zoom{right:4px;bottom:100px}
+ #stage:has(#road-controls:not([hidden])) .zoom button{height:33px;min-height:33px}
+}
+@media(max-height:720px) and (orientation:portrait), (max-height:500px) and (orientation:landscape){
+ #stage:has(#road-controls:not([hidden])) .scene-label{display:none!important}
+ body #stage:has(#road-controls:not([hidden])) #service-info{top:6px!important;max-width:60%!important;font-size:10px}
+ #stage:has(#road-controls:not([hidden])) #crossing-alert{top:38px}
+ #stage:has(#road-controls:not([hidden])) #toast{top:42px;font-size:10px;padding:4px 6px}
+ #stage:has(#road-controls:not([hidden])):has(#crossing-alert:not([hidden])) #toast{top:65px}
+}
+@media(orientation:landscape) and (max-height:610px){
+ #stage:has(#road-controls:not([hidden])) .zoom{right:5px;bottom:4px;gap:3px}
+ #stage:has(#road-controls:not([hidden])) .zoom button{height:32px;min-height:32px}
+ #stage:has(#road-controls:not([hidden]))>#ferry-open{right:51px}
+ #road-controls{left:4px;bottom:4px;transform:none;width:min(300px,42%);padding:3px;gap:2px}
+ #road-controls button,#road-controls select{padding:3px 5px;font-size:12px}
+ #road-speed{font-size:12px;min-width:46px}
+}
+
+#stage:has(#road-controls:not([hidden])):has(#ferry-open:not([hidden])) :is(#cable-transfer,#ropeway-transfer){
+ right:52px;font-size:12px;padding:5px 9px
+}
+@media(min-width:601px) and (min-height:501px){
+ #stage:has(#road-controls:not([hidden])):has(#ferry-open:not([hidden])) :is(#cable-transfer,#ropeway-transfer){top:106px}
+}
+@media(min-height:721px) and (orientation:portrait){
+ #stage:has(#road-controls:not([hidden])):has(#ferry-open:not([hidden])) :is(#cable-transfer,#ropeway-transfer){top:106px;right:8px}
+}
+@media(max-height:620px) and (orientation:portrait){
+ body:has(#road-controls:not([hidden])) header{display:flex;gap:4px;padding:2px 5px}
+ body:has(#road-controls:not([hidden])) header .brand>span:not(.brand-icon){display:none}
+ body:has(#road-controls:not([hidden])) header nav{flex:1}
+ body:has(#road-controls:not([hidden])) header nav button{flex:auto;padding:3px 1px;min-width:0;font-size:10px}
+ #stage:has(#road-controls:not([hidden])) .zoom{gap:2px}
+ #stage:has(#road-controls:not([hidden])) .zoom button{height:29px;min-height:29px}
+}
+@media(max-width:345px) and (min-height:621px){
+ body:has(#road-controls:not([hidden])) header nav button{flex:auto;padding-inline:2px}
 }
