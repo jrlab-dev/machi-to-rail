@@ -110,15 +110,20 @@ export function createTrafficRenderer(){
   }
   return{...v,groups,beam:headlight(groups[0],z),bounds};
  }
- async function select(ids,{mountain=false}={}){
-  const next=mountain?[MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,'nbox',MOUNTAIN_CAMPER_ID]:selectedVehicles(ids),ticket=++selectionTicket;
-  const result=await Promise.all(next.map(id=>{
+ function vehicle(id){
    if(!cache.has(id)){
     const loading=(hasRoadCabin(id)||id===MOUNTAIN_BUS_ID||id===MOUNTAIN_MINIBUS_ID)?buildGlbVehicle(id):build(TRAFFIC_VEHICLES.find(v=>v.id===id));
     cache.set(id,loading.catch(e=>{cache.delete(id);throw e;}));
    }
    return cache.get(id);
-  }));
+ }
+ async function shuttle(){
+  const model=await vehicle(MOUNTAIN_BUS_ID);
+  return model.groups[0].children[0].clone();
+ }
+ async function select(ids,{mountain=false}={}){
+  const next=mountain?[MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,'nbox',MOUNTAIN_CAMPER_ID]:selectedVehicles(ids),ticket=++selectionTicket;
+  const result=await Promise.all(next.map(vehicle));
   if(ticket!==selectionTicket)return;
   for(const item of items){item.groups.forEach(g=>g.visible=false);item.beam.intensity=0;}
   items=result;selection=mountain?[]:next;update(lastTime, mountain?frame:null);phase(currentPhase);
@@ -147,5 +152,5 @@ export function createTrafficRenderer(){
   }
   const d=(large?20:Math.max(8,length*1.8))*(portrait?1.4:1),side=large?10:Math.max(7,length);return{position:new T.Vector3(p[0]+d*Math.cos(a)+side*Math.sin(a),(p[3]||0)+(large?12:Math.max(7,(b?.max.y||3)*2)),-p[1]-d*Math.sin(a)+side*Math.cos(a)),target:new T.Vector3(p[0]-(large?4:0)*Math.cos(a),(p[3]||0)+1,-p[1]+(large?4:0)*Math.sin(a))};}
  function phase(value){currentPhase=value;roofLamp.emissiveIntensity=value==='night'?.95:value==='sunset'?.55:.14;lamps.emissiveIntensity=value==='night'?3:1;tails.emissiveIntensity=value==='night'?2:.5;for(const item of items)item.beam.intensity=value==='night'?25:value==='sunset'?5:0;}
- return{root,select,update,camera,phase,get frame(){return frame;}};
+ return{root,select,shuttle,update,camera,phase,get frame(){return frame;}};
 }
