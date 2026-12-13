@@ -27,9 +27,11 @@ function controls(){
   $('rail-layer').add(new Option('モノレールを引く','mono'));
   $('camera-scroll').insertAdjacentHTML('afterbegin','<select id="ride-watch" aria-label="のりものに乗る" hidden></select>');
   $('stage').insertAdjacentHTML('beforeend',`<div id="ride-controls" hidden>
-   <button id="ride-view">乗車視点</button><button id="ride-pause">一時停止</button><button id="ride-return">街に戻る</button></div>`);
+   <button id="ride-view">乗車視点</button><button id="ride-helm" hidden>操船席</button><button id="ride-pause">一時停止</button><button id="ride-return">街に戻る</button></div>`);
   const css=document.createElement('style');
   css.textContent=`
+  #ride-controls #ride-helm{background:#ffdf94;border-color:#eac474}
+  @media(max-width:420px){#stage #ride-controls:has(#ride-helm:not([hidden])) button{font-size:12px;padding-inline:5px}}
   #stage.air-window{overflow:hidden}
   #stage.ride-cabin #ride-controls{bottom:auto;top:40px}
   #stage.ride-cabin :is(.scene-label,.stats){display:none!important}
@@ -113,7 +115,7 @@ export function createTownRides({scene,cockpit,kit,current,move,scale,clearTools
   const box=new T.Mesh(new T.BoxGeometry(),mat),tip=new T.Mesh(new T.ConeGeometry(1,2,3),new T.MeshBasicMaterial({color:0xffffdd,depthTest:false,transparent:true}));
   box.renderOrder=100;tip.renderOrder=101;tip.rotation.z=-Math.PI/2;
   ghost.add(box,tip);scene.add(ghost);ghost.visible=false;
-  let draft,inspect,focus=null,aboard=false,paused=false,elapsed=0,owner;
+  let draft,inspect,focus=null,atHelm=false,aboard=false,paused=false,elapsed=0,owner;
   const buttons=$('ride-controls');
   let quick='';
   const paths=createPathEditor({scene,scale,save,cancel});
@@ -123,7 +125,7 @@ export function createTownRides({scene,cockpit,kit,current,move,scale,clearTools
       $('view-name').textContent='街全体';
       if(!inReplay()&&!current().rails.length)$('play').textContent='乗る';
     }
-    focus=null;aboard=false;paused=false;buttons.hidden=true;picker.value='';
+    focus=null;atHelm=false;aboard=false;paused=false;buttons.hidden=true;picker.value='';
   }
   function cancel(){
     if(draft){
@@ -231,10 +233,12 @@ export function createTownRides({scene,cockpit,kit,current,move,scale,clearTools
     if(ride)move(ride);
   }
   function viewLabel(){
-    $('stage').classList.toggle('ride-cabin',aboard&&!onWater(focus));
+    $('stage').classList.toggle('ride-cabin',atHelm||aboard&&!onWater(focus));
     $('stage').classList.toggle('air-window',aboard&&(focus==='plane'||focus==='heli'));
     if(!inReplay()&&!current().rails.length)$('play').textContent='降りる';
     const route=current().rides.find(r=>r.kind===focus),water=onWater(focus);
+    $('ride-helm').hidden=!water;
+    $('ride-helm').textContent=atHelm?'前の甲板':focus==='ship'?'操舵室':'操船席';
     buttons.dataset.progress='';
     buttons.dataset.label=RIDES[focus][0]+(route?.points?(route.loop?'・周回':'・往復'):'');
     $('view-name').textContent=RIDES[focus][0]+(aboard?(water?'・乗船':'・乗車'):'・追跡');
@@ -244,7 +248,7 @@ export function createTownRides({scene,cockpit,kit,current,move,scale,clearTools
   }
   function board(kind){
     if(!entries.get(kind)?.model)return;
-    cancel();watch();focus=kind;picker.value=kind;buttons.hidden=false;$('toast').classList.add('toast-away');$('ride-pause').hidden=inReplay();viewLabel();
+    cancel();watch();atHelm=false;focus=kind;picker.value=kind;buttons.hidden=false;$('toast').classList.add('toast-away');$('ride-pause').hidden=inReplay();viewLabel();
   }
   function fillMenu(){
     const list=menu.querySelector('section');list.replaceChildren();
@@ -287,7 +291,8 @@ export function createTownRides({scene,cockpit,kit,current,move,scale,clearTools
   $('ride-turn').onclick=()=>{draft.turn=(draft.turn+1)%4;preview()};
   $('ride-cancel').onclick=cancel;
   $('ride-place').onclick=()=>{if(draft&&!inspect(draft).error)save(draft.kind,draft)};
-  $('ride-view').onclick=()=>{aboard=!aboard;viewLabel()};
+  $('ride-helm').onclick=()=>{atHelm=!atHelm;aboard=true;viewLabel()};
+  $('ride-view').onclick=()=>{atHelm=false;aboard=!aboard;viewLabel()};
   $('ride-pause').onclick=()=>{paused=!paused;viewLabel()};
   $('ride-return').onclick=exit;
   picker.onchange=()=>picker.value?board(picker.value):exit();
@@ -318,7 +323,7 @@ export function createTownRides({scene,cockpit,kit,current,move,scale,clearTools
       root.visible=!hidden&&draft?.kind!==kind;
       if(!root.visible)continue;
       const close=kind===focus||(!focus&&camera.position.distanceToSquared(root.position)<150**2);
-      const {x,y,z,a,d,front,cab,grade=0,pitch,targetY=y,speed=0}=step(replayTime??elapsed,phase,close);
+      const {x,y,z,a,d,front,cab,grade=0,pitch,targetY=y,speed=0}=step(replayTime??elapsed,phase,close,kind===focus&&atHelm,!paused);
       if(kind!==focus)continue;
       const progress=entries.get(kind).progress?.(replayTime??elapsed);
       if(progress&&progress!==buttons.dataset.progress)buttons.dataset.progress=progress;
@@ -338,8 +343,8 @@ export function createTownRides({scene,cockpit,kit,current,move,scale,clearTools
         aim.set(x,targetY,z);
       }
       camera.position.copy(root.localToWorld(eye));camera.lookAt(root.localToWorld(aim));
-      camera.near=.12;
-      camera.fov=aboard?kind==='cable'||kind==='rope'?(camera.aspect<1?78:65):65:49;
+      camera.near=atHelm&&kind==='ship'?.004:.12;
+      camera.fov=atHelm?Math.max(65,Math.min(99,2*Math.atan(.6/camera.aspect)*180/Math.PI)):aboard?kind==='cable'||kind==='rope'?(camera.aspect<1?78:65):65:49;
       camera.updateProjectionMatrix();
       if(aboard&&isRail(kind))cockpit.update({visible:true,type:kind==='mono'?'monorail':'suspended-monorail',speed,phase});
     }

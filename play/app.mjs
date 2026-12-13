@@ -217,7 +217,7 @@ function shipVisitLabel(visit){
 const flightKind=()=>camMode==='heli-ride'?'heli':'plane';
 let voyageModule=null,loadingVoyage=null,flightDecision='',returnFlight=false,boardingTicket=0;
 let flightPose=null,manualShipView=false,choiceSeconds=0,deckArrival='plane';
-let viewingDeckPark=false,heliCabin=null,planeCabin=null,flightShot='front',rideAuto=false,rideAutoCut=-1;
+let bridgeView=false,viewingDeckPark=false,heliCabin=null,planeCabin=null,flightShot='front',rideAuto=false,rideAutoCut=-1;
 let deckWalker=null,deckNavigation=null,freeResumePhase=null;
 // Mirrors COCKPIT_EYE and CABIN_EYE in island-plane-cockpit.mjs (that module loads only on boarding).
 const planeCockpitEye=[12.25,3.70,-.40],planeCabinEye=[6.10,3.60,1.12];
@@ -257,6 +257,7 @@ flightView.onclick=()=>{
   if(onAirportFlight()){setRideView(exteriorFlight?(camMode==='heli-ride'?'front':'right'):'follow');return;}
   if(liftRiding()){setLiftOutside(!liftOutside());syncFlightControls();return;}
   if(onShipDeck()){
+    if(bridgeView){setRideView('front');return;}
     viewingDeckPark=!viewingDeckPark;viewAdjustment=neutralAdjustment();
     $('#view-name').textContent=viewingDeckPark?'船首のプールと甲板公園':'海上都市・帰りの搭乗口';
     syncFlightControls();
@@ -417,6 +418,15 @@ function shipPoint(x,y,z){
 }
 const shipOffer=document.querySelector('#ship-offer');
 const boardButton=document.querySelector('#flight-board');
+const bridgeButton=document.createElement('button');
+bridgeButton.id='deck-bridge';bridgeButton.textContent='操舵室から見る';bridgeButton.hidden=true;
+gates.append(bridgeButton);
+bridgeButton.onclick=()=>{
+  if(!onShipDeck()||freeWalking()||deckVisitActive())return;
+  bridgeView=true;viewingDeckPark=rideAuto=autoCamera=false;
+  viewAdjustment=neutralAdjustment();$('#toast').classList.add('toast-away');
+  $('#view-name').textContent='海上都市船・操舵室';syncFlightControls();
+};
 const walkButton=$('#deck-walk'),liftButton=$('#deck-lift');
 const westStop=$('#deck-west'),eastStop=$('#deck-east'),enterLobby=$('#deck-enter'),backToWalk=$('#deck-backwalk');
 function beginVisit(phase){
@@ -449,6 +459,9 @@ liftButton.onclick=()=>beginVisit(islandRenderer?.visit?.phase==='observatory'?'
 function setRideView(name,automatic=false){
   if(!automatic){rideAuto=false;autoCamera=false;}
   if(onShipDeck()){
+    if(bridgeView&&name!=='left'&&name!=='right'){
+      bridgeView=false;$('#view-name').textContent=name==='follow'?'船首のプールと甲板公園':'海上都市・帰りの搭乗口';
+    }
     if(!freeWalking()&&!deckVisitActive())viewingDeckPark=!['front','left','right'].includes(name);
     if(liftRiding())setLiftOutside(name==='follow');
     viewAdjustment=neutralAdjustment();
@@ -725,7 +738,7 @@ $('#stay-on-island').onclick=()=>chooseDestination('island');
 function enterShipDeck(){
   deckArrival=flightKind();
   deckWalker?.stop();deckWalker=null;deckNavigation=null;freeResumePhase=null;
-  viewingDeckPark=false;islandRenderer?.visit?.start('hub');
+  bridgeView=viewingDeckPark=false;islandRenderer?.visit?.start('hub');
   setCamera('ship-deck');showGateButtons(true);
   say('海上都市に到着しました。');
 }
@@ -747,7 +760,9 @@ function syncFlightControls(){
   syncRideBand(riding||deck);
   syncFreeWalkControls();syncInteriorControls();
   // While walking, the near-aircraft button replaces the hub's gate buttons, which would float mid-screen.
-  gates.hidden=!visible||(!gate&&!deck)||freeWalking()||!!shipInterior;
+  if(!deck)bridgeView=false;
+  bridgeButton.hidden=!deck||deckVisitActive()||freeWalking()||viewingDeckPark;
+  gates.hidden=bridgeView||!visible||(!gate&&!deck)||freeWalking()||!!shipInterior;
   const visit=deck?islandRenderer?.visit:null,phase=visit?.phase||'hub',hub=phase==='hub';
   gates.classList.toggle('ship-deck',deck);
   gates.classList.toggle('ship-visit-stop',deck&&!hub);
@@ -786,7 +801,7 @@ function syncFlightControls(){
     const text=liftOutside()?liftInsideLabel()+'にもどる':'外から見る';
     if(flightView.textContent!==text)flightView.textContent=text;
   }else if(deck){
-    const text=viewingDeckPark?'乗り場を見る':'公園とプール';
+    const text=bridgeView||viewingDeckPark?'乗り場を見る':'公園とプール';
     if(flightView.textContent!==text)flightView.textContent=text;
   }else if(camMode==='heli-ride'){
     const text=exteriorFlight?'前席に戻る':'機体を見る';
@@ -2142,7 +2157,7 @@ function syncCruiseEntry(){
   cruiseStartButton.hidden=!(isMountain(town)&&camMode==='lakeway-ride'&&lakewayStop==='湖'&&!replay&&!journeyCapturing);
   const boardingLabel=shipCruiseReturn?'遊覧船で山へ戻る':'遊覧船で山の湖へ';
   if(cruiseReturnButton.textContent!==boardingLabel)cruiseReturnButton.textContent=boardingLabel;
-  cruiseReturnButton.hidden=!(onShipDeck()&&!shipInterior&&!journeyCapturing&&!recording&&!recordStarting&&islandRenderer?.visit?.phase==='hub'&&!freeWalking()&&!replay);
+  cruiseReturnButton.hidden=!(onShipDeck()&&!bridgeView&&!shipInterior&&!journeyCapturing&&!recording&&!recordStarting&&islandRenderer?.visit?.phase==='hub'&&!freeWalking()&&!replay);
 }
 function closeLakeCruise(message){
   lakeCruise?.dispose();lakeCruise=null;
@@ -2245,6 +2260,9 @@ function moveCamera(v){
     pos=shipPoint(...shot.position);
     target=shipPoint(...shot.target);
     camera.fov=shot.fov;
+  }else if(onShipDeck()&&bridgeView){
+    pos=shipPoint(909.6,111.8,-52.5);target=shipPoint(929.6,108.1,-52.5);
+    camera.fov=Math.max(65,Math.min(99,2*Math.atan(.73/camera.aspect)*180/Math.PI));
   }else if(onShipDeck()&&viewingDeckPark){
     const deckY=voyageModule.shipDeckHeight;
     const portrait=camera.aspect<1.28;
@@ -2632,7 +2650,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
       const line=inner?'内回り · ':'外回り · ';
       $('#service-info').textContent=onShipDeck()?(freeWalking()&&deckWalker.swimming?(deckWalker.diving?'水中 · 底を押して泳ぐ':'浮きの先は浅瀬 · 手をはなすと流れるよ'):
         freeWalking()&&deckWalker.atPool()?'プールサイド · ボタンで水に入れます':
-        viewingDeckPark?'帆船の周りは浅瀬 · 浮きまで泳げるよ':deckVisitActive()?shipVisitLabel(islandRenderer.visit):'甲板から未来島空港へ'):camMode==='airport-gate'?gateStatus():onAirportFlight()?
+        bridgeView?'操舵室 · 自動航行'+(trainState.playing?'中':'を一時停止'):viewingDeckPark?'帆船の周りは浅瀬 · 浮きまで泳げるよ':deckVisitActive()?shipVisitLabel(islandRenderer.visit):'甲板から未来島空港へ'):camMode==='airport-gate'?gateStatus():onAirportFlight()?
         islandRenderer?.boarding?.active?islandRenderer.boarding.label:(trainState.playing?(returnFlight?'未来島空港へ':flightDecision==='ship'?'沖の船へ':flightKind()==='plane'?'未来島遊覧便':'線路をめぐるヘリ'):'遊覧を一時停止中')+' · あと'+Math.ceil(endOfFlight(flightTiming())-flightSeconds)+'秒':
         isTokyo(town)&&camMode==='station'&&!autoCamera&&!replay?
           (tokyoViews[tokyoView]+' · 次は '+tokyoViews[(tokyoView+1)%tokyoViews.length]):
@@ -2712,7 +2730,10 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
    tripSky.mesh.visible=true;
    tripSky.update(skyTime,sun,ambient,renderer);scene.background=null;
   }
-  if(islandRenderer?.shipVisible&&!shipInterior)islandRenderer.updateShip(camera.position,shipFrame,simulationTime,lightingPhase);
+  if(islandRenderer?.shipVisible&&!shipInterior){
+    islandRenderer.showBridge(bridgeView&&onShipDeck(),clockRunning&&trainState.playing);
+    islandRenderer.updateShip(camera.position,shipFrame,simulationTime,lightingPhase);
+  }
   farTrains.update(!!islandRenderer?.farDetail,[carParts,oppositeParts]);
   syncCruiseEntry();syncFerry();
   const cruiseScene=lakeCruise?.tick(Math.min(.12,elapsed),camera,lightingPhase,renderer);
