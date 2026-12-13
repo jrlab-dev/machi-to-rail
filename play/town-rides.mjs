@@ -91,7 +91,10 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
   const paths=createPathEditor({scene,scale,save,cancel});
   function exit(){
     $('stage').classList.remove('air-window');
-    if(focus)$('view-name').textContent='街全体';
+    if(focus){
+      $('view-name').textContent='街全体';
+      if(!inReplay()&&!current().rails.length)$('play').textContent='乗る';
+    }
     focus=null;aboard=false;paused=false;buttons.hidden=true;picker.value='';
   }
   function cancel(){
@@ -181,6 +184,7 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
   }
   function viewLabel(){
     $('stage').classList.toggle('air-window',aboard&&(focus==='plane'||focus==='heli'));
+    if(!inReplay()&&!current().rails.length)$('play').textContent='降りる';
     $('view-name').textContent=RIDES[focus][0]+(aboard?'・乗車':'・追跡');
     $('ride-view').textContent=aboard?'外から見る':'乗車視点';
     $('ride-pause').textContent=paused?'再開':'一時停止';
@@ -265,5 +269,5 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
       camera.near=.12;camera.fov=aboard?65:49;camera.updateProjectionMatrix();
     }
   }
-  return {sync,leave,exit,tap,play,update,warning,drawing:()=>!!draft&&!$('ride-path').hidden,time:()=>elapsed,running:()=>!paused&&picker.length>1};
+  return {sync,leave,exit,tap,play,update,warning,riding:()=>!!focus,drawing:()=>!!draft&&!$('ride-path').hidden,time:()=>elapsed,running:()=>!paused&&picker.length>1};
 }
