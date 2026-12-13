@@ -1,3 +1,4 @@
+import {routeMotion} from './ride-path.mjs';
 // Only requested when a player actually adds one of the routes.
 import * as T from 'three';
 import {RIDES} from './ride-catalog.mjs';
@@ -8,7 +9,12 @@ function scenery(root,disposables){
   const batches=new Map(),dummy=new T.Object3D(),lit=new T.MeshBasicMaterial({color:cream});
   const solid=new T.MeshStandardMaterial({roughness:.78});
   disposables.push(lit,solid);
+  let frame;
   function put(x,y,z,w,h,d,color,shape='box',slope=0,yaw=0){
+    if(frame){
+      const c=Math.cos(frame.a),v=Math.sin(frame.a);
+      [x,z]=[frame.x+x*c+z*v,-frame.y-x*v+z*c];yaw+=frame.a;
+    }
     if(!batches.has(shape))batches.set(shape,[]);
     dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,yaw,slope,'YXZ');dummy.updateMatrix();
     batches.get(shape).push([dummy.matrix.clone(),new T.Color(color)]);
@@ -31,14 +37,14 @@ function scenery(root,disposables){
     put(x,y+.45,z,2.6,.16,.62,'#ad7950');
     for(const side of [-1,1])put(x+side,y+.21,z,.14,.45,.45,steel);
   }
-  return {put,finish,station};
+  return {put,finish,station,at(p){frame=p;}};
 }
 function shuttle(time,half,seconds){
   const part=seconds+4,t=time%(part*2),dir=t<part?1:-1,u=t%part;
   const x=dir*half*(2*ease((u-4)/seconds)-1);
   return {dir,x,door:clamp(Math.min(u,4-u)*1.5)};
 }
-async function guideway(ctx,suspended){
+async function guideway(ctx,suspended,path){
   const {root,put,station,disposables}=ctx;
   const {createIslandTrain}=await import('./island-train.mjs?v=train-lamps-1');
   const model=createIslandTrain({count:2,cars:[{kind:'cab'},{kind:'cab'}]},suspended);
@@ -48,7 +54,7 @@ async function guideway(ctx,suspended){
     for(const p of Object.values(c.parts)){p.position.x=i?-7.65:7.65;p.rotation.y=i?Math.PI:0;}
   });
   model.cars[0].updateGangway?.();
-  // The two cars never bend relative to each other on this straight shuttle.
+  // Batch only fixed formations. Custom tracks require independent bogie transforms.
   const solids=new Map(),lamps=new Set(),litBody=new Set();
   car.updateMatrixWorld(true);
   car.traverse(o=>{
@@ -56,7 +62,7 @@ async function guideway(ctx,suspended){
     const m=o.material,color=m.color.getHexString();
     if(color==='193f4b'||m.userData.stockLamp)lamps.add(m);
     else if(m.map||color==='e5e8dd')litBody.add(m);
-    else if(!o.isInstancedMesh&&o.geometry.type==='BoxGeometry'&&!o.parent.userData.travel){
+    else if(!path&&!o.isInstancedMesh&&o.geometry.type==='BoxGeometry'&&!o.parent.userData.travel){
       if(!solids.has(o.geometry))solids.set(o.geometry,[]);
       solids.get(o.geometry).push(o);
     }
@@ -69,23 +75,56 @@ async function guideway(ctx,suspended){
   }
   let previous;
 
-  put(0,beam,0,158,suspended?.94:1.12,suspended?1.46:.84,stone);
-  put(0,beam+.24,.4,158,.15,.85,steel);
-  for(let x=-72;x<=72;x+=18){
+  function pier(x,base=-.5){
     const z=suspended?-3.2:0;
-    put(x,beam/2,z,1,beam+1.08,1,stone);
-    put(x,.12,z,2.5,1.1,2.5,steel);
+    put(x,(beam+.54+base)/2,z,1,beam+.54-base,1,stone);
+    put(x,base+.55,z,2.5,1.1,2.5,steel);
     if(suspended)put(x,beam+.62,-1.55,1,.62,4.6,steel);
     else put(x,beam-1.1,0,2.6,1.2,1.66,steel);
   }
-  for(const x of [-60,60]){
+  function platform(x){
     station(x,y+1.05,3.18,34);
     for(const dx of [-13,13])put(x+dx,4,3.3,.8,9,.8,stone);
     put(x,4,5.9,5.9,9,3.2,steel);put(x,4,7.6,4.5,8.4,.32,'#568899');
     for(let i=0;i<4;i++)put(x,1.4+i*2,7.8,4.65,.11,.12,cream);
   }
+  const motion=path&&routeMotion(path);
+  if(path){
+    for(let i=1;i<path.samples.length;i++){
+      const p=path.samples[i-1],q=path.samples[i],dx=q.x-p.x,dy=q.y-p.y;
+      const len=Math.hypot(dx,dy),yaw=Math.atan2(dy,dx);
+      ctx.at({x:(p.x+q.x)/2,y:(p.y+q.y)/2,a:yaw});
+      put(0,beam,0,len+.13,suspended?.94:1.12,suspended?1.46:.84,stone);
+      put(0,beam+.24,.4,len+.17,.15,.85,steel);
+    }
+    for(const p of path.supports){ctx.at(p);pier(0,p.base);}
+    for(const s of path.stops){ctx.at(path.at(s));platform(0);}
+    ctx.at(null);
+  }else{
+    put(0,beam,0,158,suspended?.94:1.12,suspended?1.46:.84,stone);
+    put(0,beam+.24,.4,158,.15,.85,steel);
+    for(let x=-72;x<=72;x+=18)pier(x);
+    for(const x of [-60,60])platform(x);
+  }
+  function followTrack(s,dir){
+    model.cars.forEach(({parts},i)=>{
+      const sign=i?-1:1,center=s+7.65*sign;
+      const front=path.at(center+4.7*sign),back=path.at(center-4.7*sign);
+      const body=parts.body;
+      body.position.set((front.x+back.x)/2,y,-(front.y+back.y)/2);
+      body.rotation.y=Math.atan2(front.y-back.y,front.x-back.x);
+      for(const [target,p,offset] of [[parts.bogieFront,front,4.7],[parts.bogieBack,back,-4.7]]){
+        const a=p.a+(i?Math.PI:0);
+        target.rotation.y=a;
+        target.position.set(p.x-Math.cos(a)*offset,y,-p.y+Math.sin(a)*offset);
+      }
+    });
+    model.cars[0].updateGangway?.();
+    const p=path.at(s),cab=path.at(s+dir*15.9);
+    return {x:p.x,y:y+2,z:-p.y,a:p.a,d:40,front:0,cab:{...cab,a:cab.a+(dir<0?Math.PI:0)}};
+  }
   return (time,phase)=>{
-    const {x,dir,door}=shuttle(time+10,59,18);
+    const {x,s,dir,door}=motion?motion(time):shuttle(time+10,59,18);
     if(previous!==phase){
       previous=phase;
       for(const m of lamps)m.emissive.set(phase==='night'?'#ffdc95':phase==='sunset'?'#916943':'#000000');
@@ -99,6 +138,7 @@ async function guideway(ctx,suspended){
         if(side===(i?-1:1))leaf.position.x=baseX+half*travel*door;
       }
     });
+    if(path)return followTrack(s,dir);
     car.position.set(x,y,0);
     return {x,y:y+2,z:0,a:dir>0?0:Math.PI,d:40,front:15.8};
   };
@@ -220,10 +260,39 @@ async function flight(ctx,heli){
     return {x,y:y+2.3,z,a,d:47,front:9,grade:pitch};
   };
 }
-async function harbor(ctx,large,sea){
+// A continuous canal follows the centreline. Rounded pools at the ends give
+// even the longest ship enough clearance to turn without touching the shore.
+function canal({root,disposables},path){
+  const xyz=[],colors=[],index=[],w=path.width;
+  const bands=[[0,path.level,'#227d96'],[.73,path.level,'#3896ab'],[.91,path.level,'#71c3bc'],[.95,-.14,'#decda0'],[1,-.55,'#81a270']];
+  const tint=bands.map(b=>new T.Color(b[2]));
+  function strip(rows){
+    let prev;
+    for(const [p,a] of rows){
+      const start=xyz.length/3;
+      bands.forEach(([fraction,height],i)=>{
+        xyz.push(p.x+w*fraction*Math.cos(a),height,-p.y-w*fraction*Math.sin(a));
+        colors.push(...tint[i].toArray());
+        if(i&&prev!=null)index.push(prev+i-1,prev+i,start+i,start+i,start+i-1,prev+i-1);
+      });
+      prev=start;
+    }
+  }
+  for(const side of [-1,1])strip(path.samples.map(p=>[p,p.a+side*Math.PI/2]));
+  if(!path.loop)for(const side of [-1,1]){
+    const p=side<0?path.samples[0]:path.samples.at(-1);
+    strip(Array.from({length:25},(_,j)=>[p,p.a+side*Math.PI/2-j*Math.PI/24]));
+  }
+  const g=new T.BufferGeometry(),m=new T.MeshStandardMaterial({vertexColors:true,roughness:.7,side:T.DoubleSide});
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  g.setIndex(index);g.computeVertexNormals();root.add(new T.Mesh(g,m));disposables.push(g,m);
+}
+async function harbor(ctx,large,sea,path){
   const {put,root,disposables}=ctx;
-  const [,,w,h]=RIDES[large?'ship':'boat'],level=sea?-1.66:-.24;
-  if(!sea){
+  const [,,w,h]=RIDES[large?'ship':'boat'],level=path?path.level:sea?-1.66:-.24;
+  const motion=path&&routeMotion(path);
+  if(path){if(!sea)canal(ctx,path);}
+  else if(!sea){
     // One continuous surface, with shallow water fading into a narrow sloped shore.
     const pos=[],colors=[],indices=[],n=80;
     for(const [j,[r,y,color]] of [[0,level,'#237891'],[.80,level,'#348fa3'],[.946,level,'#63b9b4'],[.966,level+.09,'#d8c798'],[1,-.55,'#839b68']].entries()){
@@ -243,8 +312,16 @@ async function harbor(ctx,large,sea){
       put(sign*w*.96*Math.sin(a),0,h*.96*Math.cos(a),2.9,1.6,2.3,i%2?'#aaa898':'#819879','leaf');
     }
   }
-  put(0,level+.54,h-3,16,.46,5,'#bd8752');
-  for(const x of [-7,7])for(const z of [h-1,h-5])put(x,level+.35,z,.58,2,.58,steel);
+  if(path&&!sea){
+    const p=path.at(path.length/2);
+    ctx.at(p);
+    const edge=path.width*.88;
+    put(0,level+.54,edge,10,.46,2,'#bd8752');
+    for(const x of [-4,4])put(x,level+.35,edge,.58,2,.58,steel);
+    ctx.at(null);
+  }
+  if(!path)put(0,level+.54,h-3,16,.46,5,'#bd8752');
+  if(!path)for(const x of [-7,7])for(const z of [h-1,h-5])put(x,level+.35,z,.58,2,.58,steel);
   let craft,city;
   if(large){
     const {createCityShip}=await import('./island-city-ship.mjs?v=night-lod-2');
@@ -259,13 +336,17 @@ async function harbor(ctx,large,sea){
   root.add(craft);
   return (time,phase,close)=>{
     const u=time*(large?.068:.15),rx=large?52:34,rz=large?34:20;
-    const x=rx*Math.sin(u),z=rz*Math.cos(u),a=Math.atan2(rz*Math.sin(u),rx*Math.cos(u));
+    let x=rx*Math.sin(u),z=rz*Math.cos(u),a=Math.atan2(rz*Math.sin(u),rx*Math.cos(u));
+    if(path){
+      const {s,rotation}=motion(time),p=path.at(s);
+      x=p.x;z=-p.y;a=p.a+rotation;
+    }
     craft.position.set(x,level,z);craft.rotation.y=a+(large?0:Math.PI/2);
     city?.update(close?1955:3000,time,phase);
     return {x,y:level+(large?4.9:2.7),z,a,d:large?78:34,front:large?11:6};
   };
 }
-export async function makeRide(kind,water){
+export async function makeRide(kind,water,path){
   const root=new T.Group(),disposables=[],ctx={root,disposables,...scenery(root,disposables)};
   function dispose(){
     root.removeFromParent();
@@ -273,9 +354,9 @@ export async function makeRide(kind,water){
     root.clear();
   }
   try{
-    const step=await (kind==='mono'||kind==='hang'?guideway(ctx,kind==='hang'):
+    const step=await (kind==='mono'||kind==='hang'?guideway(ctx,kind==='hang',path):
       kind==='rope'||kind==='cable'?hills(ctx,kind==='rope'):
-      kind==='heli'||kind==='plane'?flight(ctx,kind==='heli'):harbor(ctx,kind==='ship',water));
+      kind==='heli'||kind==='plane'?flight(ctx,kind==='heli'):harbor(ctx,kind==='ship',water,path));
     ctx.finish();return {root,step,dispose};
   }catch(e){dispose();throw e;}
 }

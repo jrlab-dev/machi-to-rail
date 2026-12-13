@@ -1,3 +1,4 @@
+import {buildPath} from './ride-path.mjs';
 import {rideRect} from './ride-catalog.mjs';
 // Only loaded while the player is in a growing land. Terrain, water and plants
 // are derived from the save's coordinates; none of their meshes enter a save.
@@ -154,7 +155,12 @@ function obstacles(town,kit){
       const id=i+','+j;if(!bins.has(id))bins.set(id,[]);bins.get(id).push(b);
     }
   }
-  for(const r of town.rides||[]){const {hx,hy}=rideRect(r);add(r.x,r.y,hx,hy);}
+  for(const r of town.rides||[]){
+    if(r.points){
+      const path=buildPath(r);
+      for(const p of path.samples||[])add(p.x,p.y,path.width,path.width);
+    }else{const {hx,hy}=rideRect(r);add(r.x,r.y,hx,hy);}
+  }
   for(const p of town.props||[]){const w=p.type==='tree'?4:18;add(p.pose[0],p.pose[1],w,w);}
   for(const it of town.rails||[]){
     if(!kit?.pieces[it.piece]){add(it.pose[0],it.pose[1],20,20);continue;}

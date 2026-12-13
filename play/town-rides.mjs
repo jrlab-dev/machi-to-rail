@@ -1,3 +1,5 @@
+import {createPathEditor} from './ride-draw.mjs';
+import {pathKinds,isRail} from './ride-path.mjs';
 import * as T from 'three';
 import {RIDES,rideRect,onWater} from './ride-catalog.mjs';
 import {rideSite,suggestRide} from './ride-sites.mjs';
@@ -9,6 +11,10 @@ function controls(){
     <button id="ride-build">のりものを置く</button>
     <div id="ride-preview" hidden><strong></strong><p role="status"></p>
      <div><button id="ride-turn">↻ 回す</button><button id="ride-place">ここに置く</button><button id="ride-cancel">やめる</button></div>
+    </div>
+    <div id="ride-path" hidden><strong></strong><p role="status"></p>
+      <div><button id="path-mode" aria-label="往復と周回を切り替える">⇄ 往復</button><button id="path-delete"></button><button id="path-back">1つ戻す</button></div>
+      <div><button id="path-clear">引き直す</button><button id="path-save"></button><button id="path-cancel">やめる</button></div>
     </div>
    </section>`);
   document.body.insertAdjacentHTML('beforeend',`
@@ -45,7 +51,21 @@ function controls(){
   #ride-menu p,#ride-preview p{margin:6px 0 10px;font-size:13px;line-height:1.5}
   #ride-tools{margin-bottom:8px}
   #ride-tools #ride-build,#ride-tools #ride-place,#ride-menu [data-board],#camera-scroll #ride-watch{background:#176758;color:white;border-color:#176758}
+  #ride-menu article button{min-width:0;white-space:normal}
+  body:has(#ride-path:not([hidden])) #transport{display:none!important}
+  #ride-menu [data-draw]{flex:1 0 100%;background:#fafffb;color:#11594e}
+  #ride-path>div{display:flex;gap:5px;margin-top:6px}
+  #ride-path button{flex:1;white-space:nowrap;padding:5px 3px;font-size:12px}
+  #ride-tools #path-save,#ride-tools #path-mode[aria-pressed=true]{background:#176758;color:white}
   #ride-tools #ride-build{width:100%}
+  #ride-path p{font-size:13px;line-height:1.45;margin:4px 0}
+  #ride-path p.bad{color:#a23520}
+  #ride-path button:disabled{opacity:.48}
+  body:has(#ride-path:not([hidden])) #stage :is(#toast,#service-info,.stats){display:none!important}
+  #editor:has(#ride-path:not([hidden])) .edit-history{display:none}
+  #ride-menu article:has([data-draw]) [data-ride]{min-height:62px;padding:7px 9px}
+  #ride-menu [data-draw]{min-height:38px}
+
   #ride-tools #ride-place{flex:1}
   #ride-tools #ride-place:disabled{opacity:.45}
   #ride-preview p.bad{color:#a63e28}
@@ -59,7 +79,7 @@ function controls(){
   `;
   document.head.append(css);
 }
-export function createTownRides({scene,kit,current,move,clearTools,commit,watch,say,inReplay}){
+export function createTownRides({scene,kit,current,move,scale,clearTools,commit,watch,say,inReplay}){
   controls();
   const entries=new Map(),menu=$('ride-menu'),editor=$('editor'),picker=$('ride-watch'),panel=$('ride-preview');
   const ghost=new T.Group(),mat=new T.MeshBasicMaterial({transparent:true,opacity:.53,depthTest:false});
@@ -68,6 +88,7 @@ export function createTownRides({scene,kit,current,move,clearTools,commit,watch,
   ghost.add(box,tip);scene.add(ghost);ghost.visible=false;
   let draft,inspect,focus=null,aboard=false,paused=false,elapsed=0,owner;
   const buttons=$('ride-controls');
+  const paths=createPathEditor({scene,scale,save,cancel});
   function exit(){
     $('stage').classList.remove('air-window');
     if(focus)$('view-name').textContent='街全体';
@@ -77,7 +98,7 @@ export function createTownRides({scene,kit,current,move,clearTools,commit,watch,
     if(draft){
       const old=entries.get(draft.kind);if(old?.model)old.model.root.visible=true;
     }
-    draft=inspect=null;ghost.visible=false;panel.hidden=true;$('ride-build').hidden=false;
+    paths.close();draft=inspect=null;ghost.visible=false;panel.hidden=true;$('ride-build').hidden=false;
     editor.classList.remove('ride-placing');
     if(menu.open)menu.close();
   }
@@ -93,13 +114,14 @@ export function createTownRides({scene,kit,current,move,clearTools,commit,watch,
     if(!picker.hidden&&picker.parentNode.firstChild!==picker)picker.parentNode.prepend(picker);
     if(wasHidden&&!picker.hidden)requestAnimationFrame(()=>$('camera-scroll').scrollLeft=0);picker.value=focus||'';
   }
-  async function load(entry,ride,water){
+  async function load(entry,ride,water,path){
     try{
       const {makeRide}=await import('./ride-models.mjs');
       if(entries.get(ride.kind)!==entry)return;
-      const model=await makeRide(ride.kind,water);
+      const model=await makeRide(ride.kind,water,path);
       if(entries.get(ride.kind)!==entry){model.dispose();return;}
-      entry.model=model;model.root.position.set(ride.x,0,-ride.y);model.root.rotation.y=ride.turn*Math.PI/2;
+      entry.model=model;
+      if(!path){model.root.position.set(ride.x,0,-ride.y);model.root.rotation.y=ride.turn*Math.PI/2;}
       model.root.visible=draft?.kind!==ride.kind;scene.add(model.root);
     }catch(e){
       if(entries.get(ride.kind)!==entry)return;
@@ -116,12 +138,12 @@ export function createTownRides({scene,kit,current,move,clearTools,commit,watch,
     const tall=list.filter(r=>['rope','cable','mono','hang'].includes(r.kind));
     for(const [kind,entry] of entries)if(!list.some(r=>r.kind===kind)){entry.model?.dispose();entries.delete(kind);}
     for(const r of list){
-      const {error,water}=check(r),wide=(r.kind==='mono'||r.kind==='hang')&&!check(r,tall,true).error;
-      const key=[r.x,r.y,r.turn,error,water].join('/');
+      const {error,water,path}=check(r),wide=(r.kind==='mono'||r.kind==='hang')&&!check(r,tall,true).error;
+      const key=JSON.stringify([r,error,water,path?.level,path?.supports?.map(p=>[p.s,p.base])]);
       const old=entries.get(r.kind);if(old?.key===key){old.wide=wide;continue;}
       old?.model?.dispose();
       const entry={key,error,wide};entries.set(r.kind,entry);
-      if(!error)load(entry,r,water);
+      if(!error)load(entry,r,water,path);
     }
     choices();
   }
@@ -135,11 +157,17 @@ export function createTownRides({scene,kit,current,move,clearTools,commit,watch,
     box.scale.set(2*w,.4,2*h);mat.color.set(error?0xe04235:0x078d69);
     tip.position.set(.62*w,1,0);tip.scale.setScalar(Math.min(w*.22,h*.6));
   }
-  function begin(kind){
+  function begin(kind,draw=false){
     leave();clearTools();$('toast').classList.add('toast-away');
-    draft=suggestRide(current(),kit,kind);inspect=rideSite(current(),kit);
+    const existing=current().rides?.find(r=>r.kind===kind);
+    draft=draw?{kind}:suggestRide(current(),kit,kind);inspect=rideSite(current(),kit);
     const old=entries.get(kind);if(old?.model)old.model.root.visible=false;
     panel.hidden=false;$('ride-build').hidden=true;editor.classList.add('ride-placing');editor.scrollTop=0;
+    if(draw){
+      panel.hidden=true;
+      move(existing||suggestRide(current(),kit,kind),true);
+      paths.open(kind,existing,inspect);return;
+    }
     move(draft);preview();
   }
   function save(kind,ride){
@@ -168,9 +196,11 @@ export function createTownRides({scene,kit,current,move,clearTools,commit,watch,
       const add=(attr,text,fn)=>{
         const b=document.createElement('button');b.dataset[attr]=kind;b.textContent=text;b.onclick=fn;row.append(b);return b;
       };
-      const b=add('ride',label,()=>begin(kind)),info=document.createElement('small');
-      info.textContent=e?e.error?'要移動・'+e.error:e.model?'配置済み・タップで移動':'読み込み中…':hint;
+      const custom=!!current().rides?.find(r=>r.kind===kind)?.points;
+      const b=add('ride',label,()=>begin(kind,custom)),info=document.createElement('small');
+      info.textContent=e?e.error?'要移動・'+e.error:e.model?(custom?'自作コース・タップで編集':'配置済み・タップで移動'):'読み込み中…':hint;
       b.append(info);
+      if(pathKinds.includes(kind))add('draw',(isRail(kind)?'軌道':'航路')+(custom?'を編集':'を自分で引く'),()=>begin(kind,true));
       if(e){
         if(e.model)add('board','乗る',()=>board(kind));
         add('remove','撤去',()=>save(kind,null));
@@ -189,6 +219,7 @@ export function createTownRides({scene,kit,current,move,clearTools,commit,watch,
   picker.onchange=()=>picker.value?board(picker.value):exit();
   function tap(x,y){
     if(!draft)return false;
+    if(paths.tap(x,y))return true;
     draft.x=Math.round(x);draft.y=Math.round(y);preview();return true;
   }
   function warning(){
@@ -204,6 +235,7 @@ export function createTownRides({scene,kit,current,move,clearTools,commit,watch,
   }
   const eye=new T.Vector3(),aim=new T.Vector3();
   function update(camera,dt,phase,hidden,replayTime){
+    paths.rescale();
     if(!entries.size)return;
     if(!paused&&replayTime==null)elapsed+=dt;
     for(const [kind,{model,wide}] of entries){
@@ -212,18 +244,20 @@ export function createTownRides({scene,kit,current,move,clearTools,commit,watch,
       root.visible=!hidden&&draft?.kind!==kind;
       if(!root.visible)continue;
       const close=kind===focus||(!focus&&camera.position.distanceToSquared(root.position)<150**2);
-      const {x,y,z,a,d,front,grade=0}=step(replayTime??elapsed,phase,close);
+      const {x,y,z,a,d,front,cab,grade=0}=step(replayTime??elapsed,phase,close);
       if(kind!==focus)continue;
       const c=Math.cos(a),s=Math.sin(a),dist=d*Math.max(1,.94/camera.aspect);
-      if(aboard){
+      if(aboard&&cab){
+        eye.set(cab.x,y+.7,-cab.y);aim.set(cab.x+20*Math.cos(cab.a),y-.7,-cab.y-20*Math.sin(cab.a));
+      }else if(aboard){
         eye.set(x+c*front,y+1+grade*front,z-s*front);aim.set(x+c*(front+20),eye.y+grade*16-2,z-s*(front+20));
       }else{
         if(kind==='hang'||kind==='mono'){
-          const side=kind==='hang'?1:-1;
+          const side=-1;
           // Keep the sight line inside the reserved strip even between towers.
           const portrait=Math.min(1.6,Math.max(1,1/camera.aspect));
-          if(wide)eye.set(x-21*portrait,y+15*portrait,side*26);
-          else eye.set(x-20,y+28*portrait,side*9.6);
+          const back=wide?21*portrait:20,offset=side*(wide?26:9.6),angle=cab?a:0;
+          eye.set(x-back*Math.cos(angle)+offset*Math.sin(angle),y+(wide?15:28)*portrait,z+back*Math.sin(angle)+offset*Math.cos(angle));
         }else eye.set(x+dist*(s*.84-c*.52),y+dist*.43,z+dist*(c*.84+s*.52));
         aim.set(x,y,z);
       }
@@ -231,5 +265,5 @@ export function createTownRides({scene,kit,current,move,clearTools,commit,watch,
       camera.near=.12;camera.fov=aboard?65:49;camera.updateProjectionMatrix();
     }
   }
-  return {sync,leave,exit,tap,play,update,warning,time:()=>elapsed,running:()=>!paused&&picker.length>1};
+  return {sync,leave,exit,tap,play,update,warning,drawing:()=>!!draft&&!$('ride-path').hidden,time:()=>elapsed,running:()=>!paused&&picker.length>1};
 }

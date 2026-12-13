@@ -1,8 +1,9 @@
+import {pathKinds,pointLimit,customRide,pathBounds,buildPath} from './ride-path.mjs';
 // Half extents (metres) of the area kept clear on the ground. Positive map Y is north.
 export const RIDES=Object.freeze({
   mono:['跨座式モノレール','レールの上を走る高架線',80,10],
   hang:['懸垂式モノレール','上からぶら下がる高架線',80,10],
-  plane:['飛行機','滑走路から離陸して街を一周',112,24],
+  plane:['飛行機','離陸して街を一周',112,24],
   heli:['ヘリコプター','ヘリポートから遊覧飛行',18,18],
   cable:['ケーブルカー','山の斜面を登る電車',47,19],
   rope:['ロープウェイ','山頂へ向かうゴンドラ',62,19],
@@ -11,6 +12,7 @@ export const RIDES=Object.freeze({
 });
 export const onWater=k=>k==='boat'||k==='ship';
 export function rideRect(r){
+  if(r.points)return pathBounds(r);
   const [,,u,v]=RIDES[r.kind];
   return {cx:r.x,cy:r.y,hx:r.turn%2?v:u,hy:r.turn%2?u:v,angle:0};
 }
@@ -26,6 +28,14 @@ export function readRides(raw){
       ![x,y].every(n=>Number.isFinite(n)&&Math.abs(n)<27000)||
       !Number.isInteger(turn)||turn<0||turn>3)bad();
     seen.add(kind);
+    if(item.points!==undefined){
+      const {points,loop}=item;
+      if(!pathKinds.includes(kind)||typeof loop!=='boolean'||!Array.isArray(points)||points.length>pointLimit||
+        !points.every(p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<27000)))bad();
+      const r=customRide(kind,points.map(([x,y])=>[x,y]),loop);
+      if(buildPath(r).error)bad();
+      return r;
+    }
     return {kind,x,y,turn};
   });
   return rides.length?{rides}:{};
