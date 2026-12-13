@@ -549,3 +549,38 @@ body.on-ferry:not(.customizing) #stage{inset:0!important;position:fixed;z-index:
 .on-ferry #stage>:not(#world),.on-ferry main>:not(#stage),.on-ferry header{visibility:hidden!important}
 @media(max-width:410px){#ferry-menu button{padding:6px 8px;font-size:13px}#ferry-menu strong{font-size:14px}#flight-controls:has(#ferry-open:not([hidden])) button{font-size:11px}}
 @media(max-height:480px){.on-ferry #ferry-menu[open]{display:flex;align-items:center;gap:7px;padding:3px 8px}.on-ferry #ferry-menu strong{margin:0;font-size:13px}}
+/* Leave the power lever, brake and speed scale available during transfers. */
+#stage:has(#cab-control:not([hidden])) :is(#flight-controls,#cable-transfer,#ropeway-transfer,#lakeway-transfer),
+#stage:has(#cab-control:not([hidden]))>#ferry-open{
+  bottom:auto;top:10px;left:auto;right:10px;transform:none;
+}
+#stage:has(#cab-control:not([hidden])):has(:is(#flight-controls,#ferry-open,#cable-transfer,#ropeway-transfer,#lakeway-transfer):not([hidden])) .stats{display:none}
+@media(max-width:680px){
+ #stage:has(#cab-control:not([hidden])) #flight-controls{flex-direction:column;align-items:flex-end;gap:4px}
+ #stage:has(#cab-control:not([hidden])) :is(#flight-controls button,#ferry-open,#cable-transfer,#ropeway-transfer,#lakeway-transfer){font-size:11px;padding:4px 8px}
+ #stage:has(#cab-control:not([hidden])) #service-info{max-width:calc(100% - 150px)}
+ #stage:has(#cab-control:not([hidden])):has(#flight-controls:not([hidden])) #service-info{top:10px}
+ #stage:has(#cab-control:not([hidden])):has(#flight-controls:not([hidden])) .scene-label{display:none}
+}
+@media(max-width:600px){
+ #cab-horn{right:48px;width:50px}
+ #stage:has(#cab-control:not([hidden])) .zoom{right:5px}
+}
+#stage:has(#road-controls:not([hidden]))>#ferry-open{top:8px;right:8px;bottom:auto;left:auto;font-size:12px;padding:5px 9px}
+#stage:has(#road-controls:not([hidden])):has(#ferry-open:not([hidden])) .stats{display:none}
+#stage:has(#road-controls:not([hidden])):has(#ferry-open:not([hidden])) .scene-label{max-width:52%}
+#stage:has(#cab-control[hidden]):has(#road-controls[hidden]) #cable-transfer:not(:has(~#ropeway-transfer:not([hidden]))):not(:has(~#lakeway-transfer:not([hidden]))){
+  left:8px;bottom:8px;transform:none;padding:6px 10px;font-size:12px
+}
+#stage:has(#cab-control:not([hidden])):has(#ferry-open:not([hidden])) :is(#cable-transfer,#ropeway-transfer),
+#stage:has(#road-controls:not([hidden])):has(#ferry-open:not([hidden])) :is(#cable-transfer,#ropeway-transfer){
+  top:60px;bottom:auto;left:auto;right:8px;transform:none
+}
+@media(max-width:365px){
+ #cab-horn{width:44px;height:44px;min-height:44px;right:45px;bottom:3px}
+ #stage:has(#cab-control:not([hidden])):has(#ferry-open:not([hidden])) #service-info{max-width:calc(100% - 120px)!important}
+ #stage:has(#cab-control:not([hidden])):has(#flight-controls:not([hidden])) #service-info{max-width:calc(100% - 144px)!important}
+}
+@media(max-width:600px) and (max-height:650px){
+ #stage:has(#cab-control:not([hidden])) #toast{top:58px;bottom:auto;left:8px;max-width:52%}
+}

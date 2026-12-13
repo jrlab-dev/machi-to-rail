@@ -148,7 +148,7 @@ export function createLimitedExpress(type,formation,design){
     resources.push(m);materials[key]=m;
   }
   for(const [key,skin] of [['side',side],['doorSkin',doorSkin],['windshield',glassSkin],['badge',badge],['headmark',headmark]]){
-    const m=new T.MeshStandardMaterial({map:skin.map,side:T.DoubleSide,roughness:.52});m.userData.decorationSurface=['side','doorSkin','badge','headmark'].includes(key);materials[key]=m;resources.push(m,skin.map);
+    const m=new T.MeshStandardMaterial({map:skin.map,side:T.DoubleSide,roughness:.52});m.userData.decorationSurface=['side','doorSkin','badge','headmark'].includes(key);if(key==='windshield')m.userData.windscreen=true;materials[key]=m;resources.push(m,skin.map);
   }
   function apply(d){
     for(const key of ['body','stripe','stripe2','door','roof','face'])materials[key].color.set(d[key]);

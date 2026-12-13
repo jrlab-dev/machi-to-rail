@@ -119,6 +119,9 @@ function instrumentation(){
     text(kmh<.5?'停船':slow?'徐行':'巡航',410,222,30,amber);
     text('レーダー',858,170,24,green);
     text(range>=1000?(range/1000)+' km':range+' m',866,222,27);
+    const sheen=ctx.createLinearGradient(220,0,268,320);
+    sheen.addColorStop(0,'#b9e8fd2f');sheen.addColorStop(.54,'#b2e1f40a');sheen.addColorStop(.55,'#86abcd00');
+    ctx.fillStyle=sheen;ctx.fillRect(0,0,1280,320);
     texture.needsUpdate=true;
   }
   return {draw,texture};
@@ -151,7 +154,7 @@ export function createHelm(boat,kit){
   const routeSign=new T.Mesh(new T.PlaneGeometry(1.5,.188),routeMaterial);
   routeSign.position.set(0,3.857,4.914);routeSign.rotation.y=Math.PI;frameGroup.add(routeSign);
   box(frameGroup,0,3.857,4.945,1.55,.221,.052,dark);
-  bake(frameGroup);
+  bake(frameGroup,true);
   const dash=new T.Group();base.add(dash);dash.rotation.x=-.31;
   box(base,0,-.73,-.19,2.82,.88,.64,dark);
   box(base,0,-.285,.074,2.94,.073,.45,wood);
@@ -160,6 +163,12 @@ export function createHelm(boat,kit){
   box(dash,0,.296,-.057,2.93,.066,.326,wood);
   box(dash,0,.283,.106,2.94,.027,.024,trim);
   box(dash,0,.255,.044,2.88,.018,.057,brass);
+  // Burr walnut upholstery on the chart table and mitred brass instrument surrounds.
+  for(const side of [-1,1]){
+    box(dash,0,.234*side,.018,1.845,.009,.025,brass);
+    box(dash,.922*side,0,.018,.009,.47,.025,brass);
+    for(let i=0;i<7;i++)box(base,side*(.125+i*.185),-.244,.104,.18,.012,.33,i%2?'#7c432a':'#86482b');
+  }
   const inst=instrumentation();
   const screenMaterial=new T.MeshBasicMaterial({map:inst.texture,toneMapped:false});
   const screen=new T.Mesh(new T.PlaneGeometry(1.84,.46),screenMaterial);dash.add(screen);
@@ -182,6 +191,11 @@ export function createHelm(boat,kit){
     cylinder(spin,0,0,z,r,h,color).rotation.x=Math.PI/2;
   }
   ring(spin,0,0,.055,.055,.004,brass);
+  for(let i=0;i<8;i++){
+    const a=i*tau/8;
+    box(spin,.167*Math.sin(a),.167*Math.cos(a),.004,.027,.139,.024,wood).rotation.z=-a;
+    box(spin,.275*Math.sin(a),.275*Math.cos(a),.017,.024,.046,.021,brass).rotation.z=-a;
+  }
   const amberLED={color:'#ffc674',emissive:'#df8923'},greenLED={color:'#61ebc6',emissive:'#199d78'};
   for(const side of [-1,1]){
     box(dash,side*1.16,0,.007,.392,.462,.044,dark);
@@ -207,7 +221,7 @@ export function createHelm(boat,kit){
     for(let i=0;i<5;i++)box(base,side*(.314+i*.135),-.638,.166,.125,.528,.02,'#683924');
     cylinder(base,side*.39,-.493,.198,.032,.052,brass).rotation.x=Math.PI/2;
   }
-  bake(dash);bake(spin);bake(base);
+  bake(dash,true);bake(spin,true);bake(base,true);
   let last=-1,turn=0;
   function update(time,position,yaw,kmh,frame,home,slow,phase,steer,dt,aspect,night,route){
     const narrow=aspect<1;

@@ -2,7 +2,7 @@ import {LAKEWAY_STATIONS,LAKEWAY_YAWS,LAKEWAY_GAUGE,LAKEWAY_HANG,LAKEWAY_FLOORS,
 // Views of the lake ropeway: riding a cabin, watching one from beside it, and waiting on the summit platform.
 // Loaded together with lakeway-renderer.mjs, only once someone rides the ropeway.
 const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
-const EYE=1.5,WINDOW=2.17,H=LAKEWAY_HANG;
+const EYE=1.5,WINDOW=1.74,H=LAKEWAY_HANG;
 // A point in a cabin's own frame (x along its heading, y up from the hanger pivot, z to the right) in three.js world coordinates.
 export function lakewayCabinPoint(c,x,y,z){const p=c.pose,a=c.swing||0,ax=x*Math.cos(a)-y*Math.sin(a),ay=x*Math.sin(a)+y*Math.cos(a);return [p[0]+ax*Math.cos(p[2])+z*Math.sin(p[2]),p[3]+ay,-p[1]-ax*Math.sin(p[2])+z*Math.cos(p[2])];}
 // Where the cabin is heading next, for the label.
@@ -20,7 +20,7 @@ export function lakewayShot(mode,time,{cabin=0,aspect=1.6,height=()=>0}={}){
  }
  const target=lakewayCabinPoint(c,0,2.6-H,0),side=aspect<1?-40:-30,back=-16,p=c.pose,cs=Math.cos(p[2]),sn=Math.sin(p[2]);
  const x=p[0]+cs*back+sn*(-side),y=p[1]+sn*back-cs*(-side),floor=height(x,y)+4;
- return {position:[x,Math.max(target[1]+6,floor),-y],target,fov:aspect<1?60:46,label:'ロープウェイを見る · '+(c.station?c.station:headingName(s)),station:c.station,car:c};
+ return {position:[x,Math.max(target[1]+6,floor),-y],target,fov:aspect<1?50:37,label:'ロープウェイを見る · '+(c.station?c.station:headingName(s)),station:c.station,car:c};
 }
 // The cabin a rider boards at a station: the next one to come round past the boarding point (on the wheel at the
 // summit and the lake), at least `within` seconds from now.

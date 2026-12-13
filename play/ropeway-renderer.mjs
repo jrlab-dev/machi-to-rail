@@ -49,7 +49,7 @@ export function ropewayCabinMaterials(){return {
  paint:new T.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.1}),
  glass:new T.MeshStandardMaterial({vertexColors:true,transparent:true,roughness:.06,metalness:.35,depthWrite:false})};}
 export function buildRopewayCabin(id,materials=ropewayCabinMaterials()){
- const body=lin(CABIN_PAINT[id]),white=lin('#eef0ee'),roofCol=lin('#dfe3e1'),dark=lin('#1a1d20'),under=lin('#2a2e31'),lining=lin('#c8ccc8'),floorCol=lin('#585d60'),rail=lin('#d9dee0'),steel=lin('#e3e6e4'),frame=lin('#3b4247'),wheelCol=lin('#17191b'),hub=lin('#e2bd3f'),desk=lin('#8b9296'),seat=lin('#c9a45c');
+ const body=lin(CABIN_PAINT[id]),white=lin('#eef0ee'),roofCol=lin('#dfe3e1'),dark=lin('#1a1d20'),under=lin('#2a2e31'),lining=lin('#c8ccc8'),floorCol=lin('#906947'),rail=lin('#d9dee0'),steel=lin('#e3e6e4'),frame=lin('#3b4247'),wheelCol=lin('#17191b'),hub=lin('#e2bd3f'),desk=lin('#314554'),seat=lin('#367781');
  const op=mesher(),gl=mesher(4),top=mesher(),F=-ROPEWAY_HANG;
  // Plan outline: a rectangle with round corners. Each point also says what the strip after it is.
  const half=[];
@@ -67,17 +67,40 @@ export function buildRopewayCabin(id,materials=ropewayCabinMaterials()){
  // Roof panel, ceiling, belly and floor.
  const fan=(row,extra,y,col,up)=>{const pts=cols.map(c=>{const p=at(c,row,extra);return [p[0],y,p[2]];});for(let i=0;i<pts.length;i++)op.tri([0,y,0],pts[i],pts[(i+1)%pts.length],col,[0,up,0]);};
  fan(CAB_ROWS.at(-1),0,F+2.45,roofCol,1);fan(CAB_ROWS[8],.05,F+2.2,lin('#eceae0'),-1);fan(CAB_ROWS[0],0,F-.25,under,-1);
- op.box(-2.44,2.44,F-.06,F,-1.24,1.24,floorCol);
+ fan(CAB_ROWS[3],.049,F,floorCol,1);
+ // Timber floor joints, brass edge to the entrance and corner seats with separate back cushions.
+ for(let j=-5;j<=5;j++){const z=j*.208;op.quad([[-2.36,F+.003,z],[2.36,F+.003,z],[2.36,F+.003,z+.008],[-2.36,F+.003,z+.008]],lin('#6a492e'),[0,1,0]);}
+ for(const s of [-1,1]){
+  const z=s*1.18,x=s*2.33;
+  op.box(-.66,.66,F,F+.011,z-.055,z+.055,hub);
+  for(const sd of [-1,1])op.box(x-.016,x+.016,F+.73,F+1.03,sd*.86-.016,sd*.86+.016,frame);
+  op.box(x-.037,x+.037,F+.79,F+.86,-.91,.91,lin('#ad7044'));
+  op.box(x-.026,x+.026,F+.955,F+.996,-.88,.88,lin('#a76a3b'));
+  const end=(a,b)=>[a*s,b*s].sort((a,b)=>a-b);
+  op.box(...end(1.82,2.215),F+.5,F+.81,-z-.008,-z+.083,seat);
+  op.box(...end(1.82,2.215),F+.78,F+.82,-z-.01,-z+.093,hub);
+  for(const t of [-1,1]){
+   const x=t*1.46;
+   op.box(x-.07,x+.07,F+1.77,F+1.92,s*.5-.012,s*.5+.012,lin('#5d5047'));
+   op.torus([x,F+1.728,s*.5],2,.065,.013,10,4,hub);
+   // A mountain and its snowcap on the lower quarter panel.
+   const z=s*(CAB_B+.005),peak=(w,y,c,d)=>op.tri([x-w,F+y,z+s*d],[x,F+.574,z+s*d],[x+w,F+y,z+s*d],c,[0,0,s]);
+   peak(.35,.233,white,0);peak(.24,.233,body,.003);
+  }
+ }
  // Inside: hand rails along the windows, four poles, overhead rails, the attendant's desk and a small bench at each end.
  for(const s of[-1,1]){for(const e of[-1,1]){const x0=Math.min(e*.85,e*2.12),x1=Math.max(e*.85,e*2.12),z=s*(CAB_B-.17);op.box(x0,x1,F+1,F+1.04,z-.02,z+.02,rail);for(const x of[x0+.05,x1-.05])op.box(x-.02,x+.02,F+1,F+1.04,Math.min(z,s*(CAB_B-.04)),Math.max(z,s*(CAB_B-.04)),rail);}
   op.box(s*(CAB_A-.17)-.02,s*(CAB_A-.17)+.02,F+1,F+1.04,-.9,.9,rail);
   for(const x of[-.8,.8])op.box(x-.022,x+.022,F,F+2.2,s*.5-.022,s*.5+.022,rail);op.box(-2.05,2.05,F+1.9,F+1.93,s*.5-.016,s*.5+.016,rail);
   const d0=Math.min(s*1.72,s*2.3),d1=Math.max(s*1.72,s*2.3),z0=Math.min(s*.76,s*1.12),z1=Math.max(s*.76,s*1.12);
-  op.box(d0,d1,F,F+.95,z0,z1,desk);op.box(d0+.03,d1-.03,F+.95,F+1,z0+.03,z1-.03,dark);op.box(s*2.02-.03,s*2.02+.03,F+1,F+1.16,s*.94-.03,s*.94+.03,hub);
+  op.box(d0,d1,F,F+.95,z0,z1,desk);op.box(d0+.03,d1-.03,F+.95,F+1,z0+.03,z1-.03,dark);
+  for(let j=0;j<3;j++)op.cyl([s*(1.81+.065*j),F+1.02,s*.92],1,.025,.02,8,j===1?hub:lin('#6acac4'));
+  op.box(s*2.02-.03,s*2.02+.03,F+1,F+1.16,s*.94-.03,s*.94+.03,hub);
   op.box(d0+.1,d1,F+.42,F+.5,-z1,-z0,seat);op.box(d0+.1,d1,F,F+.42,Math.min(-s*1.02,-s*1.12),Math.max(-s*1.02,-s*1.12),under);
   op.box(-1.6,1.6,F+2.17,F+2.2,s*.25-.07,s*.25+.07,lin('#fff6dc'));}
  // On the roof: the frame the hanger bolts to, a vent and a lamp.
  const roof=F+2.45;op.box(-1.15,1.15,roof-.02,roof+.12,-.45,.45,frame);op.box(1.45,2,roof-.02,roof+.13,-.5,.5,roofCol.map(v=>v*.82));op.box(-1.95,-1.6,roof-.02,roof+.1,-.3,.3,roofCol.map(v=>v*.82));
+ for(let i=0;i<6;i++)op.box(1.48+i*.086,1.52+i*.086,roof+.13,roof+.144,-.415,.415,frame);
  // Hanger: an A-frame from the pivot down to the roof, with a tie and a damper.
  op.box(-.28,.28,-.5,.1,-.15,.15,frame);
  for(const e of[-1,1]){op.beam([e*.14,-.42,0],[e*.95,roof+.1,0],.2,steel,.24);op.beam([e*.14,-.42,0],[e*.95,roof+.1,0],.06,frame,.3);}

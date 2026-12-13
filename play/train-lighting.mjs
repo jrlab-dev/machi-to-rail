@@ -7,13 +7,67 @@ export function setTrainWindowLights(root,night){
   root.traverse(object=>{
     if(!object.isMesh)return;
     for(const material of Array.isArray(object.material)?object.material:[object.material]){
-      if(!isTrainWindow(material)||seen.has(material))continue;
-      seen.add(material);windows++;
+      if(!material?.emissive||seen.has(material))continue;
+      const glass=isTrainWindow(material);
+      if(!glass&&!material.userData?.stockLamp&&!/^(Headlight|HeadLight|Headlamp)(\.\d+)?$/.test(material.name))continue;
+      seen.add(material);if(glass)windows++;
       if(!original.has(material))original.set(material,{color:material.emissive.clone(),intensity:material.emissiveIntensity});
       const saved=original.get(material);
-      if(night){material.emissive.set('#ffe6b3');material.emissiveIntensity=.85;}
+      if(night){
+        if(glass)material.emissive.set('#ffe6b3');else material.emissive.copy(material.color);
+        material.emissiveIntensity=glass?.85:1.5;
+      }
       else{material.emissive.copy(saved.color);material.emissiveIntensity=saved.intensity;}
     }
   });
   return windows;
+}
+
+// Sample a simple horizon in the reflected view direction. The current sky
+// light drives its brightness. No reflection pass, environment download or
+// copied meshes, including on long formations and in the workshop preview.
+const reflectionLight=`
+    float skyLight = 0.22;
+    #if NUM_HEMI_LIGHTS > 0
+      skyLight = min(1.0,length(hemisphereLights[0].skyColor)*0.52);
+    #endif
+`;
+function glazing(shader){
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    ${reflectionLight}
+    vec3 eye = normalize(vViewPosition);
+    vec3 ray = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+    float band = smoothstep(-0.15,0.06,ray.y);
+    float edge = pow(1.0-clamp(dot(normal,eye),0.0,1.0),3.0);
+    float streak = smoothstep(0.91,0.99,abs(ray.x*0.62+ray.z*0.78+ray.y*0.31));
+    vec3 sky = mix(vec3(0.027,0.052,0.069),vec3(0.17,0.31,0.41),band);
+    sky += (0.15*streak+0.08*(1.0-smoothstep(0.0,0.08,abs(ray.y-0.06))));
+    outgoingLight += sky*(0.26+edge*0.57)*skyLight;
+    #include <opaque_fragment>`);
+}
+function clearcoat(shader){
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    ${reflectionLight}
+    vec3 eye = normalize(vViewPosition);
+    vec3 ray = inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+    float edge = 1.0-clamp(dot(eye,normal),0.0,1.0);
+    float sheen = 1.0-smoothstep(0.0,0.22,abs(ray.y-0.32));
+    outgoingLight += (1.0-skyLight)*(diffuseColor.rgb*vec3(.19,.20,.23)+vec3(.011,.015,.023));
+    outgoingLight += (vec3(0.016,0.026,0.032)+0.046*sheen)*(0.26+edge*edge)*skyLight;
+    #include <opaque_fragment>`);
+}
+export function finishTrain(root){
+  const seen=new Set();
+  root.traverse(o=>{
+    if(!o.isMesh)return;
+    for(const m of Array.isArray(o.material)?o.material:[o.material]){
+      if(!m.isMeshStandardMaterial||seen.has(m))continue;
+      seen.add(m);
+      if(isTrainWindow(m)||/^CabGlass/.test(m.name)||m.userData.windscreen){
+        m.roughness=.25;m.onBeforeCompile=glazing;
+      }else if(/^Paint_(body|stripe|face|door|mask)|^(Iron|Brass|WheelSteel|RodSteel)/.test(m.name)||m.userData.decorationSurface){
+        m.roughness=Math.min(m.roughness,.42);m.onBeforeCompile=clearcoat;
+      }
+    }
+  });
 }

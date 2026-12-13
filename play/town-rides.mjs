@@ -31,7 +31,12 @@ function controls(){
   const css=document.createElement('style');
   css.textContent=`
   #stage.air-window{overflow:hidden}
-  #stage.air-window::after{content:"";position:absolute;inset:-6% -4% -3%;pointer-events:none;border-radius:23% 23% 38% 38% / 37% 37% 20% 20%;box-shadow:inset 0 -10px 0 5px #64777b,inset 0 -14px 0 7px #213a40,0 0 0 30vw #203237}
+  #stage.ride-cabin #ride-controls{bottom:auto;top:40px}
+  #stage.ride-cabin :is(.scene-label,.stats){display:none!important}
+  @media(max-height:480px),(min-width:840px){
+    #stage.ride-cabin #ride-controls{left:10px;transform:none;top:34px}
+  }
+  #stage.air-window::after{content:"";position:absolute;inset:-1% 1% 2%;pointer-events:none;border-radius:23% 23% 38% 38% / 37% 37% 20% 20%;box-shadow:inset 0 -8px 0 4px #b6bdb7,inset 0 -11px 0 6px #465960,inset 0 -19px 0 7px #132e3a,0 0 0 6px #c9cfca,0 0 0 9px #53666c,0 0 0 30vw #829396}
   @media(max-width:600px){
    #camera-scroll:has(#ride-watch:not([hidden])) #traffic-picker{grid-row:1/span 2}
    #camera-scroll #ride-watch{min-height:37px;height:37px}
@@ -101,7 +106,7 @@ function controls(){
   `;
   document.head.append(css);
 }
-export function createTownRides({scene,kit,current,move,scale,clearTools,commit,watch,say,inReplay}){
+export function createTownRides({scene,cockpit,kit,current,move,scale,clearTools,commit,watch,say,inReplay}){
   controls();
   const entries=new Map(),menu=$('ride-menu'),editor=$('editor'),picker=$('ride-watch'),panel=$('ride-preview');
   const ghost=new T.Group(),mat=new T.MeshBasicMaterial({transparent:true,opacity:.53,depthTest:false});
@@ -113,7 +118,7 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
   let quick='';
   const paths=createPathEditor({scene,scale,save,cancel});
   function exit(){
-    $('stage').classList.remove('air-window');
+    $('stage').classList.remove('air-window','ride-cabin');
     if(focus){
       $('view-name').textContent='街全体';
       if(!inReplay()&&!current().rails.length)$('play').textContent='乗る';
@@ -226,6 +231,7 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
     if(ride)move(ride);
   }
   function viewLabel(){
+    $('stage').classList.toggle('ride-cabin',aboard&&!onWater(focus));
     $('stage').classList.toggle('air-window',aboard&&(focus==='plane'||focus==='heli'));
     if(!inReplay()&&!current().rails.length)$('play').textContent='降りる';
     const route=current().rides.find(r=>r.kind===focus),water=onWater(focus);
@@ -312,7 +318,7 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
       root.visible=!hidden&&draft?.kind!==kind;
       if(!root.visible)continue;
       const close=kind===focus||(!focus&&camera.position.distanceToSquared(root.position)<150**2);
-      const {x,y,z,a,d,front,cab,grade=0}=step(replayTime??elapsed,phase,close);
+      const {x,y,z,a,d,front,cab,grade=0,pitch,targetY=y,speed=0}=step(replayTime??elapsed,phase,close);
       if(kind!==focus)continue;
       const progress=entries.get(kind).progress?.(replayTime??elapsed);
       if(progress&&progress!==buttons.dataset.progress)buttons.dataset.progress=progress;
@@ -320,19 +326,22 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
       if(aboard&&cab){
         eye.set(cab.x,y+.7,-cab.y);aim.set(cab.x+20*Math.cos(cab.a),y-.7,-cab.y-20*Math.sin(cab.a));
       }else if(aboard){
-        eye.set(x+c*front,y+1+grade*front,z-s*front);aim.set(x+c*(front+20),eye.y+grade*16-2,z-s*(front+20));
+        eye.set(x+c*front,y+1+grade*front,z-s*front);aim.set(x+c*(front+20),eye.y+(pitch==null?grade*16-2:pitch*20),z-s*(front+20));
       }else{
         if(kind==='hang'||kind==='mono'){
           const side=-1;
           // Keep the sight line inside the reserved strip even between towers.
           const portrait=Math.min(1.6,Math.max(1,1/camera.aspect));
-          const back=wide?21*portrait:20,offset=side*(wide?26:9.6),angle=cab?a:0;
-          eye.set(x-back*Math.cos(angle)+offset*Math.sin(angle),y+(wide?15:28)*portrait,z+back*Math.sin(angle)+offset*Math.cos(angle));
+          const back=wide?23*portrait:20*portrait,offset=side*(wide?26:9.6),angle=cab?a:0;
+          eye.set(x-back*Math.cos(angle)+offset*Math.sin(angle),y+(wide?15:31)*portrait,z+back*Math.sin(angle)+offset*Math.cos(angle));
         }else eye.set(x+dist*(s*.84-c*.52),y+dist*.43,z+dist*(c*.84+s*.52));
-        aim.set(x,y,z);
+        aim.set(x,targetY,z);
       }
       camera.position.copy(root.localToWorld(eye));camera.lookAt(root.localToWorld(aim));
-      camera.near=.12;camera.fov=aboard?65:49;camera.updateProjectionMatrix();
+      camera.near=.12;
+      camera.fov=aboard?kind==='cable'||kind==='rope'?(camera.aspect<1?78:65):65:49;
+      camera.updateProjectionMatrix();
+      if(aboard&&isRail(kind))cockpit.update({visible:true,type:kind==='mono'?'monorail':'suspended-monorail',speed,phase});
     }
   }
   return {sync,leave,exit,tap,play,update,warning,grab:paths.grab,railMenu:()=>showMenu('rail'),riding:()=>!!focus,drawing:()=>!!draft&&!$('ride-path').hidden,time:()=>elapsed,running:()=>!paused&&picker.length>1};

@@ -1,3 +1,4 @@
+import {roadShade} from './road-cabin.mjs';
 import * as T from 'three';
 import {roadSample} from './mountain-road.mjs?v=drive-view-2';
 import {center} from './san-kai-service.mjs';
@@ -87,8 +88,8 @@ export function createCrossing(options){
  const {scene,renderer,camera,model,updateRoad,rideLabel}=options;
  const view=new T.PerspectiveCamera(46,camera.aspect,.15,3800);
  const tube=pass(scene,options.phase),bus=new T.Group();
- const shadow=new T.Mesh(new T.PlaneGeometry(2.5,10.6),new T.MeshBasicMaterial({color:0x111827,transparent:true,opacity:.48}));
- shadow.rotation.x=-Math.PI/2;shadow.position.y=.032;bus.add(model,shadow);
+ bus.add(model);
+ const shadow=roadShade()(bus,new T.Box3().setFromObject(model));
  return startTransfer(options,{names,other,rideLabel,bus:true,
   dispose(){
    bus.removeFromParent();shadow.geometry.dispose();shadow.material.dispose();tube.dispose();

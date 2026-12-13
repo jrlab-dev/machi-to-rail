@@ -28,22 +28,42 @@ function builder(){
     quad([a,v,l],[a,v,r],[a,u,r],[a,u,l],color);
     quad([b,v,r],[b,v,l],[b,u,l],[b,u,r],color);
   }
+  // An extruded tube, with a continuous highlight across the rounded face.
+  function tube(x,y,z,r,len,color,axis='x'){
+    function at(i,d){
+      const a=i*Math.PI/6,u=r*Math.cos(a),v=r*Math.sin(a);
+      return axis==='x'?[x+d,y+u,z+v]:[x+u,y+d,z+v];
+    }
+    for(let i=0;i<12;i++){
+      const t=len/2;
+      quad(at(i,-t),at(i+1,-t),at(i+1,t),at(i,t),color);
+    }
+  }
   function finish(mat=material){
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(points,3));
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     g.computeVertexNormals();g.computeBoundingSphere();return new T.Mesh(g,mat);
   }
-  return {face,quad,box,finish};
+  return {face,quad,box,tube,finish};
 }
 function saloon(type){
-  const {box,quad,face,finish}=builder();
-  const cream=type==='steam'?'#b79571':'#e2d9c7',trim='#aca391',rubber='#555953',cloth=({'limited-classic':'#925a4f','limited-stream':'#297578','limited-panorama':'#875447',maglev:'#536183',steam:'#3f655a'})[type]||'#445e76';
+  const {box,quad,face,tube,finish}=builder();
+  const heritage=type==='steam',gold=heritage?'#d6a761':'#b5aaa0';
+  const cream=type==='steam'?'#b79571':'#e2d9c7',trim='#aca391',rubber='#555953',cloth=({'limited-classic':'#925a4f','limited-stream':'#297578','limited-panorama':'#875447','express-long':'#635782','express-short':'#366269','express-retro':'#315880',maglev:'#536183',steam:'#3f655a'})[type]||'#445e76';
   const backColor=type==='steam'?'#805f47':cloth;
   const sideColor=type==='steam'?'#a98158':new T.Color(cloth).lerp(new T.Color('#a9adb4'),.12);
   box(0,1.13,0,13,.15,3.12,'#726f68');box(0,3.27,0,13,.12,3.15,cream);
   for(const s of [-1,1]){
     const z=s*1.51;
+    // Continuous lighting channel, luggage rack lip and satin sill.
+    box(0,3.17,s*.68,12.8,.068,.23,'#aca497');
+    box(0,3.13,s*.68,12.7,.025,.19,'#fff8dd');
+    tube(0,2.99,s*1.07,.031,12.9,gold);
+    box(0,1.88,s*1.41,13,.049,.15,heritage?'#774532':'#a08b73');
+    box(0,1.845,s*1.33,13,.022,.019,gold);
+    box(0,2.844,s*1.421,13,.046,.069,cloth);
+    box(0,1.214,s*.37,12.8,.012,.045,cloth);
     box(0,1.54,z,13,.68,.11,cream);box(0,3.00,z,13,.45,.11,cream);
     box(0,1.85,s*1.46,13,.07,.19,trim);
     box(0,2.98,s*1.29,13,.07,.43,'#bdb4a2');
@@ -58,7 +78,17 @@ function saloon(type){
           face([[xx,yy,z],[xx-edge*.088,yy,z],[xx,yy-end*.088,z]],rubber);
         }
       }
-      if(i<4)box(x+.725,2.33,z,.235,.96,.085,cream);
+      if(i<4){
+        box(x+.725,2.33,z,.235,.96,.085,cream);
+        // Folded curtains sit entirely on the post, outside the clear opening.
+        for(let fold=-2;fold<=2;fold++)
+          box(x+.725+fold*.041,2.33,s*(1.425+.014*(fold%2)),.042,.92,.049,
+            fold%2?'#8a7766':heritage?'#bc895b':'#c5b9a7');
+        box(x+.725,2.23,s*1.385,.214,.062,.05,cloth);
+        box(x+.725,2.24,s*1.357,.198,.009,.009,gold);
+      }
+      box(x,2.745,s*1.446,1.16,.036,.06,'#bcb6a9');
+      box(x,2.716,s*1.444,.14,.028,.043,'#68635b');
       // Wall brackets carry the luggage shelf and the seats share a floor pedestal.
       box(x,3.07,s*1.29,.055,.19,.34,trim);
       if(Math.abs(i)>2)continue;
@@ -76,10 +106,19 @@ function saloon(type){
           face([[back-.11,1.94,sz],edge(j,-.065),edge(k,-.065)],backColor);
           quad(edge(k,-.065),edge(j,-.065),edge(j,.09),edge(k,.09),sideColor);
         }
-        if(type==='steam')continue;
-        box(back-.038,2.19,sz,.178,.15,.28,'#e4dfce');
+        box(back-.06,2.149,sz,.19,.172,.343,heritage?'#694334':cloth);
+        box(back-.075,2.155,sz,.197,.015,.335,gold);
+        box(back-.147,1.74,sz,.03,.115,.32,heritage?'#53392d':'#324758');
+        box(back-.165,1.8,sz,.014,.015,.32,gold);
+        if(heritage){
+          for(const h of [1.87,1.95,2.03])box(back-.14,h,sz,.052,.062,.357,'#a0744d');
+          continue;
+        }
+        box(back-.066,2.197,sz,.21,.144,.275,'#f6eedc');
+        box(back-.162,2.14,sz,.024,.025,.276,'#d6c7ac');
+        box(back-.144,1.92,sz,.019,.213,.292,'#b6b5ac');
         box(back-.125,1.91,sz,.026,.28,.33,'#6b7883');
-        box(back-.146,2.03,sz,.015,.035,.07,'#484e52');
+        box(back-.163,2.03,sz,.015,.035,.07,'#484e52');
       }
       box(x-.24,1.75,s*.41,.43,.065,.055,'#63676a');
     }
@@ -94,7 +133,7 @@ function saloon(type){
 // Local railcars use longitudinal seating. Keep the commuter posts and rails on
 // the same axes as the automatic scenic camera's clearance checks.
 function localSaloon(type){
-  const {box,quad,finish}=builder();
+  const {box,quad,tube,finish}=builder();
   const tram=type==='tram',suspended=type==='suspended-monorail',island=type==='monorail';
   const wall=tram?'#ddcaad':suspended?'#d6e3e6':island?'#e0e7db':'#e1e5dc';
   const seat=tram?'#8c5844':suspended?'#476e93':island?'#307773':'#547a6c';
@@ -103,9 +142,18 @@ function localSaloon(type){
   box(0,3.35,0,19,.12,2.9,wall);
   for(const side of [-1,1]){
     const z=side*1.43;
+    const stripe=tram?'#af7132':island?'#179b94':suspended?'#437ca6':'#34765e';
+    const edge=tram?'#e7ba70':'#d1dbd7';
+    box(0,3.22,side*.6,18.5,.09,.21,'#b9c2be');
+    box(0,3.163,side*.6,18.45,.036,.17,'#ffffe5');
+    box(0,3.078,side*1.37,18.86,.051,.06,stripe);
+    box(0,2.976,side*1.366,18.85,.049,.058,'#58696b');
+    box(0,1.87,side*1.386,18.94,.047,.12,edge);
+    box(0,1.792,side*1.347,18.93,.023,.036,stripe);
+    box(0,1.136,side*.71,18.6,.01,.032,edge);
     box(0,1.46,z,19,.70,.075,wall);box(0,3.14,z,19,.35,.075,wall);
     box(0,1.82,z,19,.06,.13,'#69716e');
-    box(0,3.02,side*.79,17,.055,.055,metal);
+    tube(0,3.02,side*.79,.029,17,metal);
     for(const x of [-7.5,-4.5,-1.5,1.5,4.5,7.5])
       box(x,3.17,side*.79,.045,.30,.045,metal);
     // The last window post meets an opaque return at each vestibule.
@@ -116,6 +164,16 @@ function localSaloon(type){
       for(const edge of [-1,1])box(x+edge*.075,2.39,z,.028,1.20,.10,'#555f60');
       if(i===3)continue;
       const center=x+1.5;
+      for(const q of [-1,1]){
+        const end=center+q*1.35;
+        box(end,1.59,side*1.15,.045,.35,.48,'#d4d9d4');
+        tube(end,2.39,side*.94,.022,1.32,edge,'y');
+        box(end,1.77,side*1.15,.057,.045,.49,stripe);
+        box(end,1.9,side*.94,.052,.21,.052,tram?'#955231':'#deb85d');
+      }
+      box(center,1.738,side*1.277,2.68,.023,.026,stripe);
+      for(const x0 of [-.9,-.45,0,.45,.9])
+        box(center+x0,1.655,side*1.279,.012,.217,.021,'#263c43');
       box(center,1.24,side*1.23,2.64,.25,.35,'#666d68');
       box(center,1.45,side*1.14,2.75,.19,.50,seat);
       box(center,1.63,side*1.35,2.75,.37,.13,seat);
@@ -126,10 +184,14 @@ function localSaloon(type){
       if(i<-2||i>1)continue;
       for(const handle of [x,center]){
         box(handle,2.87,side*.79,.035,.26,.035,'#ded9ca');
-        // An open eight-sided handgrip in the plane of the aisle.
-        for(let k=0;k<8;k++){
-          const vertex=(n,r)=>[handle+r*Math.cos(n*Math.PI/4),2.635+r*Math.sin(n*Math.PI/4),side*.79];
-          quad(vertex(k,.108),vertex(k+1,.108),vertex(k+1,.079),vertex(k,.079),'#ede9db');
+        box(handle,2.781,side*.79,.059,.059,.053,stripe);
+        box(handle,2.964,side*.79,.049,.056,.047,'#5e6869');
+        // Rounded handgrip with a shaded inner lip.
+        for(let k=0;k<16;k++){
+          const vertex=(n,r)=>[handle+r*Math.cos(n*Math.PI/8),2.635+r*Math.sin(n*Math.PI/8),side*.79];
+          const inner=n=>{const v=vertex(n,.079);v[2]+=side*.022;return v;};
+          quad(vertex(k,.108),vertex(k+1,.108),vertex(k+1,.079),vertex(k,.079),k<8?'#fff4d9':edge);
+          quad(vertex(k,.079),vertex(k+1,.079),inner(k+1),inner(k),'#a4937a');
         }
       }
     }
@@ -145,12 +207,21 @@ function localSaloon(type){
   return mesh;
 }
 function freightCab(){
-  const {box,finish}=builder();
+  const {box,tube,finish}=builder();
   const wall='#879b92',seal='#454f50';
   box(0,1.55,0,2.75,.12,2.78,'#626e69');
   box(0,3.68,0,2.75,.11,2.8,wall);
   for(const side of [-1,1]){
     const z=side*1.38;
+    box(0,2.324,side*1.304,2.67,.095,.145,'#425456');
+    tube(0,2.379,side*1.248,.025,2.66,'#b8c4bd');
+    box(0,3.38,side*1.33,2.17,.095,.12,'#344545');
+    tube(0,3.329,side*1.29,.019,2.01,'#c7ba91');
+    for(const sign of [-1,1]){
+      tube(sign*1.142,2.86,side*1.245,.026,.81,'#d3ba70','y');
+      for(const y of [2.46,3.26])box(sign*1.142,y,side*1.286,.072,.065,.117,seal);
+    }
+    box(0,2.271,side*1.24,.44,.058,.067,'#bdc7bb');
     box(0,1.99,z,2.75,.77,.08,wall);
     box(0,3.54,z,2.75,.20,.08,wall);
     for(const sideEnd of [-1,1]){
@@ -204,13 +275,14 @@ export function createExpressInterior(){
       }
     }
   }
-  function update({type,mode,pose,offset,height,color,cars}){
+  function update({type,mode,pose,offset,height,color,cars,phase}){
     const front=mode==='front',active=!!pose&&(front?Object.hasOwn(cabSections,type):mode==='left'||mode==='right');
     root.visible=active;if(!active)return;
     let part;
     if(front){part=noses.get(type);if(!part){part=nose(type);noses.set(type,part);root.add(part);}part.material.color.set(color);}
     else{
-      const key=type.startsWith('express-')?'express':type;
+      material.emissive.set(phase==='night'?'#4d453e':phase==='sunset'?'#3f352d':'#292b2b');
+      const key=type;
       part=rooms.get(key);
       if(!part){
         const local=['original','tram','monorail','suspended-monorail'].includes(type);

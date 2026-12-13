@@ -1,3 +1,4 @@
+import {finishTrain} from './train-lighting.mjs';
 import {prepareCustomLights} from './train-custom-lights.mjs?v=train-lamps-1';
 import {prepareTrainShape} from './train-shape-3d.mjs?v=prototype-shapes-1';
 import {attachDecorations} from './train-decoration-3d.mjs?v=rail-90';
@@ -14,6 +15,7 @@ export function decoratePaint(model,design){
   if(next)clear=attachDecorations(model,d);
  }
  update(design);
+ finishTrain(model.root);
  model.paint={...original,apply(d){original?.apply(d);update(d);},
   dispose(){clear?.();clear=null;shape?.dispose();original?.dispose();}};
  return model;

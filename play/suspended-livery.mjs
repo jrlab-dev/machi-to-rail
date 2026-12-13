@@ -76,5 +76,10 @@ export function suspendedLivery(other,resources,design=null){
   if(design){ink=design.stripe;accent=design.stripe2;redraw.forEach(draw=>draw());}
   const faces=[cabFace(false),cabFace(true)];
   for(const m of [side,leaf,badge,...faces])m.userData.decorationSurface=true;
+  // The destination and lamp artwork are part of the skin. Retain their
+  // colours even under the terminal roof when the sun is down.
+  for(const m of [...faces,...destinations]){
+    m.emissiveMap=m.map;m.emissive.setScalar(destinations.includes(m)?.92:.16);
+  }
   return {apply,faces,destinations,side,leaf,badge};
 }

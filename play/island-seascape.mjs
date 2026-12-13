@@ -142,12 +142,31 @@ export function createSeascape(root,box,round,put,tree,resources){
     round(x,-.4,z,2.2,2,2.2,'#b44e43');round(x,1.25,z,.35,2.1,.35,'#efe5c8');round(x,2.4,z,.65,.4,.65,'#d05a4c');
   }
   const ferry=new T.Group();root.add(ferry);const hull=new T.SphereGeometry(1,18,10),deck=new T.BoxGeometry();resources.push(hull,deck);
-  function vesselPart(g,x,y,z,w,h,d,color){
-    const mat=new T.MeshStandardMaterial({color});resources.push(mat);
-    const m=new T.Mesh(g,mat);m.position.set(x,y,z);m.scale.set(w,h,d);ferry.add(m);
+  // Share just two draws between the twin hulls and all deck fittings.
+  const parts=[];
+  const block=(...args)=>parts.push(args);
+  block(-1,1.25,0,22,1.25,7.8,'#e6ece3');
+  block(-1,2.85,0,18,2.25,6.6,'#265063');
+  block(-1,4.13,0,19,.42,7.4,'#e6ebdc');
+  for(const s of [-1,1]){
+    block(-1,1.48,s*3.91,21.85,.34,.075,'#eb853d');
+    block(-1,3.69,s*3.31,17.92,.22,.07,'#7cabb8');
+    for(let i=-4;i<=4;i++)block(-1+i*2.12,2.9,s*3.38,.26,2.13,.24,'#e9eadd');
+    block(-6,4.79,s*2.27,3.15,.94,1.02,'#d56d3f');
+    for(const x of [-7,-5])block(x,4.81,s*2.27,.22,.98,1.06,'#eee8cf');
+    block(4,4.61,s*2,1.96,.56,1.25,'#b2c8bf');
   }
-  for(const z of [-2.8,2.8])vesselPart(hull,0,.05,z,15,1.45,1.25,'#e5e4d4');
-  vesselPart(deck,-1,1.25,0,22,1.25,7.8,'#e6ece3');vesselPart(deck,-1,2.85,0,18,2.25,6.6,'#346373');vesselPart(deck,-1,4.13,0,19,.42,7.4,'#e6ebdc');
+  for(let i=-2;i<=2;i++)block(8.04,2.9,i*1.33,.26,2.13,.14,'#e9eadd');
+  block(1,5.71,0,.17,2.89,.17,'#e4e8dc');block(1,6.61,0,.17,.18,2.7,'#e4e8dc');
+  const finish=new T.MeshStandardMaterial({roughness:.56}),dummy=new T.Object3D();resources.push(finish);
+  for(const [geometry,rows] of [[hull,[-2.8,2.8].map(z=>[0,.05,z,15,1.45,1.25,'#e5e4d4'])],[deck,parts]]){
+    const batch=new T.InstancedMesh(geometry,finish,rows.length);
+    rows.forEach(([x,y,z,w,h,d,color],i)=>{
+      dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.updateMatrix();
+      batch.setMatrixAt(i,dummy.matrix);batch.setColorAt(i,new T.Color(color));
+    });
+    ferry.add(batch);resources.push(batch);
+  }
   return t=>{
     time.value=t;rotors.forEach((r,i)=>r.rotation.z=t*.32+i*1.6);
     const a=t*.012;ferry.position.set(295+190*Math.cos(a),-.35+.14*Math.sin(t),-200+85*Math.sin(a));ferry.rotation.y=Math.atan2(-85*Math.cos(a),-190*Math.sin(a));

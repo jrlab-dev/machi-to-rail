@@ -68,6 +68,22 @@ export function createHelicopter(root,box,round,resources){
         g.computeVertexNormals();add(g,0,0,0,1,1,side,tint);g.dispose();
       }
     }
+    // Side windscreen posts follow the section of the curved nose.
+    let prev;
+    for(let j=0;j<=12;j++){
+      const a=-.69+j*.176,u=1.09*Math.cos(a),v=1.18*Math.sin(a);
+      const pt=[2.30+u*.984+v*.179,2.54-u*.179+v*.984,side*1.25*Math.cos(a)];
+      if(j)strut(prev,pt,.043,ivory);
+      prev=pt;
+    }
+    for(let j=0;j<5;j++)add(cube,-1.23+j*.175,3.71,side*.89,.083,.225,.04,metal,0,0,-.33);
+    add(cube,.25,1.88,side*1.51,1.9,.066,.075,metal);
+    add(cube,.79,1.93,side*1.54,.28,.085,.055,ivory);
+    if(side===1){
+      add(cube,.12,.68,1.58,2.07,.095,.34,metal);
+      for(const x of [-.78,1.02])strut([x,.68,1.51],[x,1.18,.88],.05,metal);
+    }
+    add(cube,-6.47,2.99,side*1.52,.93,.153,.18,side<0?'#d63c23':'#2cac80',0,.12);
     add(ball,-1.92,3.75,side*.68,.83,.24,.24,'#56636a');
     strut([-2.38,.18,side*1.38],[2.46,.18,side*1.38],.12,metal);
     strut([2.46,.18,side*1.38],[2.98,.46,side*1.38],.115,metal);
@@ -78,7 +94,9 @@ export function createHelicopter(root,box,round,resources){
   add(ball,-7.50,3.65,0,.58,1.24,.14,orange,0,0,-.32);
   add(cube,-6.5,2.98,0,1.08,.13,3.2,ivory,0,.12);
   add(tube,-.22,4.35,0,.12,.92,.12,metal);
-  add(ball,3.65,1.97,0,.28,.21,.38,'#f8dd98');
+  for(let j=0;j<3;j++)add(tube,-.22,4.18+j*.215,0,.31-j*.045,.081,.31-j*.045,j===1?'#ca9c53':metal);
+  add(tube,3.64,1.64,0,.30,.39,.30,metal,0,0,-1.16);
+  add(tube,3.83,1.56,0,.238,.04,.238,'#f8dd98',0,0,-1.16);
   finish(aircraft);
   add(ball,0,0,0,.41,.17,.41,metal);
   for(let i=0;i<4;i++){

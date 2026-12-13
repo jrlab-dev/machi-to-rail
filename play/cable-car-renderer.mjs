@@ -99,7 +99,7 @@ export function createCableCarRenderer(){
  const paintLamps=car=>{const lit=kit.level.lit,colors=car.points.geometry.attributes.color;car.setLamps(car.dir,lit);car.spots.forEach((spot,i)=>colors.setXYZ(i,...(spot.sx===car.dir?LAMP_WHITE:LAMP_RED)));colors.needsUpdate=true;};
  function update(time){
   const state=cableCarFrame(time);
-  state.cars.forEach((c,i)=>{const car=cars[i],p=c.pose;car.g.position.set(p[0],p[3],-p[1]);car.g.rotation.set(0,p[2],p[4]-CABLE_CAR_SLOPE);car.setDoors(c.doors);if(car.dir!==c.dir){car.dir=c.dir;paintLamps(car);}
+  state.cars.forEach((c,i)=>{const car=cars[i],p=c.pose;car.g.position.set(p[0],p[3],-p[1]);car.g.rotation.set(0,p[2],p[4]-CABLE_CAR_SLOPE);car.setDoors(c.doors);car.setSpeed(state.speed);if(car.dir!==c.dir){car.dir=c.dir;paintLamps(car);}
    const rope=ropes[i],first=Math.min(rope.segments,Math.floor((c.s+5.9)/ROPE_STEP));rope.mesh.geometry.setDrawRange(first*6,(rope.segments-first)*6);});
   wheel.rotation.z=-state.rope/1.75;return state;
  }
@@ -139,10 +139,10 @@ export function cableCarMaterials(){return {
  glass:new T.MeshStandardMaterial({vertexColors:true,transparent:true,roughness:.06,metalness:.35,depthWrite:false}),
  lamp:new T.MeshBasicMaterial({vertexColors:true})};}
 // Dark glass that catches a little sky towards the top.
-const glassAt=o=>{const t=Math.max(0,Math.min(1,(o-.6)/2.5))**1.6;return [.006+.045*t,.008+.06*t,.01+.075*t,.9];};
+const glassAt=o=>{const t=Math.max(0,Math.min(1,(o-.6)/2.5))**1.6;return [.01+.09*t,.022+.145*t,.038+.19*t,.61-.1*t];};
 export function buildCableCar(id,materials=cableCarMaterials()){
- const red=lin(CAR_PAINT[id]),roofRed=red.map(v=>v*.6),white=lin('#e9ecec'),dark=lin('#141618'),under=lin('#26292c'),lining=lin('#565c5f'),floorCol=lin('#7f837f'),seat=lin('#d8b36a'),seatBack=lin('#e7cf9a'),rail=lin('#d5dadb');
- const op=mesher(),gl=mesher(),lamp=mesher(),ends=[],spots=[];
+ const red=lin(CAR_PAINT[id]),roofRed=red.map(v=>v*.6),white=lin('#e9ecec'),dark=lin('#141618'),under=lin('#26292c'),lining=lin('#d3d5ce'),floorCol=lin('#827765'),seat=lin('#305464'),seatBack=lin('#3c7681'),rail=lin('#d5dadb');
+ const op=mesher(),gl=mesher(),lamp=mesher(),ends=[],spots=[],needles=[];
  // What each strip of the skin is, by its place along the body (tag) and its height band.
  const paint=(tag,o)=>{
   if(tag==='inner')return dark;if(o>=3.1)return red;
@@ -174,6 +174,11 @@ export function buildCableCar(id,materials=cableCarMaterials()){
   const X=(t0,t1)=>[sx*(CAR_GAP+t0),sx*(CAR_GAP+t1)].sort((a,b)=>a-b);
   op.box(...X(1,3.7),3.4,3.5,-.74,.74,roofRed.map(v=>v*.8),true);// cooler on the roof
   op.box(...X(0,CAR_L-.12),.4,.43,-1.2,1.2,under,true);// belly pan
+  // Louvres and a fine cream coach line below the glass.
+  for(let i=0;i<8;i++)op.box(...X(1.2+i*.32,1.3+i*.32),3.49,3.515,-.58,.58,under,true);
+  for(const sd of [-1,1])for(const [a,b] of [[.04,1.75],[3.31,4.78]]){
+   const z=sd*1.254;op.box(...X(a,b),.77,.822,z-.004,z+.004,white,true);
+  }
   // Nose: grille in the lower panel, coupler, and two headlights in the pale band.
   const nose=o=>sx*(CAR_GAP+CAR_L-noseRake(o)+.012);
   op.quad([[nose(.7),.7+K*nose(.7),sx*.2],[nose(.7),.7+K*nose(.7),sx*.82],[nose(1.02),1.02+K*nose(1.02),sx*.82],[nose(1.02),1.02+K*nose(1.02),sx*.2]],dark,[sx,0,0]);
@@ -187,13 +192,49 @@ export function buildCableCar(id,materials=cableCarMaterials()){
  op.box(-CAR_GAP-.01,CAR_GAP+.01,.5,3.32,-1.14,1.14,dark,true);
  op.box(-5.05,5.05,.13,.41,-.98,.98,under,true);
  for(const c of[-2.7,2.7]){for(const z of[-1,1])op.box(c-1.5,c+1.5,.08,.3,z*.6-.05,z*.6+.05,dark,true);for(const dx of[-1.05,1.05])for(const z of[-.53,.53])op.wheel(c+dx,K*(c+dx)+.27,z,.27,.06,lin('#4a4f52'));}
+ // A sloping console at either end. Gauge faces sit in the same buffers as the shell and lamps.
+ for(const side of [-1,1]){
+  const up=side>0,cy=up?4.103:-.91,cx=side*(up?4.8:4.96);
+  const point=(z,h,d=0)=>[cx+side*((up?0:.75)*h-(up?1:.66)*d),cy+(up?1:.66)*h+(up?0:.75)*d,z];
+  const normal=[-side,up?0:1,0];
+  const plate=(m,z,h,w,t,d,col)=>m.quad([point(z-w,h-t,d),point(z+w,h-t,d),point(z+w,h+t,d),point(z-w,h+t,d)],col,normal);
+  const desk=(a,b,y0,y1,z0,z1,col)=>op.box(...[a*side,b*side].sort((a,b)=>a-b),y0,y1,z0,z1,col);
+  desk(up?4.73:4.78,5.07,cy-.43,cy-.122,-.86,.86,under);
+  desk(up?4.81:5.052,5.081,cy-.13,cy+.096,-.68,.68,lin('#273541'));
+  plate(op,0,0,.68,.125,0,lin('#516272'));
+  plate(op,0,0,.65,.111,.004,lin('#162331'));
+  for(let i=0;i<32;i++){
+   const a=i*Math.PI/16,b=a+Math.PI/16,v=(r,a,d)=>point(r*Math.cos(a),r*Math.sin(a),d);
+   op.quad([v(.091,a,.006),v(.105,a,.006),v(.105,b,.006),v(.091,b,.006)],rail,normal);
+   if(i<21||i>27)lamp.quad([v(i%4?.078:.065,a,.009),v(.089,a,.009),v(.089,a+.052,.009),v(i%4?.078:.065,a+.052,.009)],(up?i<3:i>12&&i<16)?[1,.58,.19]:[.52,.94,1],normal);
+  }
+  const offset=lamp.P.length/3;
+  lamp.tri(point(-.006,0,.012),point(.006,0,.012),point(0,.08,.012),[1,.56,.08],normal);
+  needles.push({offset,point,side});
+  for(const z of [-1,1]){
+   for(let i=0;i<4;i++){
+    const x=z*(.148+.058*i);plate(op,x,0,.024,.04,.012,lining);
+    plate(lamp,x,.015,.019,.014,.014,i===2?[1,.67,.19]:[.16,.95,.68]);
+    plate(op,x,-.018,.018,.011,.014,dark);
+   }
+   desk(4.76,4.9,cy-.13,cy+.02,z*.48-.06,z*.48+.06,dark);
+   desk(4.79,4.826,cy,cy+.118,z*.48-.019,z*.48+.019,rail);
+   desk(4.77,4.851,cy+.094,cy+.147,z*.48-.09,z*.48+.09,z===side?red:under);
+  }
+ }
  // Inside: stepped floors, benches facing the valley, grab poles by the doors, a desk at each end.
  CABLE_CAR_BAYS.forEach((c,k)=>{const f=cableCarFloor(c),x0=Math.max(c-.875,-5.02),x1=Math.min(c+.875,5.02),pit=k===0?.45:0;
   op.box(k===0?-4.5:x0,x1,f-.1,f,-1.17,1.17,floorCol);op.box((k===0?-4.5:x0),(k===0?-4.5:x0)+.04,f-.875,f,-1.17,1.17,floorCol);
-  if(k===0){op.box(x0,-4.5,f-pit-.1,f-pit,-1.17,1.17,floorCol);op.box(-5.06,-4.9,f-pit+.4,f-pit+.62,-.95,.95,under);}
+  if(k===0){op.box(x0,-4.5,f-pit-.1,f-pit,-1.17,1.17,floorCol);}
   if(k===5)op.box(4.86,5.04,f+.55,f+.8,-.95,.95,under);
+  const edge=k===0?-4.5:x0;
+  op.box(edge,edge+.046,f,f+.006,-1.16,1.16,lin('#efbd58'));
+  for(const z of[-.29,.29])op.box(edge,x1,f+.001,f+.004,z-.008,z+.008,rail);
   const rows=k===0?[.35]:k===5?[-.45]:k===1||k===4?[]:[-.45,.35];
-  for(const dx of rows)for(const z of[-1,1]){op.box(c+dx-.22,c+dx+.22,f+.36,f+.45,z*.3,z*1.13,seat);op.box(c+dx+.17,c+dx+.24,f+.45,f+.95,z*.3,z*1.13,seatBack);op.box(c+dx-.16,c+dx+.16,f,f+.36,z*.4,z*1.1,under);}
+  for(const dx of rows)for(const z of[-1,1]){op.box(c+dx-.22,c+dx+.22,f+.36,f+.45,z*.3,z*1.13,seat);op.box(c+dx+.17,c+dx+.24,f+.45,f+.95,z*.3,z*1.13,seatBack);
+   op.box(c+dx+.15,c+dx+.25,f+.87,f+.97,z*.34,z*1.09,lin('#f7e2bb'));
+   op.box(c+dx+.137,c+dx+.246,f+.77,f+.79,z*.305,z*1.12,lin('#e9ad4d'));
+   op.box(c+dx-.16,c+dx+.16,f,f+.36,z*.4,z*1.1,under);}
   if(k===1||k===4)for(const dx of[-.82,.82])for(const z of[-.48,.48])op.box(c+dx-.02,c+dx+.02,f,K*(c+dx)+3.3,z-.02,z+.02,rail);
   lamp.box(Math.max(c-.6,-4.3),Math.min(c+.6,4.3),3.3,3.33,-.1,.1,[1,.93,.74],true);});
  // Door leaves: glass panels that slide apart along the body. Kept as records so setDoors can move them.
@@ -213,5 +254,13 @@ export function buildCableCar(id,materials=cableCarMaterials()){
  // From dusk on the two lamps at the leading end shine white and those at the trailing end red; by day both ends stay as built.
  let lampKey=null;const lampColors=geometries[3].attributes.color;
  const setLamps=(dir,lit)=>{const key=lit?dir:0;if(key===lampKey)return;lampKey=key;for(const e of ends){const col=!lit?HEADLIGHT:e.sx===dir?LAMP_WHITE:LAMP_RED;for(let i=e.first;i<e.last;i++)lampColors.setXYZ(i,...col);}lampColors.needsUpdate=true;};
- return {g,setDoors,setLamps,spots,geometries,triangles:geometries.reduce((n,x)=>n+x.attributes.position.count/3,0)};
+ const needlePos=geometries[3].attributes.position;
+ function setSpeed(speed){
+  const a=3.85-4.55*Math.min(1,speed/9);
+  for(const {point,offset,side} of needles)for(const [i,z,h] of [[0,0,side*.007],[1,0,-side*.007],[2,.083,0]])
+   needlePos.setXYZ(offset+i,...point(side*z*Math.cos(a)-h*Math.sin(a),z*Math.sin(a)+side*h*Math.cos(a),.012));
+  needlePos.needsUpdate=true;
+ }
+ setSpeed(0);
+ return {g,setDoors,setSpeed,setLamps,spots,geometries,triangles:geometries.reduce((n,x)=>n+x.attributes.position.count/3,0)};
 }

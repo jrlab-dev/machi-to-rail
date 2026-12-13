@@ -41,6 +41,13 @@ function flightDisplay(){
       text(String(Math.abs(i)*10),cx+48,cy+i*21+3,10,'#edede4');
     }
     text('HDG  '+String(heading).padStart(3,'0')+'°',cx,26,23,'#e9f0da');
+    for(let j=-5;j<=5;j++){
+      const u=cx+j*28,deg=(heading+j*5+360)%360;
+      if(Math.abs(j)>2){
+        line(u,29,u,35,'#b8d9d8',2);
+        if(!(j%2))text(String(deg),u,21,14,'#acd5d6');
+      }
+    }
     const left=480;
     g.fillStyle='#192f36';g.fillRect(left,0,416,126);g.fillStyle='#172a30';g.fillRect(left,129,416,127);
     text('ALT',left+15,36,29,'#a9d3d6','left');text('m',877,100,28,'#a9d3d6','right');
@@ -48,6 +55,15 @@ function flightDisplay(){
     text('GS',left+15,166,29,'#a9d3d6','left');text('km/h',882,232,26,'#a9d3d6','right');
     text(String(speed),802,232,76,'#d1f0d3','right');
     const climb=vertical>1?'▲':vertical<-1?'▼':'—';text(climb,left+27,92,27,'#e8c078');
+    // Thin tape indicators read as movement even when the numbers are small.
+    for(const [y,value,max] of [[113,altitude,450],[242,speed,450]]){
+      g.fillStyle='#32505a';g.fillRect(497,y,378,7);
+      g.fillStyle=y===113?'#72d3db':'#6ae5aa';g.fillRect(497,y,378*Math.min(1,Math.max(0,value/max)),7);
+      for(let j=1;j<12;j++)line(497+j*31.5,y,497+j*31.5,y+7,'#192c32',2);
+    }
+    const sheen=g.createLinearGradient(300,0,390,256);
+    sheen.addColorStop(0,'#8ed4ef23');sheen.addColorStop(.5,'#85bde00d');sheen.addColorStop(.51,'#8cb1de00');
+    g.fillStyle=sheen;g.fillRect(0,0,896,256);
     texture.needsUpdate=true;
   }
   paint();return {texture,paint};
@@ -92,12 +108,23 @@ export function createHeliCabin(camera){
   for(const side of [-1,1]){
     const x=side===1?.75:-1.36;
     const edge=[v(x*.83,-.55,-.96),v(x,-.61,-.64),v(x,-.63,-.19),v(x,-.62,.48),v(x*.96,-.49,.77)];
+    // Seal each sill to the floor, including both curved end sections.
+    const foot=p=>v(p.x*.90,-1.105,p.z*.83);
+    for(let i=1;i<edge.length;i++){
+      const a=edge[i-1],b=edge[i];
+      quad(a,b,foot(b),foot(a),'#344448');
+    }
+    const rear=edge.at(-1),post=v(x*.98,.14,.72),top=v(x*.91,.50,.6);
+    const aft=p=>v(-.30,p.y,p.z+.14);
+    for(const [a,b] of [[foot(rear),rear],[rear,post],[post,top]])
+      quad(a,b,aft(b),aft(a),'#42545a');
     tube(edge,.036,paint,.8);tube(edge.map(p=>v(p.x,p.y+.024,p.z)),.013,rubber);
     tube([v(x*.96,-.49,.77),v(x*.98,.14,.72),v(x*.91,.50,.6)],.031,paint);
     const front=side===1?right.at(-1):left.at(-1);
     tube([front,v(x*.94,.46,-.50),v(x,.51,-.15),v(x*.96,.51,.54),v(x*.91,.50,.6)],.031,rubber);
     tube([v(x*.98,-.66,.12),v(x*.93,-.64,.14),v(x*.93,-.64,.31),v(x*.98,-.66,.33)],.012,paint);
   }
+  quad(v(-1.35,-1.08,.79),v(.76,-1.08,.79),v(.76,-1.08,-.36),v(-1.35,-1.08,-.36),'#353d40');
   // Both windscreen posts terminate against the curved forward roof bow.
   tube([left.at(-1),v(-.34,.56,-.76),v(.14,.57,-.74),v(.48,.55,-.66),right.at(-1)],.032,paint);
   tube([v(-1.04,-.53,-.86),v(-.66,-.55,-1.10),v(-.31,-.57,-1.26),v(.14,-.59,-1.23),v(.45,-.57,-1.09),v(.64,-.58,-.92)],.027,rubber,.7);
@@ -215,6 +242,11 @@ export function createHeliCabin(camera){
     oval(x,-.699,-.801,.009,.005,.004,i===3?'#c59264':'#c7c7af');
     box(x,-.731,-.809,.019,.003,.005,'#9ca79f');
   }
+  for(let i=0;i<5;i++){
+    const x=-.107+i*.05,y=-.411;
+    box(x,y,-.947,.046,.023,.015,'#1b2b31');
+    box(x,y,-.938,.034,.009,.004,i===4?'#f2c581':'#78d8b3');
+  }
   // A narrow central pedestal runs down between the two front seats.
   const deck=curved([v(-.27,-.706,-.867),v(-.27,-.718,-.77),v(-.27,-.775,-.57),v(-.27,-.854,-.38)]);
   // Layered lower housing with a radio tray and captive fasteners.
@@ -245,11 +277,14 @@ export function createHeliCabin(camera){
   const trim=['#a0a799','#aab1a2','#818d84','#59665f','#48564f','#59665e','#778579','#8d998c'];
   for(const x of [.165,-.75]){
     oval(x,-1.03,-.59,.24,.08,.27,'#5d6c6b');
+    box(x,-.853,.196,.365,.45,.206,'#33464b',.10);
+    box(x,-.84,.111,.329,.352,.075,'#536e70',.10);
     oval(x,-.82,.18,.21,.26,.085,'#637273',.10);
+    box(x,-.604,.18,.26,.107,.109,'#485a5d');
     oval(x,-.57,.19,.145,.10,.065,'#677774',.10);
     for(const s of [-1,1]){
       tube(curved([v(x+s*.19,-.978,-.66),v(x+s*.199,-.96,-.54),v(x+s*.184,-.96,-.42)]),.005,trim);
-      tube(curved([v(x+s*.14,-.67,.084),v(x+s*.16,-.80,.084),v(x+s*.15,-.92,.101)]),.004,trim);
+      tube(curved([v(x+s*.14,-.67,.095),v(x+s*.16,-.80,.077),v(x+s*.15,-.92,.065)]),.004,trim);
     }
     const shaft=curved([v(x,-1.005,-.62),v(x,-.91,-.66),v(x+.03,-.72,-.73),v(x+.03,-.623,-.721)]);
     oval(x,-.985,-.62,.075,.045,.072,'#263238');
@@ -266,9 +301,12 @@ export function createHeliCabin(camera){
   // Door cards and handles keep their shape when the passenger turns to the side.
   for(const x of [-1.30,.73]){
     const side=Math.sign(x);
-    quad(v(x,-.61,-.63),v(x,-.62,.46),v(x,-.97,.47),v(x,-.96,-.63),'#4c595b');
+    quad(v(x,-.61,-.63),v(x,-.62,.46),v(x,-1.095,.47),v(x,-1.095,-.63),'#4c595b');
     quad(v(x,-.608,-.63),v(x,-.62,.46),v(x-side*.024,-.68,.46),v(x-side*.024,-.68,-.63),'#596663');
     tube(curved([v(x-side*.035,-.683,-.62),v(x-side*.035,-.69,-.13),v(x-side*.035,-.68,.44)]),.005,trim);
+    box(x-side*.006,-.794,-.09,.014,.016,1.024,'#a7bbae');
+    box(x-side*.014,-.896,-.083,.041,.152,.69,'#253438');
+    box(x-side*.033,-.899,-.083,.031,.136,.652,'#425457');
     const gripX=x-side*.07;
     tube(curved([v(x,-.69,-.44),v(gripX,-.67,-.39),v(gripX,-.67,-.23),v(x,-.69,-.19)]),.015,grip);
     box(x-side*.006,-.72,-.48,.015,.052,.097,'#63716f');

@@ -1,3 +1,4 @@
+import {finishTrain} from './train-lighting.mjs';
 import {routeMotion} from './ride-path.mjs';
 // Only requested when a player actually adds one of the routes.
 import * as T from 'three';
@@ -49,7 +50,7 @@ async function guideway(ctx,suspended,path){
   const {createIslandTrain}=await import('./island-train.mjs?v=train-lamps-1');
   const model=createIslandTrain({count:2,cars:[{kind:'cab'},{kind:'cab'}]},suspended);
   const car=model.root,y=8,beam=suspended?y+5.25:y-.26;
-  root.add(car);disposables.push(model.paint);
+  finishTrain(car);root.add(car);disposables.push(model.paint);
   model.cars.forEach((c,i)=>{
     for(const p of Object.values(c.parts)){p.position.x=i?-7.65:7.65;p.rotation.y=i?Math.PI:0;}
   });
@@ -60,7 +61,7 @@ async function guideway(ctx,suspended,path){
   car.traverse(o=>{
     if(!o.isMesh||!o.material.emissive)return;
     const m=o.material,color=m.color.getHexString();
-    if(color==='193f4b'||m.userData.stockLamp)lamps.add(m);
+    if(m.name==='TintGlass'||m.userData.stockLamp)lamps.add(m);
     else if(m.map||color==='e5e8dd')litBody.add(m);
     else if(!path&&!o.isInstancedMesh&&o.geometry.type==='BoxGeometry'&&!o.parent.userData.travel){
       if(!solids.has(o.geometry))solids.set(o.geometry,[]);
@@ -125,6 +126,9 @@ async function guideway(ctx,suspended,path){
   }
   return (time,phase)=>{
     const {x,s,dir,door}=motion?motion(time):shuttle(time+10,59,18);
+    // Mirror the fixed timetable and the editor's acceleration curve.
+    const speed=motion?Math.abs(motion(time+.01).s-motion(time-.01).s)*50:
+      59*Math.PI/18*Math.sin(Math.PI*clamp(((time+10)%22-4)/18));
     if(previous!==phase){
       previous=phase;
       for(const m of lamps)m.emissive.set(phase==='night'?'#ffdc95':phase==='sunset'?'#916943':'#000000');
@@ -138,9 +142,9 @@ async function guideway(ctx,suspended,path){
         if(side===(i?-1:1))leaf.position.x=baseX+half*travel*door;
       }
     });
-    if(path)return followTrack(s,dir);
+    if(path)return {...followTrack(s,dir),speed};
     car.position.set(x,y,0);
-    return {x,y:y+2,z:0,a:dir>0?0:Math.PI,d:40,front:15.8};
+    return {x,speed,y:y+2,z:0,a:dir>0?0:Math.PI,d:40,front:15.8};
   };
 }
 function mountain(ctx,rope){
@@ -213,7 +217,11 @@ async function hills(ctx,rope){
   return (time,phase)=>{
     const {x,dir,door}=shuttle(time+7,run,rope?23:19),y=base+slope*x;
     craft.g.position.set(x,y,0);craft.setDoors(door);craft.setLamps?.(dir,phase!=='day');
-    return {x,y:y+(rope?-4.15:2.2),z:0,a:dir>0?0:Math.PI,d:rope?15:23,front:rope?3:5.7,grade:dir*slope};
+    // Use the finished cabin itself. The gondola hangs level and the
+    // funicular has a different floor height at each end.
+    const eye=rope?-4.10:dir>0?4.083:-.24;
+    return {x,y:y+eye-1,z:0,a:dir>0?0:Math.PI,d:rope?15:23,front:rope?1.27:dir>0?3.91:4.13,
+      targetY:y+(rope?-4.15:2.2),pitch:rope?dir*.23:dir>0?.41:-.32};
   };
 }
 async function flight(ctx,heli){

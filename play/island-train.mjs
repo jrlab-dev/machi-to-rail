@@ -10,13 +10,42 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
   resources.push(cube);
   function material(color){
     if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.44,metalness:.18}));
-    const m=materials.get(color);m.userData.stockLamp=color==='#fff2b0';
+    const m=materials.get(color);if(color==='#193f4b')m.name='TintGlass';
+    if(color==='#153d49')m.userData.windscreen=true;
+    m.userData.stockLamp=color==='#fff2b0';
     m.userData.decorationSurface=['#e5e8dd',stripe,'#e4a553','#bacdcb'].includes(color);
     return m;
   }
   function block(parent,x,h,z,w,height,d,color){
     const m=new T.Mesh(cube,material(color));m.position.set(x,h,z);m.scale.set(w,height,d);parent.add(m);return m;
   }
+  // Reuse one laminated window and a second texture for the raked windshield.
+  function pane(key,cab){
+    if(typeof document==='undefined')return;
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=320;
+    const c=canvas.getContext('2d'),g=c.createLinearGradient(0,0,0,320);
+    for(const [y,col] of [[0,'#162f40'],[.45,'#62828e'],[.57,'#8fa5a6'],[1,'#254653']])g.addColorStop(y,col);
+    c.fillStyle='#162932';c.fillRect(0,0,512,320);
+    c.beginPath();c.roundRect(10,10,492,300,24);c.clip();c.fillStyle=g;c.fillRect(0,0,512,320);
+    c.fillStyle='#304c58';
+    if(cab){
+      c.fillRect(0,254,512,66);c.fillRect(252,0,8,320);
+      for(const x of [53,305]){
+        c.fillRect(x,232,154,6);c.beginPath();c.moveTo(x,302);c.lineTo(x+83,234);
+        c.lineWidth=6;c.strokeStyle='#14242a';c.stroke();
+      }
+    }else{
+      c.fillRect(16,213,480,90);
+      for(let x=26;x<500;x+=77){
+        c.fillStyle='#d9d6bd';c.fillRect(x,30,4,32);c.strokeStyle=c.fillStyle;c.lineWidth=5;
+        c.beginPath();c.arc(x+2,73,11,0,2*Math.PI);c.stroke();
+      }
+    }
+    c.fillStyle='#e1f8fa38';c.beginPath();c.moveTo(220,0);c.lineTo(330,0);c.lineTo(120,320);c.lineTo(10,320);c.fill();
+    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;resources.push(map);
+    const m=material(key);m.userData.farTint=m.color.clone();m.map=map;m.color.set('#ecfafa');
+  }
+  pane('#153d49',true);pane('#193f4b',false);
   function shell(body,cab){
     const rings=[[-7.50,1.18,1.12,3.12],[-7.15,1.43,.92,3.47],[5.35,1.43,.92,3.47],cab?[6.78,1.31,.98,3.21]:[7.15,1.43,.92,3.47],cab?[7.63,1.08,1.15,2.38]:[7.5,1.18,1.12,3.12]];
     const points=[],indices=[],g=new T.BufferGeometry();
@@ -28,8 +57,11 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
     if(cab){const face=new T.BufferGeometry();
       const rows=[[6.77,3.23,1.00],[7.66,2.39,.86],[7.66,2.07,.89]],v=[];
       for(const [x,y,w] of rows)v.push(x,y,-w,x,y,w);
-      face.setAttribute('position',new T.Float32BufferAttribute(v,3));face.setIndex([0,1,2,1,3,2,2,3,4,3,5,4]);face.computeVertexNormals();resources.push(face);
+      face.setAttribute('uv',new T.Float32BufferAttribute([1,1,0,1,1,.23,0,.23,1,0,0,0],2));face.setAttribute('position',new T.Float32BufferAttribute(v,3));face.setIndex([0,1,2,1,3,2,2,3,4,3,5,4]);face.computeVertexNormals();resources.push(face);
       const glass=material('#153d49');glass.side=T.DoubleSide;body.add(new T.Mesh(face,glass));
+      block(body,7.648,1.962,0,.043,.084,1.91,stripe);
+      block(body,7.647,1.538,0,.04,.06,1.92,'#e4a553');
+      block(body,7.64,1.348,0,.05,.15,.89,'#34474b');
       for(const side of [-1,1])block(body,7.65,1.78,side*.73,.08,.15,.49,'#fff2b0');}
   }
   const cars=formation.cars.map((car,i)=>{

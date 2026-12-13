@@ -1,4 +1,5 @@
 import {readPackedModel} from './packed-model.mjs';
+import {roadInterior,roadShade} from './road-cabin.mjs';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MOUNTAIN_BUS_ID,MOUNTAIN_MINIBUS_ID,MOUNTAIN_CAMPER_ID} from './mountain-road.mjs?v=drive-view-2';
@@ -18,11 +19,26 @@ const cabins=new Map([
  ['camper-van',{eye:[-.455,1.555,1.70],drop:3.51,headlightHeight:.81}],
  ['food-truck',{eye:[-.40,1.50,1.12],drop:6.4,headlightHeight:.83}]
 ]);
-export const hasRoadCabin=id=>cabins.has(id);
+const separateSeats={
+ nbox:[-.32,1.39,.43],scania:[-.57,2.51,2.27],unic:[-.46,1.83,1.92],sedan:[-.34,1.14,.23],
+ van:[-.41,1.55,1.46],work:[-.41,1.55,1.46],aerial:[-.46,1.83,1.92],marking:[-.51,1.87,2.37],
+ [MOUNTAIN_BUS_ID]:[-.55,1.69,4.27],[MOUNTAIN_MINIBUS_ID]:[-.5,1.67,2.15]
+};
+separateSeats.taxi=separateSeats.police=separateSeats.sedan;
+export const hasRoadCabin=id=>cabins.has(id)||Object.hasOwn(separateSeats,id);
 export function createTrafficRenderer(){
  const root=new T.Group();root.name='street-traffic';
- const texture=new T.CanvasTexture(carTex());texture.flipY=false;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
- const mat=new T.MeshStandardMaterial({map:texture,roughness:.58,metalness:.12,side:T.DoubleSide});
+ const interior=roadInterior(root),shade=roadShade();
+ // Sky and horizon bands on opaque windows. Keep the original palette and panel UV seams.
+ function glazing(canvas,u,v){
+  const ctx=canvas.getContext('2d'),w=canvas.width/8,x=u*w,y=v*w;
+  const sky=ctx.createLinearGradient(x,y,x+w*.1,y+w);
+  for(const [t,c] of [[0,'#7393aa'],[.41,'#39546b'],[.48,'#486377'],[.51,'#263747'],[1,'#101f30']])sky.addColorStop(t,c);
+  ctx.fillStyle=sky;ctx.fillRect(x,y,w,w);
+ }
+ const skin=carTex();glazing(skin,1,1);glazing(skin,2,4);
+ const texture=new T.CanvasTexture(skin);texture.flipY=false;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
+ const mat=new T.MeshStandardMaterial({map:texture,roughness:.42,metalness:.14,side:T.DoubleSide});
  const roofLamp=mat.clone();
  roofLamp.emissive.set(0xffffff);
  roofLamp.emissiveMap=texture;
@@ -38,18 +54,28 @@ export function createTrafficRenderer(){
   const asset=new URL(`./assets/road-vehicles/${id}.glb.packed.gz`,import.meta.url);
   const buffer=await readPackedModel(asset);
   const {scene}=await new GLTFLoader().parseAsync(buffer,'');
-  scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+   const m=o.material;
+   if(/ライト|前照灯|ヘッドランプ|尾灯|テールランプ/.test(m.name)){m.emissive.copy(m.color);m.emissiveIntensity=.64;}
+   if(m.transparent){m.roughness=.115;m.metalness=.12;}
+   if(/窓ガラス|映り込み/.test(m.name)){m.emissive.set('#183446');m.emissiveIntensity=.48;}}});
   const body=new T.Group();
   body.name=id;body.add(scene);body.visible=false;root.add(body);
   const bounds=new T.Box3().setFromObject(body);
+  shade(body,bounds);
   return {id,groups:[body],beam:headlight(body,bounds.max.z,cabins.get(id)?.headlightHeight??.86),bounds};
  }
  async function build(v){
   let material=mat,raw;
   if(['van','work','marking'].includes(v.id)){
    const asset=await loadRoadVehicle(v.id),c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d');asset.colors.forEach((rgb,i)=>{ctx.fillStyle='rgb('+rgb.join(',')+')';ctx.fillRect(i%8*8,Math.floor(i/8)*8,8,8);});ctx.fillStyle='#dce4e7';ctx.fillRect(56,56,8,8);
-   const tx=new T.CanvasTexture(c);tx.flipY=false;tx.colorSpace=T.SRGBColorSpace;tx.magFilter=T.NearestFilter;tx.minFilter=T.NearestFilter;material=new T.MeshStandardMaterial({map:tx,roughness:.65,metalness:.12,side:T.DoubleSide});
-   raw={v:[],i:[],n:0};for(const part of asset.parts){for(let i=0;i<part.n;i++){const row=part.v.slice(i*9,i*9+9);if(part.plain){row[6]=.9375;row[7]=.9375;}raw.v.push(...row);}for(const i of part.i)raw.i.push(i+raw.n);raw.n+=part.n;}
+   const glassIndex=v.id==='marking'?7:9;
+   glazing(c,glassIndex%8,Math.floor(glassIndex/8));
+   const tx=new T.CanvasTexture(c);tx.flipY=false;tx.colorSpace=T.SRGBColorSpace;tx.magFilter=T.LinearFilter;tx.minFilter=T.LinearFilter;material=new T.MeshStandardMaterial({map:tx,roughness:.46,metalness:.13,side:T.DoubleSide});
+   raw={v:[],i:[],n:0};for(const part of asset.parts){for(let i=0;i<part.n;i++){const row=part.v.slice(i*9,i*9+9);if(part.plain){row[6]=.9375;row[7]=.9375;}else if(Math.floor(row[6]*8)+8*Math.floor(row[7]*8)===glassIndex){
+    const h=v.id==='marking'?2.36:1.81;
+    row[7]=(Math.floor(glassIndex/8)+.1+.8*T.MathUtils.clamp((h-row[1])/.52,0,1))/8;
+   }raw.v.push(...row);}for(const i of part.i)raw.i.push(i+raw.n);raw.n+=part.n;}
   }else raw=vehicleRaw(v.id);
   const groups=[new T.Group(),new T.Group()];
   groups.forEach((group,i)=>group.name=v.id+'-'+i);
@@ -108,11 +134,13 @@ export function createTrafficRenderer(){
    const head=new T.Mesh(new T.BoxGeometry(v.id==='nbox'?.18:.25,.08,.025),lamps);head.position.set(side*w,y,z);groups[0].add(head);
    const tail=new T.Mesh(new T.BoxGeometry(.12,.12,.025),tails);tail.position.set(side*w,.78,rear);groups[v.id==='scania'?1:0].add(tail);
   }
+  shade(groups[0],bounds);
+  if(v.id==='scania')shade(groups[1],new T.Box3().setFromObject(groups[1]));
   return{...v,groups,beam:headlight(groups[0],z),bounds};
  }
  function vehicle(id){
    if(!cache.has(id)){
-    const loading=(hasRoadCabin(id)||id===MOUNTAIN_BUS_ID||id===MOUNTAIN_MINIBUS_ID)?buildGlbVehicle(id):build(TRAFFIC_VEHICLES.find(v=>v.id===id));
+    const loading=(cabins.has(id)||id===MOUNTAIN_BUS_ID||id===MOUNTAIN_MINIBUS_ID)?buildGlbVehicle(id):build(TRAFFIC_VEHICLES.find(v=>v.id===id));
     cache.set(id,loading.catch(e=>{cache.delete(id);throw e;}));
    }
    return cache.get(id);
@@ -130,27 +158,36 @@ export function createTrafficRenderer(){
  }
  let currentPhase='day';
  let frame=[];
- function update(time,customFrame=null){lastTime=time;frame=customFrame||trafficFrame(time,selection);for(let i=0;i<items.length;i++)for(let part=0;part<items[i].groups.length;part++){const f=frame.find(f=>f.id===items[i].id);items[i].groups[part].visible=!!f;if(!f)continue;const p=part?f.trailer:f.body;items[i].groups[part].position.set(p[0],Number.isFinite(p[3])?p[3]:-.415,-p[1]);items[i].groups[part].rotation.set(-(p[4]||0),p[2]+Math.PI/2,0,'YXZ');}}
+ let previousFrame=[],elapsed=0;
+ function update(time,customFrame=null){
+  interior.hide();previousFrame=frame;elapsed=time-lastTime;lastTime=time;frame=customFrame||trafficFrame(time,selection);for(let i=0;i<items.length;i++)for(let part=0;part<items[i].groups.length;part++){const f=frame.find(f=>f.id===items[i].id);items[i].groups[part].visible=!!f;if(!f)continue;const p=part?f.trailer:f.body;items[i].groups[part].position.set(p[0],Number.isFinite(p[3])?p[3]:-.415,-p[1]);items[i].groups[part].rotation.set(-(p[4]||0),p[2]+Math.PI/2,0,'YXZ');}}
  function camera(index,portrait=false,look="outside"){const id=typeof index==='string'?index:TRAFFIC_VEHICLES[index]?.id,f=frame.find(v=>v.id===id)||frame[0],item=items.find(v=>v.id===f?.id);if(!f)return null;const p=f.body,a=p[2],b=item?.bounds,length=b?b.max.z-b.min.z:6,large=f.id==='scania';
+  // Both the in-car display and the controls use the distance travelled in the same simulation tick.
+  const prev=previousFrame.find(v=>v.id===f.id)?.body;
+  const kmh=prev&&elapsed>0&&elapsed<.5?Math.round(3.6*Math.hypot(p[0]-prev[0],p[1]-prev[1])/elapsed):0;
+  const speed=kmh<150?kmh:0;
   if(item&&look!=='outside'){
    const seat=item.groups[0],side=look==='left'?1:look==='right'?-1:0;
    const cabin=cabins.get(f.id);
-   // Roof equipment sits above the sedan cabin and does not raise the driver's seat.
-   const cabinHeight=f.id==='taxi'||f.id==='police'?1.435:b.max.y;
-   const eye=cabin?new T.Vector3(...(side&&cabin.sideEye||cabin.eye)):new T.Vector3(-.34,Math.min(cabinHeight*.79,2.55),b.max.z*.55);
+   const eye=new T.Vector3(...(cabin?(side&&cabin.sideEye||cabin.eye):separateSeats[f.id]));
    const position=seat.localToWorld(eye.clone());
-   const target=seat.localToWorld(eye.add(new T.Vector3(side*25,cabin&&!side?-cabin.drop:-(cabin?.sideDrop??.4),side?2:25)));
+   const target=seat.localToWorld(eye.add(new T.Vector3(side*25,side?-(cabin?.sideDrop??3):-(cabin?.drop??5.9),side?2:25)));
    if(!cabin)for(const group of item.groups)group.visible=false;
-   return {position,target,fov:cabin&&!side?64:52};
+   interior.place(f.id,position,seat,speed);
+   if(!cabin&&side<0){
+    const shift=new T.Vector3(.11,.04,.035).applyQuaternion(seat.quaternion);
+    position.add(shift);target.add(shift);target.y-=1.8;
+   }
+   return {speed,position,target,fov:side?60:portrait?72:64};
   }
   if(f.id===MOUNTAIN_BUS_ID){
    const d=portrait?14:10,side=portrait?12:8;
-   return {
+   return {speed,
     position:new T.Vector3(p[0]+d*Math.cos(a)+side*Math.sin(a),p[3]+6.5,-p[1]-d*Math.sin(a)+side*Math.cos(a)),
     target:new T.Vector3(p[0],p[3]+1.7,-p[1])
    };
   }
-  const d=(large?20:Math.max(8,length*1.8))*(portrait?1.4:1),side=large?10:Math.max(7,length);return{position:new T.Vector3(p[0]+d*Math.cos(a)+side*Math.sin(a),(p[3]||0)+(large?12:Math.max(7,(b?.max.y||3)*2)),-p[1]-d*Math.sin(a)+side*Math.cos(a)),target:new T.Vector3(p[0]-(large?4:0)*Math.cos(a),(p[3]||0)+1,-p[1]+(large?4:0)*Math.sin(a))};}
+  const d=(large?20:Math.max(8,length*1.8))*(portrait?1.4:1),side=large?10:Math.max(7,length);return{speed,position:new T.Vector3(p[0]+d*Math.cos(a)+side*Math.sin(a),(p[3]||0)+(large?12:Math.max(7,(b?.max.y||3)*2)),-p[1]-d*Math.sin(a)+side*Math.cos(a)),target:new T.Vector3(p[0]-(large?4:0)*Math.cos(a),(p[3]||0)+1,-p[1]+(large?4:0)*Math.sin(a))};}
  function phase(value){currentPhase=value;roofLamp.emissiveIntensity=value==='night'?.95:value==='sunset'?.55:.14;lamps.emissiveIntensity=value==='night'?3:1;tails.emissiveIntensity=value==='night'?2:.5;for(const item of items)item.beam.intensity=value==='night'?25:value==='sunset'?5:0;}
  return{root,select,shuttle,update,camera,phase,get frame(){return frame;}};
 }

@@ -972,7 +972,7 @@ function releaseRoad(){roadDrive.release();$('#road-drive').textContent='運転�
 function resetRoadView(){releaseRoad();roadLook.value='outside';}
 $('#road-drive').onclick=()=>{
  if(roadDrive.driver){releaseRoad();return;}
- roadDrive.start(selectedCar(),trafficTime);roadLook.value='front';
+ roadDrive.start(selectedCar(),trafficTime);$('#toast').classList.add('toast-away');roadLook.value='front';
  $('#road-drive').textContent='自動に戻す';$('#road-pedals').hidden=false;
 };
 for(const button of roadControls.querySelectorAll('[data-pedal]'))button.onclick=()=>roadDrive.pedal(Number(button.dataset.pedal));
@@ -1215,7 +1215,7 @@ function fieldAllows(change){
   return !problem;
 }
 const rideUI=createTownRides({
-  scene,kit:KIT,current:()=>town,say,
+  scene,cockpit,kit:KIT,current:()=>town,say,
   scale:()=>orbit.distance*.89/Math.max(1,canvas.clientHeight),
   move(ride,drawing=false){
     const {hx,hy}=rideRect(ride),safe=editSafeArea();
@@ -2284,7 +2284,9 @@ function moveCamera(v){
    if($('#view-name').textContent!==title)$('#view-name').textContent=title;
   }
   else if(camMode==='bridge-town'&&isMountain(town)){const shot=mountainSceneryCamera(v,{carLength:viewLength,aspect:camera.aspect,height:mountainSurfaceHeight});pos=new T.Vector3(...shot.position);target=new T.Vector3(...shot.target);camera.fov=shot.fov;}
-  else if(camMode==='traffic'){const view=traffic.camera(isMountain(town)?mountainTrafficVehicle:trafficVehicle,camera.aspect<1,roadLook.value);pos=view?.position||world(30,20,10);target=view?.target||world(0,2,0);camera.fov=view?.fov??52;}
+  else if(camMode==='traffic'){const view=traffic.camera(isMountain(town)?mountainTrafficVehicle:trafficVehicle,camera.aspect<1,roadLook.value);
+    if(roadDrive.driver&&view)$('#road-speed').value=view.speed+' km/h';
+    pos=view?.position||world(30,20,10);target=view?.target||world(0,2,0);camera.fov=view?.fov??52;}
   else if(town.trip&&['station','station-doors'].includes(camMode)){
    const station=tripStation(p[1]);
    const rail=(other?oppositeRoute:route).sample(camMode==='station'?station.m:p[1]);
@@ -2340,7 +2342,7 @@ function moveCamera(v){
   else if(camMode==='trackside'){pos=trackside.clone();target=world(0,2,0);camera.fov=46;}
   else if(camMode==='panorama'){pos=world(7.45,2.22,0);target=world(60,2.20,0);camera.fov=68;}
   else if(camMode==='front'){pos=world(profile?.cabX??(tram?5.45:8.8),profile?.cabHeight??(tram?2.25:2.45),profile?.cabSide??0);target=world(35,profile?.cabHeight??2.1,profile?.cabSide??0);camera.fov=66;}
-  else{const side=camMode==='left'?-1:1;const portrait=camera.aspect<1;pos=world(profile?.passengerX??(tram?.7:1.1),profile?.passengerHeight??(tram?2.13:2.32),side*(profile?.passengerSide??.06));const ahead=autoCamera&&director.shotId?.startsWith('local-window-')?16:(portrait?6.9:2.6);target=world((profile?.passengerX??1.1)+ahead,profile?.passengerHeight??(tram?2.1:2.28),side*20);camera.fov=62;if(town.intercityStations===1){
+  else{const side=camMode==='left'?-1:1;const portrait=camera.aspect<1;pos=world(profile?.passengerX??(tram?.7:1.1),profile?.passengerHeight??(tram?2.13:2.32),side*(cameraType==='freight'&&!autoCamera?.12:profile?.passengerSide??.06));const ahead=autoCamera&&director.shotId?.startsWith('local-window-')?16:(portrait?6.9:2.6);target=world((profile?.passengerX??1.1)+ahead,profile?.passengerHeight??(tram?2.1:2.28),side*20);camera.fov=62;if(town.intercityStations===1){
    const mix=T.MathUtils.smoothstep(Math.min(p[0]-600,5400-p[0]),0,200);
    target.y-=1.1*mix;camera.fov-=(portrait?7:18)*mix;
   }}
@@ -2385,6 +2387,13 @@ function moveCamera(v){
   if(isIntercity(town)&&!paintDraft&&countryAvailable(movingView(v))&&['front-exterior','trackside'].includes(camMode)){const shot=countryCamera(movingView(v),camMode,trackside.toArray(),camera.aspect<1);pos=new T.Vector3(...shot.position);target=new T.Vector3(...shot.target);camera.fov=shot.fov;}
   if(town.trip&&autoCamera&&director.landmark&&windowMode(camMode))target.fromArray(director.landmark);
   if(autoCamera&&directorPose){pos=new T.Vector3(...directorPose.position);target=new T.Vector3(...directorPose.target);camera.fov=directorPose.fov;}
+  // Move smoothly under the station canopy as the selected train slows.
+  if(!paintDraft&&!autoCamera&&camMode==='front-exterior'&&(town.trip||isIsland(town)||activeDistrict)){
+    const close=1-T.MathUtils.smoothstep(Math.abs(v.speed||0),1,6);
+    pos.lerp(world(viewLength/2+11,3.1,isIsland(town)?3.1:activeDistrict?4.8:6),close);
+    target.lerp(world(tram?3:viewLength*.29,2.2,0),close);
+    camera.fov=T.MathUtils.lerp(camera.fov,39,close);
+  }
   if(paintDraft&&isMonorail(cameraType)&&camMode==='front-exterior'){
     // Centre the two cars in the remaining space next to the colour controls.
     const f=Math.max(1,1.33/camera.aspect);
@@ -2482,7 +2491,7 @@ function moveCamera(v){
   const interiorType=routeModel(town)||cameraType;
   const cabDesign=cabVisible?(town[designField(town,other)]||EXPRESS_DESIGNS[interiorType]):null;
   const localRoom=['original','tram','monorail','suspended-monorail'].includes(interiorType);
-  expressInterior.update({type:interiorType,mode:camMode,cars:other?oppositeParts:carParts,pose:!paintDraft&&mode!=='build'&&route?.length?p:null,
+  expressInterior.update({phase:lightingPhase,type:interiorType,mode:camMode,cars:other?oppositeParts:carParts,pose:!paintDraft&&mode!=='build'&&route?.length?p:null,
     offset:cabVisible?profile?.cabX??8.8:localRoom?0:profile?.passengerX??1.1,
     height:profile?.cabHeight??2.45,color:cabDesign?.face||cabDesign?.body||'#ced5d8'});
   cockpit.update({visible:cabVisible,speed:v?.speed||0,phase:lightingPhase,type:isSuspended(town)?'suspended-monorail':isIsland(town)?'monorail':cameraType,foreground:cameraType==='freight'});
@@ -2590,7 +2599,6 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
  if(roadDrive.driver&&(!showRoad||replay||selectedCar()!==roadDrive.driver.id))releaseRoad();
  if(!replay&&clockRunning&&!soundStationPreview&&trafficEnabled)roadDrive.tick(dt,(t,step,id)=>isMountain(town)?advanceMountainRoadTime(t,step,summitCrossingState(lastVisual).alarm,id):t+step);
  if(!replay&&clockRunning&&!soundStationPreview&&(trafficEnabled||suspendedFleet))trafficTime=isMountain(town)?advanceMountainRoadTime(trafficTime,dt,summitCrossingState(lastVisual).alarm):trafficTime+dt;
-  if(roadDrive.driver){const car=traffic.frame.find(v=>v.id===roadDrive.driver.id);if(car&&dt>0){const last=roadDrive.driver.previous;roadDrive.driver.previous=car.body;if(last)$('#road-speed').value=Math.round(Math.hypot(car.body[0]-last[0],car.body[1]-last[1])/dt*3.6)+' km/h';}}
   if(replay){if(replayPlaying){replayTime=Math.min(replay.frames.at(-1).t,replayTime+dt);if(replayTime>=replay.frames.at(-1).t){replayPlaying=false;ui()}}$('#seek').value=String(replayTime/replay.frames.at(-1).t*1000);applyVisual(replayVisual());if(town.trip||activeDistrict||isStationLoop(town)||freeStops.length)document.querySelector("#service-info").textContent="走行記録を再生中 · "+Math.round((trainView(lastVisual,viewTrain===1)?.speed||0)*3.6)+" km/h";}
   else if(route){const cruise=Number($('#speed').value);let safetySpeed=Infinity;if(isIntercity(town))safetySpeed=intercitySpeedLimit(trainState.s+trainState.dir*14,trainState.dir,safetySpeed);for(const g of gateRows){if(g.district){const trains=[{route,state:trainState,formation:effectiveFormation(town),carLength,cross:crossingDistance(route,CROSSING.y)},{route:oppositeRoute,state:oppositeState,formation:effectiveFormation(town,true),carLength:oppositeCarLength,cross:crossingDistance(oppositeRoute,CROSSING.outerY)}];Object.assign(g,advanceCrossing(g,trains,town.formation,dt,carLength));if(g.angle>.05&&trains.some(t=>{const d=distanceOnRoute(t.route,t.cross,t.state.s)*t.state.dir;return d>0&&d<24;}))safetySpeed=0;continue;}const part=route.parts.find(p=>p.it.uid===g.uid),cross=part?.start+5;const occupied=Number.isFinite(cross)&&formationOccupiesDistance(route,trainState,effectiveFormation(town),cross,carLength,.45,7);const approach=Number.isFinite(cross)&&Math.abs(distanceOnRoute(route,cross,trainState.s))<40+formationLength(effectiveFormation(town),carLength)/2;g.alarm=approach||occupied;if(g.alarm)g.clear=0;else g.clear+=dt;g.angle=Math.max(0,Math.min(1,g.angle+(g.alarm?-dt/1.4:g.clear>1?dt/2:0)));if(distanceOnRoute(route,cross,trainState.s)*trainState.dir>0&&Math.abs(distanceOnRoute(route,cross,trainState.s))<17&&g.angle>.05)safetySpeed=0;}
     const mainLimit=cabSpeed(trainState,0,Math.min(safetySpeed,fullPower(0)?cabTopSpeed(town.train):cruise),dt),otherLimit=cabSpeed(oppositeState,1,Math.min(safetySpeed,fullPower(1)?cabTopSpeed(town.oppositeTrain):cruise),dt);

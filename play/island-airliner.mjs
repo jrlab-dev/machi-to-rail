@@ -40,10 +40,19 @@ function islandLivery(){
     belt.lineTo(w,h);belt.lineTo(0,h);belt.closePath();
     ctx.fillStyle='#146575';ctx.fill(belt);
     ctx.strokeStyle='#d9ad69';ctx.lineWidth=5;ctx.stroke(belt);
+    const ribbon=new Path2D();
+    ribbon.moveTo(0,446);ribbon.bezierCurveTo(256,517,349,582,900,579);
+    ribbon.bezierCurveTo(1340,584,1740,576,2000,574);
+    ribbon.bezierCurveTo(1600,595,1230,601,900,595);
+    ribbon.bezierCurveTo(368,592,231,523,0,446);
+    ctx.fillStyle='#3ca7ad';ctx.fill(ribbon);
+    const reflection=ctx.createLinearGradient(0,530,0,564);
+    reflection?.addColorStop(0,'#98d0d6');reflection?.addColorStop(.42,'#316071');reflection?.addColorStop(1,'#182f42');
     ctx.fillStyle='#204852';
     for(let x=420;x<=1600;x+=46){
       if(x<470||x>1540)continue;
-      ctx.beginPath();ctx.roundRect(x,534,22,30,8);ctx.fill();
+      ctx.fillStyle='#859698';ctx.beginPath();ctx.roundRect(x-2,532,26,34,10);ctx.fill();
+      ctx.fillStyle=reflection||'#265563';ctx.beginPath();ctx.roundRect(x,534,22,30,8);ctx.fill();
       ctx.fillStyle='#85aeb7';ctx.fillRect(x+4,538,13,3);ctx.fillStyle='#204852';
     }
     for(const x of [394,1620]){
@@ -53,10 +62,14 @@ function islandLivery(){
     }
     // Wrap the windscreen up and around the narrowing nose.
     for(const pane of [[[1734,531],[1740,493],[1771,480],[1777,520]],[[1784,518],[1778,478],[1835,459],[1855,494]],[[1862,491],[1841,456],[1880,419],[1904,459]]]){
-      ctx.fillStyle='#183c4b';ctx.beginPath();pane.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();
+      const glass=ctx.createLinearGradient(0,pane[2][1],0,pane[0][1]);
+      glass?.addColorStop(0,'#8cc3ca');glass?.addColorStop(.5,'#355769');glass?.addColorStop(.55,'#1c3e4e');glass?.addColorStop(1,'#0f2530');
+      ctx.fillStyle=glass||'#1c3e4e';ctx.beginPath();pane.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();
     }
+    ctx.fillStyle='#248690';ctx.beginPath();ctx.moveTo(1204,485);ctx.lineTo(1315,510);ctx.lineTo(1242,515);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#d8a354';ctx.beginPath();ctx.moveTo(1204,485);ctx.lineTo(1268,513);ctx.lineTo(1242,515);ctx.closePath();ctx.fill();
     ctx.save();ctx.translate(1460,514);if(side===-1)ctx.scale(-1,-1);
-    ctx.font='bold 24px sans-serif';ctx.textAlign='center';ctx.fillStyle='#15515e';ctx.fillText('MIRAI ISLAND',0,0);
+    ctx.font='bold 31px sans-serif';ctx.textAlign='center';ctx.fillStyle='#15515e';ctx.fillText('MIRAI ISLAND',0,0);
     ctx.restore();ctx.restore();
   }
   const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
@@ -89,6 +102,8 @@ function revolved(group,profile,tint,x,y,z){
 function engine(shell,fan,side){
   const z=side*5.25,y=2.05;
   revolved(shell,[[-2.1,.64],[-1.7,.86],[-.6,.99],[1.35,1.02],[2.04,.97]],'#287583',.55,y,z);
+  revolved(shell,[[-1.13,.94],[-.94,.963]],'#e6b668',.55,y,z);
+  revolved(shell,[[-.85,.973],[-.78,.979]],'#e8ebe1',.55,y,z);
   revolved(shell,[[2.04,.97],[2.18,.93],[2.19,.84],[2.08,.80]],'#c9d3d7',.55,y,z);
   revolved(shell,[[2.08,.80],[1.65,.76],[1.54,.74]],'#293e48',.55,y,z);
   revolved(shell,[[1.54,.74],[1.54,.01]],'#162c36',.55,y,z);
@@ -136,6 +151,8 @@ function wing(shell,side){
 }
 function tail(shell,side){
   const s=side;
+  shell.add(new T.SphereGeometry(.114,8,5),s>0?'#21bf92':'#f44a38',-6.73,4.24,15.29*s);
+  patch(shell,[-9,3.831,s],[-9.46,3.847,s],[-14.16,4.766,s*6.1],[-13.9,4.758,s*6.1],'#779ca2');
   patch(shell,[-9,3.82,s],[-12.4,3.95,s],[-15.3,4.72,s*6.1],[-13.9,4.74,s*6.1],'#c9d8d9');
   const fin=[[-7.7,4.28,.23*s],[-14.5,4,.19*s],[-15.25,9.38,.06*s],[-13.9,9.5,.06*s]];
   patch(shell,...fin,'#196875');

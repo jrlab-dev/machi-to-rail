@@ -1,9 +1,8 @@
 import {ROPEWAY_LENGTH,ROPEWAY_HANG,ROPEWAY_SPAN,ROPEWAY_STATION,ROPEWAY_FLOOR,ROPEWAY_YAW,ROPEWAY_TIMING,ropewayFrame,ropewaySample,ropewayPoint,ropewayRun} from './ropeway-data.mjs?v=lakeway-1';
 const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
 export const ROPEWAY_EYE=1.5;// eye height above the cabin floor
-// How far forward of the cabin centre the rider stands: right up against the end window (its glass is 2.5 m out),
-// so the corner pillars, the rail across the window and the attendant's desk all fall outside the picture.
-export const ROPEWAY_WINDOW=2.17;
+// Keep the sill and handrail in the periphery while leaving the centre open.
+export const ROPEWAY_WINDOW=1.72;
 // The cabin a rider boards: the one nearer the summit ('upper') or nearer the museum station ('lower').
 export function ropewayRideCabin(time,end='upper'){const {cabins}=ropewayFrame(time),top=cabins[0].s>=cabins[1].s?0:1;return end==='lower'?1-top:top;}
 // A point given in the cabin's own frame (x up the line, y up from the hanger pivot, z to the right), as three.js world coordinates.
@@ -22,7 +21,7 @@ export function ropewayShot(mode,time,{car=0,aspect=1.6,height=()=>0}={}){
  const target=ropewayCabinPoint(c,0,2.6-ROPEWAY_HANG,0),d=ropewayRun(c.s),lower=c.s<ROPEWAY_LENGTH/2,inside=smooth(((lower?c.s:ROPEWAY_LENGTH-c.s)-40)/70);
  const at=(along,side,h)=>{const [x,y]=ropewayPoint(along,side);return [x,Math.max(h,height(x,y)+3),-y];};
  const mouth=lower?at(ROPEWAY_STATION+34,-15,ROPEWAY_FLOOR[0]+4.5):at(ROPEWAY_SPAN-ROPEWAY_STATION-34,-15,ROPEWAY_FLOOR[1]+4.5),beside=at(d-16,aspect<1?-40:-30,target[1]+5);
- return {position:mouth.map((v,i)=>v+(beside[i]-v)*inside),target,fov:aspect<1?60:46,label:'ロープウェイを見る',station:c.station,car:c};
+ return {position:mouth.map((v,i)=>v+(beside[i]-v)*inside),target,fov:aspect<1?50:37,label:'ロープウェイを見る',station:c.station,car:c};
 }
 // Transfers start on the platform: the ropeway's clock is moved on so a cabin pulls in this many seconds after the button.
 export const ROPEWAY_TRANSFER_BEFORE=6;

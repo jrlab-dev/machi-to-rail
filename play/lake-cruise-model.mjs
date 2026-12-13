@@ -7,6 +7,7 @@ export function cruiseKit(){
   const material=color=>{
     if(!materials.has(color)){
       const m=new T.MeshStandardMaterial(typeof color==='string'?{color,roughness:.74}:color);
+      if(typeof color==='string')m.userData.satin=true;
       materials.set(color,m);resources.add(m);
     }
     return materials.get(color);
@@ -33,19 +34,25 @@ export function cruiseKit(){
     object.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(dx,dy,dz).normalize());
     return object;
   }
-  function bake(root){
+  // Fixed cabin fittings share the same satin finish. Give each instance its
+  // own tint, keeping illuminated, polished and textured surfaces separate.
+  function bake(root,combineTints=false){
     const groups=new Map();
     for(const object of root.children){
       if(!object.isMesh||object.material.transparent)continue;
-      const key=object.geometry.id+'/'+object.material.id;
+      const key=object.geometry.id+'/'+(combineTints&&object.material.userData.satin?'tint':object.material.id);
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(object);
     }
     for(const same of groups.values()){
       if(same.length<4)continue;
-      const {geometry,material}=same[0];
-      const batch=new T.InstancedMesh(geometry,material,same.length);resources.add(batch);
-      same.forEach((object,i)=>{object.updateMatrix();batch.setMatrixAt(i,object.matrix);root.remove(object);});
+      const tint=combineTints&&same[0].material.userData.satin;
+      const batch=new T.InstancedMesh(same[0].geometry,tint?material('#ffffff'):same[0].material,same.length);resources.add(batch);
+      same.forEach((object,i)=>{
+        object.updateMatrix();batch.setMatrixAt(i,object.matrix);
+        if(tint)batch.setColorAt(i,object.material.color);
+        root.remove(object);
+      });
       batch.instanceMatrix.needsUpdate=true;root.add(batch);
     }
   }
@@ -103,16 +110,37 @@ export function createCruiseBoat({box,cylinder,sign,mesh,strut,bake}){
   };
   const cabin=new T.Group();root.add(cabin);
   box(cabin,0,4.15,-1.63,6.48,.28,13.75,'#eae4d3');
+  // The centre aisle stays clear all the way to the front of the saloon.
+  const warm={color:'#fff4cc',emissive:'#ffce85',emissiveIntensity:.57};
+  for(const side of [-1,1]){
+    box(cabin,side*.88,3.973,-2.96,.112,.085,10.84,dark);
+    for(let i=0;i<4;i++)box(cabin,side*.88,3.925,-6.97+2.65*i,.071,.022,2.16,warm);
+    for(let i=0;i<5;i++)box(cabin,side*2.05,3.988,-8.27+2.65*i,2.32,.066,.093,'#a96a44');
+    box(cabin,side*.92,1.409,-2.93,.041,.023,12.7,'#deb26c');
+    box(cabin,side*3.12,2.382,-1.64,.244,.08,13.52,'#c0834c');
+  }
   for(const x of [-3.18,3.18]){
     box(cabin,x,3.99,-1.65,.20,.39,13.55,dark);
     box(cabin,x,2.20,-1.65,.14,.34,13.52,'#884e35');
     for(const z of [-8.3,-5.55,-2.75,.05,2.85,5.12]){
       box(cabin,x,3.05,z,.18,2.25,.15,'#f0e6d1');
-      box(cabin,x,3.63,z-.67,.11,.08,1.14,steel);
+      if(z>-8)box(cabin,x,3.63,z-.60,.11,.08,1.21,steel);
     }
     for(const z of [-5.1,-2.2,.7,3]){
       box(cabin,x*.61,1.75,z,1.42,.39,.69,seat);
-      box(cabin,x*.61,2.04,z-.31,1.42,.68,.14,dark);
+      box(cabin,x*.61,2.12,z-.31,1.42,.85,.14,dark).rotation.x=-.105;
+      for(const dx of [-.35,.35]){
+        const sx=x*.61+dx;
+        box(cabin,sx,2.215,z-.31,.661,.67,.218,seat).rotation.x=-.105;
+        box(cabin,sx,2.53,z-.338,.62,.20,.224,'#ece0c5').rotation.x=-.105;
+        box(cabin,sx,2.455,z-.34,.64,.03,.229,'#d79858');
+        box(cabin,sx,2.14,z-.448,.475,.245,.053,'#21565c').rotation.x=-.105;
+        box(cabin,sx,2.28,z-.473,.45,.029,.021,'#d4b27a');
+      }
+      for(const dx of [-.71,0,.71]){
+        box(cabin,x*.61+dx,2.005,z,.064,.192,.086,steel);
+        box(cabin,x*.61+dx,2.118,z,.09,.073,.539,'#935c36');
+      }
       box(cabin,x*.61,1.52,z-.2,1.2,.15,.45,'#857663');
     }
     for(const z of [-9.4,-8.2,5.85,7.35,8.85,10.1]){
@@ -153,6 +181,14 @@ export function createCruiseBoat({box,cylinder,sign,mesh,strut,bake}){
     for(let i=0;i<6;i++)box(cabin,side*2.18,4.61,-7.46+i*.3,1.04,.045,.11,dark);
   }
   box(cabin,0,1.93,11.85,.085,1.04,.085,steel);
+  for(const side of [-1,1]){
+    box(cabin,side*3.27,4.128,-1.63,.058,.123,13.68,'#cf9d54');
+    box(cabin,side*3.17,2.06,-1.63,.106,.14,13.58,'#ecc875');
+    for(const z of [-6.8,-3.7,-.6,2.5]){
+      box(cabin,side*3.125,3.806,z,.202,.125,2.19,'#c48a52');
+      box(cabin,side*3.125,3.734,z,.18,.048,2.19,'#eadeca');
+    }
+  }
   box(cabin,0,4.41,1.6,2.6,.25,2.8,dark);
   for(const s of [-1,1])box(cabin,s*.62,4.55,1.6,1.16,.05,2.59,'#699fad');
   box(cabin,0,3.83,5.17,6.32,.2,.18,'#f0e6d1');
@@ -171,7 +207,7 @@ export function createCruiseBoat({box,cylinder,sign,mesh,strut,bake}){
   sign(root,'湖の遊覧船',0,2.48,-9.99,4.3,1.1,Math.PI);
   sign(root,'湖の遊覧船',-3.64,1.91,-3.9,3.8,.85,-Math.PI/2);
   sign(root,'湖の遊覧船',3.64,1.91,-3.9,3.8,.85,Math.PI/2);
-  bake(cabin);
+  bake(cabin,true);
   return root;
 }
 

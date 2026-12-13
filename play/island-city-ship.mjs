@@ -539,6 +539,14 @@ function basicCity(out){
   out.box(854,deck+19,-30,109,10,52,ink);
   out.box(854,deck+25,-30,117,2.8,59,ivory);
   out.box(850,deck+28,-30,62,4.5,30,silver);
+  out.box(854,deck+24.36,-30,117.18,.84,59.17,ink);
+  out.box(854,deck+24.96,-30,117.23,.34,59.22,brass);
+  for(const side of [-1,1]){
+    out.box(844,deck+8,-30+side*28.08,118,.72,.33,brass);
+    out.box(844,deck+4.7,-30+side*28.09,118,4.02,.46,'#325c66');
+    for(let j=0;j<12;j++)out.box(789+j*10,deck+4.7,-30+side*28.27,.72,4.1,.37,ivory);
+  }
+  for(let j=0;j<6;j++)out.box(823+j*6.6,deck+30.53,-30,4.69,.58,26.7,ink);
 }
 function passengerGlass(root,kit,resources,night){
   const mat=new T.MeshStandardMaterial({color:'#275365',roughness:.26,metalness:.16});
@@ -1297,7 +1305,8 @@ function pedestrianTransit(group,kit,resources){
       rail([side*1.08,.96,end*2.05],[side*2.04,.96,end*2.05],.07,bronze);
       frame.box(side*1.06,1.52,end*2.16,.045,2.9,.068,nickel);
     }
-    frame.box(side*1.79,1.47,-2.15,.40,1.1,.13,'#667d78');
+    frame.box(side*1.79,1.47,-2.15,.43,1.14,.13,bronze);
+    frame.box(side*1.79,1.47,-2.139,.39,1.09,.127,'#26494e');
     for(let j=0;j<3;j++)frame.box(side*1.79,1.26+j*.14,-2.075,.058,.058,.018,j===2?'#c2e3c8':bronze);
     frame.box(0,.009,side*2.085,4.18,.016,.21,nickel);
     for(const z of [-.044,.016,.073])frame.box(0,.019,side*(2.085+z),4.10,.006,.011,rubber);
@@ -1320,6 +1329,18 @@ function pedestrianTransit(group,kit,resources){
   for(const z of [-1.8,-1.36,1.38,1.82]){
     frame.box(0,.011,z,3.92,.009,.018,'#c6ab80');
   }
+  for(const side of [-1,1]){
+    frame.box(side*1.91,.013,0,.025,.012,3.61,bronze);
+    frame.box(side*1.66,.014,0,.021,.012,2.72,nickel);
+    for(let i=-3;i<=3;i++){
+      frame.box(side*2.114,.325,i*.56,.041,.037,.51,bronze);
+      frame.box(side*2.122,.325,i*.56,.034,.061,.41,'#fff1c5');
+    }
+    for(const end of [-1,1]){
+      frame.box(side*1.97,.37,end*2.041,.152,.71,.163,'#667b74');
+      frame.box(side*1.97,.741,end*2.041,.159,.033,.169,bronze);
+    }
+  }
   frame.finish();
   const display=document.createElement('canvas');display.width=472;display.height=144;
   const dial=display.getContext('2d'),dialTexture=new T.CanvasTexture(display);
@@ -1336,6 +1357,7 @@ function pedestrianTransit(group,kit,resources){
     if(lastMetres===metres&&lastStatus===status)return;
     lastMetres=metres;lastStatus=status;
     dial.fillStyle='#102a32';dial.fillRect(0,0,472,144);
+    dial.fillStyle='#1d3f47';dial.fillRect(0,0,472,37);
     dial.save();dial.translate(150,0);
     dial.textAlign='left';dial.font='bold 25px sans-serif';dial.fillStyle='#c0dbce';dial.fillText('海面から',12,31);
     dial.textAlign='right';dial.fillStyle='#f1ca84';dial.fillText(status,306,31);

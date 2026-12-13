@@ -8,7 +8,7 @@ import * as T from 'three';
 
 const lit=m=>m&&(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshBasicMaterial);
 // 焼きこめる材質：画像を使わない単色のもの。画像を使う物（窓ごしの乗客の板）は、窓が1画素未満の遠さでは見えないので入れずに隠す。
-const bakeable=m=>lit(m)&&!m.map&&!m.emissiveMap&&!m.alphaMap&&m.visible!==false&&!m.isShaderMaterial;
+const bakeable=m=>lit(m)&&(!m.map||m.userData.farTint)&&!m.emissiveMap&&!m.alphaMap&&m.visible!==false&&!m.isShaderMaterial;
 function shown(object,stop){for(let o=object;o&&o!==stop;o=o.parent)if(!o.visible)return false;return true;}
 // 遠くで見え方が変わる違い（光を受けるか・発光・透け）ごとにまとめる。色は頂点の色に移す。
 // 粗さ・金属らしさの小さな違いは数画素では見分けられないので、組の最初の材質に合わせる。
@@ -66,7 +66,7 @@ export function bakeCar(car){
     const key=lookKey(material);
     if(!buckets.has(key))buckets.set(key,{material,list:[],cast:false,receive:false});
     const bucket=buckets.get(key);bucket.cast||=o.castShadow;bucket.receive||=o.receiveShadow;
-    bucket.list.push({geometry:o.geometry,matrix:new T.Matrix4().multiplyMatrices(toBody,o.matrixWorld),tint:material.color});
+    bucket.list.push({geometry:o.geometry,matrix:new T.Matrix4().multiplyMatrices(toBody,o.matrixWorld),tint:material.userData.farTint||material.color});
   });
   const meshes=[];
   for(const {material,list,cast,receive} of buckets.values()){
