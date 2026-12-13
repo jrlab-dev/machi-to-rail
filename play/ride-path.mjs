@@ -68,8 +68,15 @@ export function buildPath({kind,points,loop}){
   }
   const stops=[];
   if(rail&&!loop){
-    if(!straights.length||straights[0].start>0||straights[0].end<36||length-straights.at(-1).start<36||straights.at(-1).end<length-.001)
-      return bad('駅を置くため、両端に36mずつ直線を残してね。');
+    const first=straights[0],last=straights.at(-1);
+    const missing=[
+      {i:0,dir:segs[0].a+Math.PI,meters:36-(first?.start===0?first.end:0)},
+      {i:n-1,dir:segs.at(-1).a,meters:36-(last&&last.end>=length-.001?length-last.start:0)}
+    ].filter(d=>d.meters>1e-6);
+    if(missing.length){
+      const hint=missing.map(d=>(d.i?'終点':'始点')+' あと'+Math.ceil(d.meters-1e-6)+'m').join('・');
+      return {error:'駅の直線を矢印の方へ伸ばしてね。'+hint,missing};
+    }
     stops.push(18,length-18);
   }else if(rail){
     if(!segs.at(-1).angle&&straights.length>1&&straights[0].start===0){

@@ -50,7 +50,7 @@ function overlay(scene){
   function draw(points,loop,result,index,scale){
     group.visible=true;
     for(const b of group.children)if(b.isInstancedMesh)b.count=0;
-    const path=result.path,c=result.error?'#be3c2e':result.water?'#074787':'#056757';
+    const path=result.path,c=result.pending?'#38758a':result.error?'#be3c2e':result.water?'#074787':'#056757';
     band(path,c);
     const track=path?.samples||points.concat(loop&&points.length?[points[0]]:[]).map(([x,y])=>({x,y}));
     for(let i=1;i<track.length;i++){
@@ -63,6 +63,15 @@ function overlay(scene){
       const {x,y,a}=path.at(s);
       platform(x,y,34,Math.max(6,scale*9),a,'#fff9dc');
       platform(x,y,31,Math.max(3,scale*5),a,'#c3751e');
+    }
+    for(const {i,dir} of result.missing||[]){
+      const [x,y]=points[i],dx=scale*Math.cos(dir),dy=scale*Math.sin(dir);
+      for(const [w,color] of [[7,'#fffdf4'],[4,'#c33d20']]){
+        line(x+dx*23,y+dy*23,scale*26,scale*w,dir,color);
+        for(const a of [dir+.68,dir-.68])
+          line(x+dx*36-scale*6*Math.cos(a),y+dy*36-scale*6*Math.sin(a),scale*14,scale*w,a,color);
+      }
+      mark(x,y,scale*29,scale*29,0,'#e65431');
     }
     points.forEach(([x,y],i)=>{
       const d=scale*(i===index?23:17);
@@ -86,14 +95,16 @@ export function createPathEditor({scene,scale,save,cancel}){
   function refresh(){
     const {kind,points,loop}=current,n=points.length;
     result=check(current);
+    result.pending=n<(loop?3:2);
     const label=isRail(kind)?'軌道':'航路';
     title.textContent=RIDES[kind][0]+' · '+n+'点'+(result.path?' · '+Math.round(result.path.length)+'m':'');
-    note.classList.toggle('bad',!!result.error&&n>1&&selected<0);
+    note.classList.toggle('bad',!!result.error&&!result.pending&&selected<0);
     note.textContent=selected>=0?(selected+1)+'番の点を移す場所をタップ。もう一度押すと解除。':
-      n===0?'地図を順にタップ。ドラッグで地図を移動できます。':
-      result.error||(isRail(kind)?'金色は駅。':result.water?'水面を航行。':'水路も作ります。')+'点を押すと移動、直線を押すと点を追加。';
-    $('path-mode').textContent=loop?'⟳ 周回':'⇄ 往復';
+      n===0?(loop?'地図を順に3か所以上タップ。最後は自動でつながるよ。':'地図を順にタップ。空いた所をドラッグすると地図が動くよ。'):
+      result.pending?(loop?'あと'+(3-n)+'点で周回。最後は自動でつながるよ。':'次の点を地図に置いてね。'):
+      result.error||(isRail(kind)?'金色は駅。':result.water?'水面を航行。':'水路も作ります。')+'地図で延長、直線で点を追加。点はドラッグか、点→移動先の順に押す。';
     $('path-mode').setAttribute('aria-pressed',String(loop));
+    $('path-return').setAttribute('aria-pressed',String(!loop));
     $('path-delete').textContent=selected<0?'末尾を消す':'この点を消す';
     $('path-delete').disabled=!n;$('path-clear').disabled=!n;$('path-back').disabled=!history.length;
     $('path-save').textContent=label+'を完成';$('path-save').disabled=!!result.error;
@@ -134,7 +145,32 @@ export function createPathEditor({scene,scale,save,cancel}){
     }
     points.splice(insert,0,point);change(points);return true;
   }
-  $('path-mode').onclick=()=>change(current.points,!current.loop);
+  function grab([x,y],ground){
+    if(!current)return;
+    const before=current,prev=selected,tol=scale()*16;
+    let i=-1,best=tol;
+    before.points.forEach((p,j)=>{const d=gap(x,y,p);if(d<best){i=j;best=d;}});
+    if(i<0)return;
+    let preview=before;
+    function move(e){
+      if(current!==preview)return;
+      const at=ground(e);if(!at)return;
+      const points=before.points.slice();
+      points[i]=before.points[i].map((v,j)=>Math.round(v+at[j]-[x,y][j]));
+      current=preview=customRide(before.kind,points,before.loop);
+      selected=-1;refresh();
+    }
+    return {move,end(e,commit){
+      if(current!==preview)return;
+      if(commit)move(e);
+      const points=preview.points;
+      current=before;selected=prev;
+      if(commit&&gap(...points[i],before.points[i]))change(points);
+      else if(preview!==before)refresh();
+    }};
+  }
+  $('path-mode').onclick=()=>{if(!current.loop)change(current.points,true);};
+  $('path-return').onclick=()=>{if(current.loop)change(current.points,false);};
   $('path-delete').onclick=()=>change(current.points.filter((p,i)=>i!==(selected<0?current.points.length-1:selected)));
   $('path-back').onclick=()=>{if(history.length){current=history.pop();selected=-1;refresh();}};
   $('path-clear').onclick=()=>change([]);
@@ -145,5 +181,5 @@ export function createPathEditor({scene,scale,save,cancel}){
       zoom=scale();ink.draw(current.points,current.loop,result,selected,zoom);
     }
   }
-  return {open,close,tap,rescale};
+  return {open,close,tap,grab,rescale};
 }

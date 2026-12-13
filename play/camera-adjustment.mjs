@@ -14,22 +14,27 @@ export function adjustedCamera(shot,state,mode){
 }
 // Rebase after every finger-count change: lifting one finger must not jump or place a part.
 export function bindViewGestures(canvas,{drag,pinch,tap,wheel,onStart}){
- const pointers=new Map();let start=null,last=null,lastDistance=null,moved=false;
+ const pointers=new Map();let start=null,last=null,lastDistance=null,moved=false,grab=null;
+ function release(e,commit=false){
+   const active=grab;grab=null;
+   active?.end?.(e,commit);
+ }
  const rebase=()=>{last=[...pointers.values()][0]||null;lastDistance=pointers.size===2?Math.hypot(...[...pointers.values()][0].map((v,i)=>v-[...pointers.values()][1][i])):null;};
  function cancel(){
+   release();
    const ids=[...pointers.keys()];
    pointers.clear();start=null;last=null;lastDistance=null;moved=false;
    for(const id of ids)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
  }
  canvas.addEventListener('pointerdown',e=>{
    if(e.pointerType==='mouse'&&e.button!==0)return;
-   if(!pointers.size)onStart?.();
+   if(!pointers.size)grab=onStart?.(e);else release();
    canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);
    if(pointers.size===1){start=[e.clientX,e.clientY];moved=false;}else moved=true;
    rebase();
  });
- canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const p=[e.clientX,e.clientY];pointers.set(e.pointerId,p);if(pointers.size===2){const[a,b]=[...pointers.values()],distance=Math.hypot(a[0]-b[0],a[1]-b[1]);if(lastDistance>0&&distance>0)pinch(lastDistance/distance);lastDistance=distance;moved=true;return;}if(pointers.size!==1)return;const dx=p[0]-last[0],dy=p[1]-last[1];last=p;if(Math.hypot(p[0]-start[0],p[1]-start[1])>5)moved=true;if(moved)drag(dx,dy);});
- const end=(e,cancel)=>{if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(cancel)moved=true;if(!pointers.size&&!moved&&!cancel)tap(e);if(pointers.size)moved=true;rebase();};
+ canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const p=[e.clientX,e.clientY];pointers.set(e.pointerId,p);if(pointers.size===2){const[a,b]=[...pointers.values()],distance=Math.hypot(a[0]-b[0],a[1]-b[1]);if(lastDistance>0&&distance>0)pinch(lastDistance/distance);lastDistance=distance;moved=true;return;}if(pointers.size!==1)return;const dx=p[0]-last[0],dy=p[1]-last[1];last=p;if(Math.hypot(p[0]-start[0],p[1]-start[1])>5)moved=true;if(moved){if(grab?.move)grab.move(e);else drag(dx,dy);}});
+ const end=(e,cancel)=>{if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);release(e,!cancel&&moved);if(cancel)moved=true;if(!pointers.size&&!moved&&!cancel)tap(e);if(pointers.size)moved=true;rebase();};
  canvas.addEventListener('pointerup',e=>end(e,false));canvas.addEventListener('pointercancel',e=>end(e,true));canvas.addEventListener('lostpointercapture',e=>end(e,true));canvas.addEventListener('wheel',e=>{e.preventDefault();wheel(Math.exp(clamp(e.deltaY*.001,-.3,.3)));},{passive:false});
  return {cancel};
 }

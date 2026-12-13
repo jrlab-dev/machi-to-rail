@@ -1,5 +1,5 @@
 import {createPathEditor} from './ride-draw.mjs';
-import {pathKinds,isRail} from './ride-path.mjs';
+import {pathKinds,isRail,routeMotion} from './ride-path.mjs';
 import * as T from 'three';
 import {RIDES,rideRect,onWater} from './ride-catalog.mjs';
 import {rideSite,suggestRide} from './ride-sites.mjs';
@@ -8,12 +8,13 @@ const $=id=>document.getElementById(id);
 function controls(){
   $('editor').querySelector('.panel-title').insertAdjacentHTML('afterend',`
    <section id="ride-tools" hidden>
+    <div id="route-links"><button id="draw-rail">モノレールを引く</button><button id="draw-boat">船の航路を引く</button></div>
     <button id="ride-build">のりものを置く</button>
     <div id="ride-preview" hidden><strong></strong><p role="status"></p>
      <div><button id="ride-turn">↻ 回す</button><button id="ride-place">ここに置く</button><button id="ride-cancel">やめる</button></div>
     </div>
     <div id="ride-path" hidden><strong></strong><p role="status"></p>
-      <div><button id="path-mode" aria-label="往復と周回を切り替える">⇄ 往復</button><button id="path-delete"></button><button id="path-back">1つ戻す</button></div>
+      <div><button id="path-return">⇄ 往復</button><button id="path-mode">⟳ 周回</button><button id="path-delete"></button><button id="path-back">1つ戻す</button></div>
       <div><button id="path-clear">引き直す</button><button id="path-save"></button><button id="path-cancel">やめる</button></div>
     </div>
    </section>`);
@@ -23,6 +24,7 @@ function controls(){
     <p>駅や乗り場も一緒に置けます。各種類ひとつずつ。</p>
     <section></section>
    </dialog>`);
+  $('rail-layer').add(new Option('モノレールを引く','mono'));
   $('camera-scroll').insertAdjacentHTML('afterbegin','<select id="ride-watch" aria-label="のりものに乗る" hidden></select>');
   $('stage').insertAdjacentHTML('beforeend',`<div id="ride-controls" hidden>
    <button id="ride-view">乗車視点</button><button id="ride-pause">一時停止</button><button id="ride-return">街に戻る</button></div>`);
@@ -56,8 +58,28 @@ function controls(){
   #ride-menu [data-draw]{flex:1 0 100%;background:#fafffb;color:#11594e}
   #ride-path>div{display:flex;gap:5px;margin-top:6px}
   #ride-path button{flex:1;white-space:nowrap;padding:5px 3px;font-size:12px}
-  #ride-tools #path-save,#ride-tools #path-mode[aria-pressed=true]{background:#176758;color:white}
+  #ride-tools #path-save,#ride-tools #ride-path [aria-pressed=true]{background:#176758;color:white}
   #ride-tools #ride-build{width:100%}
+  #route-links{display:flex;gap:6px;margin-bottom:6px}
+  #ride-tools #route-links button{flex:1;min-width:0;background:#e1f3eb;padding:5px}
+  #ride-tools #draw-boat{background:#e2f3fb;color:#164b64}
+  #editor.ride-placing #route-links{display:none}
+  #ride-menu.quick article{display:block;padding:10px;line-height:1.6}
+  #ride-menu.quick [data-draw]{width:100%;margin-top:10px;color:white;background:#176758}
+  #ride-menu.quick small{min-height:36px}
+  #ride-menu.quick [data-board]{margin-top:6px;width:100%;color:#15463f;background:white}
+  body:has(#ride-controls:not([hidden])) #transport{display:none!important}
+  #stage:has(#ride-controls:not([hidden]))~#cameras{height:58px}
+  #stage:has(#ride-controls:not([hidden]))~#cameras #camera-scroll{display:flex;justify-content:center}
+  #stage:has(#ride-controls:not([hidden]))~#cameras>:not(#camera-scroll),
+  #stage:has(#ride-controls:not([hidden]))~#cameras #camera-scroll>:not(#ride-watch,#time-of-day){display:none!important}
+  #transport[data-ride-label]{display:flex;align-items:center;justify-content:center;gap:10px}
+  #transport[data-ride-label]::before{content:attr(data-ride-label);font-weight:700;font-size:14px}
+  #transport[data-ride-label]>:not(#play,#sound,#quality){display:none!important}
+  @media(max-width:600px){#transport[data-ride-label] #play{flex:1}#transport[data-ride-label] #quality{display:none}}
+  @media(max-width:390px){header nav #mode-build{padding-inline:1px;font-size:clamp(9px,2.7vw,11px);white-space:nowrap}}
+  #ride-controls::before{content:attr(data-label) attr(data-progress);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:10px 10px 0 0;background:#153b39e8;color:white;font-size:13px}
+  @media(max-width:390px){#ride-controls button{padding:5px 7px}#ride-tools #ride-path button{padding:4px 1px;font-size:12px}}
   #ride-path p{font-size:13px;line-height:1.45;margin:4px 0}
   #ride-path p.bad{color:#a23520}
   #ride-path button:disabled{opacity:.48}
@@ -88,6 +110,7 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
   ghost.add(box,tip);scene.add(ghost);ghost.visible=false;
   let draft,inspect,focus=null,aboard=false,paused=false,elapsed=0,owner;
   const buttons=$('ride-controls');
+  let quick='';
   const paths=createPathEditor({scene,scale,save,cancel});
   function exit(){
     $('stage').classList.remove('air-window');
@@ -106,10 +129,21 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
     if(menu.open)menu.close();
   }
   function leave(){cancel();exit();}
+  function primaryRide(){
+    const rides=current().rides||[];
+    for(let i=rides.length-1;i>=0;i--)if(!entries.get(rides[i].kind)?.error)return rides[i].kind;
+  }
   function choices(){
     const list=current().rides||[];
+    const primary=primaryRide();
+    if(primary&&!current().rails.length&&!inReplay())$('transport').dataset.rideLabel=RIDES[primary][0];
+    else delete $('transport').dataset.rideLabel;
     const problem=list.some(r=>entries.get(r.kind)?.error);
     $('ride-build').textContent='のりものを置く　'+list.length+' / 8'+(problem?'　要確認':'');
+    const rail=list.some(r=>isRail(r.kind)&&r.points),boat=list.some(r=>onWater(r.kind)&&r.points);
+    $('draw-rail').textContent=rail?'モノレールを編集':'モノレールを引く';
+    $('draw-boat').textContent=boat?'船の航路を編集':'船の航路を引く';
+    $('rail-layer').options[2].textContent=$('draw-rail').textContent;
     picker.replaceChildren(new Option('のりものに乗る',''));
     for(const {kind} of list)if(entries.get(kind)?.model)picker.add(new Option(RIDES[kind][0],kind));
     const wasHidden=picker.hidden;
@@ -124,6 +158,15 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
       const model=await makeRide(ride.kind,water,path);
       if(entries.get(ride.kind)!==entry){model.dispose();return;}
       entry.model=model;
+      if(path&&onWater(ride.kind)){
+        const motion=routeMotion(path);
+        entry.progress=time=>{
+          const {s,dir}=motion(time);
+          if(path.loop)return '　'+Math.floor(s)+' / '+Math.round(path.length)+'m';
+          const left=Math.ceil(dir===1?path.length-s:s);
+          return left?'　'+(dir===1?'終点':'始点')+'まで '+left+'m':'　折り返し中';
+        };
+      }
       if(!path){model.root.position.set(ride.x,0,-ride.y);model.root.rotation.y=ride.turn*Math.PI/2;}
       model.root.visible=draft?.kind!==ride.kind;scene.add(model.root);
     }catch(e){
@@ -179,14 +222,18 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
       const next=(t.rides||[]).filter(r=>r.kind!==kind);
       if(ride)next.push(ride);
       if(next.length)t.rides=next;else delete t.rides;
-    },RIDES[kind][0]+(ride?'を置きました。編集を閉じると動きます。':'を片づけました。'));
+    },RIDES[kind][0]+(ride?(current().rails.length?'を置きました。「のりものを置く」から乗れるよ。':'を置きました。下の「乗る」で出発！'):'を片づけました。'));
     if(ride)move(ride);
   }
   function viewLabel(){
     $('stage').classList.toggle('air-window',aboard&&(focus==='plane'||focus==='heli'));
     if(!inReplay()&&!current().rails.length)$('play').textContent='降りる';
-    $('view-name').textContent=RIDES[focus][0]+(aboard?'・乗車':'・追跡');
-    $('ride-view').textContent=aboard?'外から見る':'乗車視点';
+    const route=current().rides.find(r=>r.kind===focus),water=onWater(focus);
+    buttons.dataset.progress='';
+    buttons.dataset.label=RIDES[focus][0]+(route?.points?(route.loop?'・周回':'・往復'):'');
+    $('view-name').textContent=RIDES[focus][0]+(aboard?(water?'・乗船':'・乗車'):'・追跡');
+    $('ride-return').textContent='降りる';
+    $('ride-view').textContent=aboard?'外から見る':water?'船から見る':'乗車視点';
     $('ride-pause').textContent=paused?'再開':'一時停止';
   }
   function board(kind){
@@ -195,12 +242,26 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
   }
   function fillMenu(){
     const list=menu.querySelector('section');list.replaceChildren();
+    menu.classList.toggle('quick',!!quick);
+    $('ride-heading').textContent=quick==='rail'?'モノレールを選ぶ':quick?'船を選ぶ':'街ののりもの';
+    menu.querySelector('p').textContent=quick?'種類を選んで、地図でコースを引こう。':'駅や乗り場も一緒に置けます。各種類ひとつずつ。';
     for(const [kind,[label,hint]] of Object.entries(RIDES)){
+      if(quick&&!(quick==='rail'?isRail(kind):onWater(kind)))continue;
       const e=entries.get(kind),row=document.createElement('article');
       const add=(attr,text,fn)=>{
         const b=document.createElement('button');b.dataset[attr]=kind;b.textContent=text;b.onclick=fn;row.append(b);return b;
       };
       const custom=!!current().rides?.find(r=>r.kind===kind)?.points;
+      if(quick){
+        const title=document.createElement('strong'),info=document.createElement('small');
+        title.textContent=label;
+        info.textContent=e&&!custom?'完成すると今のコースと入れ替わるよ。':hint;
+        row.append(title,info);
+        const draw=add('draw',(isRail(kind)?'線路':'航路')+(custom?'を編集':'を引く'),()=>begin(kind,true));
+        draw.setAttribute('aria-label',label+'の'+draw.textContent);
+        if(e?.model)add('board','乗る',()=>board(kind));
+        list.append(row);continue;
+      }
       const b=add('ride',label,()=>begin(kind,custom)),info=document.createElement('small');
       info.textContent=e?e.error?'要移動・'+e.error:e.model?(custom?'自作コース・タップで編集':'配置済み・タップで移動'):'読み込み中…':hint;
       b.append(info);
@@ -212,7 +273,10 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
       list.append(row);
     }
   }
-  $('ride-build').onclick=()=>{fillMenu();menu.showModal()};
+  function showMenu(kind=''){quick=kind;fillMenu();menu.showModal();}
+  $('ride-build').onclick=()=>showMenu();
+  $('draw-rail').onclick=()=>showMenu('rail');
+  $('draw-boat').onclick=()=>showMenu('boat');
   $('ride-close').onclick=()=>menu.close();
   $('ride-turn').onclick=()=>{draft.turn=(draft.turn+1)%4;preview()};
   $('ride-cancel').onclick=cancel;
@@ -233,7 +297,7 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
   function play(){
     if(!entries.size)return false;
     if(focus)exit();
-    else if(picker.length>1)board(picker.options[1].value);
+    else if(entries.get(primaryRide())?.model)board(primaryRide());
     else say('のりものの置き場所と読み込みを確認してね。');
     return true;
   }
@@ -250,6 +314,8 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
       const close=kind===focus||(!focus&&camera.position.distanceToSquared(root.position)<150**2);
       const {x,y,z,a,d,front,cab,grade=0}=step(replayTime??elapsed,phase,close);
       if(kind!==focus)continue;
+      const progress=entries.get(kind).progress?.(replayTime??elapsed);
+      if(progress&&progress!==buttons.dataset.progress)buttons.dataset.progress=progress;
       const c=Math.cos(a),s=Math.sin(a),dist=d*Math.max(1,.94/camera.aspect);
       if(aboard&&cab){
         eye.set(cab.x,y+.7,-cab.y);aim.set(cab.x+20*Math.cos(cab.a),y-.7,-cab.y-20*Math.sin(cab.a));
@@ -269,5 +335,5 @@ export function createTownRides({scene,kit,current,move,scale,clearTools,commit,
       camera.near=.12;camera.fov=aboard?65:49;camera.updateProjectionMatrix();
     }
   }
-  return {sync,leave,exit,tap,play,update,warning,riding:()=>!!focus,drawing:()=>!!draft&&!$('ride-path').hidden,time:()=>elapsed,running:()=>!paused&&picker.length>1};
+  return {sync,leave,exit,tap,play,update,warning,grab:paths.grab,railMenu:()=>showMenu('rail'),riding:()=>!!focus,drawing:()=>!!draft&&!$('ride-path').hidden,time:()=>elapsed,running:()=>!paused&&picker.length>1};
 }

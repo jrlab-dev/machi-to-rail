@@ -1756,7 +1756,17 @@ function tapPaintedTrain(){
  }
 }
 const viewGestures=bindViewGestures(canvas,{
- onStart:()=>{lastCameraDrag=performance.now();manualView();},
+ onStart:e=>{
+   lastCameraDrag=performance.now();manualView();
+   if(mode!=='build'||!rideUI.drawing())return;
+   const rect=canvas.getBoundingClientRect(),hit=new T.Vector3();
+   function ground(p){
+     ray.setFromCamera(new T.Vector2((p.clientX-rect.left)/rect.width*2-1,1-(p.clientY-rect.top)/rect.height*2),camera);
+     return ray.ray.intersectPlane(plane,hit)?[hit.x,-hit.z]:null;
+   }
+   const point=ground(e);
+   return point&&rideUI.grab(point,ground);
+ },
  drag:(dx,dy)=>{if(shipInterior||freeWalking()){if(!shipInterior?.moving)activeWalker().look(dx,dy);return;}if(mode==='build'){lastEditDrag=performance.now();orbitGoal=null;const f=orbit.distance/Math.max(200,canvas.clientHeight);orbit.x-=dx*f;orbit.y+=dy*f;}else{
    const now=performance.now(),maxPixels=Math.min(40,now-lastCameraDrag)*.32;
    lastCameraDrag=now;
@@ -1764,7 +1774,7 @@ const viewGestures=bindViewGestures(canvas,{
    if(camMode==='orbit'){orbit.yaw-=dx*.0022;orbit.pitch=Math.max(.13,Math.min(1.49,orbit.pitch+dy*.0018));}
    else if(canAdjustView()){manualView();viewAdjustment=dragAdjustment(viewAdjustment,dx*.45,dy*.45);}
  }},pinch:zoomView,wheel:zoomView,
- tap:e=>{if(shipInterior||freeWalking()){if(!destMenu.hidden){setDestMenu(false);return;}walkFloorTap(e);return;}if(!paintDraft&&mode!=='build')return;const rect=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);if(paintDraft){tapPaintedTrain();return;}if(ROAD_TYPES.includes(tool))orbitGoal=null;const hit=new T.Vector3(),railHit=!tool&&!landUI?.active&&!firstFieldRail?ray.intersectObjects([...markers.children,...railRoot.children],true)[0]:null;if(railHit)tapWorld(railHit.point.x,-railHit.point.z);else if(ray.ray.intersectPlane(plane,hit))tapWorld(hit.x,-hit.z);}
+ tap:e=>{if(shipInterior||freeWalking()){if(!destMenu.hidden){setDestMenu(false);return;}walkFloorTap(e);return;}if(!paintDraft&&mode!=='build')return;const rect=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);if(paintDraft){tapPaintedTrain();return;}if(ROAD_TYPES.includes(tool))orbitGoal=null;const hit=new T.Vector3(),railHit=!rideUI.drawing()&&!tool&&!landUI?.active&&!firstFieldRail?ray.intersectObjects([...markers.children,...railRoot.children],true)[0]:null;if(railHit)tapWorld(railHit.point.x,-railHit.point.z);else if(ray.ray.intersectPlane(plane,hit))tapWorld(hit.x,-hit.z);}
 });
 window.addEventListener('blur',viewGestures.cancel);
 window.addEventListener('pagehide',viewGestures.cancel);
@@ -3186,7 +3196,9 @@ $('#load-town').onchange=async e=>{
  townImportBusy=true;ui();try{const next=await readFile(e.target,validateScene);if(!next)return;const dialog=$('#town-import-confirm');dialog.returnValue='cancel';const accepted=await new Promise(resolve=>{dialog.addEventListener('close',()=>resolve(dialog.returnValue==='load'),{once:true});dialog.showModal();});if(!accepted)return;townImportBusy=false;await switchTown('mine',false,next);}catch(error){say(error.message);}finally{townImportBusy=false;ui();}
 };
 $('#town-menu-open').onclick=()=>openTownChooser();
-$('#rail-layer').onchange=()=>{railLayer=$('#rail-layer').value;firstFieldRail=null;tool=null;stationTool=false;connectorMode=false;connectorStart=null;palette();};
+$('#rail-layer').onchange=()=>{
+ if($('#rail-layer').value==='mono'){$('#rail-layer').value=railLayer;rideUI.railMenu();return;}
+ railLayer=$('#rail-layer').value;firstFieldRail=null;tool=null;stationTool=false;connectorMode=false;connectorStart=null;palette();};
 $('#replay').onclick=()=>enterReplay();$('#exit-replay').onclick=exitReplay;$('#export-replay').onclick=()=>{if(journey)saveFile(journey,'わたしの街の走行.json')};$('#import-replay').onchange=async e=>{if(journeyCapturing){e.target.value='';return;}if(townSwitchBusy||townImportBusy||sceneReading||loadingModel||paintBaseTown||recording||recordStarting){e.target.value='';say('準備が終わってから走行記録を読みこんでください。');return;}sceneReading=true;ui();try{const data=await readFile(e.target,validateReplay);if(data){replayEpoch.suppress();journey=data;sceneReading=false;await enterReplay(data)}}catch(e){say(e.message,true)}finally{sceneReading=false;ui();}};$('#seek').oninput=()=>{if(replay){soundscape?.reset();resetDirector();replayTime=Number($('#seek').value)/1000*replay.frames.at(-1).t;replayPlaying=false;ui()}};$('#record').onclick=()=>startRecord(false);$('#auto-record').onclick=()=>{if(!mime||recording||recordStarting||loadingModel||paintDraft||trafficSelecting)return;startRecord(true);};$('#stop-record').onclick=stopRecord;
 window.addEventListener('storage',event=>{if(event.key===USAGE_KEY){if(!usageMemoryOnly){try{trainUsage=readUsage(localStorage);choicesKey='';}catch{usageMemoryOnly=true;}}return;}if((event.key==='rail-town-v2'&&event.newValue!==liveTownText)||(event.key==='rail-town-slots-v1'&&event.newValue!==townStore.raw)){townWritable=false;townStoreError='街が別の画面で変わりました。この画面の街はファイル保存できます。開き直してから切りかえてください。';say(townStoreError);ui();return;}if(event.key!==LIBRARY_KEY||savingTrain)return;try{trainLibrary=readLibrary(localStorage);libraryWritable=townWritable;libraryError=townWritable?'':townStoreError;ui();}catch{libraryWritable=false;libraryError='保存した電車を読みこめません。元のデータを守るため保存を止めています。';}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){soundscape?.reset();cablewayAudio?.reset();lakewayAudio?.reset();intercityFleet?.stop();trainState.playing=false;trainState.speed=0;if(oppositeState){oppositeState.playing=false;oppositeState.speed=0;}replayPlaying=false;stopRecord();finishJourney();if(audioContext)audioContext.suspend();ui()}else{last=performance.now();if(audioEnabled&&audioContext)audioContext.resume()}});window.addEventListener('pagehide',()=>{persist();finishJourney();stopRecord()});
@@ -3217,7 +3229,7 @@ if(localStorage.readOnly&&!townStoreError){
  libraryError='このスマホ・パソコンの保存庫を開けないため、移行前のデータを一時表示しています。編集した街はファイルに保存してください。';
  $('#save-status').textContent=libraryError;
 }
-const townChooser=setupTownChooser({current:()=>({active:townStore.active,saved:Object.keys(townStore.slots),slots:townStore.slots,error:townStoreError}),select:switchTown,edit:()=>setMode('build'),blocked:townBlockReason});
+const townChooser=setupTownChooser({current:()=>({fixed:!!(town.trip||isStationLoop(town)||isMountain(town)),active:townStore.active,saved:Object.keys(townStore.slots),slots:townStore.slots,error:townStoreError}),select:switchTown,edit:()=>setMode('build'),blocked:townBlockReason});
 setupTownDeletion({snapshot:()=>({...townStore,live:liveTownText}),blocked:townBlockReason,erase:async(snapshot,id)=>{
  if(townBlocked())throw Error(townBlockReason());
  if(townStore.temporary)throw Error(libraryError);
@@ -3241,7 +3253,11 @@ async function init(){try{await Promise.all(Object.keys(KIT.pieces).filter(k=>k!
   fit();palette();
   await Promise.all([trainPreparation,trafficLoad]);
   }
-  setLighting('day');if(isSuspended(town))setCamera('front');else if(isIsland(town)||isMountain(town)||isIntercity(town))setCamera('follow');else if(isTokyo(town))setCamera('front');else if(activeDistrict)setCamera('station');bootFrames=0;requestAnimationFrame(animate);if(entryId==='workshop')showWorkshop();const entryURL=new URL('./',location.href);entryURL.search=location.search;entryURL.searchParams.delete('town');window.history.replaceState(null,'',entryURL);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
+  setLighting('day');if(isSuspended(town))setCamera('front');else if(isIsland(town)||isMountain(town)||isIntercity(town))setCamera('follow');else if(isTokyo(town))setCamera('front');else if(activeDistrict)setCamera('station');bootFrames=0;requestAnimationFrame(animate);if(entryId==='workshop')showWorkshop();
+  if(new URLSearchParams(location.search).get('edit')==='1'&&townStore.active===entryId&&['empty','field-plain','field-coast','field-river'].includes(entryId)){
+    setMode('build');say('モノレールや船を選ぶと、自分でコースを引けるよ。');
+  }
+  const entryURL=new URL('./',location.href);entryURL.search=location.search;entryURL.searchParams.delete('town');entryURL.searchParams.delete('edit');window.history.replaceState(null,'',entryURL);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
 setupColorPicker();
 window.addEventListener('hashchange',()=>{if(location.hash==='#san-kai')location.reload();});
 init();

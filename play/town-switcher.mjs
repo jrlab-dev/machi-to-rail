@@ -53,6 +53,13 @@ export function setupTownChooser({current,select,edit,blocked}){
 for(const choice of visibleTownChoices(state)){const b=document.createElement('button'),img=document.createElement(choice.image?'img':'div'),text=document.createElement('span'),name=document.createElement('strong'),description=document.createElement('small'),saved=document.createElement('em');b.type='button';b.className='town-card';b.dataset.townId=choice.id;b.setAttribute('aria-current',String(choice.id===state.active));if(choice.image){img.src='./assets/'+choice.image;img.alt='';img.loading='lazy';img.width=360;img.height=200;}else{img.className=choice.id==='mine'?'town-mine-art':'town-empty-art';img.textContent=choice.id==='mine'?'⌂ MY TOWN':choice.id==='mountain'?'▲ 登山鉄道':'＋';img.setAttribute('aria-hidden','true');}name.textContent=choice.name;description.textContent=choice.description;saved.textContent=choice.id===state.active?'いま開いています':townSaveLabel(choice.id,state.slots?.[choice.id]);text.append(name,description,saved);b.append(img,text);b.disabled=false;b.onclick=()=>run(()=>select(choice.id,false));cards.append(b);}
   const hasTown=id=>id===state.active||state.saved.includes(id);
   const empty=document.querySelector('#town-empty');
+  const editButton=document.querySelector('#town-edit-current');
+  const fixed=state.fixed,heading=document.querySelector('#town-edit-panel h3');
+  if(heading){
+   editButton.hidden=!!fixed;
+   heading.textContent=fixed?'この街は専用コースです':'今の街を、自由につくる';
+   heading.nextElementSibling.textContent=fixed?'ここでは線路を変えられません。下から別の土地を選んでつくろう。':'線路・建物・道路を置いたり、位置を変えたりできます。別の街を選んでも、保存した続きからもどれます。';
+  }
   empty.disabled=false;
   empty.textContent=hasTown('empty')?'空の土地のつづき':'空の土地からつくる';
   for(const button of dialog.querySelectorAll('[data-field]')){
