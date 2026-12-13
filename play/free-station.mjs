@@ -1,6 +1,6 @@
 // 自由編集の駅（設計書/自由編集の駅_20261126.md）。描画を持たない計算だけの部品。
 // core.mjs とは循環 import になるので、core の値はモジュールの上の段では使わない（関数の中だけで使う）。
-import {allPorts,matches,sampleItem,makeRoute,sampleRoute,formationAdvance,formationLength,formationFitsRoute,distanceOnRoute,BUILDING_TYPES,ROAD_TYPES} from './core.mjs?v=town-edit-1';
+import {allPorts,matches,sampleItem,makeRoute,sampleRoute,formationAdvance,formationLength,formationFitsRoute,distanceOnRoute,BUILDING_TYPES,ROAD_TYPES,STREET_ITEMS} from './core.mjs?v=town-edit-1';
 import {ROAD_CATALOG} from './road-network.mjs?v=rail-90';
 import {CLEARANCE} from './rail-elevation.mjs?v=rail-90';
 
@@ -129,7 +129,7 @@ export function rectsOverlap(a,b,eps=1e-6){
  }return true;
 }
 function insideRect(r,x,y,margin=0){const c=Math.cos(r.angle),s=Math.sin(r.angle),dx=x-r.cx,dy=y-r.cy;return Math.abs(c*dx+s*dy)<=r.hx+margin&&Math.abs(-s*dx+c*dy)<=r.hy+margin;}
-export function propBox(p){const half=p.type==='warehouse'?10:8;return {cx:p.pose[0],cy:p.pose[1],angle:p.pose[2],hx:half,hy:7};}
+export function propBox(p){const [hx,hy]=STREET_ITEMS[p.type]||[p.type==='warehouse'?10:8,7];return {cx:p.pose[0],cy:p.pose[1],angle:p.pose[2],hx,hy};}
 export function roadRects(p){
  const entry=ROAD_CATALOG[p.type];if(!entry)return [];const c=Math.cos(p.pose[2]),s=Math.sin(p.pose[2]),w=q=>[p.pose[0]+c*q[0]-s*q[1],p.pose[1]+s*q[0]+c*q[1]];
  return entry.segments.map(([a,b])=>{const A=w(a),B=w(b);return {cx:(A[0]+B[0])/2,cy:(A[1]+B[1])/2,angle:Math.atan2(B[1]-A[1],B[0]-A[0]),hx:Math.hypot(B[0]-A[0],B[1]-A[1])/2,hy:(entry.width||8)/2};});
@@ -139,7 +139,7 @@ export function stationConflicts(town,kit,station,{geometry=null,others=[],index
  const g=geometry||stationGeometry(station,town.rails,kit,index);if(!g)return [];
  const rects=stationFootprint(g,station.side),platforms=rects.filter(r=>r.kind==='platform'),out=[];
  for(const p of town.props){
-  if(BUILDING_TYPES.includes(p.type)){if(rects.some(r=>rectsOverlap(r,propBox(p))))out.push({kind:'building',uid:p.uid,x:p.pose[0],y:p.pose[1],h:0,r:11});}
+  if(BUILDING_TYPES.includes(p.type)||STREET_ITEMS[p.type]){if(rects.some(r=>rectsOverlap(r,propBox(p))))out.push({kind:'building',uid:p.uid,x:p.pose[0],y:p.pose[1],h:0,r:11});}
   else if(ROAD_TYPES.includes(p.type)){const rr=roadRects(p);if(platforms.some(r=>rr.some(q=>rectsOverlap(r,q))))out.push({kind:'road',uid:p.uid,x:p.pose[0],y:p.pose[1],h:0,r:11});}
  }
  const own=new Set(station.rails),sides=platformSides(station.side),bs=buildingSide(station.side);

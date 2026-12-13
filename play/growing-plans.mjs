@@ -1,4 +1,4 @@
-import {point,sampleItem,transform,ROAD_TYPES,propLimit} from './core.mjs?v=town-edit-1';
+import {point,sampleItem,transform,ROAD_TYPES,propLimit,STREET_ITEMS,BUILDING_TYPES} from './core.mjs?v=town-edit-1';
 import {landAt} from './growing-land.mjs?v=rail-94';
 import {rectsOverlap,roadRects,stationGeometry,stationFootprint} from './free-station.mjs?v=town-edit-1';
 
@@ -8,6 +8,10 @@ const occupied='ここには 線路や 建物が あるよ。すこし はなし
 
 function propRects(p){
   if(ROAD_TYPES.includes(p.type))return roadRects(p).map(r=>({...r,hy:r.hy+1.2}));
+  if(STREET_ITEMS[p.type]){
+    const [hx,hy]=STREET_ITEMS[p.type];
+    return [{cx:p.pose[0],cy:p.pose[1],angle:p.pose[2],hx,hy}];
+  }
   // Buildings scale vertically in the editor. Include the pavement around the wall.
   const tree=p.type==='tree',warehouse=p.type==='warehouse';
   const hx=tree?4*p.scale:warehouse?11.5:9.5,hy=tree?4*p.scale:warehouse?9.5:8.5;
@@ -121,7 +125,7 @@ export function growingStamp(town,kit,kind,x,y,angle=0){
   const rows=[...[-20,0,20].map(dx=>['road',dx,0,1]),...blocks[kind]];
   if(town.props.length+rows.length>propLimit(town))throw Error('この土地に おける 数を こえるよ。');
   let uid=town.props.reduce((n,p)=>Math.max(n,p.uid),0);
-  const props=rows.map(([type,dx,dy,scale])=>({uid:++uid,type,pose:transform([dx,dy,0],[x,y,angle]),scale,tint:'#ffffff'}));
+  const props=rows.map(([type,dx,dy,scale])=>({uid:++uid,type,pose:transform([dx,dy,BUILDING_TYPES.includes(type)?Math.sign(dy)*Math.PI/2:0],[x,y,angle]),scale,tint:'#ffffff'}));
   const error=checkGrowingPlacement(town,kit,{props});
   if(error)throw Error(error);
   const rects=props.flatMap(propRects);

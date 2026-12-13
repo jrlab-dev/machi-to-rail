@@ -84,9 +84,42 @@ export function bakeFacade(data,source,apartment=false,doc=document){
       const bottom=Math.min(...points.map(p=>p[1])),top=Math.max(...points.map(p=>p[1]));
       const rect=[x+left*w,y+(1-top)*h,(right-left)*w,(top-bottom)*h];
       paint(g,source.color,overlay,...rect);
-      if(kind(overlay,apartment)==='lit')paint(l,source.light,overlay,...rect);
+      if(kind(overlay,apartment)==='lit'){
+        // Paint each pane once into the existing light atlas.
+        const [px,py,rw,rh]=rect,n=Math.abs(Math.round(px*31+py*17+rw*13));
+        const panes=Math.max(1,Math.round(rw/32)),step=rw/panes;
+        for(let j=0;j<panes;j++){
+          const key=n+j*13,blind=(key%5)*.09;
+          l.fillStyle=['#e8b375','#cf9967','#acbac3','#e2c597','#9a765b','#f4d199','#abb4ad'][key%7];
+          l.fillRect(px+j*step+1,py+rh*blind,Math.max(1,step-2),rh*(1-blind));
+        }
+      }
     }
     wall.bakedUV=[[x,y+h],[x+w,y+h],[x+w,y],[x,y]].map(p=>[p[0]/plan.width,p[1]/plan.height]);
+  }
+  if(apartment){
+    // Four versions of a stairwell window, sharing the spare top of the texture.
+    const panels=plan.faces.filter(f=>f.vertices.length===4&&!f.removed&&!f.bakedUV&&Math.abs(f.vertices[0].n[1])<.01);
+    const back=panels.filter(f=>{const t=frame(f);return t.w>2.7&&t.w<3.7&&t.h>2.8&&t.h<3.1&&
+      (Math.abs(t.n[2])>.99||t.n[0]>.99);});
+    if(back.length){
+      const y=12,w=52,h=52;
+      for(let i=0;i<4;i++){
+        const x=272+58*i;
+        paint(g,source.color,back[0],x-2,y-2,w+4,h+4);
+        g.fillStyle='#663f30';g.fillRect(x+9,y+11,34,25);
+        g.fillStyle=i===1?'#7f9ca5':'#506977';g.fillRect(x+11,y+13,30,21);
+        g.fillStyle='#d3c6ac';g.fillRect(x+25,y+12,2,22);g.fillRect(x+7,y+35,38,3);
+        if(i>=2){
+          l.fillStyle=i===2?'#d5ab77':'#a0b7c1';
+          l.fillRect(x+11,y+14,14,20);l.fillRect(x+27,y+14,14,20);
+        }
+      }
+      back.forEach((f,j)=>{
+        const x=272+58*((j*13+Math.floor(j/5)*3)%7%4);
+        f.bakedUV=[[x,y+h],[x+w,y+h],[x+w,y],[x,y]].map(([u,v])=>[u/plan.width,v/plan.height]);
+      });
+    }
   }
   const mesh={vertices:[],indices:[]};
   for(const face of plan.faces.filter(f=>!f.removed)){

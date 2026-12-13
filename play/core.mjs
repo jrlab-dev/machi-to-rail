@@ -103,7 +103,24 @@ export const BUILDING_TYPES=['shop','warehouse','hotel','office','apartment'];
 export const ROAD_TYPES=['road','corner','tee','junction','crossing'];
 // 自由編集の駅。だめな駅だけ捨てる。空なら項目を出さない（駅の無い街の保存結果を変えない）。
 function stationField(raw,rails,kit){if(raw===undefined)return {};const stations=normalizeStations(raw,rails,kit);return stations.length?{stations}:{};}
-export const propLimit=town=>town?.version===4&&town.land?800:200;
+export const isMidori=town=>town?.district==='midori-central-v1';
+export const propLimit=town=>town?.version===4&&town.land?800:isMidori(town)?400:200;
+// Half extents. These props have no vehicle ports and never join road traffic.
+export const STREET_ITEMS=Object.freeze({plaza:[8,4],walk:[6,2],lamp:[.65,.65]});
+export function facingRoad(x,y,props){
+  let best=32,angle=0;
+  for(const r of props){
+    if(!ROAD_TYPES.includes(r.type))continue;
+    const [rx,ry,a]=r.pose,c=Math.cos(a),s=Math.sin(a);
+    const along=(x-rx)*c+(y-ry)*s,across=(y-ry)*c-(x-rx)*s;
+    const d=Math.hypot(Math.max(0,Math.abs(along)-10),across);
+    if(d>=best||d<.01)continue;
+    best=d;
+    // The entrance faces local -X. Keep each facade parallel to its street.
+    angle=a+(Math.abs(along)>10+Math.abs(across)?(along>0?0:Math.PI):(across>0?Math.PI/2:-Math.PI/2));
+  }
+  return angle;
+}
 export function validateScene(raw,kit){
   if(raw?.version===1&&Array.isArray(raw.items))raw={format:'rail-town',version:2,rails:raw.items,props:[],train:'original'};
   if(!raw||raw.format!=='rail-town'||![2,3,4].includes(raw.version)||!Array.isArray(raw.rails)||raw.rails.length>300||!Array.isArray(raw.props)||raw.props.length>propLimit(raw))throw Error('この街ファイルは読みこめません。');
@@ -114,7 +131,7 @@ export function validateScene(raw,kit){
   if(raw.mountain!==undefined&&(!isMountain(raw)||raw.rails.length||raw.props.length||(!mountainTypeAllowed(raw.train)||!mountainTypeAllowed(raw.oppositeTrain||raw.train))||raw.formation?.count!==2))throw Error('登山鉄道は2両編成です。新幹線とリニアは走れません。');
   const ids=new Set();
   const rails=raw.rails.map(x=>{if(!x||typeof x!=='object')throw Error('線路データに不正な値があります。');registerConnector(x.piece,kit);if(!Number.isInteger(x.uid)||x.uid<1||ids.has(x.uid)||!Object.hasOwn(kit.pieces,x.piece)||!Array.isArray(x.pose)||x.pose.length!==3||!x.pose.every(finite)||x.branch&&!['B','C'].includes(x.branch))throw Error('線路データに不正な値があります。');ids.add(x.uid);return{uid:x.uid,piece:x.piece,pose:[...x.pose],branch:x.branch||'B'}});
-  ids.clear();const props=raw.props.map(x=>{if(!Number.isInteger(x.uid)||ids.has(x.uid)||![...BUILDING_TYPES,...ROAD_TYPES,'tree'].includes(x.type)||!Array.isArray(x.pose)||x.pose.length!==3||!x.pose.every(finite)||!Number.isFinite(x.scale)||x.scale<.5||x.scale>2||!/^#[0-9a-f]{6}$/i.test(x.tint||''))throw Error('建物データに不正な値があります。');ids.add(x.uid);return{uid:x.uid,type:x.type,pose:[...x.pose],scale:x.scale,tint:x.tint}});
+  ids.clear();const props=raw.props.map(x=>{if(!Number.isInteger(x.uid)||ids.has(x.uid)||![...BUILDING_TYPES,...ROAD_TYPES,'tree',...Object.keys(STREET_ITEMS)].includes(x.type)||!Array.isArray(x.pose)||x.pose.length!==3||!x.pose.every(finite)||!Number.isFinite(x.scale)||x.scale<.5||x.scale>2||!/^#[0-9a-f]{6}$/i.test(x.tint||''))throw Error('建物データに不正な値があります。');ids.add(x.uid);return{uid:x.uid,type:x.type,pose:[...x.pose],scale:x.scale,tint:x.tint}});
   const special=isSuspended(raw)?'suspended-monorail':isIsland(raw)?'monorail':null;
   const routeTrain=type=>special?(type===special?special:'original'):trainType(type==='monorail'||type==='suspended-monorail'?'original':type);
   const stations=stationField(raw.stations,rails,kit);
@@ -140,8 +157,8 @@ export function defaultTown(kit){
 }
 export function overlapsRail(prop,rails,kit){
   if(ROAD_TYPES.includes(prop.type)||prop.type==='tree')return false;
-  const half=prop.type==='warehouse'?10:8,angle=-prop.pose[2];
-  return rails.some(it=>kit.pieces[it.piece].routes.some(r=>{for(let i=0;i<=30;i++){const p=sampleItem(it,r,i/30),dx=p[0]-prop.pose[0],dy=p[1]-prop.pose[1],x=dx*Math.cos(angle)-dy*Math.sin(angle),y=dx*Math.sin(angle)+dy*Math.cos(angle);if(Math.abs(x)<half+3.5&&Math.abs(y)<7+3.5)return true}return false}));
+  const [half,depth]=STREET_ITEMS[prop.type]||[prop.type==='warehouse'?10:8,7],angle=-prop.pose[2];
+  return rails.some(it=>kit.pieces[it.piece].routes.some(r=>{for(let i=0;i<=30;i++){const p=sampleItem(it,r,i/30),dx=p[0]-prop.pose[0],dy=p[1]-prop.pose[1],x=dx*Math.cos(angle)-dy*Math.sin(angle),y=dx*Math.sin(angle)+dy*Math.cos(angle);if(Math.abs(x)<half+3.5&&Math.abs(y)<depth+3.5)return true}return false}));
 }
 export function railIntersections(rails,kit){
  const lines=rails.map(it=>kit.pieces[it.piece].routes.flatMap(r=>{const n=Math.max(16,Math.ceil(r.length/2)),ps=Array.from({length:n+1},(_,i)=>sampleItem(it,r,i/n));return ps.slice(1).map((b,i)=>[ps[i],b]);}));

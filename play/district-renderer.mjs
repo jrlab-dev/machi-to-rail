@@ -1,10 +1,17 @@
 import * as T from 'three';
-import {sampleRoute,ROAD_TYPES} from './core.mjs?v=town-edit-1';
+import {isMidori,sampleItem,sampleRoute,ROAD_TYPES,STREET_ITEMS} from './core.mjs?v=town-edit-1';
 import {STATION} from './district.mjs?v=rail-97';
 import {CROSSING,mountainHeight} from './district-landscape.mjs?v=rail-97';
 
 export function createDistrictRenderer(){
   const cube=new T.BoxGeometry(1,1,1),sphere=new T.IcosahedronGeometry(1,1),cone=new T.ConeGeometry(1,1,6),disc=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),dummy=new T.Object3D();
+  // Break up the shared crown silhouette without increasing the leaf mesh size.
+  const crown=sphere.attributes.position;
+  for(let i=0;i<crown.count;i++){
+    const x=crown.getX(i),y=crown.getY(i),z=crown.getZ(i);
+    const k=1+.069*Math.sin(x*9+z*6+y*3)+.038*Math.cos(y*10-z*7);
+    crown.setXYZ(i,x*k,y*k,z*k);
+  }
   const mats=new Map(),emissive=[],textures=[];let phase='day';
   function mat(key,color,extra={}){const m=new T.MeshStandardMaterial({color,roughness:.85,...extra});mats.set(key,m);if(extra.emissive)emissive.push(m);return m}
   mat('concrete','#bfc3bc');mat('platform','#8e9694');mat('paving','#d2d0c4');mat('edge','#eee9d8');mat('yellow','#d5b553');
@@ -52,23 +59,39 @@ export function createDistrictRenderer(){
     const name='sign'+signCache.size;mat(name,'#ffffff',{map,emissiveMap:map,emissive:'#ffffff',emissiveIntensity:0});signCache.set(key,name);return name;
   }
   const stationSign=sign(STATION.name),cafeSign=sign('COFFEE','ROASTERY & CAFE','#926547'),marketSign=sign('MARKET','FRESH & LOCAL','#486957');
-  function build(town,route,opposite){
+  function build(town,route,opposite,kit,stations=[]){
     const group=new T.Group(),buckets=new Map();group.name='station-district';
     function shape(key,w,h,d,x,y,z,angle=0,kind='box',color=null,tilt=0){
       const id=key+'/'+kind;if(!buckets.has(id))buckets.set(id,{key,kind,items:[]});buckets.get(id).items.push({w,h,d,x,y,z,angle,color,tilt});
     }
     const box=(key,w,h,d,x,y,z,a=0)=>shape(key,w,h,d,x,y,z,a);
-    const tree=(x,z,scale=1)=>{box('trunk',.35,3*scale,.35,x,1.0*scale,z);shape('leaf',2.4*scale,2.7*scale,2.4*scale,x,3.4*scale,z,0,'sphere');shape('leafLight',1.8*scale,2*scale,1.8*scale,x+scale,3*scale,z+.5,0,'sphere');};
+    const tree=(x,z,scale=1)=>{box('trunk',.35,3*scale,.35,x,1.0*scale,z);shape('leaf',2.4*scale,2.7*scale,2.4*scale,x,3.4*scale,z,0,'sphere');shape('leafLight',1.73*scale,1.97*scale,1.81*scale,x+scale,3.75*scale,z+.65*scale,0,'sphere');};
+    const city=isMidori(town);
+    if(!route||town.props.some(p=>STREET_ITEMS[p.type]))dressTown(town,route?null:kit,stations,{shape,box,tree});
+    if(!city){
+      for(const p of town.props)if(p.type==='tree')tree(p.pose[0],-p.pose[1],p.scale);
+    }else{
+    // The sample's fixed decorations yield to newly laid track and stations.
+    const reserved=[];
+    if(!route&&kit){
+      for(const it of town.rails)for(const r of kit.pieces[it.piece].routes){
+        const n=Math.ceil(r.length/4);
+        for(let j=0;j<=n;j++)reserved.push(sampleItem(it,r,j/n));
+      }
+    }
+    const clear=(x,z)=>!reserved.some(([u,v])=>Math.abs(x-u)<5&&Math.abs(z+v)<5)&&
+      !stations.some(g=>Math.hypot(x-g.cx,z+g.cy)<g.length/2+8)&&
+      !town.props.some(p=>!ROAD_TYPES.includes(p.type)&&Math.hypot(x-p.pose[0],z+p.pose[1])<(p.type==='tree'?3:9));
     // Pavement and park islands form a coherent ground plane inside the loop.
     box('grass',650,.02,520,200,-.49,-140);
     box('paving',406,.02,262,197,-.455,-140);
     box('paving',246,.02,60,205,-.455,65);
     box('grass',146,.09,55,101,-.28,-190);box('grass',148,.09,55,295,-.28,-90);
-    for(const [x,z]of [[30,-182],[55,-190],[80,-178],[100,-201],[131,-181],[161,-199],[243,-88],[279,-89],[310,-98],[350,-88]])tree(x,z,1.6);
+    for(const [x,z]of [[30,-182],[55,-190],[80,-178],[100,-201],[131,-181],[161,-199],[243,-88],[279,-89],[310,-98],[350,-88]])if(clear(x,z))tree(x,z,1.6);
     // Station forecourt connects to the existing east-west street.
     box('paving',260,.12,28,210,-.27,-20);
-    for(const x of[96,126,286,316]){box('concrete',8,.6,4,x,.05,-23);box('grass',7.6,.12,3.6,x,.4,-23);tree(x,-23,1.2);}
-    for(const p of town.props.filter(p=>!ROAD_TYPES.includes(p.type))){
+    for(const x of[96,126,286,316]){if(!clear(x,-23))continue;box('concrete',8,.6,4,x,.05,-23);box('grass',7.6,.12,3.6,x,.4,-23);tree(x,-23,1.2);}
+    for(const p of town.props.filter(p=>!ROAD_TYPES.includes(p.type)&&!STREET_ITEMS[p.type]&&p.type!=='warehouse')){
       const [x,y,a]=p.pose,z=-y;if(p.type==='tree'){tree(x,z,p.scale);continue;}
       const small=p.type==='shop',h=(small?5.2:p.type==='hotel'?31:p.type==='office'?23:17)*p.scale,w=small?15:16,d=small?13:14;
       const variant=small?5:p.type==='office'?p.uid%2===0?2:6:p.type==='hotel'?3:p.uid%2;
@@ -82,6 +105,7 @@ export function createDistrictRenderer(){
       else{box('concrete',3.2,1.3,3,x+2,h+.8,z,a);box('steel',2,.4,2,x-4,h+.5,z+3,a);for(const side of[-1,1]){const [px,pz]=local(side*(w/2-.15),0);box('concrete',.3,.65,d,px,h+.2,pz,a);}}
       if(p.type==='apartment')for(let floor=1;floor<h/3;floor++){const[px,pz]=local(-8.3,0);box('edge',1.1,.12,13.5,px,floor*3,pz,a);}
     }
+    if(route){
     // Island platform: 2 m from each track centre, leaving the rolling stock clear.
     box('concrete',240,1.22,6,210,.29,5);box('platform',240,.10,6,210,.95,5);
     for(const z of[2.28,7.72])box('yellow',238,.035,.32,210,1.025,z);
@@ -146,6 +170,7 @@ export function createDistrictRenderer(){
       gates.push({obj:pivot,s:-1});
     }
     group.userData.crossing={uid:CROSSING.uid,gates,lamps,angle:1,alarm:false,clear:0,district:true};
+    }
     // River and distant terrain give the horizon depth without hiding the line.
     box('water',3600,.02,66,200,-.465,-365);for(const z of[-330,-400])box('concrete',3600,.45,3,200,-.2,z);
     for(let layer=2;layer>=0;layer--){
@@ -160,7 +185,8 @@ export function createDistrictRenderer(){
       const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
       const material=new T.MeshStandardMaterial({vertexColors:true,map:forest,bumpMap:forest,bumpScale:.8,roughness:1,side:T.DoubleSide}),terrain=new T.Mesh(geometry,material);terrain.name='mountain-ridge-'+layer;terrain.userData.ownedGeometry=true;terrain.userData.ownedMaterial=true;group.add(terrain);
     }
-    for(let x=35;x<=375;x+=28){box('steel',.13,6,.13,x,2.7,-34);box('steel',2,.12,.12,x+.9,5.7,-34);box('lamp',.9,.13,.45,x+1.3,5.6,-34);shape('pool',18,1,18,x+1.3,-.16,-34,0,'disc');}
+    for(let x=35;x<=375;x+=28){if(!clear(x,-34))continue;box('steel',.13,6,.13,x,2.7,-34);box('steel',2,.12,.12,x+.9,5.7,-34);box('lamp',.9,.13,.45,x+1.3,5.6,-34);shape('pool',18,1,18,x+1.3,-.16,-34,0,'disc');}
+    }
     for(const {key,kind,items}of buckets.values()){
       const mesh=new T.InstancedMesh(kind==='sphere'?sphere:kind==='cone'?cone:kind==='disc'?disc:cube,mats.get(key),items.length);
       items.forEach((o,i)=>{dummy.position.set(o.x,o.y,o.z);dummy.rotation.set(0,o.angle,o.tilt);dummy.scale.set(o.w,o.h,o.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(o.color)mesh.setColorAt(i,new T.Color(o.color));});
@@ -168,6 +194,108 @@ export function createDistrictRenderer(){
     }
     setPhase(phase);return group;
   }
-  function setPhase(next){phase=next;for(const m of emissive)m.emissiveIntensity=phase==='night'?1.35:phase==='sunset'?.35:0;mats.get('pool').opacity=phase==='night'?.8:phase==='sunset'?.2:0;}
+  function setPhase(next){phase=next;for(const m of emissive)m.emissiveIntensity=phase==='night'?1.35:phase==='sunset'?.35:0;mats.get('pool').visible=phase!=='day';mats.get('pool').opacity=phase==='night'?.8:phase==='sunset'?.2:0;}
   return{build,setPhase};
+}
+
+// Use the same instanced shapes as the sample town. All dimensions are in map metres.
+function dressTown(town,kit,stations,{shape,box,tree}){
+  const fixture=(x,z,a,h=4.3)=>{
+    const c=Math.cos(a),s=Math.sin(a);
+    box('dark',.42,.54,.42,x,-.1,z,a);
+    box('steel',.15,h+.21,.15,x,h/2-.1,z,a);
+    box('roof',1.12,.14,.66,x+.34*c,h,z-.34*s,a);
+    box('lamp',.85,.14,.49,x+.4*c,h-.14,z-.4*s,a);
+    shape('pool',10,1,8,x+c,-.16,z-s,a,'disc');
+  };
+  for(const p of town.props){
+    if(!STREET_ITEMS[p.type])continue;
+    const [x,y,a]=p.pose,z=-y,c=Math.cos(a),s=Math.sin(a);
+    const pos=(u,v)=>[x+u*c+v*s,z-u*s+v*c];
+    if(p.type==='lamp'){fixture(x,z,a);continue;}
+    const plaza=p.type==='plaza',w=plaza?16:12,d=plaza?8:4;
+    box('paving',w,.23,d,x,-.325,z,a);
+    const tile=(key,u,v,height,width,depth,h)=>{const [px,pz]=pos(u,v);box(key,width,h,depth,px,height,pz,a);};
+    for(const v of [-1,1])tile('edge',0,v*(d/2-.11),-.19,w,.2,.05);
+    if(!plaza){tile('yellow',0,0,-.19,w,.28,.05);continue;}
+    for(const sign of [-1,1]){
+      tile('concrete',sign*6,0,.04,2.6,3.35,.52);
+      tile('grass',sign*6,0,.33,2.37,3.08,.1);
+      const [px,pz]=pos(sign*6,0);
+      tree(px,pz,.86);
+      fixture(...pos(sign*4.25,-2.8),a-Math.PI/2,3.55);
+      tile('wood',sign*3,2.65,.3,2.5,.62,.16);
+      for(const b of [-1,1])tile('steel',sign*3+b*.93,2.65,.02,.15,.46,.5);
+    }
+    tile('yellow',0,0,-.19,.32,d,.05);
+    shape('pool',14,1,7.8,x,-.15,z,a,'disc');
+  }
+  for(const g of stations){
+    const c=Math.cos(g.angle),s=Math.sin(g.angle),side=g.side==='right'?-1:1;
+    const at=(u,v)=>[g.cx+u*c-v*s,-g.cy-u*s-v*c];
+    const span=g.length*.75-1.2,n=Math.max(1,Math.floor(g.length*.75/14));
+    for(const sign of g.side==='both'?[-1,1]:[side]){
+      for(let i=0;i<n;i++)shape('pool',Math.min(18,span/n*1.35),1,4.9,...lift(at(-span/2+(i+.5)*span/n,sign*4.5),1.042),g.angle,'disc');
+      for(const v of [2.12,6.88])box('edge',g.length*.75,.13,.16,...lift(at(0,sign*v),4.22),g.angle);
+    }
+    const front=(key,u,v,height,w,h,d)=>box(key,w,h,d,...lift(at(u,side*v),height),g.angle);
+    front('roof',0,14.1,2.57,9,.22,2.55);
+    front('lamp',0,14.75,2.425,6,.08,.18);
+    front('paving',0,14.51,-.29,16,.15,3);
+    front('yellow',0,14.5,-.19,.32,.05,3);
+    front('edge',0,15.34,2.59,9,.11,.11);
+    for(const sign of [-1,1]){
+      front('steel',sign*4.1,15,.98,.15,3.05,.15);
+      front('wood',sign*5,13.16,1.56,.18,4.05,.17);
+      front('lamp',sign*4,13.1,1.98,1.85,.85,.07);
+      front('lamp',sign*.8,13.1,1.39,1.37,1.53,.07);
+      front('steel',sign*.8,13.16,1.65,1.4,.07,.08);
+      front('steel',sign*1.58,13.16,1.05,.11,2.7,.07);
+      front('steel',sign*4,13.15,2.1,.085,1.22,.07);
+    }
+    for(const u of [-6.6,6.6])fixture(...at(u,side*14.6),g.angle+(u>0?Math.PI:0),3.55);
+    shape('pool',15,1,5.8,...lift(at(0,side*14.48),-.18),g.angle,'disc');
+  }
+  function lift([x,z],h){return [x,h,z];}
+  if(!kit||!town.rails.length)return;
+  const tracks=[],samples=[];
+  for(const it of town.rails){
+    const piece=kit.pieces[it.piece];
+    if(!piece)continue;
+    for(const r of piece.routes){
+      const count=Math.ceil(r.length/3);
+      for(let i=0;i<=count;i++)samples.push([it.uid,...sampleItem(it,r,i/count)]);
+      if(piece.procedural||it.piece==='crossing'||piece.routes.length!==1||r.heightStart>0)continue;
+      tracks.push({it,r});
+    }
+  }
+  const poles=[];
+  for(const {it,r} of tracks){
+    const straight=it.piece.startsWith('straight_'),steps=straight?1:Math.ceil(r.length/3);
+    for(let i=0;i<steps;i++){
+      const p=sampleItem(it,r,i/steps),q=sampleItem(it,r,(i+1)/steps);
+      const dx=q[0]-p[0],dy=q[1]-p[1],a=Math.atan2(dy,dx),len=Math.hypot(dx,dy);
+      const x=(p[0]+q[0])/2,z=-(p[1]+q[1])/2;
+      box('ballast',len+.018,.14,3.38,x,-.245,z,a);
+      box('steel',len+.01,.035,.035,x,6.12,z,a);
+    }
+    const [x,y,a]=sampleItem(it,r,.5),s=Math.sin(a),c=Math.cos(a);
+    if(poles.some(([u,v])=>(u-x)**2+(v-y)**2<17**2))continue;
+    const station=stations.find(g=>Math.abs((x-g.cx)*Math.cos(g.angle)+(y-g.cy)*Math.sin(g.angle))<=g.length/2+2&&Math.abs((x-g.cx)*Math.sin(g.angle)-(y-g.cy)*Math.cos(g.angle))<1);
+    const offset=station?.side==='both'?7.65:3.25;
+    for(const sign of [-1,1]){
+      const px=x-sign*s*offset,py=y+sign*c*offset;
+      if(stations.some(g=>{const u=(px-g.cx)*Math.cos(g.angle)+(py-g.cy)*Math.sin(g.angle),v=-(px-g.cx)*Math.sin(g.angle)+(py-g.cy)*Math.cos(g.angle);
+        return Math.abs(u)<g.length/2+1&&Math.abs(v)<7.4||Math.abs(u)<8.4&&Math.abs(v)<16.4;}))continue;
+      if(samples.some(([id,u,v])=>id!==it.uid&&(px-u)**2+(py-v)**2<3.25**2))continue;
+      if(town.props.some(p=>(p.pose[0]-px)**2+(p.pose[1]-py)**2<(p.type==='tree'?3:p.type==='lamp'?1.5:11)**2))continue;
+      poles.push([x,y]);
+      box('concrete',.51,.74,.51,px,-.04,-py,a);
+      box('steel',.17,7.1,.17,px,3.09,-py,a);
+      box('edge',.26,.18,.26,px,5.84,-py,a);
+      box('steel',.15,.16,offset+.45,(x+px)/2,6.58,-(y+py)/2,a);
+      box('dark',.1,.46,.1,x,6.34,-y,a);
+      break;
+    }
+  }
 }
