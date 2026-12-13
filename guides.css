@@ -15,6 +15,12 @@
 .choices a:hover{background:#e2efdf;text-decoration:underline}
 .choices span{display:block;line-height:1.5;padding:.65rem .85rem .85rem;font-weight:700}
 .article .choices img{border-radius:12px 12px 0 0}
+.ride-jump{display:flex;flex-wrap:wrap;gap:.45rem}
+.ride-jump a{display:inline-flex;align-items:center;min-height:44px;padding:0 .85em;border-radius:24px;background:#eef5ed;font-size:.95rem;font-weight:650}
+.ride-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(.6rem,3vw,1.4rem);max-width:35rem;margin:1.5rem auto}
+.ride-pair figure{margin:0}
+.ride-pair figcaption{line-height:1.55;padding-top:.45em}
+.article #sky,.article #sea,.article #road{scroll-margin-top:1em}
 @media(max-width:620px){
 .article{margin:1.15rem auto;padding:0 12px}
 .article h1{font-size:clamp(1.45rem,6.4vw,1.95rem);margin:.65em 0}
