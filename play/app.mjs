@@ -291,7 +291,7 @@ function resumePier(){
  rememberPier(null);
 }
 function ferryAvailable(){
- return ferryPort()&&mode==='watch'&&!townBlocked()&&!paintDraft&&!journeyCapturing&&!lakeCruise&&
+ return (ferryPort()||isTokyo(town))&&mode==='watch'&&!townBlocked()&&!paintDraft&&!journeyCapturing&&!lakeCruise&&
    !cruiseOpening&&!cableMode(camMode)&&!ropewayMode(camMode)&&!lakewayMode(camMode)&&
    !onAirportFlight()&&!onShipDeck()&&camMode!=='airport-gate'&&!soundStationPreview;
 }
@@ -303,15 +303,16 @@ function atPierStation(){
 }
 function syncFerry(){
  const available=ferryAvailable();
- if(!available||(town.trip&&trainState.dir<0)||ferryRequest?.owner!==town||ferryRequest?.train!==viewTrain)ferryRequest=null;
+ if(!available||(town.trip&&ferryRequest&&(ferryRequest.walk?trainState.dir>0:trainState.dir<0))||ferryRequest?.owner!==town||ferryRequest?.train!==viewTrain)ferryRequest=null;
  if(ferryButton.hidden===!!available)ferryButton.hidden=!available;
  if(!available)return;
  const parent=isIsland(town)?flightControls:$('#stage');
  if(ferryButton.parentElement!==parent)parent.append(ferryButton);
- const text=ferryRequest?(byBus()?'バスの予約を取消':'船の予約を取消'):
-  isMountain(town)?'港へ送迎バス':town.trip?'登山鉄道へバス':isIsland(town)?'潮見へ連絡船':'未来島へ連絡船';
+ const text=ferryRequest?.walk?'乗換予約を取消':ferryRequest?(byBus()?'バスの予約を取消':'船の予約を取消'):
+  isMountain(town)?'港へ送迎バス':town.trip?'電車・バスに乗換':isTokyo(town)?'特急の旅へ乗換':isIsland(town)?'潮見へ連絡船':'未来島へ連絡船';
  if(ferryButton.textContent!==text)ferryButton.textContent=text;
- if(ferryRequest&&atPierStation())openFerry();
+ if(ferryRequest?.walk){if(atLink())openLink(false);}
+ else if(ferryRequest&&atPierStation())openFerry();
 }
 function dockTrain(){
  viewTrain=0;$('#view-train').value='0';
@@ -375,8 +376,96 @@ async function openFerry(){
  }catch(error){console.error(error);say((byBus()?'送迎バス':'連絡船')+'を準備できませんでした。もう一度お試しください。',true);}
  finally{ferryOpening=false;}
 }
+// The express route has two different transfer stations. Share its single HUD button.
+function atLink(){
+ const st=viewTrain===1?oppositeState:trainState;
+ return st?.stationPhase==='dwell'&&(isTokyo(town)?st.station===1:st.s===0);
+}
+function linkMenu(){
+ const city=isTokyo(town),station=city?'東京駅':'都央駅',here=atLink();
+ const label=city?'都央駅へ':'東京駅へ';
+ const actions=[];
+ if(!here&&(city||(viewTrain===0&&trainState.dir<0))){
+  actions.push([station+'でおりる予約',()=>{
+   ferryRequest={owner:town,train:viewTrain,walk:true};
+   if(!trainState.playing)$('#play').click();
+   say(station+'に着いたら、連絡通路へ進みます。');
+  }]);
+ }
+ actions.push([here?'連絡通路を歩く':station+'から歩く',()=>openLink(false)],
+   ['すぐ乗り換える',()=>openLink(true)]);
+ if(!city)actions.push(['登山鉄道へバス',openPierMenu]);
+ actions.push(['とじる',()=>{}]);
+ const heading=document.createElement('strong');
+ heading.textContent=station+'から'+label;
+ ferryMenu.setAttribute('aria-label','電車の乗り換え');ferryMenu.replaceChildren(heading);
+ for(const [text,act] of actions){
+  const b=document.createElement('button');b.textContent=text;b.onclick=()=>{ferryMenu.close();act();};ferryMenu.append(b);
+ }
+ ferryMenu.showModal();
+}
+async function openLink(quick){
+ if(ferryTrip||ferryOpening||!ferryAvailable())return;
+ const owner=town,toTokyo=!isTokyo(town),id=toTokyo?'tokyo':'san-kai',previous=trainState.playing;
+ ferryRequest=null;ferryOpening=true;trainState.playing=false;
+ try{
+  const {startWalk,atTokyo}=await loadSceneryModule('./station-walk.mjs');
+  if(town!==owner)return;
+  if(!ferryAvailable()){trainState.playing=previous;return;}
+  const target=townStore.slots[id]||presetTown(id);
+  if(toTokyo?!isTokyo(target):!target.trip)throw Error('乗り換え先の駅がありません。');
+  setAutoCamera(false);stopSceneAudio();
+  ferryTrip=startWalk({renderer,camera,menu:ferryMenu,quick,toTokyo,local:target.tripService==='local',
+   source:viewTrain,prepare:()=>prepareScenery(target),
+   // Use the selected train's existing body and door animations. Restore its parent before switching towns.
+   borrow(world,index){
+    const other=index===1,root=other?oppositeRoot:trainRoot,parts=other?oppositeParts:carParts;
+    const length=other?oppositeCarLength:carLength,formation=effectiveFormation(town,other);
+    const offsets=parts.map(c=>({bogies:c.bogieOffsets,bodyAnchor:c.bodyAnchor}));
+    const line={sample:x=>[x,0,0,0,0]};
+    const cars=trainPoses(line,{s:0,dir:1},formation,length,offsets);
+    const visible=root.visible;world.add(root);root.visible=true;
+    // Align the camera with a real door on the first car, even for a custom consist.
+    const stops=[-1,1].map(side=>{
+     const doors=(parts[0]?.doorTargets||[]).filter(d=>d.side===side);
+     return -(doors.sort((a,b)=>Math.abs(a.center[0]+3)-Math.abs(b.center[0]+3))[0]?.center[0]??0);
+    });
+    return {show(x,z,dir,door){
+     root.rotation.y=dir>0?0:Math.PI;root.position.set(x+dir*stops[z*dir<0?1:0],-1.14,z);
+     placeCars(parts,cars);
+     animateDoors(parts,cars,{speed:0,service:{stationPhase:'dwell',dwell:7.7-door}},true,-z*dir);
+    },release(){
+     root.position.set(0,0,0);root.rotation.y=0;root.visible=visible;scene.add(root);
+    }};
+   },
+   async move(index){
+    if(!await switchTown(id))throw Error('乗り換え先を開けませんでした。');
+    viewTrain=index;$('#view-train').value=String(index);
+    if(toTokyo){
+     trainState=atTokyo(trainState,tokyoStations);
+     oppositeState=atTokyo(oppositeState,tokyoInnerStations);
+    }else resetTrip(false);
+    setCamera('front');applyVisual(visualState());
+    // Start loading the surface station while the passenger is still on the escalator.
+    if(toTokyo)tokyoRenderer.update(trainView(lastVisual,index===1).body,camMode,false,lightingPhase,false,camera.position);
+   },
+   close(message){
+    resizePending=true;
+    ferryTrip=null;applyVisual(visualState());ui();
+    say(townStore.temporary?libraryError:message);
+   }});
+ }catch(error){
+  if(owner===town)trainState.playing=previous;
+  console.error(error);say('駅の準備ができませんでした。もう一度お試しください。',true);ui();
+ }finally{ferryOpening=false;}
+}
 ferryButton.onclick=()=>{
  if(!ferryAvailable()||ferryOpening||ferryTrip)return;
+ if(ferryRequest?.walk){ferryRequest=null;say('乗り換えの予約を取り消しました。');return;}
+ if(!ferryRequest&&(town.trip||isTokyo(town))){linkMenu();return;}
+ openPierMenu();
+};
+function openPierMenu(){
  const vehicle=byBus()?'バス':'船';
  ferryMenu.setAttribute('aria-label',byBus()?'温泉郷の送迎バス':'街を結ぶ連絡船');
  if(ferryRequest){ferryRequest=null;say(vehicle+'の予約を取り消しました。');return;}
@@ -916,9 +1005,9 @@ async function prepareScenery(next){
 async function prepareTokyo(){
  if(createTokyoRenderer)return;
  const [cameraModule,platformModule,rendererModule]=await Promise.all([
-  import('./tokyo-auto-camera.mjs?v=tower-1'),
-  import('./tokyo-platform-interior.mjs?v=rail-97'),
-  import('./tokyo-renderer.mjs?v=metro-load-1')
+  loadSceneryModule('./tokyo-auto-camera.mjs?v=tower-1'),
+  loadSceneryModule('./tokyo-platform-interior.mjs?v=rail-97'),
+  loadSceneryModule('./tokyo-renderer.mjs?v=metro-load-1')
  ]);
  tokyoTourShot=cameraModule.tokyoTourShot;
  undergroundStationAt=platformModule.undergroundStationAt;
@@ -1823,7 +1912,7 @@ function townBlockReason(){if(townSwitchBusy||townImportBusy)return '街の切�
 function presetTown(id){if(id.startsWith('field-'))return {format:'rail-town',version:4,land:createLand(id.slice(6)),rails:[],props:[],train:'original',formation:defaultFormation(2)};switch(id){case 'san-kai':{
   const t={format:'rail-town',version:3,trip:'san-kai-v1',tripService:'express',rails:[],props:[],train:'limited-classic',oppositeTrain:'original',formation:clone(town.formation||defaultFormation(3))};
   for(const key of Object.keys(town))if(/Design$|SoundProfile$/.test(key)||key==='soundProfile')t[key]=clone(town[key]);
-  if(ferryTrip&&isMountain(town)){t.formation=defaultFormation(3);return t;}
+  if((ferryTrip&&isMountain(town))||(ferryTrip&&isTokyo(town))){t.formation=defaultFormation(3);return t;}
   for(const [type,id] of [['train','trainId'],['oppositeTrain','oppositeTrainId']])if(town[type]&&!['suspended-monorail','monorail'].includes(town[type])){t[type]=town[type];if(town[id])t[id]=town[id];}
   return t;
  }case 'suspended':return {format:'rail-town',version:3,suspended:'shiomi-v1',train:'original',oppositeTrain:'original',formation:defaultFormation(2),rails:[],props:[]};case 'island':return {format:'rail-town',version:3,island:'yume-v1',train:'original',formation:defaultFormation(2),rails:[],props:[]};case 'tokyo':return {format:'rail-town',version:3,tokyo:'marunouchi-loop-v1',train:'rinkai',formation:defaultFormation(4),rails:[],props:[]};case 'mountain':return mountainTown();case 'district':return districtTown(KIT);case 'intercity':return intercityTown();case 'elevated':return elevatedTown(KIT);case 'large':return largeTown(KIT);case 'small':return defaultTown(KIT);case 'branch':return {format:'rail-town',version:3,rails:clone(KIT.presets.branch),props:[{uid:1,type:'shop',pose:[20,-24,0],scale:1,tint:'#ffffff'}],train:town.train,formation:defaultFormation(2)};case 'empty':return {format:'rail-town',version:3,rails:[],props:[],formation:defaultFormation(2),train:town.train};default:throw Error('まだ保存した街がありません。');}}
@@ -2594,7 +2683,7 @@ function cabSpeed(state,which,limit,dt){
 }
 let last=performance.now(),lodTime=0;
 const statsLabel=()=>town.trip?'特急の旅 · 20駅':isStationLoop(town)?`${loopName(town)} · ${loopStations(town).length}駅`:isMountain(town)?'登山鉄道 · 4駅 · 2両×2列車':`線路 ${town.rails.length} · 街 ${town.props.length}`+(town.rides?.length?' · のりもの '+town.rides.length:'');
-function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/1000,dt=Math.min(.06,elapsed);last=now;if(document.hidden)return;if(ferryTrip){ferryTrip.draw(Math.min(.1,elapsed));return;}localUrbanAnchor?.userData.turnWheel?.(dt);localUrbanAnchor?.userData.spinMill?.(dt);const replayBefore=replayTime,clockRunning=!loadingModel&&!townSwitchBusy&&!townImportBusy&&!sceneReading&&!paintDraft&&mode!=='build';if(!replay&&clockRunning&&trainState.playing)simulationTime+=dt;if(!replay&&clockRunning&&isMountain(town))cableTime+=dt;cameraFrameDelta=clockRunning&&(replay?replayPlaying:trainState.playing)?dt:0;const roadKey=townStore.active;if(roadTownKey!==roadKey){roadDrive.reset();resetRoadView();roadTownKey=roadKey;}
+function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/1000,dt=Math.min(.06,elapsed);last=now;if(document.hidden)return;if(resizePending)resizeViewport();if(ferryTrip){ferryTrip.draw(Math.min(.1,elapsed));return;}localUrbanAnchor?.userData.turnWheel?.(dt);localUrbanAnchor?.userData.spinMill?.(dt);const replayBefore=replayTime,clockRunning=!loadingModel&&!townSwitchBusy&&!townImportBusy&&!sceneReading&&!paintDraft&&mode!=='build';if(!replay&&clockRunning&&trainState.playing)simulationTime+=dt;if(!replay&&clockRunning&&isMountain(town))cableTime+=dt;cameraFrameDelta=clockRunning&&(replay?replayPlaying:trainState.playing)?dt:0;const roadKey=townStore.active;if(roadTownKey!==roadKey){roadDrive.reset();resetRoadView();roadTownKey=roadKey;}
  if(camMode==='airport-gate'&&clockRunning&&!replay&&(gateWalk.phase==='enter'||trainState.playing)){
    const ready=gateWalk.advance(Math.min(.25,elapsed));
    if(ready){
@@ -3249,7 +3338,15 @@ $('#replay').onclick=()=>enterReplay();$('#exit-replay').onclick=exitReplay;$('#
 window.addEventListener('storage',event=>{if(event.key===USAGE_KEY){if(!usageMemoryOnly){try{trainUsage=readUsage(localStorage);choicesKey='';}catch{usageMemoryOnly=true;}}return;}if((event.key==='rail-town-v2'&&event.newValue!==liveTownText)||(event.key==='rail-town-slots-v1'&&event.newValue!==townStore.raw)){townWritable=false;townStoreError='街が別の画面で変わりました。この画面の街はファイル保存できます。開き直してから切りかえてください。';say(townStoreError);ui();return;}if(event.key!==LIBRARY_KEY||savingTrain)return;try{trainLibrary=readLibrary(localStorage);libraryWritable=townWritable;libraryError=townWritable?'':townStoreError;ui();}catch{libraryWritable=false;libraryError='保存した電車を読みこめません。元のデータを守るため保存を止めています。';}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){soundscape?.reset();cablewayAudio?.reset();lakewayAudio?.reset();intercityFleet?.stop();trainState.playing=false;trainState.speed=0;if(oppositeState){oppositeState.playing=false;oppositeState.speed=0;}replayPlaying=false;stopRecord();finishJourney();if(audioContext)audioContext.suspend();ui()}else{last=performance.now();if(audioEnabled&&audioContext)audioContext.resume()}});window.addEventListener('pagehide',()=>{persist();finishJourney();stopRecord()});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();trainState.playing=false;stopRecord();say('3D表示を一時停止しました。画面を再読みこみすると保存した街から再開できます。')});
-new ResizeObserver(()=>{const r=canvas.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}).observe(canvas);
+// Resizing clears WebGL. Do it immediately before the next draw, never after a rendered frame.
+let resizePending=true;
+new ResizeObserver(()=>{resizePending=true;}).observe(canvas);
+function resizeViewport(){
+ const r=canvas.getBoundingClientRect();
+ if(!r.width||!r.height)return;
+ resizePending=false;renderer.setSize(r.width,r.height,false);
+ camera.aspect=r.width/r.height;camera.updateProjectionMatrix();
+}
 try{if(navigator.locks?.request)await withStorageLock(()=>{replayStoreText=localStorage.getItem(REPLAY_KEY);recoverStorage(localStorage);});else if(localStorage.getItem('rail-save-journal-v2')!==null)throw Error('このブラウザでは保存の復旧を安全に行えません。対応ブラウザで開いてください。');}catch(e){townWritable=false;libraryWritable=false;townStoreError=e.message;libraryError=e.message;}
 replayStoreText=localStorage.getItem('rail-town-replay');
 try{townStore=readTownStore(localStorage,s=>validateScene(s,KIT));}catch(error){townStoreError=error.message;}
