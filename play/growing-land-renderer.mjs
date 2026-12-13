@@ -1,3 +1,4 @@
+import {rideRect} from './ride-catalog.mjs';
 // Only loaded while the player is in a growing land. Terrain, water and plants
 // are derived from the save's coordinates; none of their meshes enter a save.
 import {LAND_CELL_SIZE as SIZE,landSurfaceAt,landCells,landSection} from './growing-land.mjs?v=rail-94';
@@ -153,6 +154,7 @@ function obstacles(town,kit){
       const id=i+','+j;if(!bins.has(id))bins.set(id,[]);bins.get(id).push(b);
     }
   }
+  for(const r of town.rides||[]){const {hx,hy}=rideRect(r);add(r.x,r.y,hx,hy);}
   for(const p of town.props||[]){const w=p.type==='tree'?4:18;add(p.pose[0],p.pose[1],w,w);}
   for(const it of town.rails||[]){
     if(!kit?.pieces[it.piece]){add(it.pose[0],it.pose[1],20,20);continue;}
@@ -212,7 +214,7 @@ export function createLandRenderer(T,kit){
       if(direction.y<-.15){const ahead=-pos.y/direction.y;cx+=direction.x*ahead;cy-=direction.z*ahead;}
     }
     const ci=tileOf(cx),cj=tileOf(cy),view=ci+','+cj;
-    const counts=[town.props?.length,town.rails?.length,town.stations?.length].join('/');
+    const counts=[town.rides?.length,town.props?.length,town.rails?.length,town.stations?.length].join('/');
     if(!force&&land===lastLand&&town===lastTown&&view===lastCamera&&counts===lastCounts)return;
     const vegetationChanged=force||town!==lastTown||counts!==lastCounts;
     const differentBase=!lastLand||lastLand.bank!==land.bank||lastLand.seed!==land.seed||lastLand.kind!==land.kind;

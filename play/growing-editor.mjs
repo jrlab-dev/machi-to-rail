@@ -1,3 +1,4 @@
+import {rideConflict} from './ride-sites.mjs';
 import {landAt,landCells,expandLand,LAND_CELL_SIZE as cell} from './growing-land.mjs?v=rail-94';
 import {twinStarter,twinLayout,twinBlocked,growingStarter,growingStamp,checkGrowingPlacement} from './growing-plans.mjs?v=rail-97';
 import {sampleItem} from './core.mjs?v=town-edit-1';
@@ -30,7 +31,7 @@ export function createGrowingEditor(T,kit,{current,position,move,clearTools,comm
     const land=current().land;
     at('land-tools').hidden=!land;
     const t=current(),hasRails=t.rails.length>0;
-    at('water-tools').hidden=!land||land.kind==='plain'||hasRails||t.props.length>0;
+    at('water-tools').hidden=!land||land.kind==='plain'||hasRails||t.props.length>0||!!t.rides?.length;
     at('land-bank').textContent=(land?.kind==='river'?'川の位置':'海岸の位置')+'を変える（'+(land?.bank>0?'+':'')+(land?.bank||0)+'m）';
     at('land-twin').textContent=hasRails?(t.twin?'単線に戻す':'複線にする'):'複線の環状線';
     at('land-twin').hidden=hasRails&&!t.twin&&!twinLayout({...t,twin:true},kit);
@@ -48,6 +49,8 @@ export function createGrowingEditor(T,kit,{current,position,move,clearTools,comm
     try{
       pending.add=kind==='twin'?twinStarter(town,kit,x,y,angle):kind==='starter'?growingStarter(town,kit):{props:growingStamp(town,kit,kind,x,y,angle)};
       const {rails=[],props=[],stations=[]}=pending.add;
+      const conflict=rideConflict(town,kit,{rails,props,stations,twin:kind==='twin'||town.twin});
+      if(conflict){pending.add=null;throw Error(conflict);}
       for(const line of mapTracks({rails},kit,16))for(let i=1;i<line.length;i++){
         const a=line[i-1],b=line[i];drawBox((a[0]+b[0])/2,((a[3]||0)+(b[3]||0))/2+.8,-(a[1]+b[1])/2,Math.hypot(b[0]-a[0],b[1]-a[1]),.9,8,Math.atan2(b[1]-a[1],b[0]-a[0]),lineMaterial);
       }
@@ -100,7 +103,7 @@ export function createGrowingEditor(T,kit,{current,position,move,clearTools,comm
   }
   at('land-bank').onclick=()=>{
     const t=current();
-    if(!t.land||t.land.kind==='plain'||t.props.length||t.rails.length)return;
+    if(!t.land||t.land.kind==='plain'||t.props.length||t.rails.length||t.rides?.length)return;
     clear();clearTools();
     const step=t.land.kind==='river'?20:60;const bank=t.land.bank===step?-step:t.land.bank===-step?0:step;
     commit(t=>{t.land={...t.land,bank};},'水辺を動かしました。線路や建物を置く前に変えられます。');
@@ -112,6 +115,8 @@ export function createGrowingEditor(T,kit,{current,position,move,clearTools,comm
     if(!t.rails.length){begin('twin');return;}
     const on=!t.twin;
     if(on){
+      const conflict=rideConflict(t,kit,{twin:true});
+      if(conflict){say(conflict);return;}
       const layout=twinLayout({...t,twin:true},kit);
       if(!layout||twinBlocked(layout,t.props)){say('外側の線路と駅のまわりを空けてね。');return;}
     }
