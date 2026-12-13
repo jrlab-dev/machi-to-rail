@@ -158,14 +158,14 @@ function obstacles(town,kit){
     if(!kit?.pieces[it.piece]){add(it.pose[0],it.pose[1],20,20);continue;}
     for(const r of kit.pieces[it.piece].routes){
       const n=Math.ceil(r.length/8);
-      for(let k=0;k<=n;k++){const p=sampleItem(it,r,k/n);add(p[0],p[1],8,8);}
+      for(let k=0;k<=n;k++){const p=sampleItem(it,r,k/n);const gap=town.twin?14:8;add(p[0],p[1],gap,gap);}
     }
   }
   if(kit)for(const station of town.stations||[]){
     const g=stationGeometry(station,town.rails,kit);
     if(g)for(const r of stationFootprint(g,station.side)){
       const c=Math.abs(Math.cos(r.angle)),s=Math.abs(Math.sin(r.angle));
-      add(r.cx,r.cy,r.hx*c+r.hy*s,r.hx*s+r.hy*c);
+      add(r.cx,r.cy,r.hx*c+r.hy*s,r.hx*s+r.hy*c);if(town.twin)add(g.cx,g.cy,28,28);
     }
   }
   return (x,y)=>bins.get(Math.floor(x/32)+','+Math.floor(y/32))?.some(b=>Math.abs(b.x-x)<=b.rx&&Math.abs(b.y-y)<=b.ry);
@@ -215,7 +215,7 @@ export function createLandRenderer(T,kit){
     const counts=[town.props?.length,town.rails?.length,town.stations?.length].join('/');
     if(!force&&land===lastLand&&town===lastTown&&view===lastCamera&&counts===lastCounts)return;
     const vegetationChanged=force||town!==lastTown||counts!==lastCounts;
-    const differentBase=!lastLand||lastLand.seed!==land.seed||lastLand.kind!==land.kind;
+    const differentBase=!lastLand||lastLand.bank!==land.bank||lastLand.seed!==land.seed||lastLand.kind!==land.kind;
     lastLand=land;lastTown=town;lastCounts=counts;lastCamera=view;
     const planned=new Map(),owned=landCells(land);
     const visible=new Map();

@@ -1,4 +1,5 @@
-import {point,sampleItem,transform,ROAD_TYPES,propLimit,STREET_ITEMS,BUILDING_TYPES} from './core.mjs?v=town-edit-1';
+import {parallelRoute} from './district.mjs?v=rail-97';
+import {makeRoute,point,sampleItem,transform,ROAD_TYPES,propLimit,STREET_ITEMS,BUILDING_TYPES} from './core.mjs?v=town-edit-1';
 import {landAt} from './growing-land.mjs?v=rail-94';
 import {rectsOverlap,roadRects,stationGeometry,stationFootprint} from './free-station.mjs?v=town-edit-1';
 
@@ -52,6 +53,7 @@ function railSections(rail,kit,visit){
 
 export function checkGrowingPlacement(town,kit,{rails=[],props=[],stations=[]}={}){
   if(!town.land)return null;
+  if(town.twin&&props.length&&twinBlocked(twinLayout(town,kit),props))return '外側の線路やホームから離してね。';
   for(const rail of rails){
     const bridge=rail.piece.startsWith('viaduct_');
     const error=railSections(rail,kit,(section,a,b)=>{
@@ -98,8 +100,8 @@ export function growingStarter(town,kit){
     }
   };
   if(river){
-    lay('straight_long',11);lay('ramp_up',1);lay('viaduct_straight',6);
-    lay('ramp_down',1);lay('straight_long',5);
+    const offset=(town.land.bank||0)/20;lay('straight_long',11+offset);lay('ramp_up',1);lay('viaduct_straight',6);
+    lay('ramp_down',1);lay('straight_long',Math.max(5-offset,4));
   }else lay('straight_long',24);
   const stations=[
     {id:'st-1',name:river?'かわにし':town.land.kind==='coast'?'しおかぜ':'わかば',rails:rails.slice(1,4).map(r=>r.uid),side:'left'},
@@ -115,17 +117,37 @@ export function growingStarter(town,kit){
   return {rails,stations};
 }
 
+// A connected street with two station approaches. Each object remains editable.
+function downtown(){
+  const rows=[],add=(type,x,y,a=0,h=1)=>rows.push([type,x,y,h,a]);
+  for(const s of [-1,1]){
+    for(let x=-90;x<=90;x+=20)add('road',x,40*s);
+    for(const y of [-20,0,20])add('road',110*s,y,Math.PI/2);
+    add('corner',-110,40*s,s>0?-Math.PI/2:0);
+    add('corner',110,40*s,s>0?Math.PI:Math.PI/2);
+    add('plaza',0,60*s);add('walk',0,50*s,Math.PI/2);
+    const kinds=s<0?['office','shop','hotel','park','hall','parking','shop','apartment','office']:
+      ['shop','apartment','office','shop','park','hotel','office','shop','apartment'];
+    kinds.forEach((type,i)=>add(type,(i-4)*22,23*s,-s*Math.PI/2,[1.18,.91,1.38,.86,1,1,1.13,.94,1.2][i]));
+    for(let x=-100;x<=100;x+=20)if(x)add('lamp',x,47*s,-s*Math.PI/2);
+    for(let x=-90;x<=90;x+=20)if(Math.abs(x)>14)add('tree',x,58*s,0,1.09);
+    add('hill',133*s,12*s);add('pond',133*s,-12*s);
+  }
+  return rows;
+}
 const blocks={
+  center:downtown(),
+  square:[['park',-20,16,1],['hall',3,18,1],['parking',25,14,1],['tree',-24,-12,1],['shop',0,-18,1],['shop',22,-18,1]],
   shop:[['shop',-22,16,1],['shop',0,17,.8],['shop',22,16,1.1],['tree',-18,-11,.8],['shop',7,-18,.9]],
   residential:[['apartment',-21,19,.8],['apartment',10,20,1.2],['tree',28,14,.8],['tree',-26,-12,.8],['apartment',0,-19,.7]],
   office:[['office',-20,19,1.65],['hotel',7,20,1.25],['tree',25,13,.8],['shop',-22,-18,1],['office',5,-20,1.5]]
 };
 export function growingStamp(town,kit,kind,x,y,angle=0){
   if(!town.land||!Object.hasOwn(blocks,kind)||![x,y,angle].every(Number.isFinite))throw Error('土地の 中を えらんでね。');
-  const rows=[...[-20,0,20].map(dx=>['road',dx,0,1]),...blocks[kind]];
+  const rows=kind==='center'?blocks.center:[...[-20,0,20].map(dx=>['road',dx,0,1]),...blocks[kind]];
   if(town.props.length+rows.length>propLimit(town))throw Error('この土地に おける 数を こえるよ。');
   let uid=town.props.reduce((n,p)=>Math.max(n,p.uid),0);
-  const props=rows.map(([type,dx,dy,scale])=>({uid:++uid,type,pose:transform([dx,dy,BUILDING_TYPES.includes(type)?Math.sign(dy)*Math.PI/2:0],[x,y,angle]),scale,tint:'#ffffff'}));
+  const props=rows.map(([type,dx,dy,scale,orientation])=>({uid:++uid,type,pose:transform([dx,dy,orientation??((BUILDING_TYPES.includes(type)||type==='hall'||type==='parking')?Math.sign(dy)*Math.PI/2:0)],[x,y,angle]),scale,tint:'#ffffff'}));
   const error=checkGrowingPlacement(town,kit,{props});
   if(error)throw Error(error);
   const rects=props.flatMap(propRects);
@@ -134,4 +156,69 @@ export function growingStamp(town,kit,kind,x,y,angle=0){
   if(rects.some(r=>overlapsAny(r,existing)))throw Error(occupied);
   for(const rail of town.rails)if(railSections(rail,kit,r=>overlapsAny(r,rects)))throw Error(occupied);
   return props;
+}
+
+// A second track follows the outer edge of a convex, counterclockwise loop.
+// Keep rail ids so stops can be located on each track's own distance scale.
+export function twinLayout(town,kit){
+  if(!town.land||!town.twin||!town.rails.length)return null;
+  const route=makeRoute(town.rails,kit);
+  if(!route.closed||route.parts.length!==town.rails.length||
+    route.parts.some(p=>p.rev||!['straight_long','straight_short','curve_left'].includes(p.it.piece))||
+    route.parts.filter(p=>p.it.piece==='curve_left').length!==12)return null;
+  const other=parallelRoute(route,10),platforms=[],reserved=[];
+  for(const st of town.stations||[]){
+    const g=stationGeometry(st,town.rails,kit);
+    if(!g)return null;
+    const a=town.rails.find(r=>r.uid===st.rails[0]).pose[2];
+    const forward=Math.cos(a-g.angle)>0;
+    if(g.side!==(forward?'left':'right'))return null;
+    const dx=10*Math.sin(a),dy=-10*Math.cos(a);
+    const shift=([x,y])=>[x+dx,y+dy];
+    const pair={...g,cx:g.cx+dx,cy:g.cy+dy,start:shift(g.start),end:shift(g.end),side:forward?'right':'left'};
+    platforms.push(pair);
+    for(const rect of stationFootprint(pair)){
+      if(groundRect(town.land,rect))return null;
+      reserved.push(rect);
+    }
+  }
+  for(const p of other.parts){
+    const n=Math.ceil(p.r.length/3);
+    for(let j=0;j<n;j++){
+      const [x,y,a]=sampleItem(p.it,p.r,(j+.5)/n);
+      const rect={cx:x,cy:y,angle:a,hx:p.r.length/n/2+.1,hy:3};
+      if(groundRect(town.land,rect))return null;
+      reserved.push(rect);
+    }
+  }
+  return {route,other,platforms,reserved};
+}
+export function twinBlocked(layout,props){
+  return !!layout&&props.some(p=>propRects(p).some(r=>overlapsAny(r,layout.reserved)));
+}
+export function twinStarter(town,kit,x,y,angle=0){
+  if(!town.land||town.rails.length||town.stations?.length)throw Error('線路のない土地で始めてね。');
+  let pose=transform([-120,-80,0],[x,y,angle]);
+  const rails=[],stations=[];
+  const add=(piece,count)=>{
+    for(let i=0;i<count;i++){
+      rails.push({uid:rails.length+1,piece,pose,branch:'B'});
+      pose=transform(point(kit.pieces[piece].routes[0],1),pose);
+    }
+  };
+  for(const name of ['みらい中央','けやき公園']){
+    const start=rails.length;
+    add('straight_long',12);
+    stations.push({id:'st-'+(stations.length+1),name,rails:rails.slice(start+2,start+10).map(it=>it.uid),side:'left'});
+    add('curve_left',3);add('straight_long',4);add('curve_left',3);
+  }
+  const error=checkGrowingPlacement({...town,twin:false},kit,{rails,stations});
+  if(error)throw Error(error);
+  const layout=twinLayout({...town,rails,stations,twin:true},kit);
+  if(!layout)throw Error('外側の線路も平らな土地に入れてね。');
+  const existing=town.props.flatMap(propRects);
+  if(rails.some(it=>railSections(it,kit,r=>overlapsAny(r,existing)))||
+    stations.some(st=>stationFootprint(stationGeometry(st,rails,kit)).some(r=>overlapsAny(r,existing)))||
+    twinBlocked(layout,town.props))throw Error(occupied);
+  return {rails,stations};
 }

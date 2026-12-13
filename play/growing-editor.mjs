@@ -1,10 +1,10 @@
 import {landAt,landCells,expandLand,LAND_CELL_SIZE as cell} from './growing-land.mjs?v=rail-94';
-import {growingStarter,growingStamp,checkGrowingPlacement} from './growing-plans.mjs?v=rail-97';
+import {twinStarter,twinLayout,twinBlocked,growingStarter,growingStamp,checkGrowingPlacement} from './growing-plans.mjs?v=rail-97';
 import {sampleItem} from './core.mjs?v=town-edit-1';
 import {stationGeometry,stationFootprint} from './free-station.mjs?v=town-edit-1';
-export {checkGrowingPlacement};
-const names={shop:'商店街',residential:'住宅街',office:'駅前ビル街',starter:'最初の路線'};
-const types={shop:[16,5,14],apartment:[16,19,14],hotel:[16,24,14],office:[16,19,14],warehouse:[20,8,16],tree:[5,8,5],road:[20,.25,8]};
+export {checkGrowingPlacement,twinLayout,twinBlocked};
+const names={center:'駅前と周回道路',twin:'複線の環状線',square:'駅前一式',shop:'商店街',residential:'住宅街',office:'駅前ビル街',starter:'最初の路線'};
+const types={corner:[12,.4,12],walk:[12,.2,4],plaza:[16,3,8],lamp:[1,4,1],hill:[24,8,20],pond:[20,.2,16],park:[20,3,18],hall:[18,16,20],parking:[20,1,14],shop:[16,5,14],apartment:[16,19,14],hotel:[16,24,14],office:[16,19,14],warehouse:[20,8,16],tree:[5,8,5],road:[20,.25,8]};
 const at=id=>document.getElementById(id);
 function mapTracks(town,kit,interval){
   const lines=[];
@@ -29,6 +29,13 @@ export function createGrowingEditor(T,kit,{current,position,move,clearTools,comm
   function sync(){
     const land=current().land;
     at('land-tools').hidden=!land;
+    const t=current(),hasRails=t.rails.length>0;
+    at('water-tools').hidden=!land||land.kind==='plain'||hasRails||t.props.length>0;
+    at('land-bank').textContent=(land?.kind==='river'?'川の位置':'海岸の位置')+'を変える（'+(land?.bank>0?'+':'')+(land?.bank||0)+'m）';
+    at('land-twin').textContent=hasRails?(t.twin?'単線に戻す':'複線にする'):'複線の環状線';
+    at('land-twin').hidden=hasRails&&!t.twin&&!twinLayout({...t,twin:true},kit);
+    at('land-starter').hidden=hasRails&&!!t.twin;
+    at('land-center').hidden=!hasRails||!t.twin||!twinLayout(t,kit)||!t.stations?.length;
     at('land-starter').disabled=!land||current().rails.length>0||!!current().stations?.length;
   }
   function drawBox(x,y,z,w,h,d,a=0,paint=material){
@@ -39,10 +46,17 @@ export function createGrowingEditor(T,kit,{current,position,move,clearTools,comm
     const {kind,x,y,angle}=pending,town=current();
     pending.add=null;
     try{
-      pending.add=kind==='starter'?growingStarter(town,kit):{props:growingStamp(town,kit,kind,x,y,angle)};
+      pending.add=kind==='twin'?twinStarter(town,kit,x,y,angle):kind==='starter'?growingStarter(town,kit):{props:growingStamp(town,kit,kind,x,y,angle)};
       const {rails=[],props=[],stations=[]}=pending.add;
       for(const line of mapTracks({rails},kit,16))for(let i=1;i<line.length;i++){
         const a=line[i-1],b=line[i];drawBox((a[0]+b[0])/2,((a[3]||0)+(b[3]||0))/2+.8,-(a[1]+b[1])/2,Math.hypot(b[0]-a[0],b[1]-a[1]),.9,8,Math.atan2(b[1]-a[1],b[0]-a[0]),lineMaterial);
+      }
+      if(kind==='twin'){
+        const {other}=twinLayout({...town,rails,stations,twin:true},kit);
+        for(const p of other.parts){
+          const a=sampleItem(p.it,p.r,0),b=sampleItem(p.it,p.r,1);
+          drawBox((a[0]+b[0])/2,.9,-(a[1]+b[1])/2,p.r.length,.8,5,Math.atan2(b[1]-a[1],b[0]-a[0]),material);
+        }
       }
       for(const station of stations){
         const g=stationGeometry(station,rails,kit);if(!g)continue;
@@ -57,7 +71,7 @@ export function createGrowingEditor(T,kit,{current,position,move,clearTools,comm
         const [w,h,d]=types[p.type]||[18,.3,18];
         drawBox(p.pose[0],h*p.scale/2,-p.pose[1],w,h*p.scale,d,p.pose[2]);
       }
-      at('land-plan-note').textContent=kind==='starter'?'丸い印が駅です。ふたつの駅を結ぶ線路を置きます。':names[kind]+'を置きたい場所を、上の景色でタップ。';
+      at('land-plan-note').textContent=kind==='center'?'駅前と車が走れる道路をまとめて置きます。あとから一つずつ動かせます。':kind==='twin'?'2駅で止まる複線です。上の景色をタップすると移動します。':kind==='starter'?'丸い印が駅です。ふたつの駅を結ぶ線路を置きます。':names[kind]+'を置きたい場所を、上の景色でタップ。';
     }catch(e){
       drawBox(x,1,-y,12,1.2,12);
       at('land-plan-note').textContent=e.message+'　上の景色で場所をえらんでね。';
@@ -68,9 +82,42 @@ export function createGrowingEditor(T,kit,{current,position,move,clearTools,comm
   function begin(kind){
     clearTools();const [x,y]=position();
     pending={kind,x:Math.round(x/2)*2,y:Math.round(y/2)*2,angle:0};
+    if(kind==='center'){
+      const t=current(),g=stationGeometry(t.stations[0],t.rails,kit);
+      if(!g){clear();return;}
+      const angle=g.angle+(g.side==='right'?Math.PI:0);
+      pending.x=g.cx-80*Math.sin(angle);pending.y=g.cy+80*Math.cos(angle);pending.angle=angle;
+      move(pending.x,pending.y,innerWidth<650?790:590);
+    }
+    if(kind==='twin'){
+      const land=current().land;
+      pending.x=land.kind==='river'?-280:0;
+      pending.y=land.kind==='coast'?-14:0;
+      move(pending.x,pending.y,innerWidth<650?920:740);
+    }
     if(kind==='starter')move(0,0,innerWidth<650?1240:1020);
     preview();
   }
+  at('land-bank').onclick=()=>{
+    const t=current();
+    if(!t.land||t.land.kind==='plain'||t.props.length||t.rails.length)return;
+    clear();clearTools();
+    const step=t.land.kind==='river'?20:60;const bank=t.land.bank===step?-step:t.land.bank===-step?0:step;
+    commit(t=>{t.land={...t.land,bank};},'水辺を動かしました。線路や建物を置く前に変えられます。');
+    move(0,t.land.kind==='coast'?150:0,900);
+  };
+  at('land-center').onclick=()=>begin('center');
+  at('land-twin').onclick=()=>{
+    const t=current();
+    if(!t.rails.length){begin('twin');return;}
+    const on=!t.twin;
+    if(on){
+      const layout=twinLayout({...t,twin:true},kit);
+      if(!layout||twinBlocked(layout,t.props)){say('外側の線路と駅のまわりを空けてね。');return;}
+    }
+    clear();clearTools();
+    commit(t=>{if(on)t.twin=true;else delete t.twin;},on?'外側に対向線を追加しました。':'単線に戻しました。');
+  };
   at('land-starter').onclick=()=>begin('starter');
   for(const b of document.querySelectorAll('[data-land-stamp]'))b.onclick=()=>begin(b.dataset.landStamp);
   at('land-turn').onclick=()=>{if(pending){pending.angle=(pending.angle+Math.PI/2)%(2*Math.PI);preview();}};
@@ -79,7 +126,7 @@ export function createGrowingEditor(T,kit,{current,position,move,clearTools,comm
     if(!pending)return;
     preview();if(!pending.add)return;
     const add=pending.add,kind=pending.kind;clear();
-    commit(t=>{for(const [key,rows] of Object.entries(add))t[key]=[...(t[key]||[]),...rows];},names[kind]+'を置きました。');
+    commit(t=>{if(kind==='center'&&t.trafficVehicles===undefined)t.trafficVehicles=['nbox','sedan'];if(kind==='twin')t.twin=true;else if(kind==='starter')delete t.twin;for(const [key,rows] of Object.entries(add))t[key]=[...(t[key]||[]),...rows];},names[kind]+'を置きました。');
   };
   function tap(x,y){
     if(!pending)return false;

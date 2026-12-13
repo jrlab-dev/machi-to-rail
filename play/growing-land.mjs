@@ -38,6 +38,10 @@ export function normalizeLand(raw){
   if(connected.size!==seen.size)bad();
   extra.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
   const land={v:1,kind:raw.kind,seed:raw.seed,extra};
+  if(raw.bank!==undefined){
+    if(!(raw.kind==='river'?[-20,0,20]:[-60,0,60]).includes(raw.bank)||raw.kind==='plain')bad();
+    if(raw.bank)land.bank=raw.bank;
+  }
   cache.set(land,seen);
   return land;
 }
@@ -55,10 +59,10 @@ const smooth=x=>{const v=Math.min(1,Math.max(0,x));return v*v*(3-2*v);};
 function phase(land){return (land.seed%1024)*.006;}
 function fluvial(land,y){
   const p=phase(land);
-  return 65+82*Math.sin(y/320)+26*(Math.sin(y/176+p)-Math.sin(p));
+  return (land.bank||0)+65+82*Math.sin(y/320)+26*(Math.sin(y/176+p)-Math.sin(p));
 }
 function riverHalfWidth(land,y){return 23+3.4*(Math.sin(y/270+phase(land))-Math.sin(phase(land)));}
-function shoreline(land,x){return 225+56*Math.sin(x/380)+31*Math.sin(x/241+phase(land));}
+function shoreline(land,x){return (land.bank||0)+225+56*Math.sin(x/380)+31*Math.sin(x/241+phase(land));}
 export function landSection(land,longitudinal){
   if(land.kind==='river'){
     const x=fluvial(land,longitudinal),w=riverHalfWidth(land,longitudinal);
