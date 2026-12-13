@@ -1,4 +1,5 @@
 import {rideConflict} from './ride-sites.mjs';
+import {seatFrame,flightDistance} from './flight-seat.mjs';
 import {createTownRides} from './town-rides.mjs';
 import {rideRect} from './ride-catalog.mjs';
 import {cableCarShot,cableRideCar,cablePlatformShot,cableArrivalShift} from './cable-car-camera.mjs?v=ropeway-2';
@@ -219,8 +220,6 @@ let voyageModule=null,loadingVoyage=null,flightDecision='',returnFlight=false,bo
 let flightPose=null,manualShipView=false,choiceSeconds=0,deckArrival='plane';
 let bridgeView=false,viewingDeckPark=false,heliCabin=null,planeCabin=null,flightShot='front',rideAuto=false,rideAutoCut=-1;
 let deckWalker=null,deckNavigation=null,freeResumePhase=null;
-// Mirrors COCKPIT_EYE and CABIN_EYE in island-plane-cockpit.mjs (that module loads only on boarding).
-const planeCockpitEye=[12.25,3.70,-.40],planeCabinEye=[6.10,3.60,1.12];
 const freeWalking=()=>onShipDeck()&&!!deckWalker?.active;
 function insideHeli(){return camMode==='heli-ride'&&!exteriorFlight&&!islandRenderer?.boarding?.active;}
 let cabinYaw=0,cabinPitch=0;
@@ -253,6 +252,9 @@ function gateStatus(){
   return gate+(phase==='boarding'?' · 搭乗します':progress>.76?' · 機体の乗り口へ':' · 搭乗橋を進んでいます');
 }
 const flightView=document.querySelector('#flight-view');
+const flightCabin=document.createElement('button');
+flightCabin.id='flight-cabin';flightCabin.hidden=true;flightView.after(flightCabin);
+flightCabin.onclick=()=>setRideView(flightShot==='cabin'?'front':'cabin');
 flightView.onclick=()=>{
   if(onAirportFlight()){setRideView(exteriorFlight?(camMode==='heli-ride'?'front':'right'):'follow');return;}
   if(liftRiding()){setLiftOutside(!liftOutside());syncFlightControls();return;}
@@ -468,10 +470,10 @@ function setRideView(name,automatic=false){
     if(shipInterior||freeWalking()){if(name==='left')activeWalker().look(300,0);else if(name==='right')activeWalker().look(-300,0);}
     else if(name==='left'||name==='right')viewAdjustment.yaw=name==='left'?-Math.PI/2:Math.PI/2;
   }else{
-    flightShot=['front','left','right'].includes(name)?name:'outside';
+    flightShot=['front','left','right','cabin'].includes(name)?name:'outside';
     exteriorFlight=flightShot==='outside';manualShipView=!automatic;
     viewAdjustment=neutralAdjustment();
-    $('#view-name').textContent=({front:'操縦席',left:'左の窓',right:'右の窓',outside:'機体を見る'})[flightShot];
+    $('#view-name').textContent=({front:'操縦席',left:'左の窓',right:'右の窓',cabin:camMode==='airliner'?'客室':'後部席',outside:'機体を見る'})[flightShot];
   }
   syncFlightControls();
 }
@@ -479,8 +481,8 @@ function tickRideAuto(){
   if(!rideAuto||(!onAirportFlight()&&!onShipDeck()))return;
   const cut=Math.floor(simulationTime/8);if(cut===rideAutoCut)return;
   rideAutoCut=cut;
-  const shots=['front','left','right','follow'];
-  setRideView(onAirportFlight()&&shipCameraWeight()>0?'follow':shots[((cut%4)+4)%4],true);
+  const shots=onAirportFlight()?['front','left','cabin','right','follow']:['front','left','right','follow'];
+  setRideView(onAirportFlight()&&shipCameraWeight()>0?'follow':shots[((cut%shots.length)+shots.length)%shots.length],true);
 }
 let rideBandBackup=null;
 function syncRideBand(riding){
@@ -499,7 +501,7 @@ function syncRideBand(riding){
       b.classList.toggle('active',onAirportFlight()&&(flightShot===name||name==='follow'&&flightShot==='outside')||lift&&name===(liftOutside()?'follow':'front'));
     }
     extras.forEach(b=>b.hidden=true);
-    for(const o of select.options){if(o.value==='left')o.textContent=onShipDeck()?'左を見る':'左の窓';else if(o.value==='right')o.textContent=onShipDeck()?'右を見る':'右の窓';o.hidden=!!o.value&&!['left','right'].includes(o.value);}
+    for(const o of select.options){if(!o.value)o.textContent=onShipDeck()?'見回す':'窓を選ぶ';else if(o.value==='left')o.textContent=onShipDeck()?'左を見る':'左の窓';else if(o.value==='right')o.textContent=onShipDeck()?'右を見る':'右の窓';o.hidden=!!o.value&&!['left','right'].includes(o.value);}
     select.value=onAirportFlight()&&['left','right'].includes(flightShot)?flightShot:'';
     $('#auto-camera').setAttribute('aria-pressed',String(rideAuto));$('#auto-camera').textContent=rideAuto?'オート視点 ON':'オート視点';
   }else if(rideBandBackup){
@@ -757,6 +759,7 @@ function syncFlightControls(){
   if(!visible||airportRequest!==viewTrain)airportRequest=null;
   if(visible&&airportRequest!==null&&atAirport()&&!townBlocked()&&!journeyCapturing)enterBoardingGates();
   const deck=onShipDeck(),gate=camMode==='airport-gate',riding=onAirportFlight();
+  flightControls.classList.toggle('in-flight',riding&&visible);
   syncRideBand(riding||deck);
   syncFreeWalkControls();syncInteriorControls();
   // While walking, the near-aircraft button replaces the hub's gate buttons, which would float mid-screen.
@@ -790,6 +793,11 @@ function syncFlightControls(){
     canvas.dataset.cityVoyage=JSON.stringify({kind:riding?flightKind():'deck',seconds:Math.floor(flightSeconds),decision:flightDecision,
       ship:shipFrame?{...shipFrame,seconds:simulationTime}:null,visit:visit?phase:null,visitBuilding:visit?.building??null,visitOffer:visit?.offer??null,visitSeconds:visit?.seconds??0,liftHeight:visit?.liftHeight??null,returning:returnFlight,heliView:camMode==='heli-ride'?(exteriorFlight?'outside':'cabin'):null,limit:timing?endOfFlight(timing):0,offer:!shipOffer.hidden,shipReady:!!islandRenderer?.shipVisible});
   }else if(canvas.dataset.cityVoyage)delete canvas.dataset.cityVoyage;
+  flightCabin.hidden=!visible||!riding||!!islandRenderer?.boarding?.active||!shipOffer.hidden;
+  if(!flightCabin.hidden){
+    const seat=flightShot==='cabin'?'操縦席':camMode==='airliner'?'客室':'後部席';
+    if(flightCabin.textContent!==seat)flightCabin.textContent=seat;
+  }
   if(!visible)return;
   const label=shipInterior?'ビルを出る':freeWalking()?(deckWalker.swimming?'乗り場に戻る':'歩くのをやめる'):deck?(hub?'空港駅に戻る':deckWalker?.suspended?'自由歩行に戻る':'搭乗口へ戻る'):gate?(['walk','boarding','back'].includes(gateWalk.phase)?'ロビーに戻る':'モノレールに戻る'):riding?(returnFlight?'船の甲板に戻る':'搭乗口に戻る'):atAirport()?'空港駅でおりる':
     airportRequest!==null?'下車予約を取り消す':'空港駅でおりる予約';
@@ -1230,7 +1238,7 @@ function fieldAllows(change){
   return !problem;
 }
 const rideUI=createTownRides({
-  scene,cockpit,kit:KIT,current:()=>town,say,
+  scene,camera,cockpit,kit:KIT,current:()=>town,say,
   scale:()=>orbit.distance*.89/Math.max(1,canvas.clientHeight),
   move(ride,drawing=false){
     const {hx,hy}=rideRect(ride),safe=editSafeArea();
@@ -2115,19 +2123,20 @@ function shipRevealShot(pose){
 // The front-seat passenger can look out a side window while their eye stays on board.
 function heliSeatShot(pose){
   const turn=new T.Euler(pose.bank,pose.yaw,0,'YZX');
-  const pos=new T.Vector3(2.08,2.83,.58).applyEuler(turn).add(new T.Vector3(pose.x,pose.y,pose.z));
+  const rear=flightShot==='cabin',seat=seatFrame('heli',flightShot,camera.aspect);
+  const pos=new T.Vector3(...seat.eye).applyEuler(turn).add(new T.Vector3(pose.x,pose.y,pose.z));
   const cos=Math.cos(pose.yaw),sin=Math.sin(pose.yaw);
-  let yaw=0,pitch=-.14;
-  if(!returnFlight&&flightDecision!=='ship'){
+  let yaw=0,pitch=seat.pitch;
+  if(!rear&&!returnFlight&&flightDecision!=='ship'){
     // Follow the rail a little ahead of the aircraft, keeping the horizon in sight.
     const x=pos.x+cos*152,z=pos.z-sin*152,cx=T.MathUtils.clamp(x,-760,1360);
     const dx=x-cx,dz=z+185,len=Math.max(1,Math.hypot(dx,dz));
     const rx=cx+245*dx/len-pos.x,rz=-185+245*dz/len-pos.z;
     const glance=T.MathUtils.smoothstep(flightSeconds,4,12)*(1-T.MathUtils.smoothstep(flightSeconds,108,117));
     yaw=T.MathUtils.clamp(Math.atan2(rx*sin+rz*cos,rx*cos-rz*sin),-.73,.73)*glance*(camera.aspect<1?.20:.90);
-    pitch=T.MathUtils.lerp(pitch,T.MathUtils.clamp(Math.atan2(14-pos.y,Math.hypot(rx,rz)),-.38,0),glance);
+    pitch=T.MathUtils.lerp(pitch,T.MathUtils.clamp(Math.atan2(14-pos.y,Math.hypot(rx,rz)),-.33,-.20),glance);
   }
-  const guide=shipCameraWeight();
+  const guide=rear?0:shipCameraWeight();
   if(guide){
     const tower=shipPoint(-125,voyageModule.shipDeckHeight,-90);
     const dx=tower.x-pos.x,dz=tower.z-pos.z;
@@ -2138,11 +2147,12 @@ function heliSeatShot(pose){
   }
   if(flightShot==='left')yaw=-Math.PI/2;
   if(flightShot==='right')yaw=Math.PI/2;
-  cabinYaw=T.MathUtils.clamp(yaw+viewAdjustment.yaw,-1.74,1.74);
+  const limit=rear?1.35:1.74;
+  cabinYaw=T.MathUtils.clamp(yaw+viewAdjustment.yaw,-limit,limit);
   cabinPitch=T.MathUtils.clamp(pitch+viewAdjustment.pitch,-.78,.58);
   const heading=cabinYaw-pose.yaw;
   const dir=new T.Vector3(Math.cos(heading)*Math.cos(cabinPitch),Math.sin(cabinPitch),Math.sin(heading)*Math.cos(cabinPitch));
-  return {pos,target:pos.clone().addScaledVector(dir,80),fov:T.MathUtils.clamp((camera.aspect<1?76:67)*viewAdjustment.zoom,44,86)};
+  return {pos,target:pos.clone().addScaledVector(dir,80),fov:T.MathUtils.clamp(seat.fov*viewAdjustment.zoom,44,86)};
 }
 // 見晴らし駅に止まっている間だけ「のりかえる」を出す。ケーブルカーの視点では「もどる」になる。
 let lakeCruise=null,cruiseOpening=false,shipCruiseReturn=false;
@@ -2237,16 +2247,15 @@ function moveCamera(v){
     const pose=flightPose,rotation=new T.Euler(pose.bank,pose.yaw,pose.pitch,'YZX');
     const center=new T.Vector3(pose.x,pose.y,pose.z);
     if(exteriorFlight){
-      const distance=camera.aspect<1?1.55:1;
+      const distance=flightDistance('plane',camera.aspect);
       pos=new T.Vector3(22,11,33).multiplyScalar(distance).applyEuler(rotation).add(center);
       target=new T.Vector3(0,3.5,0).applyEuler(rotation).add(center);
       camera.fov=45;
     }else{
-      const front=flightShot==='front',side=flightShot==='left'?-1:1;
-      const eye=front?planeCockpitEye:[planeCabinEye[0],planeCabinEye[1],side*planeCabinEye[2]];
-      pos=new T.Vector3(...eye).applyEuler(rotation).add(center);
-      target=new T.Vector3(front?1:.12,front?-.05:-.10,front?0:side).applyEuler(rotation).multiplyScalar(100).add(pos);
-      camera.fov=camera.aspect<1?73:64;
+      const seat=seatFrame('plane',flightShot,camera.aspect);
+      pos=new T.Vector3(...seat.eye).applyEuler(rotation).add(center);
+      target=new T.Vector3(...seat.dir).applyEuler(rotation).multiplyScalar(100).add(pos);
+      camera.fov=seat.fov;
     }
   }else if(shipInterior){
     const shot=shipInterior.shot(camera.aspect);pos=new T.Vector3(...shot.position);target=new T.Vector3(...shot.target);
@@ -2284,8 +2293,8 @@ function moveCamera(v){
       const shot=heliSeatShot(h);pos=shot.pos;target=shot.target;camera.fov=shot.fov;
     }else{
       const center=new T.Vector3(h.x,h.y,h.z),rotation=new T.Euler(0,h.yaw,0);
-      pos=new T.Vector3(-14,7,12).multiplyScalar(camera.aspect<1?1.35:1).applyEuler(rotation).add(center);
-      target=center.add(new T.Vector3(2,2.5,0).applyEuler(rotation));camera.fov=52;
+      pos=new T.Vector3(-14,7,12).multiplyScalar(flightDistance('heli',camera.aspect)).applyEuler(rotation).add(center);
+      target=center.add(new T.Vector3(-1.4,2.4,0).applyEuler(rotation));camera.fov=52;
     }
   }else if(camMode==='helicopter'&&isIsland(town)&&v?.body){
     const shot=helicopterShot(v,lastVisual?.islandFlightTime??simulationTime,other,camera.aspect);
@@ -2483,7 +2492,14 @@ function moveCamera(v){
     target.set(p[0],3.3,-p[1]);camera.fov=camera.aspect<1?65:52;
   }
   previousOrientation.copy(camera.quaternion);
-  camera.near=freeWalking()&&deckWalker.swimming ? .018 : camMode==='orbit'||mode==='build'||(town.intercityStations===1&&camMode==='station')?1:.08;camera.position.copy(pos);camera.lookAt(target);
+  camera.near=freeWalking()&&deckWalker.swimming ? .018 : camMode==='orbit'||mode==='build'||(town.intercityStations===1&&camMode==='station')?1:.08;camera.position.copy(pos);
+  const inJet=camMode==='airliner'&&!exteriorFlight&&!guided&&!islandRenderer?.boarding?.active;
+  if(inJet){
+    camera.near=.05;
+    camera.up.applyEuler(new T.Euler(flightPose.bank,flightPose.yaw,flightPose.pitch,'YZX'));
+  }
+  camera.lookAt(target);
+  if(inJet)camera.up.set(0,1,0);
   if(insideHeli())camera.rotateZ(-flightPose.bank*.65*Math.cos(cabinYaw));
   // Keep distinct cuts immediate. During a shot, avoid whipping around as a train passes.
   if(autoCamera && lastShotTime!==null){
@@ -2497,8 +2513,9 @@ function moveCamera(v){
     camera.near=Math.max(camera.near,orbit.distance*.01);
   }
   camera.updateProjectionMatrix();
-  planeCabin?.update(camMode==='airliner'&&!islandRenderer?.boarding?.active?flightPose:null,flightShot,flightSeconds);
-  heliCabin?.update(insideHeli(),cabinYaw,cabinPitch,camMode==='heli-ride'?flightPose:null,flightSeconds);
+  if(onAirportFlight()&&flightPose)flightPose.stopped=!trainState.playing;
+  planeCabin?.update(inJet?flightPose:null,flightShot,flightSeconds,lightingPhase);
+  heliCabin?.update(insideHeli(),cabinYaw,cabinPitch,camMode==='heli-ride'?flightPose:null,flightSeconds,flightShot,lightingPhase);
   const cabVisible=camMode==='front'&&mode!=='build'&&!paintDraft&&!!route?.length;
   const cabKey=cabVisible&&!loadingModel&&!townSwitchBusy&&!replay?(other?'other:':'main:')+cameraType:null;
   cabHorn.show(cabKey);
