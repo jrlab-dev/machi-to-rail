@@ -3396,11 +3396,19 @@ async function init(){try{await Promise.all(Object.keys(KIT.pieces).filter(k=>k!
   fit();palette();
   await Promise.all([trainPreparation,trafficLoad]);
   }
-  setLighting('day');if(isSuspended(town))setCamera('front');else if(isIsland(town)||isMountain(town)||isIntercity(town))setCamera('follow');else if(isTokyo(town))setCamera('front');else if(activeDistrict)setCamera('station');bootFrames=0;requestAnimationFrame(animate);if(entryId==='workshop')showWorkshop();
-  if(new URLSearchParams(location.search).get('edit')==='1'&&townStore.active===entryId&&['empty','field-plain','field-coast','field-river'].includes(entryId)){
-    setMode('build');say('モノレールや船を選ぶと、自分でコースを引けるよ。');
+  const entryParams=new URLSearchParams(location.search);
+  const openCab=entryId==='district'&&activeDistrict&&entryParams.get('cab')==='1';
+  setLighting('day');if(openCab||isSuspended(town))setCamera('front');else if(isIsland(town)||isMountain(town)||isIntercity(town))setCamera('follow');else if(isTokyo(town))setCamera('front');else if(activeDistrict)setCamera('station');bootFrames=0;requestAnimationFrame(animate);if(entryId==='workshop')showWorkshop();
+  if(entryParams.get('edit')==='1'&&townStore.active===entryId&&['empty','field-plain','field-coast','field-river'].includes(entryId)){
+    setMode('build');
+    if(town.rails.length) say('前につくった線路の続きから遊べるよ。');
+    else if(town.land){
+      say('「複線の環状線」で駅を２つまとめて置けるよ。');
+      $('#land-twin').scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+    else say('「線路」の「長い直線」からつないでみよう。');
   }
-  const entryURL=new URL('./',location.href);entryURL.search=location.search;entryURL.searchParams.delete('town');entryURL.searchParams.delete('edit');window.history.replaceState(null,'',entryURL);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
+  const entryURL=new URL('./',location.href);entryURL.search=location.search;entryURL.searchParams.delete('town');entryURL.searchParams.delete('edit');entryURL.searchParams.delete('cab');window.history.replaceState(null,'',entryURL);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
 setupColorPicker();
 window.addEventListener('hashchange',()=>{if(location.hash==='#san-kai')location.reload();});
 init();

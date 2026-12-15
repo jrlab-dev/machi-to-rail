@@ -25,7 +25,9 @@ export function createGrowingEditor(T,kit,{current,position,move,clearTools,comm
   const dialog=at('land-map');
   let pending=null,picked=null,mapOwner=null;
   function clear(){
+    const originalScroll=pending?.originalScroll;
     pending=null;at('land-preview').hidden=true;ghost.clear();
+    if(originalScroll!=null)at('editor').scrollTop=originalScroll;
   }
   function sync(){
     const land=current().land;
@@ -81,10 +83,17 @@ export function createGrowingEditor(T,kit,{current,position,move,clearTools,comm
     }
     at('land-place').disabled=!pending.add;
     at('land-turn').hidden=kind==='starter';at('land-preview').hidden=false;
+    // 小さい画面では配置ボタンが道具欄の下に隠れる。地図を動かさず道具欄だけ送る。
+    const editor=at('editor');
+    const below=at('land-place').getBoundingClientRect().bottom-editor.getBoundingClientRect().bottom;
+    if(below>0){
+      pending.originalScroll??=editor.scrollTop;
+      editor.scrollTop+=Math.ceil(below)+8;
+    }
   }
   function begin(kind){
     clearTools();const [x,y]=position();
-    pending={kind,x:Math.round(x/2)*2,y:Math.round(y/2)*2,angle:0};
+    pending={kind,x:Math.round(x/2)*2,y:Math.round(y/2)*2,angle:0,originalScroll:pending?.originalScroll};
     if(kind==='center'){
       const t=current(),g=stationGeometry(t.stations[0],t.rails,kit);
       if(!g){clear();return;}
