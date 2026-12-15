@@ -1311,7 +1311,50 @@ async function prepareLand(){
   }
   return landModules={...ui,...terrain};
 }
+// 選択式の街づくり。土地を開く通常の経路と手動編集はそのまま使う。
+const lessonAvailable=()=>town.land&&!town.rails.length&&!town.props.length&&!town.stations?.length&&!town.rides?.length;
+let openingLesson=false,layingTrack=false;
+async function openLesson(){
+  if(openingLesson||mode!=='build'||!lessonAvailable()||rideUI.drawing())return;
+  const owner=town;
+  openingLesson=true;
+  try{
+    const {startLesson}=await import('./town-lesson.mjs');
+    if(town!==owner||mode!=='build'||!lessonAvailable()||document.querySelector('dialog[open]'))return;
+    landUI.clear();firstFieldRail=null;selected=null;selectedPort=null;selectedRoadPort=null;tool=null;
+    stationTool=false;connectorMode=false;connectorStart=null;orbitGoal=null;updateMarkers();palette();
+    startLesson({T,scene,town,kit:KIT,canvas,orbit,railRoot,townRoot,districtRoot,
+      loading:()=>loadingModel||trafficSelecting,
+      trackInProgress:value=>{layingTrack=value;},
+      commit(patch){
+        if(town!==owner||mode!=='build')throw Error('土地が変わったので、いったん止めたよ。');
+        remember();Object.assign(town,patch);
+        changed('街ができてきたよ。');orbitGoal=null;
+        for(const b of buildingBatches)b.far.visible=false;
+      },
+      finish(action,step){
+        layingTrack=false;lodTime=-Infinity;
+        for(const b of buildingBatches)b.far.visible=true;
+        if(town!==owner)return;
+        if(action!=='edit'){
+          setMode('watch');setCamera(action);$('#play').click();return;
+        }
+        orbit.yaw=Math.PI/2;orbit.pitch=1.47;
+        if(town.rails.length)fitEdit();else fit();
+        const next=step<2?'land-twin':step===2&&town.twin?'land-center':null;
+        const target=next?$('#'+next):document.querySelector('[data-land-stamp="shop"]');
+        target?.scrollIntoView({block:'nearest'});target?.focus({preventScroll:true});
+        say(step<2?'「複線の環状線」で駅を2つ置けるよ。':step===2&&town.twin?'「街をまとめて置く」で駅前をつくれるよ。':'「商店街」や「住宅街」を選んで、空いた場所に置いてみよう。');
+      }
+    });
+  }catch(error){console.error(error);say('案内を開けませんでした。このまま自分で作れます。');}
+  finally{openingLesson=false;}
+}
+$('#lesson-open').onclick=openLesson;
+
+
 function rebuildField(){
+  $('#lesson-open').hidden=!lessonAvailable();
   firstFieldRail=null;landUI?.leave();landUI?.sync();
   $('#land-tools').hidden=!town.land;
   if(!town.land){if(landScene){scene.remove(landScene.root);landScene.dispose();landScene=null;}return;}
@@ -1952,7 +1995,7 @@ async function switchTown(id,edit=false,imported=null,starting=false){
   town=previous;history=oldHistory;future=oldFuture;
   try{if(changedScene){changed('元の街へもどしています…');await Promise.all([loadTrain(town.train),trafficLoad]);}else await selectTownTraffic(previous);}catch{say('元の街は保存されています。ページを開き直すと復帰できます。');}
   throw error;
- }finally{townSwitchBusy=false;ui();if(success){setMode(edit?'build':'watch');if(!edit)setCamera(isSuspended(town)?'front':(isIsland(town)||isMountain(town)||isIntercity(town))?'follow':isTokyo(town)?'front':activeDistrict?'station':'orbit');$('#file-menu').hidden=true;say(townStore.temporary?libraryError:'街を開きました。前の街は「街を選ぶ・つくる」からもどれます。');}}
+ }finally{townSwitchBusy=false;ui();if(success){setMode(edit?'build':'watch');if(edit&&town.land&&lessonAvailable())requestAnimationFrame(openLesson);if(!edit)setCamera(isSuspended(town)?'front':(isIsland(town)||isMountain(town)||isIntercity(town))?'follow':isTokyo(town)?'front':activeDistrict?'station':'orbit');$('#file-menu').hidden=true;say(townStore.temporary?libraryError:'街を開きました。前の街は「街を選ぶ・つくる」からもどれます。');}}
  return true;
 }
 let replayStoreText=null;
@@ -2331,7 +2374,7 @@ function moveCamera(v){
   camera.layers.set(0);
   if(!cableMode(camMode)){cableActive=false;cableStop=null;}if(!ropewayMode(camMode)){ropewayActive=false;ropewayStop=null;}if(!lakewayMode(camMode)){lakewayActive=false;lakewayStop=null;}if(transferWatch&&camMode!==transferWatch+'-ride')transferWatch=null;if(!cableMode(camMode)&&!ropewayMode(camMode)&&!lakewayMode(camMode))transferBack=null;camera.far=lakewayShown&&isMountain(town)?5200:(onAirportFlight()||onShipDeck())?15500:(isIntercity(town)||isIsland(town)||isSuspended(town))&&!paintDraft?8000:3000;districtRoot.visible=!paintDraft;townRoot.visible=!paintDraft;traffic.root.visible=(trafficEnabled||!!suspendedFleet)&&!paintDraft;const other=paintDraft?paintTarget==='other':viewTrain===1;v=trainView(v,other);if((autoCamera&&camMode!=='helicopter')||camMode==='panorama')v=movingView(v);v=passengerView(v,other?town.oppositeTrain:town.train,camMode);const p=v?.body||[0,0,0];const world=(x,y,z)=>new T.Vector3(x,y,z).applyEuler(new T.Euler(0,p[2],p[4]||0,'YXZ')).add(new T.Vector3(p[0],p[3]||0,-p[1]));const cameraType=other?town.oppositeTrain:town.train,profile=(cameraType==='steam'&&camMode==='front'?{cabX:-.98,cabHeight:3.16,cabSide:1.20}:null)||limitedCabProfiles[routeModel(town)||cameraType]||(cameraType==='steam'&&windowMode(camMode)?null:CONSIST?.trains?.[cameraType]?.paintProfile),tram=cameraType==='tram',viewLength=other?oppositeCarLength:carLength;const tramSide=((v?.service?.dir??trainState.dir)<0?1:-1)*(other?-1:1),normalSide=other?Math.sign(Math.cos(p[2]))||1:1;let pos,target;
   if(isMountain(town)){orbit.yaw=Math.max(.25,Math.min(1.35,orbit.yaw));orbit.pitch=Math.max(.35,orbit.pitch);}
-  if(camMode==='orbit'||mode==='build'){const pitch=mode==='build'?1.55:orbit.pitch;pos=new T.Vector3(orbit.x+Math.cos(orbit.yaw)*Math.cos(pitch)*orbit.distance,Math.sin(pitch)*orbit.distance,-orbit.y+Math.sin(orbit.yaw)*Math.cos(pitch)*orbit.distance);target=new T.Vector3(orbit.x,0,-orbit.y);camera.fov=48;}
+  if(camMode==='orbit'||mode==='build'){const pitch=mode==='build'&&!document.body.classList.contains('in-lesson')?1.55:orbit.pitch;pos=new T.Vector3(orbit.x+Math.cos(orbit.yaw)*Math.cos(pitch)*orbit.distance,Math.sin(pitch)*orbit.distance,-orbit.y+Math.sin(orbit.yaw)*Math.cos(pitch)*orbit.distance);target=new T.Vector3(orbit.x,0,-orbit.y);camera.fov=48;}
   else if(camMode==='airliner'&&isIsland(town)){
     const pose=flightPose,rotation=new T.Euler(pose.bank,pose.yaw,pose.pitch,'YZX');
     const center=new T.Vector3(pose.x,pose.y,pose.z);
@@ -2821,7 +2864,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
   if((mode==='build'||camMode==='orbit')&&camera.position.y>800&&!paintDraft&&!isIsland(town)&&!isMountain(town)&&!isStationLoop(town)){
     scene.fog.near=Math.max(800,orbit.distance*1.25);scene.fog.far=Math.max(2400,scene.fog.near+1600);
   }
-  if(lakewayShown&&isMountain(town)){scene.fog.near=1300;scene.fog.far=4300;}const dusk=lightingPhase==='sunset';sun.position.set(dusk?-100:-140,dusk?75:240,dusk?180:110);sun.target.position.set(200,0,-140);}updateTrainSound();if(now-lodTime>500){lodTime=now;for(const b of buildingBatches){b.items.forEach((p,i)=>{const near=!light&&Math.hypot(camera.position.x-p.pose[0],camera.position.z+p.pose[1])<700;dummy.position.set(p.pose[0],-.45,-p.pose[1]);dummy.rotation.set(0,p.pose[2],0);dummy.scale.set(near?1:0,near?p.scale:0,near?1:0);dummy.updateMatrix();b.mesh.setMatrixAt(i,dummy.matrix);dummy.scale.set(near?0:1,near?0:p.scale,near?0:1);dummy.updateMatrix();b.far.setMatrixAt(i,dummy.matrix)});b.mesh.instanceMatrix.needsUpdate=true;b.far.instanceMatrix.needsUpdate=true;}}
+  if(lakewayShown&&isMountain(town)){scene.fog.near=1300;scene.fog.far=4300;}const dusk=lightingPhase==='sunset';sun.position.set(dusk?-100:-140,dusk?75:240,dusk?180:110);sun.target.position.set(200,0,-140);}updateTrainSound();if(now-lodTime>500&&!document.body.classList.contains("in-lesson")){lodTime=now;for(const b of buildingBatches){b.items.forEach((p,i)=>{const near=!light&&Math.hypot(camera.position.x-p.pose[0],camera.position.z+p.pose[1])<700;dummy.position.set(p.pose[0],-.45,-p.pose[1]);dummy.rotation.set(0,p.pose[2],0);dummy.scale.set(near?1:0,near?p.scale:0,near?1:0);dummy.updateMatrix();b.mesh.setMatrixAt(i,dummy.matrix);dummy.scale.set(near?0:1,near?0:p.scale,near?0:1);dummy.updateMatrix();b.far.setMatrixAt(i,dummy.matrix)});b.mesh.instanceMatrix.needsUpdate=true;b.far.instanceMatrix.needsUpdate=true;}}
   if(isIntercity(town)&&lightingPhase==='day'&&!light)natureSky.prepare();natureSky.update(scene,night?nightSky:lightingPhase==='sunset'?sunsetSky:daySky,{intercity:isIntercity(town),day:lightingPhase==='day',light,editing:mode==='build'||!!paintDraft,body:trainView(lastVisual,viewTrain===1)?.body,camera:camera.position.toArray(),stations:town.intercityStations===1,viewKey:viewTrain+'/'+camMode});
   if(tripWorld){
    tripSky??=createTripSky(scene,daySky,sunsetSky,nightSky);
@@ -2843,6 +2886,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
   farTrains.update(!!islandRenderer?.farDetail,[carParts,oppositeParts]);
   syncCruiseEntry();syncFerry();
   const cruiseScene=lakeCruise?.tick(Math.min(.12,elapsed),camera,lightingPhase,renderer);
+  if(layingTrack)trainRoot.visible=oppositeRoot.visible=districtRoot.visible=false;
   if(cruiseScene)renderer.render(cruiseScene,camera);
   else renderer.render(shipInterior?.scene||scene,camera);frameCount++;
   // 最初の絵が本当に描き終わるまで読み込み表示を残す（readPixels で描画の完了を待つ）。
@@ -3405,10 +3449,11 @@ async function init(){try{await Promise.all(Object.keys(KIT.pieces).filter(k=>k!
     else if(town.land){
       say('「複線の環状線」で駅を２つまとめて置けるよ。');
       $('#land-twin').scrollIntoView({block:'nearest',inline:'nearest'});
+      if(entryParams.get('lesson')==='1')requestAnimationFrame(openLesson);
     }
     else say('「線路」の「長い直線」からつないでみよう。');
   }
-  const entryURL=new URL('./',location.href);entryURL.search=location.search;entryURL.searchParams.delete('town');entryURL.searchParams.delete('edit');entryURL.searchParams.delete('cab');window.history.replaceState(null,'',entryURL);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
+  const entryURL=new URL('./',location.href);entryURL.search=location.search;entryURL.searchParams.delete('town');entryURL.searchParams.delete('edit');entryURL.searchParams.delete('cab');entryURL.searchParams.delete('lesson');window.history.replaceState(null,'',entryURL);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
 setupColorPicker();
 window.addEventListener('hashchange',()=>{if(location.hash==='#san-kai')location.reload();});
 init();
