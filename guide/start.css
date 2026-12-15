@@ -1,0 +1,9 @@
+.article .starters{padding:0;background:none;display:grid;gap:12px}
+.article .starters>div{display:grid;grid-template-columns:10em 1fr;align-items:center;gap:16px;background:#eef5ed;padding:16px;border-radius:14px}
+.article .starters a{color:#fff;background:#195849;text-decoration:none;font-weight:700;text-align:center;line-height:1.5;border-radius:9px;padding:12px 6px}
+.article .starters a:hover,.article .starters a:focus-visible{background:#103e34;text-decoration:underline}
+.article .starters p{margin:0}
+@media(max-width:620px){
+  .article .starters>div{grid-template-columns:1fr;padding:12px;gap:8px}
+  .article .starters p{font-size:.94rem}
+}

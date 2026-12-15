@@ -20,9 +20,13 @@
 .pick-card:hover,.pick-card:focus-visible{transform:translateY(-3px);border-color:#ffd84a;outline:none}
 .pick-card:active{transform:scale(.98)}
 .pick-card img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:#dfe6dc}
-.pick-name{font-size:21px;font-weight:800;padding:12px 16px 2px}
+.pick-name{text-wrap:balance;font-size:21px;font-weight:800;padding:12px 16px 2px}
 .pick-name:after{content:" →";font-weight:400}
 .pick-sub{font-size:14px;color:#49635b;padding:0 16px 16px}
+.pick-more{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 18px;margin-top:22px}
+.pick-more a{display:flex;align-items:center;justify-content:center;padding:0 20px;min-height:48px;border-radius:24px;background:#e8ece3;color:#153d36;font-weight:700;text-decoration:none}
+.pick-more a:hover,.pick-more a:focus-visible{background:#ffda56;text-decoration:underline;text-underline-offset:.2em}
+@media(max-width:560px){.pick-more a{font-size:15px;width:100%;padding:0 6px}}
 @media(min-width:761px){
  .hero2-image{margin:18px 3% 18px 0}
  .hero2-image img{border-radius:14px}
