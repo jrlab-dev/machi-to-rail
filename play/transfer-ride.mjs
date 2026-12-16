@@ -30,7 +30,7 @@ function engine(audio){
   if(speed<0){motor.onended=()=>{motor.disconnect();amp.disconnect();};motor.stop(now+.45);}
  };
 }
-export function startTransfer({from,menu,sound,prepare,move,close,renderer},{names,other,rideLabel,paint,dispose,bus=false}){
+export function startTransfer({from,menu,sound,prepare,move,close,renderer},{names,other,rideLabel,paint,dispose,excursion,bus=false}){
  const duration=bus?9.6:9;
  const middle=bus?'tunnel':'sea',time={value:0};
  const throttle=engine(sound);
@@ -41,9 +41,40 @@ export function startTransfer({from,menu,sound,prepare,move,close,renderer},{nam
  status.setAttribute('aria-live','polite');menu.replaceChildren(status,actions);
  document.body.classList.add('on-ferry');menu.showModal();
  function button(label,fn){
-  const b=document.createElement('button');b.textContent=label;b.onclick=fn;actions.append(b);
+  const b=document.createElement('button');b.textContent=label;b.onclick=fn;actions.append(b);return b;
+ }
+ // Excursions borrow the modal and renderer only after the town switch has settled.
+ let visit=null,offered=false;
+ async function detour(){
+  if(visit||!finished||state!==middle)return;
+  const ticket=visit={};
+  const panel=document.createElement('div'),label=document.createElement('strong');
+  throttle(null);
+  function resume(){
+   if(visit!==ticket)return;
+   dissolve(renderer.domElement);
+   ticket.trip?.dispose();
+   visit=null;menu.replaceChildren(status,actions);
+  }
+  function option(text,fn){
+   const b=document.createElement('button');b.textContent=text;b.onclick=fn;panel.append(b);
+   return b;
+  }
+  label.setAttribute('aria-live','polite');label.textContent=excursion.name+'へ向かっています…';
+  menu.replaceChildren(label,panel);option('船に戻る',resume);
+  try{
+   const start=await excursion.load();
+   if(visit!==ticket)return;
+   dissolve(renderer.domElement);
+   ticket.trip=start({panel,label,option,resume,sound});
+  }catch{
+   if(visit!==ticket)return;
+   label.textContent=excursion.name+'を読み込めませんでした';
+   panel.replaceChildren();option('船に戻る',resume);
+  }
  }
  function enter(next){
+  offered=false;
   if(next==='out')origin=port;
   if((next===middle&&state==='out')||next==='in'||(next==='out'&&state==='arrived'))dissolve(renderer.domElement);
   state=next;age=0;paused=false;skip=false;menu.dataset.leg=next;actions.replaceChildren();
@@ -89,6 +120,7 @@ export function startTransfer({from,menu,sound,prepare,move,close,renderer},{nam
  }
  menu.addEventListener('cancel',cancel);enter('dock');
  function draw(dt){
+  if(visit){visit.trip?.draw(dt);return;}
   if(!paused){age+=dt;time.value+=dt;}
   if(state===middle&&skip&&finished&&!paused)age=duration;
   if(state===middle&&!finished&&age>duration/2)age=duration/2;
@@ -100,6 +132,10 @@ export function startTransfer({from,menu,sound,prepare,move,close,renderer},{nam
   const progress=state==='error'?.5:mid?Math.min(1,age/duration):0;
   const waiting=mid&&!finished&&progress>=.5;
   if(state===middle){
+   if(excursion&&finished&&!offered&&progress>=.3&&!skip){
+    offered=true;
+    button(excursion.name+'に寄る',detour).style.cssText='background:#166354;border-color:#93ffdb;color:#fffad1;font-weight:bold';
+   }
    const target=other(origin);
    const place=bus?(progress<.32?(origin==='mountain'?'杉林の峠道':'海沿いの道'):progress<.68?'峠のトンネル':target==='mountain'?'温泉街の杉林':'海を望む橋'):
     (progress<.35?'灯台の島へ':progress<.65?'灯台の横を通過':'海峡を抜けて');
