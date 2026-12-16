@@ -4,7 +4,7 @@ export const suspendedStations=[
   {name:'潮見中央ビル',s:70},{name:'桜ヶ丘住宅前',s:540},{name:'緑谷公園',s:1040},
   {name:'山の手口',s:1500},{name:'潮見海岸',s:2060}
 ];
-const length=2140,spacing=15.75,half=spacing/2;
+const length=2140,spacing=15.75;
 function ease(x,a,b){const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u);}
 export const northing=x=>56*ease(x,145,470)-122*ease(x,600,982)+104*ease(x,1100,1440)-81*ease(x,1560,1990);
 export const floorHeight=x=>12-2*ease(x,220,480)+18*ease(x,600,980)+15*ease(x,1100,1450)-34*ease(x,1550,2005);
@@ -52,14 +52,14 @@ function serviceRoute(dir){
 }
 export const suspendedRoutes=[serviceRoute(1),serviceRoute(-1)];
 export const lineFor=state=>suspendedRoutes[state.dir>0?0:1];
-export function startSuspended(other=false){
+export function startSuspended(other=false,count=2){
   const station=other?4:0,dir=other?-1:1;
-  return {s:suspendedStations[station].s+dir*half,station,dir,dwell:4,speed:0,playing:false,stationPhase:'dwell'};
+  return {s:suspendedStations[station].s+dir*(count-1)*spacing/2,station,dir,dwell:4,speed:0,playing:false,stationPhase:'dwell'};
 }
 export function advanceSuspended(state,dt,speed,formation){
   let next=stepLoop(state,dt,speed,formation,15.3,suspendedStations,length);
   if(state.stationPhase==='running'&&next.stationPhase==='dwell'&&(next.station===0||next.station===4)){
-    next.s-=next.dir*spacing;next.dir*=-1;next.dwell=6;
+    next.s-=next.dir*(formation.count-1)*spacing;next.dir*=-1;next.dwell=6;
   }
   if(state.stationPhase==='running'&&next.stationPhase==='dwell')next.dwellDuration=next.dwell;
   return next;

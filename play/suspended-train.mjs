@@ -47,26 +47,36 @@ export function createSuspendedTrain(formation,other,design=null){
   // Belt, shoulder and roof profiles in metres. The nose leans back above the waist.
   const profile=[[.85,1.11,7.10],[.99,1.32,7.36],[1.22,1.43,7.52],[1.90,1.46,7.55],[2.32,1.46,7.49],[3.18,1.42,7.10],[3.39,1.35,6.96],[3.53,1.14,6.80],[3.58,.97,6.74]];
   const doorXs=[-4.25,4.25],stations=[-7.28,-5.03,-3.47,3.47,5.03,5.94];
-  function shell(body,tail){
+  function shell(body,cab,tail){
     for(const sign of [-1,1]){
       surface(body,skin.side,quad=>{
         for(let j=1;j<profile.length;j++){
-          const vertex=(i,k)=>{const [y,z,nose]=profile[i],x=k===stations.length?nose-.29:stations[k];return [x,y,sign*z,(x+7.28)/14.56,(y-.85)/2.73];};
+          // A middle car has the same wide passenger window at both ends.
+          const vertex=(i,k,mirror)=>{
+            const [y,z,nose]=profile[i],x=k===stations.length?(cab?nose-.29:7.28):stations[k];
+            const u=mirror?-x:x;
+            return [x,y,sign*z,(u+7.28)/14.56,(y-.85)/2.73];
+          };
           for(let k=0;k<stations.length;k++){
             if((k===1||k===3)&&j>=2&&j<=5)continue;
-            const verts=[vertex(j-1,k),vertex(j-1,k+1),vertex(j,k+1),vertex(j,k)];quad(...(sign>0?verts:verts.reverse()));
+            const mirror=!cab&&k>=4;
+            const verts=[vertex(j-1,k,mirror),vertex(j-1,k+1,mirror),vertex(j,k+1,mirror),vertex(j,k,mirror)];quad(...(sign>0?verts:verts.reverse()));
           }
         }
       });
     }
-    surface(body,skin.faces[Number(tail)],quad=>{
+    if(cab)surface(body,skin.faces[Number(tail)],quad=>{
       const fractions=[-1,-.92,-.74,-.45,0,.45,.74,.92,1];
       const vertex=(j,k)=>{const [y,z,nose]=profile[j],t=fractions[k];return [nose-.29*t**4,y,z*t,(1-t)/2,(y-.85)/2.73];};
       for(let j=1;j<profile.length;j++)for(let k=1;k<fractions.length;k++)quad(vertex(j-1,k),vertex(j-1,k-1),vertex(j,k-1),vertex(j,k));
     });
-    box(body,-.28,3.55,0,14.04,.07,1.95,'#bdc9c7');
-    box(body,-.1,.88,0,14.35,.11,2.18,'#76868a');
-    box(body,-7.23,2.16,0,.1,2.49,2.47,'#b1bdbc');
+    box(body,cab?-.28:0,3.55,0,cab?14.04:14.56,.07,1.95,'#bdc9c7');
+    box(body,cab?-.1:0,.88,0,cab?14.35:14.56,.11,2.18,'#76868a');
+    // Seal the full shoulder profile so the sky cannot show through at a joint.
+    for(const end of cab?[-1]:[-1,1])surface(body,metal('#b1bdbc'),quad=>{
+      const edge=(i,side)=>[end*7.28,profile[i][0],side*profile[i][1],0,0];
+      for(let j=1;j<profile.length;j++)quad(edge(j-1,-1),edge(j-1,1),edge(j,1),edge(j,-1));
+    });
   }
   function bogie(x){
     const group=new T.Group();root.add(group);
@@ -85,16 +95,25 @@ export function createSuspendedTrain(formation,other,design=null){
     }
     return batchHardware(group);
   }
-  const cars=formation.cars.map((_,i)=>{
-    const body=new T.Group(),doors=[];root.add(body);shell(body,formation.count>1&&i===formation.count-1);
-    const signPanel=new T.PlaneGeometry(1.21,.19);resources.push(signPanel);
-    const sign=new T.Mesh(signPanel,skin.destinations[1]);sign.name='destination';body.add(sign);
-    sign.position.set(7.12,3.27,0);
-    // The panel leans back with the glazing; its local up axis points toward the roof.
-    sign.rotation.set(0,Math.PI/2,0);sign.rotateX(-.48);
-    for(const z of [-.70,.70]){
-      brace(body,[7.47,2.30,z+.17],[7.43,2.43,z-.12],.022,.023,'#29393e');
-      brace(body,[7.43,2.43,z-.29],[7.43,2.43,z+.055],.027,.025,'#253337');
+  const cars=formation.cars.map((car,i)=>{
+    const body=new T.Group(),doors=[],cab=car.kind==='cab',tail=formation.count>1&&i===formation.count-1;
+    root.add(body);shell(body,cab,tail);
+    let sign;
+    if(cab){
+      const signPanel=new T.PlaneGeometry(1.21,.19);resources.push(signPanel);
+      sign=new T.Mesh(signPanel,skin.destinations[1]);sign.name='destination';body.add(sign);
+      sign.position.set(7.12,3.27,0);
+      // The panel leans back with the glazing; its local up axis points toward the roof.
+      sign.rotation.set(0,Math.PI/2,0);sign.rotateX(-.48);
+      for(const z of [-.70,.70]){
+        brace(body,[7.47,2.30,z+.17],[7.43,2.43,z-.12],.022,.023,'#29393e');
+        brace(body,[7.43,2.43,z-.29],[7.43,2.43,z+.055],.027,.025,'#253337');
+      }
+    }else{
+      for(const side of [-1,1]){
+        box(body,0,1.46,side*1.06,6.35,.23,.55,'#366879');
+        box(body,0,1.81,side*1.30,6.35,.58,.10,'#578695');
+      }
     }
     box(body,0,.99,0,14.35,.12,2.75,'#818687');
     box(body,0,3.17,0,13.39,.07,2.76,'#e4dfc6');
@@ -121,10 +140,20 @@ export function createSuspendedTrain(formation,other,design=null){
       box(body,x,.75,0,1.91,.27,1.42,'#5e7179');
     }
     batchHardware(body);
-    return {setDestination(seaward){sign.material=skin.destinations[Number(seaward)];},parts:{body,bogieFront:bogie(4.7),bogieBack:bogie(-4.7)},doors,doorTargets:[],bogieOffsets:[4.7,-4.7],bogieOffset:4.7,tail:i===formation.count-1};
+    return {setDestination(seaward){if(sign)sign.material=skin.destinations[Number(seaward)];},parts:{body,bogieFront:bogie(4.7),bogieBack:bogie(-4.7)},doors,doorTargets:[],bogieOffsets:[4.7,-4.7],bogieOffset:4.7,tail};
   });
-  if(cars.length===2){
-    const lead=cars[0].parts.body,tail=cars[1].parts.body;
+  linkGangways(cars,resources,7.24);
+  return {root,cars,length:islandCarLength,train:'suspended-monorail',paint:{apply:skin.apply,dispose(){resources.forEach(r=>r.dispose());}}};
+}
+
+// The final car is turned around. All preceding joints meet the next car's +X end.
+// A single callback preserves the placement API for both towns and custom lines.
+export function linkGangways(cars,resources,endX){
+  if(cars.length<2)return;
+  const rubber=new T.MeshStandardMaterial({color:'#445059',roughness:.95,side:T.DoubleSide,flatShading:true});
+  resources.push(rubber);
+  const links=cars.slice(1).map((next,index)=>{
+    const lead=cars[index].parts.body,tail=next.parts.body,sign=next.tail?-1:1;
     // Corresponding corners of the two inward-facing end walls share each ring.
     const rings=11,corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
     const pos=new T.BufferAttribute(new Float32Array(rings*4*3),3).setUsage(T.DynamicDrawUsage);
@@ -133,20 +162,19 @@ export function createSuspendedTrain(formation,other,design=null){
       const a=i*4+j,b=i*4+(j+1)%4;indices.push(a,b,b+4,a,b+4,a+4);
     }
     const geometry=new T.BufferGeometry();geometry.setAttribute('position',pos);geometry.setIndex(indices);
-    const rubber=new T.MeshStandardMaterial({color:'#445059',roughness:.95,side:T.DoubleSide,flatShading:true});
     const bellows=new T.Mesh(geometry,rubber);bellows.name='連結幌';bellows.frustumCulled=false;
-    lead.add(bellows);resources.push(geometry,rubber);
+    lead.add(bellows);resources.push(geometry);
     const relative=new T.Matrix4(),a=new T.Vector3(),b=new T.Vector3();
-    cars[0].updateGangway=()=>{
+    return ()=>{
       lead.updateMatrix();tail.updateMatrix();relative.copy(lead.matrix).invert().multiply(tail.matrix);
       for(let i=0;i<rings;i++)for(let j=0;j<4;j++){
         const [vertical,lateral]=corners[j],rib=i%2*.075;
-        a.set(-7.19,2.13+vertical*(1.02+rib),lateral*(.81+rib));
-        b.set(-7.19,a.y,-a.z).applyMatrix4(relative);
+        a.set(-endX,2.13+vertical*(.94+rib),lateral*(.81+rib));
+        b.set(sign*endX,a.y,sign*a.z).applyMatrix4(relative);
         a.lerp(b,i/(rings-1));pos.setXYZ(i*4+j,a.x,a.y,a.z);
       }
       pos.needsUpdate=true;
     };
-  }
-  return {root,cars,length:islandCarLength,train:'suspended-monorail',paint:{apply:skin.apply,dispose(){resources.forEach(r=>r.dispose());}}};
+  });
+  cars[0].updateGangway=()=>{for(const update of links)update();};
 }

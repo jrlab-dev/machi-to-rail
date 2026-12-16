@@ -1,14 +1,18 @@
 // Coordinates are metres east/north. A positive tangent angle turns north.
 export const pathKinds=['mono','hang','boat','ship'],pointLimit=32;
 export const isRail=k=>k==='mono'||k==='hang';
+export const rideCount=n=>n===3||n===4?n:2;
+// A 34/50/66 m platform plus a metre of track at either end.
+export const stationSpan=n=>36+16*(rideCount(n)-2);
+export const rideCars=(kind,count)=>isRail(kind)&&rideCount(count)>2?{count}:{};
 export const margin=k=>isRail(k)?10:k==='ship'?32:15;
 const turn=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
 const mod=(x,n)=>((x%n)+n)%n;
-export function customRide(kind,points,loop){
+export function customRide(kind,points,loop,count){
   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
   const x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;
-  return {kind,x,y,turn:0,points,loop};
+  return {kind,x,y,turn:0,points,loop,...rideCars(kind,count)};
 }
 export function pathBounds(r){
   const w=margin(r.kind);
@@ -21,7 +25,8 @@ function position(section,d){
 }
 // Tangent fillets keep the swept waterway from folding over itself. Exact arc
 // lengths are used for trains and cameras, the polygon is only for rendering.
-export function buildPath({kind,points,loop}){
+export function buildPath({kind,points,loop,count}){
+  const span=stationSpan(count);
   const rail=isRail(kind),n=points.length,width=margin(kind),radius=rail?32:kind==='ship'?42:21;
   const bad=error=>({error});
   if(n<(loop?3:2))return bad(loop?'周回は3点以上。地図に点を追加してね。':'地図を順にタップして始点と終点を決めてね。');
@@ -58,7 +63,8 @@ export function buildPath({kind,points,loop}){
     if(q.angle)add(end.x,end.y,q.a,Math.abs(q.angle)*radius,Math.sign(q.angle)/radius,i);
   }
   if(length>4800)return bad('全長は4,800mまで。少し短くしてね。');
-  const min=rail?76:width*2+6;
+  const min=rail?2*span+4:width*2+6;
+  if(length<min&&rail&&rideCount(count)>2)return bad(count+'両は全長'+min+'mから。あと'+Math.ceil(min-length)+'m伸ばすか、両数を減らしてね。');
   if(length<min)return bad('もう少し伸ばしてね。全長'+min+'mから作れます。');
   function at(s){
     const u=loop?mod(s,length):clamp(s,0,length);
@@ -70,23 +76,23 @@ export function buildPath({kind,points,loop}){
   if(rail&&!loop){
     const first=straights[0],last=straights.at(-1);
     const missing=[
-      {i:0,dir:segs[0].a+Math.PI,meters:36-(first?.start===0?first.end:0)},
-      {i:n-1,dir:segs.at(-1).a,meters:36-(last&&last.end>=length-.001?length-last.start:0)}
+      {i:0,dir:segs[0].a+Math.PI,meters:span-(first?.start===0?first.end:0)},
+      {i:n-1,dir:segs.at(-1).a,meters:span-(last&&last.end>=length-.001?length-last.start:0)}
     ].filter(d=>d.meters>1e-6);
     if(missing.length){
       const hint=missing.map(d=>(d.i?'終点':'始点')+' あと'+Math.ceil(d.meters-1e-6)+'m').join('・');
       return {error:'駅の直線を矢印の方へ伸ばしてね。'+hint,missing};
     }
-    stops.push(18,length-18);
+    stops.push(span/2,length-span/2);
   }else if(rail){
     if(!segs.at(-1).angle&&straights.length>1&&straights[0].start===0){
       straights[0].start=straights.pop().start-length;
     }
-    const eligible=straights.filter(p=>p.end-p.start>=36).map(p=>mod((p.start+p.end)/2,length));
-    if(!eligible.length)return bad('駅を置けるように、36m以上の直線を1か所作ってね。');
+    const eligible=straights.filter(p=>p.end-p.start>=span).map(p=>mod((p.start+p.end)/2,length));
+    if(!eligible.length)return bad('駅を置けるように、'+span+'m以上の直線を1か所作ってね。');
     stops.push(eligible[0]);
     const second=eligible.slice(1).sort((a,b)=>Math.abs(Math.abs(a-stops[0])-length/2)-Math.abs(Math.abs(b-stops[0])-length/2))[0];
-    if(second!=null&&Math.min(Math.abs(second-stops[0]),length-Math.abs(second-stops[0]))>55)stops.push(second);
+    if(second!=null&&Math.min(Math.abs(second-stops[0]),length-Math.abs(second-stops[0]))>Math.max(55,span))stops.push(second);
     stops.sort((a,b)=>a-b);
   }
   for(const part of parts){
@@ -112,7 +118,7 @@ export function buildPath({kind,points,loop}){
     if(!bins.has(key))bins.set(key,[]);
     bins.get(key).push(p);
   }
-  return {kind,rail,loop,length,parts,samples,width,stops,at};
+  return {kind,rail,loop,length,parts,samples,width,stops,at,...(rail?{span,count:rideCount(count)}:{})};
 }
 export function routeMotion(path){
   const {length,loop,rail,stops,kind}=path;

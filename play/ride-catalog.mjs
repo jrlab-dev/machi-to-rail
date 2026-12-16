@@ -1,4 +1,4 @@
-import {pathKinds,pointLimit,customRide,pathBounds,buildPath} from './ride-path.mjs';
+import {pathKinds,pointLimit,rideCars,customRide,pathBounds,buildPath} from './ride-path.mjs';
 // Half extents (metres) of the area kept clear on the ground. Positive map Y is north.
 export const RIDES=Object.freeze({
   mono:['跨座式モノレール','レールの上を走る高架線',80,10],
@@ -32,11 +32,11 @@ export function readRides(raw){
       const {points,loop}=item;
       if(!pathKinds.includes(kind)||typeof loop!=='boolean'||!Array.isArray(points)||points.length>pointLimit||
         !points.every(p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<27000)))bad();
-      const r=customRide(kind,points.map(([x,y])=>[x,y]),loop);
+      const r=customRide(kind,points.map(([x,y])=>[x,y]),loop,item.count);
       if(buildPath(r).error)bad();
       return r;
     }
-    return {kind,x,y,turn};
+    return {kind,x,y,turn,...rideCars(kind,item.count)};
   });
   return rides.length?{rides}:{};
 }

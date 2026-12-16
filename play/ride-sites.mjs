@@ -53,7 +53,7 @@ export function rideSite(town,kit){
     const envelope=wide?29:width;
     for(const p of samples){
       const {x,y,a,s}=p;
-      const station=rail&&stops.some(t=>Math.min(Math.abs(t-s),loop?length-Math.abs(t-s):Infinity)<20);
+      const station=rail&&stops.some(t=>Math.min(Math.abs(t-s),loop?length-Math.abs(t-s):Infinity)<path.span/2+2);
       const end=!loop&&(s===0||s===length);
       if(occupied.some(b=>Math.abs(x-b.cx)<b.hx+envelope+2&&Math.abs(y-b.cy)<b.hy+envelope+2))
         return fail('ほかの乗り物のコースから離してね。',p);

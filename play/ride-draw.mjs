@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {customRide,pointLimit,isRail} from './ride-path.mjs';
+import {customRide,pointLimit,isRail,rideCount} from './ride-path.mjs';
 import {RIDES} from './ride-catalog.mjs';
 const $=id=>document.getElementById(id);
 const gap=(x,y,p)=>Math.hypot(x-p[0],y-p[1]);
@@ -61,8 +61,8 @@ function overlay(scene){
     }
     for(const s of path?.stops||[]){
       const {x,y,a}=path.at(s);
-      platform(x,y,34,Math.max(6,scale*9),a,'#fff9dc');
-      platform(x,y,31,Math.max(3,scale*5),a,'#c3751e');
+      platform(x,y,path.span-2,Math.max(6,scale*9),a,'#fff9dc');
+      platform(x,y,path.span-5,Math.max(3,scale*5),a,'#c3751e');
     }
     for(const {i,dir} of result.missing||[]){
       const [x,y]=points[i],dx=scale*Math.cos(dir),dy=scale*Math.sin(dir);
@@ -94,6 +94,8 @@ export function createPathEditor({scene,scale,save,cancel}){
   const note=panel.querySelector('p'),title=panel.querySelector('strong');
   function refresh(){
     const {kind,points,loop}=current,n=points.length;
+    $('path-count').hidden=!isRail(kind);
+    $('path-count').value=rideCount(current.count);
     result=check(current);
     result.pending=n<(loop?3:2);
     const label=isRail(kind)?'軌道':'航路';
@@ -110,13 +112,13 @@ export function createPathEditor({scene,scale,save,cancel}){
     $('path-save').textContent=label+'を完成';$('path-save').disabled=!!result.error;
     zoom=scale();ink.draw(points,loop,result,selected,zoom);
   }
-  function change(points,loop=current.loop){
+  function change(points,loop=current.loop,count=current.count){
     history.push(current);if(history.length>64)history.shift();
-    current=customRide(current.kind,points,loop);selected=-1;refresh();
+    current=customRide(current.kind,points,loop,count);selected=-1;refresh();
   }
   function open(kind,existing,inspect){
     ink??=overlay(scene);check=inspect;
-    current=existing?.points?existing:{kind,points:[],loop:false};
+    current=existing?.points?existing:{kind,points:[],loop:false,count:existing?.count};
     selected=-1;history=[];panel.hidden=false;refresh();
   }
   function close(){current=null;panel.hidden=true;ink?.hide();history=[];check=result=null;}
@@ -157,7 +159,7 @@ export function createPathEditor({scene,scale,save,cancel}){
       const at=ground(e);if(!at)return;
       const points=before.points.slice();
       points[i]=before.points[i].map((v,j)=>Math.round(v+at[j]-[x,y][j]));
-      current=preview=customRide(before.kind,points,before.loop);
+      current=preview=customRide(before.kind,points,before.loop,before.count);
       selected=-1;refresh();
     }
     return {move,end(e,commit){
@@ -169,6 +171,7 @@ export function createPathEditor({scene,scale,save,cancel}){
       else if(preview!==before)refresh();
     }};
   }
+  $('path-count').onchange=e=>change(current.points,current.loop,Number(e.target.value));
   $('path-mode').onclick=()=>{if(!current.loop)change(current.points,true);};
   $('path-return').onclick=()=>{if(current.loop)change(current.points,false);};
   $('path-delete').onclick=()=>change(current.points.filter((p,i)=>i!==(selected<0?current.points.length-1:selected)));

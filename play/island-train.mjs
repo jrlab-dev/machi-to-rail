@@ -1,4 +1,4 @@
-import {createSuspendedTrain} from './suspended-train.mjs?v=train-lamps-1';
+import {createSuspendedTrain,linkGangways} from './suspended-train.mjs?v=train-lamps-1';
 import {islandCarLength} from './island-route.mjs?v=rail-90';
 import * as T from 'three';
 
@@ -76,22 +76,29 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
       }
       block(body,-.3,.61,side*.92,13.5,.85,.42,'#43606a');
       for(const x of [-6.35,-2.7,-1.32,.05,1.42,2.79,6.04])block(body,x,2.58,side*1.44,1.19,.94,.044,'#193f4b');
-      for(const x of [-4.65,4.52])block(body,x,2.08,side*.34,1.6,2.14,.025,'#34474b');
+      if(car.kind==='cab')for(const x of [-4.65,4.52])block(body,x,2.08,side*.34,1.6,2.14,.025,'#34474b');
       for(const x of [-4.65,4.52])for(const half of [-1,1]){
         const leaf=new T.Group(),baseX=x+half*.36,baseZ=side*1.47;
         leaf.position.set(baseX,0,baseZ);leaf.userData={side,half,baseX,baseZ,travel:.68};body.add(leaf);doors.push(leaf);
         block(leaf,0,2.1,0,.69,2.12,.065,'#bacdcb');block(leaf,0,2.57,side*.047,.50,.89,.04,'#193f4b');block(leaf,0,1.63,side*.047,.68,.26,.04,stripe);
       }
     }
-    for(const end of car.kind==='cab'?[-1]:[-1,1])block(body,end*7.48,2.04,0,.78,2.1,2.16,'#536365');
+    if(car.kind==='middle'){
+      block(body,0,1.005,0,14.35,.12,2.84,'#898f89');
+      for(const side of [-1,1]){
+        block(body,0,1.49,side*1.08,6.5,.21,.52,'#43606a');
+        block(body,0,1.82,side*1.31,6.5,.55,.09,'#547a7b');
+      }
+    }
     block(body,-1,3.55,0,5,.24,1.3,'#9aa9a8');
     const parts={body};
     for(const [name,x] of [['bogieFront',4.7],['bogieBack',-4.7]]){
       const group=new T.Group();root.add(group);parts[name]=group;
       for(const side of [-1,1])block(group,x,.20,side*.66,1.15,.68,.30,'#27373a');
     }
-    return {parts,doors,doorTargets:[],bogieOffsets:[4.7,-4.7],bogieOffset:4.7,tail:i===formation.count-1};
+    return {parts,doors,doorTargets:[],bogieOffsets:[4.7,-4.7],bogieOffset:4.7,tail:formation.count>1&&i===formation.count-1};
   });
+  linkGangways(cars,resources,7.46);
   function apply(d){
     for(const [color,key] of [['#e5e8dd','body'],[stripe,'stripe'],['#e4a553','stripe2'],['#bacdcb','door'],['#9aa9a8','roof']])materials.get(color)?.color.set(d[key]);
   }
