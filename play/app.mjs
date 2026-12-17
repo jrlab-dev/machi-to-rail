@@ -728,6 +728,7 @@ destButton.onclick=()=>{
   if(!freeWalking())return;
   // 開くたびに、今いる所からのおおよその距離を添える（どこへ行けるか・どのくらい遠いかが分かるように）
   if(destMenu.hidden&&deckWalkModule){const p=deckWalker.position;for(const b of destMenu.querySelectorAll('button[data-dest]')){const d=deckWalkModule.deckDestinations.find(x=>x.key===b.dataset.dest);if(!d)continue;b.textContent=d.label;const small=document.createElement('small');small.textContent=destDistance(Math.hypot(d.x-p.x,d.z-p.z));b.append(small);}}
+  if(destMenu.hidden)$('#toast').classList.add('toast-away');// 一覧を案内で隠さない
   setDestMenu(destMenu.hidden);
 };
 // 行き先へ歩いて向かう（2026-12-17 本人「一瞬で場所が切り替わるのはリアルじゃない…移動する形か移動の途中からが良い」）。

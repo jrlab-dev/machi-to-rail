@@ -724,3 +724,4 @@ body.on-ferry:not(.customizing) #stage{inset:0!important;position:fixed;z-index:
 #deck-dest-menu button small{display:block;font-size:10px;font-weight:500;opacity:.78;margin-top:1px}
 #stage:has(#deck-free-controls:not([hidden])) #toast{z-index:9}
 @media(max-width:600px){#stage:has(#deck-free-controls:not([hidden])) #toast{bottom:auto;top:150px}}
+#stage:has(#deck-dest-menu:not([hidden])) #toast{visibility:hidden}
