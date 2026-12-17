@@ -9,6 +9,12 @@ function heightAt(t,x,z){
   const v=((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/den;
   return u>=-1e-7&&v>=-1e-7&&u+v<=1+1e-7?u*a[1]+v*b[1]+(1-u-v)*c[1]:null;
 }
+function heapQueue(){
+  const heap=[];
+  return {get size(){return heap.length;},
+    push(e){heap.push(e);let c=heap.length-1;while(c){const p=(c-1)>>1;if(heap[p][0]<=heap[c][0])break;[heap[p],heap[c]]=[heap[c],heap[p]];c=p;}},
+    pop(){const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let c=0;for(;;){const l=c*2+1,r=l+1;let m=c;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===c)break;[heap[m],heap[c]]=[heap[c],heap[m]];c=m;}}return top;}};
+}
 export function createDeckNavigation(root,T,layout,aircraft=[]){
   // Use the actual visible near geometry, with the root transform cancelled.
   root.updateMatrixWorld(true);
@@ -83,7 +89,99 @@ export function createDeckNavigation(root,T,layout,aircraft=[]){
     return false;
   }
   function valid(x,z,y=layout.deck){const h=floor(x,z,y);return h!==null&&!blocked(x,z,h);}
-  return {floor,blocked,valid,layout,stats:{solids:solids.length,floors:floors.length},
+  // 行き先へ歩く道順（2026-12-17）。一瞬で場所を切り替えず歩いて向かうため。
+  // 1m格子のA*で、歩ける床と壁を本物の当たり判定で確かめる。そのあと見通せる点を飛ばし、曲がり角だけを残す。
+  function clear(a,b){
+    const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(d/.2));let y=a.y;
+    for(let k=1;k<=n;k++){const x=a.x+(b.x-a.x)*k/n,z=a.z+(b.z-a.z)*k/n,h=floor(x,z,y);if(h===null||blocked(x,z,h))return false;y=h;}
+    return true;
+  }
+  // 行き先から逆に、道のりで length m の所までだけ広げる。そこまでの点のうち今いる所にいちばん近い点から歩き始める
+  // （遠い行き先は「途中から」歩くので、全部の道順は要らない。遠回りしかない行き先でも速い）
+  function* approach(from,to,length=80){
+    const g=v=>Math.round(v),id=(i,j)=>(i+4000)*8000+(j+4000),cache=new Map();
+    const stand=(i,j,prev)=>{const k=id(i,j);if(cache.has(k))return cache.get(k);const h=floor(i,j,prev),v=h!==null&&!blocked(i,j,h)?h:null;cache.set(k,v);return v;};
+    const ti=g(to.x),tj=g(to.z),startY=floor(ti,tj,to.y)??to.y,start={i:ti,j:tj,y:startY,cost:0,parent:null};
+    const nodes=new Map([[id(ti,tj),start]]),queue=heapQueue();queue.push([0,start]);let best=null,score=Infinity,far=start,count=0;
+    while(queue.size){
+      if(++count%3000===0)yield;
+      const n=queue.pop()[1];if(n.done)continue;n.done=true;
+      if(n.cost>far.cost)far=n;
+      if(n.cost>=length-8){const d=Math.hypot(n.i-from.x,n.j-from.z);if(d<score){score=d;best=n;}continue;}
+      for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+        const i=n.i+di,j=n.j+dj,y=stand(i,j,n.y);if(y===null)continue;
+        if(di&&dj&&(stand(n.i+di,n.j,n.y)===null||stand(n.i,n.j+dj,n.y)===null))continue;
+        if(!clear({x:n.i,y:n.y,z:n.j},{x:i,z:j}))continue;// 間を0.2mおきに確かめる（細い縁石を飛び越えない）
+        const cost=n.cost+(di&&dj?Math.SQRT2:1),k=id(i,j),old=nodes.get(k);
+        if(old&&(old.done||old.cost<=cost))continue;
+        const node={i,j,y,cost,parent:n};nodes.set(k,node);queue.push([cost,node]);
+      }
+    }
+    best??=far;
+    const path=[];for(let n=best;n;n=n.parent)path.push({x:n.i,y:n.y,z:n.j});
+    path[path.length-1]={x:to.x,y:to.y??startY,z:to.z};
+    const out=[path[0]];let a=0;
+    while(a<path.length-1){yield;let b=a+1;for(let c=Math.min(path.length-1,a+40);c>a+1;c--)if(clear(path[a],path[c])){b=c;break;}out.push(path[b]);a=b;}
+    return out;
+  }
+  function* search(from,to,limit=150000){
+    const g=v=>Math.round(v),id=(i,j)=>(i+4000)*8000+(j+4000),cache=new Map();
+    const stand=(i,j,prev)=>{const k=id(i,j);if(cache.has(k))return cache.get(k);const h=floor(i,j,prev),v=h!==null&&!blocked(i,j,h)?h:null;cache.set(k,v);return v;};
+    const si=g(from.x),sj=g(from.z),ti=g(to.x),tj=g(to.z),start=id(si,sj);
+    const W=1.6;// 近道を少し譲って探す範囲を大きく減らす（遠回りは最大でも6割増しまで）
+    const nodes=new Map([[start,{i:si,j:sj,y:from.y,cost:0,parent:null}]]),heap=[[W*Math.hypot(ti-si,tj-sj),start]];
+    const push=e=>{heap.push(e);let c=heap.length-1;while(c){const p=(c-1)>>1;if(heap[p][0]<=heap[c][0])break;[heap[p],heap[c]]=[heap[c],heap[p]];c=p;}};
+    const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let c=0;for(;;){const l=c*2+1,r=l+1;let m=c;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===c)break;[heap[m],heap[c]]=[heap[c],heap[m]];c=m;}}return top;};
+    let found=null,count=0;
+    while(heap.length&&count++<limit){
+      if(count%3000===0)yield;
+      const [,k]=pop(),n=nodes.get(k);if(n.done)continue;n.done=true;
+      if(Math.abs(n.i-to.x)<=1.5&&Math.abs(n.j-to.z)<=1.5&&clear({x:n.i,y:n.y,z:n.j},to)){found=n;break;}
+      for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+        const i=n.i+di,j=n.j+dj,y=stand(i,j,n.y);if(y===null)continue;
+        if(di&&dj&&(stand(n.i+di,n.j,n.y)===null||stand(n.i,n.j+dj,n.y)===null))continue;
+        if(!clear({x:n.i,y:n.y,z:n.j},{x:i,z:j}))continue;// 間を0.2mおきに確かめる（細い縁石を飛び越えない）
+        const cost=n.cost+(di&&dj?Math.SQRT2:1),key2=id(i,j),old=nodes.get(key2);
+        if(old&&(old.done||old.cost<=cost))continue;
+        nodes.set(key2,{i,j,y,cost,parent:n});push([cost+W*Math.hypot(ti-i,tj-j),key2]);
+      }
+    }
+    search.expanded=count;
+    if(!found)return null;
+    const path=[{x:to.x,y:to.y??found.y,z:to.z}];
+    for(let n=found;n;n=n.parent)path.unshift({x:n.i,y:n.y,z:n.j});
+    path[0]={x:from.x,y:from.y,z:from.z};
+    // 見通せる範囲（最大40m）は1本の直線にする
+    const out=[path[0]];let a=0;
+    while(a<path.length-1){
+      yield;
+      let b=a+1;
+      for(let c=Math.min(path.length-1,a+40);c>a+1;c--)if(clear(path[a],path[c])){b=c;break;}
+      out.push(path[b]);a=b;
+    }
+    return out;
+  }
+  // route という名前にしない：床を押して歩く goTo が navigation.route を使う作りのため、押した時の動きは今のまま（まっすぐ）にする
+  function findRoute(from,to){const it=search(from,to);let r;while(!(r=it.next()).done);return r.value;}
+  // 1回に slice ミリ秒だけ探して、あとは次の機会に回す（遠い行き先でも画面を止めない）
+  function routeAsync(from,to,slice=8,way=search){
+    const it=way(from,to);
+    return new Promise(done=>{const run=()=>{const t=performance.now();for(;;){const r=it.next();if(r.done)return done(r.value);if(performance.now()-t>slice)return setTimeout(run,0);}};run();});
+  }
+  // 道順の始めから distance m の地点（床に沿って高さも合わせる）と、そこから先の道順
+  function along(path,distance){
+    let left=distance;
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i],d=Math.hypot(b.x-a.x,b.z-a.z);
+      if(left>d){left-=d;continue;}
+      const n=Math.max(1,Math.ceil(left/.3));let y=a.y,x=a.x,z=a.z;
+      for(let k=1;k<=n;k++){x=a.x+(b.x-a.x)*left/d*k/n;z=a.z+(b.z-a.z)*left/d*k/n;const h=floor(x,z,y);if(h!==null)y=h;}
+      return [{x,y,z},...path.slice(i)];
+    }
+    return [path.at(-1)];
+  }
+  const approachAsync=(from,to,slice=8)=>routeAsync(from,to,slice,approach);
+  return {floor,blocked,valid,findRoute,routeAsync,approachAsync,along,layout,stats:{solids:solids.length,floors:floors.length},
     move(p,dx,dz){
       const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.10));let out={...p};
       const tryMove=(x,z)=>{const y=floor(x,z,out.y);if(y!==null&&!blocked(x,z,y)){out={x,y,z};return true;}return false;};
@@ -122,7 +220,7 @@ export function findDestination(navigation,key){
   return null;
 }
 export function createDeckWalk(navigation){
-  let active=false,suspended=false,position=null,yaw=0,pitch=0,running=false,target=null;
+  let active=false,suspended=false,position=null,yaw=0,pitch=0,running=false,target=null,guide=null;// guide＝行き先へ案内して歩いている間 {speed,facing}
   const keys=new Set();let stick={x:0,z:0};
   // The deck collision grid stays dry. Only an explicit choice at the rim
   // switches to this separate, ship-local swimming area.
@@ -225,13 +323,21 @@ export function createDeckWalk(navigation){
     get diving(){return !!swim?.diving;},
     get bottom(){return pool?.level-pool?.depth;},
     get diveLayer(){return pool?.diveLayer;},
-    get swimming(){return !!swim;},stop(){swim=null;active=false;suspended=false;keys.clear();target=null;stick={x:0,z:0};},
-    suspend(){suspended=true;keys.clear();target=null;stick={x:0,z:0};},resume(at){return start(at);},
+    get swimming(){return !!swim;},stop(){swim=null;active=false;suspended=false;keys.clear();target=null;guide=null;stick={x:0,z:0};},
+    suspend(){suspended=true;keys.clear();target=null;guide=null;stick={x:0,z:0};},resume(at){return start(at);},
     look(dx,dy){yaw-=dx*.004;pitch=clamp(pitch-dy*.003,-1.15,1.15);},
-    key(k,down){down?keys.add(k.toLowerCase()):keys.delete(k.toLowerCase());if(down)target=null;},
-    stick(x,z){stick={x,z};if(x||z)target=null;},clearInput(){keys.clear();stick={x:0,z:0};target=null;},
+    key(k,down){down?keys.add(k.toLowerCase()):keys.delete(k.toLowerCase());if(down){target=null;guide=null;}},
+    stick(x,z){stick={x,z};if(x||z){target=null;guide=null;}},clearInput(){keys.clear();stick={x:0,z:0};target=null;guide=null;},
     toggleRun(){if(swim)return swim.fast=!swim.fast;running=!running;return running;},
-    teleport(at,facing=yaw){if(!active||suspended||!navigation.valid(at.x,at.z,at.y))return false;swim=null;position={x:at.x,y:navigation.floor(at.x,at.z,at.y),z:at.z};yaw=facing;pitch=at.pitch??0;target=null;keys.clear();stick={x:0,z:0};return true;},
+    teleport(at,facing=yaw){if(!active||suspended||!navigation.valid(at.x,at.z,at.y))return false;swim=null;position={x:at.x,y:navigation.floor(at.x,at.z,at.y),z:at.z};yaw=facing;pitch=at.pitch??0;target=null;guide=null;keys.clear();stick={x:0,z:0};return true;},
+    // 行き先へ道順どおりに歩く。進む向きに顔を向け、着いたら facing を向く
+    travel(points,{speed=4,facing=null}={}){
+      if(!active||suspended||swim||!points?.length)return false;
+      target=null;for(let i=points.length-1;i>=1;i--)target={x:points[i].x,z:points[i].z,next:target};
+      guide={speed,facing};keys.clear();stick={x:0,z:0};return true;
+    },
+    get guided(){return !!guide;},
+    get remaining(){if(!target||!position)return 0;let d=0,p=position;for(let t=target;t;t=t.next){d+=Math.hypot(t.x-p.x,t.z-p.z);p=t;}return d;},
     goTo(p){
       if(swim&&active&&!suspended){
         if(Math.hypot((p.x-pool.x)/pool.rx,(p.z-pool.z)/pool.rz)>1)return false;
@@ -254,9 +360,18 @@ export function createDeckWalk(navigation){
       // Screen-relative: forward is the view direction (-sin,-cos), right is (cos,-sin).
       let dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=-x*Math.sin(yaw)+z*Math.cos(yaw),speed=swim?(swim.fast?3.2:1.65):running?6:1.4;
       if(swim){paddle(dt,dx,dz,speed);return;}
-      if(target){dx=target.x-position.x;dz=target.z-position.z;const distance=Math.hypot(dx,dz);if(distance<.15){target=target.next;if(swim)swim.vx=swim.vz=0;return;}speed=Math.min(speed,distance/dt);dx/=distance;dz/=distance;}
+      const turn=(goal,rate)=>{yaw+=clamp(Math.atan2(Math.sin(goal-yaw),Math.cos(goal-yaw)),-rate*dt,rate*dt);};
+      if(guide&&!target){
+        // 着いた：行き先の見どころへ向き直って案内を終える
+        if(guide.facing===null){guide=null;return;}
+        turn(guide.facing,2.4);pitch+=(0-pitch)*Math.min(1,dt*4);
+        if(Math.abs(Math.atan2(Math.sin(guide.facing-yaw),Math.cos(guide.facing-yaw)))<.01)guide=null;
+        return;
+      }
+      if(target){dx=target.x-position.x;dz=target.z-position.z;const distance=Math.hypot(dx,dz);if(distance<.15){target=target.next;if(swim)swim.vx=swim.vz=0;return;}if(guide){speed=Math.max(guide.speed,running?6:0);turn(Math.atan2(-dx,-dz),2.4);pitch+=(-.06-pitch)*Math.min(1,dt*3);}speed=Math.min(speed,distance/dt);dx/=distance;dz/=distance;}
       const previous=position;position=navigation.move(position,dx*speed*dt,dz*speed*dt);
-      if(target&&Math.hypot(position.x-previous.x,position.z-previous.z)<.001)target=null;
+      // 進むはずだったのに進めなかった時だけ止まる（経過時間がほぼ0のコマで案内を打ち切らない）
+      if(target&&speed*dt>.005&&Math.hypot(position.x-previous.x,position.z-previous.z)<.001){target=null;if(guide)guide.stuck=true;}
     },
     shot(){
       let x=position.x,y=position.y+eyeHeight,z=position.z;

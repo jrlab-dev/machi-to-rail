@@ -719,3 +719,8 @@ body.on-ferry:not(.customizing) #stage{inset:0!important;position:fixed;z-index:
 /* 広い街の観覧車に乗る（2026-12-17） */
 #wheel-ride{position:absolute;left:50%;transform:translateX(-50%);bottom:64px;white-space:nowrap;z-index:3;min-height:44px;padding:10px 18px;border:2px solid #fff;border-radius:999px;background:#c4513b;color:#fff;font:inherit;font-size:14px;font-weight:700;box-shadow:0 4px 14px #0004;cursor:pointer}#wheel-ride:active{filter:brightness(.9)}
 @media(max-height:450px){#wheel-ride{bottom:6px;min-height:34px;padding:6px 14px;font-size:12px}}
+
+/* 船の行き先（2026-12-17）：距離を添える。歩いている間の案内を操作ボタンの上に出す */
+#deck-dest-menu button small{display:block;font-size:10px;font-weight:500;opacity:.78;margin-top:1px}
+#stage:has(#deck-free-controls:not([hidden])) #toast{z-index:9}
+@media(max-width:600px){#stage:has(#deck-free-controls:not([hidden])) #toast{bottom:auto;top:150px}}

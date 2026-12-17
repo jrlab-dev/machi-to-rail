@@ -668,7 +668,7 @@ async function startFreeWalk(){
   if(!onShipDeck()||islandRenderer?.visit?.phase!=='hub'||freeLoading)return;
   const owner=islandRenderer,poolView=viewingDeckPark;freeLoading=true;
   try{
-    const [walkModule,{deckWalkLayout}]=await Promise.all([import('./island-deck-walk.mjs?v=deck-walk-1'),import('./island-city-ship.mjs?v=night-lod-2')]);
+    const [walkModule,{deckWalkLayout}]=await Promise.all([import('./island-deck-walk.mjs?v=deck-dest-1'),import('./island-city-ship.mjs?v=night-lod-2')]);
     const {createDeckNavigation,createDeckWalk}=walkModule;deckWalkModule=walkModule;
     if(owner!==islandRenderer||!onShipDeck())return;
     if(!deckWalker){
@@ -689,7 +689,7 @@ async function startFreeWalk(){
       const at=walkModule.findDestination(deckNavigation,'pool');
       if(at&&deckWalker.teleport(at,at.yaw)&&swimAction())return;
     }
-    say(matchMedia('(pointer:coarse)').matches?'左下の丸で歩き、それ以外をドラッグして見回します。床を押しても歩けます。':'左下の丸かWASDキーで歩き、ドラッグで見回します。床をクリックしても歩けます。');
+    say(matchMedia('(pointer:coarse)').matches?'左下の丸で歩き、ドラッグで見回します。「行き先」を押すと、プール・公園・ビルなどへ歩いて向かえます。':'左下の丸かWASDキーで歩き、ドラッグで見回します。「行き先」を押すと、プール・公園・ビルなどへ歩いて向かえます。');
   }catch(e){console.error(e);say('歩く準備ができませんでした。もう一度お試しください。');}
   finally{freeLoading=false;syncFlightControls();}
 }
@@ -724,19 +724,59 @@ function swimAction(){
   syncFreeWalkControls();return true;
 }
 function setDestMenu(open){destMenu.hidden=!open;destButton.setAttribute('aria-expanded',String(open));}
-destButton.onclick=()=>{if(freeWalking())setDestMenu(destMenu.hidden);};
+destButton.onclick=()=>{
+  if(!freeWalking())return;
+  // 開くたびに、今いる所からのおおよその距離を添える（どこへ行けるか・どのくらい遠いかが分かるように）
+  if(destMenu.hidden&&deckWalkModule){const p=deckWalker.position;for(const b of destMenu.querySelectorAll('button[data-dest]')){const d=deckWalkModule.deckDestinations.find(x=>x.key===b.dataset.dest);if(!d)continue;b.textContent=d.label;const small=document.createElement('small');small.textContent=destDistance(Math.hypot(d.x-p.x,d.z-p.z));b.append(small);}}
+  setDestMenu(destMenu.hidden);
+};
+// 行き先へ歩いて向かう（2026-12-17 本人「一瞬で場所が切り替わるのはリアルじゃない…移動する形か移動の途中からが良い」）。
+// 道のり150m以下は今いる所から歩く。遠い所は暗転して行き先の手前約80mから歩く（約20秒）。左下の丸・キーを動かすと止まる。
+let deckGuide=null;
+const pathLength=path=>path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-path[i].x,p.z-path[i].z),0);
+function deckGuideTick(){
+  if(!deckGuide)return;
+  if(!freeWalking()||deckWalker.swimming||shipInterior){deckGuide=null;return;}
+  if(deckWalker.guided)return;
+  const p=deckWalker.position,g=deckGuide;deckGuide=null;
+  if(Math.hypot(p.x-g.at.x,p.z-g.at.z)<2)say(`${g.label}に着きました。`+(g.key==='pool'?'「プールで泳ぐ」で水に入れます。':g.key==='west'||g.key==='east'?'「ビルに入る」で中に入れます。':''));
+  else say(`${g.label}への案内をやめました。`);
+}
+const destDistance=d=>d<60?'すぐ近く':d<1000?`約${Math.round(d/10)*10}m`:`約${(d/1000).toFixed(1)}km`;
 destMenu.onclick=async e=>{
   const button=e.target.closest('button[data-dest]');if(!button||!freeWalking()||destJumping)return;
   setDestMenu(false);const at=deckWalkModule?.findDestination(deckNavigation,button.dataset.dest);
-  if(!at){say('その場所へは今は移れません。');return;}
-  // A short fade hides the jump; the walk itself continues at the destination.
-  destJumping=true;deckFade.classList.add('on');
-  await new Promise(r=>setTimeout(r,300));
-  const moved=freeWalking()&&deckWalker.teleport(at,at.yaw);
-  if(moved){viewAdjustment=neutralAdjustment();$('#view-name').textContent='甲板を自由に歩く';}
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{deckFade.classList.remove('on');destJumping=false;}));
-  if(moved&&button.dataset.dest==='pool')$('#toast').classList.add('toast-away');
-  else if(moved)say(`${at.label}に来ました。そのまま歩けます。`);
+  if(!at){say('その場所へは今は行けません。');return;}
+  destJumping=true;deckGuide=null;
+  try{
+    if(deckWalker.swimming)deckWalker.leavePool();
+    deckWalker.clearInput();
+    const from=deckWalker.position;
+    say(`${at.label}への道を調べています…`,true);
+    let points=null;
+    if(Math.hypot(at.x-from.x,at.z-from.z)<=120){
+      const path=await deckNavigation.routeAsync(from,at);
+      if(path){const total=pathLength(path);points=total>150?deckNavigation.along(path,total-80):path;}
+    }
+    if(!points)points=await deckNavigation.approachAsync(from,at);
+    if(!freeWalking()||shipInterior)return;
+    if(!points?.length){say('その場所へは今は行けません。');return;}
+    const first=points[0],far=Math.hypot(first.x-deckWalker.position.x,first.z-deckWalker.position.z)>1;
+    if(far){
+      // 移動の途中から：暗転のあいだに行き先の手前へ移り、進む向きを向いて歩き出す
+      deckFade.classList.add('on');
+      await new Promise(r=>setTimeout(r,320));
+      const next=points[1]??at;
+      const moved=freeWalking()&&!shipInterior&&deckWalker.teleport(first,Math.atan2(-(next.x-first.x),-(next.z-first.z)));
+      requestAnimationFrame(()=>requestAnimationFrame(()=>deckFade.classList.remove('on')));
+      if(!moved){say('その場所へは今は行けません。');return;}
+      viewAdjustment=neutralAdjustment();
+    }
+    if(!deckWalker.travel(points,{speed:4,facing:at.yaw})){say('その場所へは今は行けません。');return;}
+    deckGuide={label:at.label,key:button.dataset.dest,at};
+    $('#view-name').textContent='甲板を自由に歩く';
+    say(`${far?at.label+'の近くまで来ました。ここから':at.label+'へ'}歩いて向かいます。`+(matchMedia('(pointer:coarse)').matches?'左下の丸を動かすと止まります。':'左下の丸かキーで止まります。'));
+  }finally{destJumping=false;}
 };
 nearButton.onclick=()=>{
   if(shipInterior){useInteriorLanding();return;}
@@ -748,7 +788,7 @@ nearButton.onclick=()=>{
   beginVisit(action);
 };
 function syncFreeWalkControls(){
-  const active=freeWalking();freeButton.hidden=!onShipDeck()||islandRenderer?.visit?.phase!=='hub'||active;freeButton.disabled=freeLoading;
+  const active=freeWalking();if(!active)deckGuide=null;freeButton.hidden=!onShipDeck()||islandRenderer?.visit?.phase!=='hub'||active;freeButton.disabled=freeLoading;
   freeControls.hidden=(!active&&!shipInterior)||!!shipInterior?.moving;nearAction=null;
   const freeLabel=viewingDeckPark?'プールで泳ぐ':'自由に歩く';
   if(freeButton.textContent!==freeLabel){freeButton.textContent=freeLabel;freeButton.style.gridColumn=viewingDeckPark?'1 / -1':'';}
@@ -2810,7 +2850,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
    }
  }
  if(shipInterior)shipInterior.tick(dt,lightingPhase);
- else if(freeWalking()&&clockRunning&&!replay)deckWalker.tick(dt);
+ else if(freeWalking()&&clockRunning&&!replay){deckWalker.tick(dt);deckGuideTick();}
  if(islandRenderer?.visit)islandRenderer.visit.freePosition=freeWalking()&&!shipInterior?deckWalker.position:null;
  if(deckWalker?.suspended&&islandRenderer?.visit?.phase===freeResumePhase)resumeFreeWalk();
  tickRideAuto();
@@ -2851,7 +2891,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
       const service=viewTrain===1?oppositeState:trainState,i=service.station;
       const inner=isIsland(town)?viewTrain===0:viewTrain===1;
       const line=inner?'内回り · ':'外回り · ';
-      $('#service-info').textContent=onShipDeck()?(freeWalking()&&deckWalker.swimming?(deckWalker.diving?'水中 · 底を押して泳ぐ':'浮きの先は浅瀬 · 手をはなすと流れるよ'):
+      $('#service-info').textContent=onShipDeck()?(freeWalking()&&deckGuide&&deckWalker.guided?`${deckGuide.label}へ歩いています · あと${Math.max(1,Math.round(deckWalker.remaining))}m`:freeWalking()&&deckWalker.swimming?(deckWalker.diving?'水中 · 底を押して泳ぐ':'浮きの先は浅瀬 · 手をはなすと流れるよ'):
         freeWalking()&&deckWalker.atPool()?'プールサイド · ボタンで水に入れます':
         bridgeView?'操舵室 · 自動航行'+(trainState.playing?'中':'を一時停止'):viewingDeckPark?'帆船の周りは浅瀬 · 浮きまで泳げるよ':deckVisitActive()?shipVisitLabel(islandRenderer.visit):'甲板から未来島空港へ'):camMode==='airport-gate'?gateStatus():onAirportFlight()?
         islandRenderer?.boarding?.active?islandRenderer.boarding.label:(trainState.playing?(returnFlight?'未来島空港へ':flightDecision==='ship'?'沖の船へ':flightKind()==='plane'?'未来島遊覧便':'線路をめぐるヘリ'):'遊覧を一時停止中')+' · あと'+Math.ceil(endOfFlight(flightTiming())-flightSeconds)+'秒':
