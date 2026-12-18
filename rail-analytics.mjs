@@ -15,13 +15,15 @@ function toast(msg) {
 }
 
 function counted() {
+  const q = new URLSearchParams(location.search).get('nocount');
   try {
-    const q = new URLSearchParams(location.search).get('nocount');
     if (q === '1') localStorage.setItem(KEY, '1');
     if (q === '0') localStorage.removeItem(KEY);
     if (q === '1' || q === '0') toast(q === '1' ? 'この端末は かぞえません（アクセス解析オフ）' : 'この端末も かぞえます（アクセス解析オン）');
-    if (localStorage.getItem(KEY) === '1') return false;
   } catch (e) {}
+  // 端末保存ができないブラウザや案内の描画失敗時にも、除外指定を優先する。
+  if (q === '1') return false;
+  try { if (localStorage.getItem(KEY) === '1') return false; } catch { return false; }
   // 本番の住所以外（旧住所・手元の検査）では送らない。
   return location.hostname === 'rail.jr-genius.jp' && location.protocol === 'https:';
 }
@@ -78,13 +80,102 @@ let knownTown = '';
 const townId = () => knownTown;
 function readTownList() { knownTown = $('#town-chooser[open] .town-card[aria-current="true"]')?.dataset.townId || knownTown; }
 
+// 遊び方別の到達人数。名前・座標・写真や保存庫のIDは読み取らない。
+function watchProgress(){
+  const world=$('#world'),sent=new Set();
+  function once(key){
+    if(!sent.has(key)){sent.add(key);send(key);}
+  }
+  world.addEventListener('stationplaced',()=>once('station_place'));
+  world.addEventListener('fielddeparture',()=>once('town_depart'));
+  const watchView=()=>{
+    const mode=world.dataset.view;
+    if(mode==='airliner')once('ride_plane');
+    if(mode==='heli-ride')once('ride_heli');
+    if(mode==='ship-deck')once('ride_ship');
+  };
+  new MutationObserver(watchView).observe(world,{attributes:true,attributeFilter:['data-view']});
+  watchView();
+  onClick('#next-stop button:first-child',()=>once('invite_build'));
+  onClick('#next-stop button:last-child',()=>once('invite_stay'));
+  new MutationObserver(()=>{
+    if($('#next-stop'))once('town_invite');
+  }).observe($('#stage'),{childList:true});
+  let lesson=null;
+  function watchLesson(){
+    if(document.body.classList.contains('lake-cruise-active'))once('ride_ship');
+    const box=$('#town-lesson[open]');
+    if(box===lesson)return;
+    lesson=box;
+    if(!box)return;
+    send('lesson_start');
+    const count=box.querySelector('#lesson-count');
+    let completed=false;
+    function check(){
+      if(!completed&&count.textContent==='完成！'){
+        completed=true;
+        send('lesson_complete');
+      }
+    }
+    const changes=new MutationObserver(check);
+    changes.observe(count,{childList:true});
+    check();
+    box.addEventListener('close',()=>{
+      changes.disconnect();
+      if(!completed)send('lesson_manual');
+    },{once:true});
+  }
+  new MutationObserver(watchLesson).observe(document.body,{childList:true,attributes:true,attributeFilter:['class']});
+  watchLesson();
+  // 連絡船は出港時に記録。乗り場を開いただけ、または送迎バスなら数えない。
+  function transfers(){
+    const ferry=$('#ferry-menu');
+    if(!ferry)return false;
+    new MutationObserver(()=>{
+      if(ferry.dataset.leg==='out'&&ferry.getAttribute('aria-label')==='街を結ぶ連絡船')once('ride_ship');
+      if(!sent.has('reach_orbit')&&ferry.querySelector('.flight-altitude:not([hidden])')?.textContent.startsWith('400,000 m'))once('reach_orbit');
+    }).observe(ferry,{childList:true,subtree:true,attributes:true,attributeFilter:['data-leg']});
+    return true;
+  }
+  if(!transfers())after(()=>$('#ferry-menu'),180000,transfers);
+}
+
+function watchVisit(){
+  // 端末の暦日で準備完了した日を基準にする。再読込で再訪を重複させない。
+  try{
+    const d=new Date(),day=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
+    const key='rail-first-play-day',first=Number(localStorage.getItem(key));
+    if(!Number.isInteger(first)||first<1||day<first){
+      localStorage.setItem(key,String(day));send('play_first_day');
+    }else if((day-first===1||day-first===7)&&localStorage.getItem('rail-return-day')!==String(day)){
+      localStorage.setItem('rail-return-day',String(day));
+      send(day-first===1?'play_day_1':'play_day_7');
+    }
+  }catch{}
+  let from=document.hidden?null:performance.now(),total=0,timer;
+  const goals=[[300000,'play_5min'],[900000,'play_15min']];
+  function tick(){
+    clearTimeout(timer);
+    const now=performance.now();
+    if(from!==null)total+=now-from;
+    from=document.hidden?null:now;
+    while(goals.length&&total>=goals[0][0])send(goals.shift()[1]);
+    if(!goals.length)document.removeEventListener('visibilitychange',tick);
+    else if(from!==null)timer=setTimeout(tick,Math.ceil(goals[0][0]-total));
+  }
+  document.addEventListener('visibilitychange',tick);
+  tick();
+}
+
 function watchGame() {
+  watchProgress();
   const t0 = Date.now();
   let departs = 0, saves = 0, switches = 0, ready = false;
 
   // 1：遊べる状態になった（読み込みにかかった秒数）
   after(() => $('#loading')?.hidden, 180000, () => {
     ready = true;
+    watchVisit();
     send('play_ready', { sec: Math.round((Date.now() - t0) / 1000) });
   });
 

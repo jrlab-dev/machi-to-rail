@@ -6,6 +6,17 @@
 #make div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin:10px}
 #make a{display:grid;place-items:center;text-decoration:none;border:1px solid #b1cbbe;background:white;border-radius:10px;min-height:48px;color:#155646;font-weight:bold}
 #make a:hover{background:#fffaea}
+#resume:not([hidden]){display:flex;gap:16px;align-items:center;padding:10px 16px 10px 10px;background:#124f40;box-shadow:0 3px 0 #0c372b}
+#resume img{width:153px;aspect-ratio:16/9;border-radius:9px;object-fit:cover;flex-shrink:0}
+#resume strong{display:block;font-size:1.17rem}
+#resume span{display:block;color:#fee091;font-size:.8rem;letter-spacing:.06em}
+#resume small{display:block;color:#eaf8ef;font-weight:500;line-height:1.5}
+#resume::after{content:'→';margin-left:auto;font-size:22px;color:#ffdc8b}
+#resume:hover{background:#1b644e}
+#trip-tip{display:flex;align-items:center;gap:10px;width:fit-content;color:#175642;text-decoration:none;margin-top:16px;font-size:14px;font-weight:700}
+#trip-tip:hover{text-decoration:underline}
+#trip-tip img{width:70px;border-radius:9px;aspect-ratio:16/9;object-fit:cover}
+@media(max-width:560px){#resume:not([hidden]){gap:10px;padding:9px}#resume img{width:29%;aspect-ratio:1.12}#resume strong{font-size:1rem}#resume small{font-size:12px}#resume::after{display:none}}
 </style><link rel="stylesheet" href="town-preview.css"><script type="module" src="town-preview.mjs"></script></head><body><header><div><a href="../">まちとレール</a><a href="../move/">作品の引っ越し</a></div></header><main><h1>どの街で遊ぶ？</h1><a id="resume" hidden href="game.html?town=resume">つづきから</a><details id="make"><summary>自分の街をつくる<span>線路・モノレール・船のコースもつくれるよ</span></summary>
 <button class="town-example" type="button" hidden aria-haspopup="dialog"><img loading="lazy" width="960" height="540" src="../top/build-town.webp" alt="2つの駅を結ぶ線路と、駅前にビルや住宅が並ぶ街"><span><strong>こんな街がつくれるよ</strong><span class="watch-example"><span class="example-play" aria-hidden="true">▶</span>作り方を見る（2分）</span></span></button><p>平地・川・海辺を選ぶと、いっしょに街をつくれるよ。作った街は続きから開くよ。</p>
 <div><a href="game.html?town=field-plain" data-build="field-plain">平地</a><a href="game.html?town=field-river" data-build="field-river">川のある平地</a><a href="game.html?town=field-coast" data-build="field-coast">海辺</a><a href="game.html?town=empty" data-build="empty">空の土地</a></div></details><nav aria-label="街を選ぶ"><a class="card" href="game.html?town=district" data-town="district"><img src="assets/towns/entry-district.webp" width="320" height="150" alt=""><strong>駅のある街</strong><small>駅とふみきり</small></a>
@@ -15,7 +26,7 @@
 <a class="card" href="game.html?town=island" data-town="island"><img src="assets/towns/entry-island.webp" width="320" height="150" alt=""><strong>未来島モノレール</strong><small>空港と7つの島</small></a>
 <a class="card" href="game.html?town=suspended" data-town="suspended"><img src="assets/towns/entry-suspended.webp" width="320" height="150" alt=""><strong>潮見けんすい線</strong><small>ビルから海へ</small></a>
 <a class="card" href="game.html?town=san-kai" data-town="san-kai"><img src="assets/towns/entry-san-kai.webp" width="320" height="150" alt=""><strong>特急の旅</strong><small>山と海をめぐる20駅</small></a>
-</nav><details class="tv-options" style="margin-top:12px"><summary style="cursor:pointer;width:fit-content;padding:8px 0">表示オプション</summary>
+</nav><a id="trip-tip" href="../guide/transfer/"><img src="../guide/transfer/heli.webp" alt="" loading="lazy">次の旅は？　駅から飛行機・ヘリ・船へ →</a><details class="tv-options" style="margin-top:12px"><summary style="cursor:pointer;width:fit-content;padding:8px 0">表示オプション</summary>
 <button type="button" aria-haspopup="dialog" style="min-height:44px;padding:6px 14px;font:inherit" onclick="import('./tv-guide.mjs').then(m => m.openGuide(this)).catch(() => { this.nextElementSibling.hidden = false; })">テレビで遊ぶ（テスト）</button>
 <span role="status" hidden>案内を読み込めませんでした。もう一度押してください。</span></details></main><script>const params=new URLSearchParams(location.search),collection=params.get('collection');
 const cards=[...document.querySelectorAll('[data-town]')],titles=Object.fromEntries(cards.map(a=>[a.dataset.town,a.querySelector('strong').textContent]));
@@ -28,7 +39,30 @@ for(const a of document.querySelectorAll('[data-build]')){
  titles[a.dataset.build]=a.textContent;
 }
 const resume=document.querySelector('#resume');resume.href=game('resume');
-function showResume(){let id;try{id=localStorage.getItem('rail-entry-town:'+(collection||''));}catch{}resume.textContent='つづきから'+(titles[id]?'　'+titles[id]:'');resume.hidden=false;}
+function showResume(){
+ let id,info;
+ try{
+   id=localStorage.getItem('rail-entry-town:'+(collection||''));
+   info=JSON.parse(localStorage.getItem('rail-entry-info:'+(collection||'')));
+ }catch{}
+ resume.replaceChildren();
+ const copy=document.createElement('div');
+ const line=(tag,label)=>{const el=document.createElement(tag);el.textContent=label;copy.append(el);};
+ const fresh=info&&info.id===id;
+ const src=fresh&&/^data:image\/jpeg;base64,/.test(info.picture)?info.picture:cards.find(a=>a.dataset.town===id)?.querySelector('img').src;
+ if(src){const img=new Image();img.alt='';img.src=src;resume.append(img);}
+ line('span','つづきから');
+ line('strong',Object.hasOwn(titles,id)?titles[id]:'前回の街');
+ if(fresh){
+   line('small',info.train);
+   if(id.startsWith('field-')||id==='empty'){
+     const change=info.growth>0?'　前日までに比べて＋'+info.growth+'個':'';
+     line('small','駅 '+info.stations+'・線路 '+info.rails+'・街の部品 '+info.parts+change);
+   }
+ }
+ resume.append(copy);resume.hidden=false;
+}
+
 async function checkSave(){
  if(collection){showResume();return;}
  try{if(localStorage.getItem('rail-town-v2')!==null){showResume();return;}
@@ -36,7 +70,7 @@ async function checkSave(){
  const req=indexedDB.open('machi-rail-works');req.onupgradeneeded=()=>req.transaction.abort();
  req.onsuccess=()=>{const db=req.result;try{const store=db.transaction('works').objectStore('works');const k=store.getKey('rail-town-v2');k.onsuccess=()=>{if(k.result!==undefined)showResume();};}finally{db.close();}};}catch{showResume();}
 }
-window.addEventListener('pageshow',checkSave);window.addEventListener('hashchange',()=>{if(location.hash==='#san-kai')location.replace(game('san-kai'));});</script><!--prefetch--><script>/* 先読み（2026-12-08）：街を選んでいる間に、どの街でも使う部品を取っておく。一覧は game.html から読むので、版が変わっても直さなくてよい。 */
+window.addEventListener('pageshow',()=>{resume.hidden=true;checkSave();});window.addEventListener('hashchange',()=>{if(location.hash==='#san-kai')location.replace(game('san-kai'));});</script><!--prefetch--><script>/* 先読み（2026-12-08）：街を選んでいる間に、どの街でも使う部品を取っておく。一覧は game.html から読むので、版が変わっても直さなくてよい。 */
 addEventListener('load',()=>setTimeout(async()=>{try{const c=navigator.connection;if(c&&(c.saveData||/2g/.test(c.effectiveType||'')))return;
 const html=await(await fetch('game.html')).text(),list=[...new Set([...html.matchAll(/<link rel="(?:modulepreload|preload|stylesheet)" href="([^"]+)"|<script(?: type="module")? src="([^"]+)"/g)].map(m=>(m[1]||m[2]).replace(/&amp;/g,'&')))];
 let i=0;const next=async()=>{while(i<list.length){const u=list[i++];try{await(await fetch(u,{priority:'low'})).arrayBuffer()}catch{}}};for(let n=0;n<6;n++)next();}catch{}},400));</script><!--/prefetch--></body></html>
