@@ -2445,7 +2445,55 @@ async function openLakeCruise(reverse=false){
 }
 cruiseStartButton.onclick=()=>openLakeCruise();
 cruiseReturnButton.onclick=()=>openLakeCruise(true);
-function updateCableTransfer(){const b=$('#cable-transfer');if(!b)return;const riding=isMountain(town)&&cableMode(camMode),st=viewTrain===1?oppositeState:trainState,arrived=isMountain(town)&&!replay&&!paintDraft&&mode!=='build'&&st?.label==='見晴らし'&&st?.stationPhase==='dwell'&&st?.speed===0,onRope=isMountain(town)&&ropewayMode(camMode),onLake=isMountain(town)&&lakewayMode(camMode),show=riding||(arrived&&!onRope&&!onLake)||(onRope&&ropewayStop==='山頂')||(onLake&&lakewayStop==='山頂'),text=riding?'◀ 登山鉄道にもどる':'▲ ケーブルカーにのりかえる';if(b.hidden===show)b.hidden=!show;if(show&&b.textContent!==text)b.textContent=text;
+// Pause both trains at their current positions for the whole outing, including
+// module loading. Walking has no effect on either service or the saved town.
+const summitButton=document.createElement('button');
+summitButton.id='summit-walk';summitButton.type='button';summitButton.hidden=true;
+$('#cable-transfer').after(summitButton);
+let summitTrip=null;
+function summitOffer(){
+ if(!isMountain(town)||mode!=='watch'||townBlocked()||paintDraft||journeyCapturing||lakeCruise||
+    ferryTrip||ferryOpening||cruiseOpening||soundStationPreview||cableMode(camMode)||ropewayMode(camMode)||lakewayMode(camMode)||camMode==='traffic')return '';
+ const st=viewTrain===1?oppositeState:trainState;
+ if(st?.stationPhase==='dwell'&&st.speed===0&&st.label==='見晴らし')return '電車をおりる';
+ return camMode==='station'&&mountainStopIndex===3?'見晴らし駅を歩く':'';
+}
+summitButton.onclick=async()=>{
+ const offer=summitOffer();
+ if(!offer||summitTrip)return;
+ const owner=mountainRenderer;
+ const ticket=summitTrip={draw(){}};
+ summitButton.disabled=true;summitButton.textContent='ホームを準備中…';
+ const train=viewTrain===1?oppositeRoot:trainRoot,wasVisible=train.visible;
+ const timeout=setTimeout(()=>{
+  if(summitTrip===ticket){finish();say('散歩の準備に時間がかかっています。もう一度押してね。',true);}
+ },20000);
+ function finish(){
+  if(summitTrip!==ticket)return;
+  clearTimeout(timeout);train.visible=wasVisible;
+  summitTrip=null;summitButton.disabled=false;resizePending=true;
+  if(summitButton.isConnected&&!summitButton.hidden)summitButton.focus({preventScroll:true});
+ }
+ try{
+  const {visitSummit}=await loadSceneryModule('./summit-walk.mjs?v=mart-1');
+  if(summitTrip!==ticket||owner!==mountainRenderer||offer!==summitOffer()||document.querySelector('dialog[open]')){finish();return;}
+  clearTimeout(timeout);
+  if(offer==='電車をおりる')train.visible=true;
+  soundscape?.reset();trafficAmbience?.reset();cablewayAudio?.reset();cabHorn.release();
+  const trip=visitSummit({renderer,scene,night:lightingPhase==='night',boarded:offer==='電車をおりる',finish});
+  resizePending=true;
+  ticket.draw=dt=>{
+   try{trip.draw(dt);}catch(error){
+    console.error(error);trip.dispose();finish();say('駅の散歩を終了しました。',true);
+   }
+  };
+ }catch(error){if(summitTrip!==ticket)return;console.error(error);finish();say('散歩の準備ができませんでした。もう一度押してね。',true);}
+};
+function updateCableTransfer(){
+ const offer=summitOffer();
+ if(summitButton.hidden===!!offer)summitButton.hidden=!offer;
+ if(offer&&summitButton.textContent!==offer)summitButton.textContent=offer;
+const b=$('#cable-transfer');if(!b)return;const riding=isMountain(town)&&cableMode(camMode),st=viewTrain===1?oppositeState:trainState,arrived=isMountain(town)&&!replay&&!paintDraft&&mode!=='build'&&st?.label==='見晴らし'&&st?.stationPhase==='dwell'&&st?.speed===0,onRope=isMountain(town)&&ropewayMode(camMode),onLake=isMountain(town)&&lakewayMode(camMode),show=riding||(arrived&&!onRope&&!onLake)||(onRope&&ropewayStop==='山頂')||(onLake&&lakewayStop==='山頂'),text=riding?'◀ 登山鉄道にもどる':'▲ ケーブルカーにのりかえる';if(b.hidden===show)b.hidden=!show;if(show&&b.textContent!==text)b.textContent=text;
  const r=$('#ropeway-transfer');if(!r)return;const museum=isMountain(town)&&!replay&&!paintDraft&&mode!=='build'&&st?.label==='森の美術館前'&&st?.stationPhase==='dwell'&&st?.speed===0,showRope=onRope||(museum&&!riding&&!onLake)||(riding&&cableStop==='頂上')||(onLake&&lakewayStop==='山頂'),ropeText=onRope?'◀ 登山鉄道にもどる':'◆ ロープウェイにのりかえる';if(r.hidden===showRope)r.hidden=!showRope;if(showRope&&r.textContent!==ropeText)r.textContent=ropeText;
  const k=$('#lakeway-transfer');if(!k)return;const showLake=onLake||(onRope&&ropewayStop==='山頂')||(riding&&cableStop==='頂上'),lakeText=onLake?'◀ 登山鉄道にもどる':'◆ 地獄谷・湖へのりかえる';if(k.hidden===showLake)k.hidden=!showLake;if(showLake&&k.textContent!==lakeText)k.textContent=lakeText;}
 const cableClock=()=>replay?replayTime:cableTime,cableCarClock=()=>replay?replayTime:cableTime+cableShift,ropewayClock=()=>replay?replayTime:cableTime+ropewayShift,cableMode=name=>name==='cable-ride'||name==='cable-view',ropewayMode=name=>name==='ropeway-ride'||name==='ropeway-view',lakewayClock=()=>replay?replayTime:cableTime+lakewayShift,lakewayMode=name=>name==='lakeway-ride'||name==='lakeway-view';
@@ -2838,7 +2886,7 @@ function cabSpeed(state,which,limit,dt){
 }
 let last=performance.now(),lodTime=0;
 const statsLabel=()=>town.trip?'特急の旅 · 20駅':isStationLoop(town)?`${loopName(town)} · ${loopStations(town).length}駅`:isMountain(town)?'登山鉄道 · 4駅 · 2両×2列車':`線路 ${town.rails.length} · 街 ${town.props.length}`+(town.rides?.length?' · のりもの '+town.rides.length:'');
-function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/1000,dt=Math.min(.06,elapsed);last=now;if(document.hidden)return;if(resizePending)resizeViewport();if(ferryTrip){ferryTrip.draw(Math.min(.1,elapsed));return;}localUrbanAnchor?.userData.turnWheel?.(dt);wheelTick();localUrbanAnchor?.userData.spinMill?.(dt);const replayBefore=replayTime,clockRunning=!loadingModel&&!townSwitchBusy&&!townImportBusy&&!sceneReading&&!paintDraft&&mode!=='build';if(!replay&&clockRunning&&trainState.playing)simulationTime+=dt;if(!replay&&clockRunning&&isMountain(town))cableTime+=dt;cameraFrameDelta=clockRunning&&(replay?replayPlaying:trainState.playing)?dt:0;const roadKey=townStore.active;if(roadTownKey!==roadKey){roadDrive.reset();resetRoadView();roadTownKey=roadKey;}
+function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/1000,dt=Math.min(.06,elapsed);last=now;if(document.hidden)return;if(resizePending)resizeViewport();if(summitTrip){summitTrip.draw(dt);return;}if(ferryTrip){ferryTrip.draw(Math.min(.1,elapsed));return;}localUrbanAnchor?.userData.turnWheel?.(dt);wheelTick();localUrbanAnchor?.userData.spinMill?.(dt);const replayBefore=replayTime,clockRunning=!loadingModel&&!townSwitchBusy&&!townImportBusy&&!sceneReading&&!paintDraft&&mode!=='build';if(!replay&&clockRunning&&trainState.playing)simulationTime+=dt;if(!replay&&clockRunning&&isMountain(town))cableTime+=dt;cameraFrameDelta=clockRunning&&(replay?replayPlaying:trainState.playing)?dt:0;const roadKey=townStore.active;if(roadTownKey!==roadKey){roadDrive.reset();resetRoadView();roadTownKey=roadKey;}
  if(camMode==='airport-gate'&&clockRunning&&!replay&&(gateWalk.phase==='enter'||trainState.playing)){
    const ready=gateWalk.advance(Math.min(.25,elapsed));
    if(ready){

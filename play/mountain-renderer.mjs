@@ -345,9 +345,10 @@ export function createMountainRenderer(){
   }
   rect(0,0,2048,512,'#113f3e');
   for(const t of [19,481])rect(19,t,2010,10,'#e9bb6b');
-  text('お文具モール',1024,213,292,'#fff3ce',1900);
+  text('お文具マート',1024,213,292,'#fff3ce',1900);
   text('見 晴 ら し 駅 前   •   シ ョ ッ ピ ン グ セ ン タ ー',1024,410,71,'#ffda87',1870);
   panel(0,6.79,-1.53,11.86,3.85,0,0,2048,512);
+  panel(0,2.52,-.6,2.2,.62,0,0,2048,512);
   panel(0,6.58,16.1,12,3.63,0,0,2048,512,-1);
   const colors=['#df6147','#f4ad40','#e7cb67','#75ac75','#58adc4','#bb7290'];
   ['① スーパー','② 山のお土産','③ クリーニング','色えんぴつ・ノート'].forEach((name,i)=>{
@@ -378,10 +379,28 @@ export function createMountainRenderer(){
   const facing=geo(new T.BufferGeometry());facing.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   facing.setAttribute('uv',new T.Float32BufferAttribute(uv,2));facing.setIndex(indices);
   const lettering=new T.MeshBasicMaterial({map:tx});mats.push(lettering);
-  const front=new T.Mesh(facing,lettering);front.name='見晴らし駅前・お文具モール';root.add(front);
+  const front=new T.Mesh(facing,lettering);front.name='見晴らし駅前・お文具マート';root.add(front);
   return phase=>{light.emissiveIntensity=phase==='night'?1.4:phase==='sunset' ? .76 : .18;};
  }
  const mallLighting=buildStationeryCentre();
+ // The platform runs from x=533 to x=595. Descend on the platform side
+ // and go around the buffers to the existing paved walkway at x=610.
+ const high=bridgeHeight+.65,low=summitBase+.26,run=12;
+ const pitch=-Math.atan2(high-low,run),span=Math.hypot(run,high-low);
+ const ramp=box(601,(high+low)/2-.093,716,span,.185,4.06,paving);
+ ramp.rotation.z=pitch;
+ box(607.59,low-.09,716,1.28,.18,4.06,paving);
+ for(const side of [-1,1]){
+  const z=716+side*1.99;
+  for(const h of [.43,1.01])beam([595,z,high+h],[607,z,low+h],.078,wood);
+  for(let j=0;j<=6;j++)box(595+j*2,high+(low-high)*j/6+.51,z,.091,1.02,.091,wood);
+  box(601,(high+low)/2+.02,716+side*1.77,span,.045,.1,yellow).rotation.z=pitch;
+ }
+ // Warm wayfinding stripe picks up the brass trim on the shop.
+ box(610,low+.017,725.01,.16,.025,18.1,yellow);
+ box(605,summitBase+.322,734,10.14,.026,.15,yellow);
+ box(600,summitBase+.365,735.3,.16,.031,2.62,yellow);
+
  // Continue the station plaza past the buffers to the shops and the cable car.
  box(610,summitBase+.13,720,5.4,.24,24,paving);
  for(const side of [-1,1]){
