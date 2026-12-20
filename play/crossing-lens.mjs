@@ -30,6 +30,17 @@ const glass=[false,true].map(lit=>paint(128,128,ctx=>{
  ctx.fillStyle='#fff9e84a';ctx.fill();
 }));
 const face=glass.map(map=>new T.MeshBasicMaterial({map}));
+const warmFace=new T.MeshBasicMaterial({map:glass[1],color:0xb37159});
+const cylinder=new T.CylinderGeometry(1.004,1.004,1,40,1,true);
+const surround=[false,true].map(on=>new T.MeshBasicMaterial({map:paint(320,80,c=>{
+ const sheen=c.createLinearGradient(0,0,0,80);
+ sheen.addColorStop(0,on?'#aa1011':'#420e15');sheen.addColorStop(.46,on?'#ff3f20':'#741d25');sheen.addColorStop(1,on?'#af0d0c':'#240912');
+ c.fillStyle=sheen;c.fillRect(0,0,320,80);
+ c.fillStyle=on?'#fff1ac':'#ff937348';
+ for(let y=5;y<80;y+=10)for(let x=5;x<320;x+=10){
+  c.beginPath();c.arc(x,y,3,0,Math.PI*2);c.fill();
+ }
+})}));
 const glow=new T.SpriteMaterial({opacity:.72,map:halo,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
 const rim=new T.MeshStandardMaterial({color:0x909caa,roughness:.28,metalness:.45});
 const boltShape=new T.CylinderGeometry(.019,.019,.022,6).rotateX(Math.PI/2);
@@ -51,6 +62,13 @@ export function detailGate(gate,config){
  function pin(obj,x,y,z){fittings.push(new T.Matrix4().multiplyMatrices(inverse,obj.matrixWorld).multiply(new T.Matrix4().makeTranslation(x,y,z)));}
  for(const obj of parts){
    if(obj.name==='red-lens'){
+     if(config.lamp===4){
+       const panel=new T.Mesh(cylinder,surround[0]);panel.position.copy(obj.position);panel.scale.copy(obj.scale);
+       const bloom=new T.Sprite(glow);bloom.position.copy(panel.position);
+       obj.parent.add(panel,bloom);
+       lights.push({panel,bloom,obj,r:obj.scale.x,surrounding:true});
+       continue;
+     }
      const square=config.lamp===2;
      const r=obj.scale.x/(square?1.71:.94);
      const panel=new T.Mesh(plate,face[0]);
@@ -80,12 +98,14 @@ export function detailGate(gate,config){
  fittings.forEach((m,i)=>bolts.setMatrixAt(i,m));gate.group.add(bolts);
  const eye=new T.Vector3();
  const dispose=gate.dispose;
- gate.dispose=()=>{bolts.dispose();for(const l of lights)if(l.panel.geometry!==plate)l.panel.geometry.dispose();dispose();};
+ gate.dispose=()=>{bolts.dispose();for(const l of lights)if(l.panel.geometry!==plate&&l.panel.geometry!==cylinder)l.panel.geometry.dispose();dispose();};
  gate.illuminate=(day,camera)=>{
    const scale=[4.4,5.25,6.8][day];
-   for(const {panel,bloom,obj,r,normal,center} of lights){
+   for(const {panel,bloom,obj,r,normal,center,surrounding} of lights){
      const lit=obj.userData.active;
-     panel.material=face[+lit];bloom.visible=lit&&eye.subVectors(camera.position,center).dot(normal)>0;
+     const soft=lit&&obj.material.emissiveIntensity<1;
+     panel.material=surrounding?surround[+lit]:soft?warmFace:face[+lit];
+     bloom.visible=lit&&!soft&&(surrounding||eye.subVectors(camera.position,center).dot(normal)>0);
      bloom.scale.setScalar(r*scale);
    }
  };

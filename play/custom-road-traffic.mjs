@@ -2,7 +2,7 @@ import {BUILDING_TYPES, point, transform} from './core.mjs?v=town-edit-1';
 import {CLEARANCE, railHeight} from './rail-elevation.mjs?v=rail-90';
 import {canonicalRoadType, roadPorts, validateRoadNetwork} from './road-network.mjs?v=rail-90';
 import {propBox, rectsOverlap, roadRects, stationFootprint, stationGeometry} from './free-station.mjs?v=town-edit-1';
-import {crossingHoldsVehicle,crossingHasVehicle} from './town-crossing.mjs?v=crossing-1';
+import {crossingHoldsVehicle,crossingHasVehicle} from './town-crossing.mjs?v=field-1';
 import {selectedVehicles} from './traffic-selection.mjs?v=camp-kitchen-1';
 
 const level = -.415, lane = 1.55, speed = 3.5, tau = 2*Math.PI;
@@ -200,7 +200,7 @@ function controlledCrossings(assignments,gates,start){
  function tick(dt,steps){
   for(const car of cars){
     const [front,rear]=vehicleEnds(car.id);
-    const closed=car.gates.filter(g=>g.alarm||g.angle<.995);
+    const closed=car.gates.filter(g=>g.alarm||g.angle<(g.timing?1:.995));
     const alreadyAcross=closed.some(g=>crossingHasVehicle(g,car.frame,front,rear));
     let step=steps.get(car.id)??dt;
     if(alreadyAcross)step=Math.max(step,dt);

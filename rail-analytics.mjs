@@ -75,7 +75,7 @@ function crossingReferrer() {
 
 function watchCrossing() {
   const actions = new Set(['start', 'kind', 'sound', 'workshop', 'save', 'keeper', 'guide']);
-  const limits = { kind: 8, sound: 12 };
+  const limits = { kind: 16, sound: 20 };
   const sent = new Set();
   const fromGuide = new URLSearchParams(location.search).get('from') === 'guide';
   window.addEventListener('rail-crossing', event => {

@@ -1,4 +1,4 @@
-import {surfaces,roadFlare} from './crossing-art.mjs?v=town-lens-1';
+import {surfaces,roadFlare} from './crossing-art.mjs?v=field-1';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {readPackedModel} from './packed-model.mjs';
@@ -7,7 +7,7 @@ import {preparePaint} from './train-paint.mjs?v=rail-90';
 import {decoratePaint} from './train-decorated-paint.mjs?v=train-lamps-1';
 import {isLimitedExpress,hasNamedParts} from './train-types.mjs?v=rail-90';
 import {setTrainWindowLights} from './train-lighting.mjs?v=rail-90';
-import {layout,roadStep} from './crossing-run.mjs?v=crossing-1';
+import {layout,roadStep} from './crossing-run.mjs?v=field-1';
 
 const redTail=new T.Color(0xff3024),headlamp=new T.Color(0xffefcd);
 
@@ -302,13 +302,13 @@ export function landscape(scene,kind,place,day){
    for(const y of [.45,1])for(const a of [-1,1])box(s*(w/2+31),y,a*d/2,60,.09,.09,0xd3d7d4);
  }
  for(const z of single?[0]:[-2,2]){
-   box(0,-.104,z,260,.13,3.5,kind===7?asphalt:0x756e67);
-   for(let i=-110;i<=110;i++)if(Math.abs(i*.82)>w/2&&kind!==7)box(i*.82,-.02,z,.27,.075,2.55,0x594c44);
+   box(0,-.104,z,260,.13,3.5,(kind===7||kind===15)?asphalt:0x756e67);
+   for(let i=-110;i<=110;i++)if(Math.abs(i*.82)>w/2&&kind!==7&&kind!==15)box(i*.82,-.02,z,.27,.075,2.55,0x594c44);
    for(let i=0;i<8;i++){
      box(-w/2+(i+.5)*w/8,.015,z,w/8-.018,.11,3.44,i%2?0x787d7a:0x686d6f);
      for(let side of [-1,1])box(-w/2+(i+.5)*w/8,.073,z+side*1.54,w/8-.12,.012,.074,0xeebd43);
    }
-   if(kind!==7)for(let j=-36;j<=36;j++){
+   if(kind!==7&&kind!==15)for(let j=-36;j<=36;j++){
      const x=j*.82;if(Math.abs(x)<w/2)continue;
      for(const side of [-1,1]){
        box(x,.036,z+side*.72,.19,.04,.42,0x604533);

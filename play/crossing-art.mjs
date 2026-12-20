@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {paint,radial} from './crossing-lens.mjs?v=town-lens-1';
+import {paint,radial} from './crossing-lens.mjs?v=field-1';
 function grain(color,rock=false){
  return paint(384,384,(c,rng)=>{
    c.fillStyle=color;c.fillRect(0,0,384,384);

@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ふみきりであそぶ｜まちとレール</title>
 <link rel="canonical" href="https://rail.jr-genius.jp/play/crossing.html">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="crossing.css?v=lights-1">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="crossing.css?v=field-1">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=r169-min"}}</script>
 <body>
 <main>
@@ -11,6 +11,7 @@
 <div id="desk" hidden></div>
 <header><a href="./">‹ まち</a><output id="status">じゅんびちゅう</output><button id="mute" class="gold">♪ おとをだす</button></header>
 <div id="toast" role="status" hidden></div>
+<button id="skip-wait" class="gold" hidden>▶▶ すぐ よぶ</button>
 <div id="play">
 <div id="job" hidden><button id="warn">① ならす</button><button id="lower">② おろす</button><button id="raise">③ あげる</button></div>
 <div id="choose"><button id="prev" aria-label="まえのふみきり"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 5 8 12 15 19"/></svg></button><select id="kind" aria-label="ふみきり"></select><button id="next" aria-label="つぎのふみきり"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></button></div>
@@ -26,6 +27,6 @@
 <aside hidden><div id="title"><strong></strong><button id="close">とじる ×</button></div><section></section></aside>
 </main>
 <div id="error" hidden>よみこめませんでした。<a href="">もういちど</a> <a href="./">まちへ</a></div>
-<script type="module" src="../rail-analytics.mjs?v=crossing-1"></script>
-<script type="module" src="crossing-play.mjs?v=town-lens-1" onerror="document.querySelector('#error').hidden=false"></script>
+<script type="module" src="../rail-analytics.mjs?v=field-1"></script>
+<script type="module" src="crossing-play.mjs?v=field-1" onerror="document.querySelector('#error').hidden=false"></script>
 </body></html>

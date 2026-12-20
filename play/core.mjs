@@ -1,4 +1,4 @@
-import {crossingField,TOWN_CROSSING_DEFAULTS} from './town-crossing.mjs?v=crossing-1';
+import {crossingField,TOWN_CROSSING_DEFAULTS} from './town-crossing.mjs?v=field-1';
 import {readRides} from './ride-catalog.mjs';
 import {normalizeLand} from './growing-land.mjs?v=rail-94';
 import {isSuspended} from './suspended-route.mjs?v=rail-90';

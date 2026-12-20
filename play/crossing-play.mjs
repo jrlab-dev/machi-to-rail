@@ -1,8 +1,8 @@
-import {detailGate} from './crossing-lens.mjs?v=town-lens-1';
+import {detailGate} from './crossing-lens.mjs?v=field-1';
 import * as T from 'three';
-import {makeGate,presets,options,sounds,strike} from './crossing-kit.mjs?v=crossing-1';
-import {consist,landscape,motor,traffic,setTrainWindowLights} from './crossing-scene.mjs?v=town-lens-1';
-import {layout,service} from './crossing-run.mjs?v=crossing-1';
+import {makeGate,presets,options,sounds,strike} from './crossing-kit.mjs?v=field-1';
+import {consist,landscape,motor,traffic,setTrainWindowLights} from './crossing-scene.mjs?v=field-1';
+import {layout,service} from './crossing-run.mjs?v=field-1';
 import {readLibrary} from './train-library.mjs?v=rail-90';
 import {designFor,normalizeDesign,DESIGN_PRESETS} from './train-design.mjs?v=rail-90';
 import {TRAIN_TYPES,isMonorail} from './train-types.mjs?v=rail-90';
@@ -41,8 +41,27 @@ function collect(key,value){
  book[key].push(value);write(recordKey,book);
 }
 const all=()=>[...presets,...works];
+// Values stay in storage order. Only the presentation order changes.
+const ordered=()=>[...presets.slice(8).map(x=>x.kind),...presets.slice(0,8).map(x=>x.kind),...works.map((_,i)=>presets.length+i)];
+function group(select,label,ids,option){
+ if(!ids.length)return;
+ const g=document.createElement('optgroup');g.label=label;
+ for(const i of ids)g.append(new Option(option(i),i));
+ select.append(g);
+}
+function refreshChoices(i){
+ const select=$('#kind');select.replaceChildren();
+ group(select,'実物をお手本に',presets.slice(8).map(x=>x.kind),j=>'実例 '+presets[j].name);
+ group(select,'オリジナル',presets.slice(0,8).map(x=>x.kind),j=>'創作 '+presets[j].name);
+ group(select,'工房の作品',works.map((_,j)=>presets.length+j),j=>'★ '+works[j-presets.length].name);
+ select.value=i;
+}
+let shortWait=false,trainChosen=false;
+try{shortWait=read('rail-crossing-wait-v1','normal')==='short';}catch{}
+const skipButton=$('#skip-wait');
+skipButton.onclick=()=>{if(run?.skip())skipButton.hidden=true;};
 let index=0,config,gate,place=0,day=0,view=0,manual=false,streak=0,round=0,speed=16,gap=3;
-let train,trainIndex=0,ticket=0,run,road,clearScene,work=false,trial=-1,copy,lastTime=0,elapsed=0;
+let train,trainIndex=0,requestedTrain=0,ticket=0,run,road,clearScene,work=false,trial=-1,copy,lastTime=0,elapsed=0;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.06,260);
 let renderer;
 try{renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});}
@@ -87,7 +106,8 @@ function wheels(s){
 function sound(alarm){
  if(!audible||ac.state!=='running'||(!preview&&!alarm)||ac.currentTime<next)return;
  const volume=preview?1:crossingAudibility(camera.position.toArray(),[[0,2,0]]);
- next=ac.currentTime+strike(ac,gain,config.sound,beat++,volume);
+ const at=config.sound>=12&&ac.currentTime-next<.09?next:ac.currentTime;
+ next=at+strike(ac,gain,config.sound,beat++,volume);
  if(preview)preview--;
  if(volume>.02)collect('sound',config.sound);
 }
@@ -110,21 +130,27 @@ function scenery(){
 }
 function restart(){
  if(!train)return;
- run=service({kind:config.kind,speed,gap,length:train.length,round,manual});
+ skipButton.hidden=true;
+ run=service({kind:config.kind,barrier:config.barrier,short:shortWait,speed,gap,length:train.length,round,manual});
 }
 function choose(i){
  index=i;const item=all()[i];config={...item};
  const s=item.id?item.sound:prefs[i];if(Number.isInteger(s)&&sounds[s])config.sound=s;
- choices($('#kind'),all().map((x,j)=>j<8?(j+1)+'　'+x.name:'★ '+x.name),i);
+ refreshChoices(i);
  collect('kind',item.kind);send('kind',item.kind);send('sound',config.sound);
  preview=0;beat=0;next=0;round=0;
  rebuild();scenery();restart();
+ const suggested=config.kind===15?1:0;
+ if(!trainChosen&&requestedTrain!==suggested)changeTrain(suggested);
 }
 $('#kind').onchange=e=>choose(+e.target.value);
-$('#prev').onclick=()=>choose((index+all().length-1)%all().length);
-$('#next').onclick=()=>choose((index+1)%all().length);
+function move(step){
+ const ids=ordered();choose(ids[(ids.indexOf(index)+step+ids.length)%ids.length]);
+}
+$('#prev').onclick=()=>move(-1);
+$('#next').onclick=()=>move(1);
 async function changeTrain(i){
- const request=++ticket;
+ requestedTrain=i;const request=++ticket;
  try{
    const stock=await consist(fleet[i]);
    if(request!==ticket){stock.dispose();return;}
@@ -133,13 +159,13 @@ async function changeTrain(i){
    restart();
  }catch(e){
    if(request!==ticket)return;
-   console.error(e);say('でんしゃを よみこめませんでした');if(!train)$('#error').hidden=false;
+   requestedTrain=trainIndex;console.error(e);say('でんしゃを よみこめませんでした');if(!train)$('#error').hidden=false;
    if($('#train'))$('#train').value=trainIndex;
  }
 }
 const views=['ぜんたい','こどもの めせん','ぼうの そば','ランプの アップ','みちから','くるまの なか','でんしゃの うんてんせき'];
 function point(s,{depth,width,single}){
- const w=width/2,d=depth/2,p=-w-.61,h=config.mast===2?1.85:config.lampLayout===2?3.12:2.71;
+ const w=width/2,d=depth/2,p=-w-(config.kind>=8?.47:0)-(config.mast===4||config.mast===3?.72:.61),h=config.mast===2?1.85:config.lampLayout===2?3.12:2.71;
  const ratio=camera.aspect,narrow=Math.max(1,.99/ratio);
  const tr=s.trains.find(t=>t.front<=14)??s.trains.at(-1),dir=tr.sign;
  const shots=[
@@ -151,18 +177,24 @@ function point(s,{depth,width,single}){
    [-w*.44,1.52,d+3.4,0,1.86,d-3,78],
    [dir*tr.front,2.84,single?0:dir*2,dir*(tr.front+20),1.1,0,70]
  ];
- const id=work||view===6&&tr.front>14?0:view;
+ const id=work||view===6&&(tr.front>14||tr.front< -104)?0:view;
  let [x,y,z,a,b,c,f]=shots[id];
  if(id===0||id===4){
    const factor=(id===0?Math.min(1.9,narrow**.73):Math.min(2,narrow**.8))*(width<5?.76:width>9?1.1:1);
    x*=factor;z*=factor;y=b+(y-b)*factor;
    if(id===0){
-     const high=config.mast===3;
+     const high=config.mast===3||config.mast===4;
      if(high||ratio>1.9){x*=1.2;y+=1.5;z*=1.2;b=high?3.4:2.4;}
      if(ratio>=.75&&width<5){b=1.6;z+=2;}
    }
-   if(id===0&&ratio<.75){x=-w-6;z=d+8.3;a=p+1.66;b=2.54;c=d-.75;y=3.5;f=56;if(config.mast===3){z+=3;b=3.5;}}
- }else if(id===3)z+=Math.max(0,narrow-1)*1.55;
+   if(id===0&&ratio<.75){x=-w-6;z=d+8.3;a=p+1.66;b=2.54;c=d-.75;y=3.5;f=56;if(config.mast===3||config.mast===4){z+=3;b=3.5;}}
+ }else if(id===3){
+   // Look past the upright arm, including on tall screens.
+   if(config.kind>=8&&config.barrier!==3&&config.lamp!==4){
+     const distance=Math.sqrt(narrow);
+     x=p-1.34*distance;z=d+2.70*distance;f=42;
+   }else z+=Math.max(0,narrow-1)*1.55;
+ }
  if(id===6){
    // The front windscreen is the camera plane.
    x+=dir*.16;
@@ -193,7 +225,7 @@ function field(name,key,values,id,fn,parent=panel){
  select.onchange=()=>fn(+select.value);return select;
 }
 function audioField(){
- field('けいほうおん','tone',sounds,config.sound,n=>{
+ const tone=field('けいほうおん','tone',sounds,config.sound,n=>{
    config.sound=n;send('sound',n);listen();
    if(!work){
      if(config.id){
@@ -205,6 +237,11 @@ function audioField(){
      }else{prefs[index]=n;write(prefKey,prefs);}
    }
  });
+ tone.replaceChildren();
+ const ids=sounds.map((_,i)=>i);
+ group(tone,'録音や資料をお手本に',ids.slice(12),i=>sounds[i]);
+ group(tone,'オリジナル',ids.slice(0,12),i=>sounds[i]);
+ tone.value=config.sound;
  button('♪ もういちど きく',()=>listen());
 }
 $('#camera').onclick=()=>{
@@ -219,10 +256,15 @@ function surroundings(){
 }
 $('#settings').onclick=()=>{
  show('でんしゃ と おと');
- field('でんしゃ','train',fleet.map(x=>x.id?'★ '+x.design.name:TRAIN_TYPES[x.type]),trainIndex,changeTrain);
+ field('でんしゃ','train',fleet.map(x=>x.id?'★ '+x.design.name:TRAIN_TYPES[x.type]),trainIndex,i=>{trainChosen=true;changeTrain(i);});
  const row=pair(),speeds=[9,16,25],gaps=[1,3,7];
  field('はやさ','speed',['ゆっくり','ふつう','はやい'],speeds.indexOf(speed),i=>{speed=speeds[i];restart();},row);
  field('つぎの でんしゃ','gap',['つぎつぎ','ふつう','のんびり'],gaps.indexOf(gap),i=>{gap=gaps[i];restart();},row);
+ if(config.kind>=8){
+   field('ふみきりの まちじかん','wait-speed',['じっさいに ちかい','みじかく あそぶ'],Number(shortWait),i=>{
+     shortWait=!!i;write('rail-crossing-wait-v1',shortWait?'short':'normal');restart();
+   });
+ }
  audioField();surroundings();
  el('p','★ は ほぞんした でんしゃ。モノレールは まちで はしらせてね。');
 };
@@ -236,7 +278,7 @@ $('#workshop').onclick=()=>{
    const item={...config,name:name.value.trim()||'ふみきり',id:'gate-'+Date.now().toString(36)};
    fresh.push(item);
    if(!write(worksKey,fresh))return;
-   works=fresh;send('save');close();choose(works.length+7);say('★ ほぞんしたよ！ まちでも つかえるよ');
+   works=fresh;send('save');close();choose(presets.length+works.length-1);say('★ ほぞんしたよ！ まちでも つかえるよ');
  },row,'gold');
  const names={bell:'けいほうき',mast:'はしら',mastColor:'はしらの いろ',lamp:'ランプ',lampLayout:'ならびかた',barrier:'しゃだんき',stripe:'ぼうの もよう',sign:'ひょうしき',indicator:'やじるし'};
  const parts=pair();
@@ -248,15 +290,28 @@ $('#workshop').onclick=()=>{
 $('#book').onclick=()=>{
  show('ふみきり ずかん');
  el('strong','🚃 '+book.total+' かい つうか　★ '+book.best+' れんぞく');
+ if(!config.id&&config.kind>=8){
+   el('strong','いまの ふみきり　'+config.name);
+   el('p',[
+     'かねを たたくと、カンカン！ うえの うごきを みてね。',
+     'よこからも あかい ひかりが みえるよ。',
+     'ひとが あるく せまい みち。くるまは こないよ。',
+     'いりぐちが しまってから、でぐちが しまるよ。',
+     'みちの うえにも ランプが あるよ。でんしゃが ２ほん くることも！',
+     'せんろが １ぽん。ちいさな ふみきりだよ。',
+     'ぼうが ないよ。あかい ランプと おとで しらせるよ。',
+     'ぼうの とちゅうが まがるよ。うえを みてね。'
+   ][config.kind-8]);
+ }
  const row=pair();
- for(const [title,on] of [['はじめの１ほん',book.total>0],['おと はかせ',book.sound.length>=12],['８つの けしき',book.kind.length>=8],['こうぼう めいじん',works.length],['がかり ３れんぞく',book.best>=3],['１００ほん',book.total>=100]]){
+ for(const [title,on] of [['はじめの１ほん',book.total>0],['おと はかせ',book.sound.length>=12],['８つの けしき',book.kind.length>=8],['おてほん ぜんぶ',book.kind.filter(k=>k>=8).length>=8],['こうぼう めいじん',works.length],['がかり ３れんぞく',book.best>=3],['１００ほん',book.total>=100]]){
    el('div',(on?'🏅 ':'○ ')+title,row).className='medal'+(on?' on':'');
  }
  for(const [key,title,values] of [['kind','みつけた ふみきり',presets.map(x=>x.name)],['sound','きいた おと',sounds],['train','とおった でんしゃ',TRAIN_TYPES]]){
    el('strong',title+'　'+book[key].length);el('p',book[key].map(i=>values[i]).join(' ・ ')||'これからのおたのしみ');
  }
  el('strong','つくった ふみきり　'+works.length);
- works.forEach((v,i)=>button('★ '+v.name,()=>{choose(i+8);close();}));
+ works.forEach((v,i)=>button('★ '+v.name,()=>{choose(i+presets.length);close();}));
 };
 $('#keeper').onclick=()=>{
  manual=!manual;round=0;restart();
@@ -295,17 +350,20 @@ function frame(now){
      const t=s.trains[i];o.visible=!work&&!!t&&t.front>=-110&&t.front<110+train.length;
      if(t){o.position.set(t.sign*t.front,0,spec.single?0:t.sign*2);o.rotation.y=t.sign>0?0:Math.PI;}
    });
-   road?.(dt,s.alarm,{...spec,walk:spec.walk||work},view===5,day);
+   road?.(dt,s.blocked,{...spec,walk:spec.walk||work},view===5,day);
    gate.update(s.open,s.alarm,s.dir,elapsed);point(s,spec);sound(s.alarm);wheels(s);
    if(s.pass){book.total+=s.pass;collect('train',train.type);write(recordKey,book);}
    const dir=['','→','←','⇄'][s.dir],status=work?'こうぼう':manual?({warn:'♪ ならそう',lower:config.barrier===3?'みちを とめよう':'ぼうを おろそう',wait:'まってね '+dir,raise:config.barrier===3?'とおそう！':'あげよう！',done:'つぎも がんばろう'})[s.step]:s.alarm?(dir?'でんしゃ '+dir:'ひらくよ'):'つうか '+book.total+' かい';
+   skipButton.hidden=work||!s.skip;
+   const message=(!work&&!manual&&config.kind>=8&&s.alarm&&s.remaining>0)
+     ?'あと '+s.remaining+'びょう '+dir:s.blocked&&!s.alarm&&!work?'ひらくよ':status;
    if(s.alarm!==($('#status').dataset.signal==="on"))$('#status').dataset.signal=s.alarm?"on":"off";
-   if($('#status').textContent!==status)$('#status').textContent=status;
+   if($('#status').textContent!==message)$('#status').textContent=message;
    if(manual)for(const id of ['warn','lower','raise'])$('#'+id).classList.toggle('go',s.step===id);
    if(!work&&s.done){if(s.assist)streak=0;round++;restart();}
  }else point({trains:[{front:-100,sign:1}],time:0},layout(config.kind));
  gate.illuminate(day,camera);renderer.render(scene,camera);
 }
-choose(0);requestAnimationFrame(frame);
+choose(8);requestAnimationFrame(frame);
 motor().then(stock=>road=traffic(scene,stock)).catch(()=>say('くるまを よみこめません'));
 changeTrain(0).then(()=>{if(train)send('start');});
