@@ -300,7 +300,14 @@ function rememberPier(id){
   else sessionStorage.removeItem(ferryResumeKey);
  }catch{}
 }
+const guideRide=new URLSearchParams(location.search).get('ride');
 function resumePier(){
+ if(entryId==='mountain'&&isMountain(town)&&guideRide==='ropeway'){
+  setCamera('ropeway-up');return;
+ }
+ if(entryId==='island'&&isIsland(town)&&['space','ferry'].includes(guideRide)){
+  dockTrain();openFerry(guideRide==='space');return;
+ }
  try{
   if(entryId==='resume'&&ferryPort()&&sessionStorage.getItem(ferryResumeKey)===ferryPort()){
    dockTrain();openFerry();return;
@@ -345,7 +352,7 @@ function dockTrain(){
  }
  setAutoCamera(false);setCamera('follow');applyVisual(visualState());ui();
 }
-async function openFerry(){
+async function openFerry(starVisit=false){
  if(ferryOpening||ferryTrip||!ferryAvailable())return;
  const owner=town;
  ferryOpening=true;ferryRequest=null;airportRequest=null;
@@ -391,6 +398,7 @@ async function openFerry(){
     say(townStore.temporary?libraryError:stopName()+(town.trip?'から都央へ。発車ボタンで出発します。':'です。発車すると電車が走ります。'));
    }});
   trainState.playing=false;stopSceneAudio();ferryTrip=trip;rememberPier(from);
+  if(starVisit===true&&from==='island')trip.visitFromDock?.();
  }catch(error){console.error(error);say((byBus()?'送迎バス':'連絡船')+'を準備できませんでした。もう一度お試しください。',true);}
  finally{ferryOpening=false;}
 }
@@ -4096,7 +4104,7 @@ async function init(){try{await Promise.all(Object.keys(KIT.pieces).filter(k=>k!
     }
     else say('「線路」の「長い直線」からつないでみよう。');
   }
-  const entryURL=new URL('./',location.href);entryURL.search=location.search;entryURL.searchParams.delete('town');entryURL.searchParams.delete('edit');entryURL.searchParams.delete('cab');entryURL.searchParams.delete('lesson');window.history.replaceState(null,'',entryURL);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
+  const entryURL=new URL('./',location.href);entryURL.search=location.search;entryURL.searchParams.delete('town');entryURL.searchParams.delete('edit');entryURL.searchParams.delete('cab');entryURL.searchParams.delete('lesson');entryURL.searchParams.delete('ride');window.history.replaceState(null,'',entryURL);}catch(e){console.error(e);$('#load-detail').textContent='読みこみに失敗しました。ページを再読みこみしてください。'}}
 setupColorPicker();
 window.addEventListener('hashchange',()=>{if(location.hash==='#san-kai')location.reload();});
 init();
