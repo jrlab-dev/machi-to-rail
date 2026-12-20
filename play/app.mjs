@@ -2475,12 +2475,18 @@ summitButton.onclick=async()=>{
   if(summitButton.isConnected&&!summitButton.hidden)summitButton.focus({preventScroll:true});
  }
  try{
-  const {visitSummit}=await loadSceneryModule('./summit-walk.mjs?v=loft-2');
+  const {visitSummit}=await loadSceneryModule('./summit-walk.mjs?v=chime-1');
   if(summitTrip!==ticket||owner!==mountainRenderer||offer!==summitOffer()||document.querySelector('dialog[open]')){finish();return;}
   clearTimeout(timeout);
   if(offer==='電車をおりる')train.visible=true;
   soundscape?.reset();trafficAmbience?.reset();cablewayAudio?.reset();cabHorn.release();
-  const trip=visitSummit({renderer,scene,night:lightingPhase==='night',boarded:offer==='電車をおりる',finish});
+  const trip=visitSummit({renderer,scene,night:lightingPhase==='night',boarded:offer==='電車をおりる',finish,
+   sound:()=>audioEnabled&&audioContext?{ctx:audioContext,out:audioGain}:null,
+   toggleSound:async()=>{
+    if(audioEnabled){setGameSound(false);return;}
+    await ensureAudio(false);
+    if(summitTrip===ticket)setGameSound(true);
+   }});
   resizePending=true;
   ticket.draw=dt=>{
    try{trip.draw(dt);}catch(error){
