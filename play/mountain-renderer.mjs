@@ -322,6 +322,22 @@ export function createMountainRenderer(){
   put(0,4.17,-.87,11.98,.22,1.98,brass);
   put(0,4.02,-1.72,11.95,.1,.13,light);
   put(0,.065,-1.01,7,.07,1.67,pine);
+  const welcome=mat('#1f5450',{emissive:'#14514b',emissiveIntensity:.42});
+  for(const side of [-1,1])put(side*.72,1.89,-.464,1.34,3.56,.012,welcome);
+  // Brass ticket-office doors and an illuminated arched fanlight.
+  for(const s of [-1,1]){
+   for(const u of [1.42,1.59])put(s*u,1.84,-.56,.057,3.62,.118,brass);
+   put(s*1.51,1.76,-.68,.18,2.26,.21,wood);
+   put(s*1.51,1.76,-.81,.083,1.78,.095,light);
+   for(const h of [.27,.78,2.14,2.89])put(s*.73,h,-.58,1.32,.054,.064,brass);
+   for(let i=0;i<5;i++)put(s*(.36+i*.21),.52,-.57,.042,.41,.05,wood);
+   for(let i=0;i<4;i++){
+    const u=1.24*Math.cos(i*.39),h=.64*Math.sin(i*.39);
+    timber(0,2.93,-.52,s*u,2.93+h,-.52,.043,brass);
+   }
+  }
+  for(let i=0;i<16;i++)timber(1.26*Math.cos(i*Math.PI/16),2.94+.65*Math.sin(i*Math.PI/16),-.57,1.26*Math.cos((i+1)*Math.PI/16),2.94+.65*Math.sin((i+1)*Math.PI/16),-.57,.06,light);
+  for(let i=-7;i<=7;i++)put(i*.38,3.89,-1.57,.11,.15,.13,light);
   // Five lacquered pencils in the gable.
   for(let i=-2;i<=2;i++){
    const h=2.82-Math.abs(i)*.59,u=i*.77;
@@ -348,7 +364,7 @@ export function createMountainRenderer(){
   text('お文具マート',1024,213,292,'#fff3ce',1900);
   text('見 晴 ら し 駅 前   •   シ ョ ッ ピ ン グ セ ン タ ー',1024,410,71,'#ffda87',1870);
   panel(0,6.79,-1.53,11.86,3.85,0,0,2048,512);
-  panel(0,2.52,-.6,2.2,.62,0,0,2048,512);
+  panel(0,2.52,-.66,2.2,.62,0,0,2048,512);
   panel(0,6.58,16.1,12,3.63,0,0,2048,512,-1);
   const colors=['#df6147','#f4ad40','#e7cb67','#75ac75','#58adc4','#bb7290'];
   ['① スーパー','② 山のお土産','③ クリーニング','色えんぴつ・ノート'].forEach((name,i)=>{

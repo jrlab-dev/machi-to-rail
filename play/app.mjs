@@ -2475,7 +2475,7 @@ summitButton.onclick=async()=>{
   if(summitButton.isConnected&&!summitButton.hidden)summitButton.focus({preventScroll:true});
  }
  try{
-  const {visitSummit}=await loadSceneryModule('./summit-walk.mjs?v=mart-1');
+  const {visitSummit}=await loadSceneryModule('./summit-walk.mjs?v=loft-2');
   if(summitTrip!==ticket||owner!==mountainRenderer||offer!==summitOffer()||document.querySelector('dialog[open]')){finish();return;}
   clearTimeout(timeout);
   if(offer==='電車をおりる')train.visible=true;
