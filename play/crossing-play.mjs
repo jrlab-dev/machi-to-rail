@@ -1,6 +1,7 @@
+import {detailGate} from './crossing-art.mjs?v=lights-1';
 import * as T from 'three';
 import {makeGate,presets,options,sounds,strike} from './crossing-kit.mjs?v=crossing-1';
-import {consist,landscape,motor,traffic,setTrainWindowLights} from './crossing-scene.mjs?v=crossing-1';
+import {consist,landscape,motor,traffic,setTrainWindowLights} from './crossing-scene.mjs?v=lights-1';
 import {layout,service} from './crossing-run.mjs?v=crossing-1';
 import {readLibrary} from './train-library.mjs?v=rail-90';
 import {designFor,normalizeDesign,DESIGN_PRESETS} from './train-design.mjs?v=rail-90';
@@ -47,7 +48,7 @@ let renderer;
 try{renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});}
 catch(e){$('#error').hidden=false;throw e;}
 renderer.setPixelRatio(Math.min(1.6,devicePixelRatio));renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=T.PCFShadowMap;
+renderer.shadowMap.type=T.PCFSoftShadowMap;
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#error').hidden=false;});
 const choices=(el,values,id)=>{el.replaceChildren(...values.map((x,i)=>new Option(x,i)));el.value=id;};
 let ac,gain,audible=false,next=0,beat=0,preview=0;
@@ -101,7 +102,7 @@ function keeperLabels(){
 }
 function rebuild(){
  keeperLabels();
- gate?.dispose();gate=makeGate(T,config,layout(config.kind));scene.add(gate.group);
+ gate?.dispose();gate=makeGate(T,config,layout(config.kind));detailGate(gate,config);scene.add(gate.group);
 }
 function scenery(){
  clearScene?.();clearScene=landscape(scene,config.kind,place,day);
@@ -142,10 +143,10 @@ function point(s,{depth,width,single}){
  const ratio=camera.aspect,narrow=Math.max(1,.99/ratio);
  const tr=s.trains.find(t=>t.front<=14)??s.trains.at(-1),dir=tr.sign;
  const shots=[
-   [-w-4,5.5,d+8,-1,2.32,1.7,47],
-   [p-.64,1.06,d+2.92,p+.65,2.15,d-1,68],
+   [-w-3.55,4.45,d+7.6,-1.45,2.26,1.6,46],
+   [p-.84,1.03,d+3.28,p+1.03,2.19,d-.75,69],
    [p+1.2,1.3,d+1.6,1.4,1.22,d-.86,67],
-   [p+.95,h+.15,d+2.4,p,h,d-.22,48],
+   [p-.76,h-.15,d+2.65,p,h,d-.22,44],
    [.05,2.35,d+10,0,2,d-2,55],
    [-w*.44,1.52,d+3.4,0,1.86,d-3,78],
    [dir*tr.front,2.84,single?0:dir*2,dir*(tr.front+20),1.1,0,70]
@@ -160,14 +161,14 @@ function point(s,{depth,width,single}){
      if(high||ratio>1.9){x*=1.2;y+=1.5;z*=1.2;b=high?3.4:2.4;}
      if(ratio>=.75&&width<5){b=1.6;z+=2;}
    }
-   if(id===0&&ratio<.75){x=-w-4;z=d+9;a=p+1.9;b=2.55;c=d-.6;y=4.6;f=61;if(config.mast===3){z+=3;b=3.5;}}
+   if(id===0&&ratio<.75){x=-w-6;z=d+8.3;a=p+1.66;b=2.54;c=d-.75;y=3.5;f=56;if(config.mast===3){z+=3;b=3.5;}}
  }else if(id===3)z+=Math.max(0,narrow-1)*1.55;
  if(id===6){
    // The front windscreen is the camera plane.
    x+=dir*.16;
 
  }
- $('#desk').hidden=id<5;
+ $('#desk').hidden=id<5;$('#desk').classList.toggle('cab',id===6);
  camera.position.set(x,y,z);camera.lookAt(a,b,c);camera.fov=f;camera.updateProjectionMatrix();
 }
 function show(title){
@@ -294,15 +295,16 @@ function frame(now){
      const t=s.trains[i];o.visible=!work&&!!t&&t.front>=-110&&t.front<110+train.length;
      if(t){o.position.set(t.sign*t.front,0,spec.single?0:t.sign*2);o.rotation.y=t.sign>0?0:Math.PI;}
    });
-   road?.(dt,s.alarm,{...spec,walk:spec.walk||work},view===5);
+   road?.(dt,s.alarm,{...spec,walk:spec.walk||work},view===5,day);
    gate.update(s.open,s.alarm,s.dir,elapsed);point(s,spec);sound(s.alarm);wheels(s);
    if(s.pass){book.total+=s.pass;collect('train',train.type);write(recordKey,book);}
    const dir=['','→','←','⇄'][s.dir],status=work?'こうぼう':manual?({warn:'♪ ならそう',lower:config.barrier===3?'みちを とめよう':'ぼうを おろそう',wait:'まってね '+dir,raise:config.barrier===3?'とおそう！':'あげよう！',done:'つぎも がんばろう'})[s.step]:s.alarm?(dir?'でんしゃ '+dir:'ひらくよ'):'つうか '+book.total+' かい';
+   if(s.alarm!==($('#status').dataset.signal==="on"))$('#status').dataset.signal=s.alarm?"on":"off";
    if($('#status').textContent!==status)$('#status').textContent=status;
    if(manual)for(const id of ['warn','lower','raise'])$('#'+id).classList.toggle('go',s.step===id);
    if(!work&&s.done){if(s.assist)streak=0;round++;restart();}
  }else point({trains:[{front:-100,sign:1}],time:0},layout(config.kind));
- renderer.render(scene,camera);
+ gate.illuminate(day,camera);renderer.render(scene,camera);
 }
 choose(0);requestAnimationFrame(frame);
 motor().then(stock=>road=traffic(scene,stock)).catch(()=>say('くるまを よみこめません'));
