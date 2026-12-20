@@ -77,6 +77,14 @@ async function checkSave(){
  req.onsuccess=()=>{const db=req.result;try{const store=db.transaction('works').objectStore('works');const k=store.getKey('rail-town-v2');k.onsuccess=()=>{if(k.result!==undefined)showResume();};}finally{db.close();}};}catch{showResume();}
 }
 window.addEventListener('pageshow',()=>{resume.hidden=true;checkSave();});window.addEventListener('hashchange',()=>{if(location.hash==='#san-kai')location.replace(game('san-kai'));});</script><!--prefetch--><script>/* 先読み（2026-12-08）：街を選んでいる間に、どの街でも使う部品を取っておく。一覧は game.html から読むので、版が変わっても直さなくてよい。 */
-addEventListener('load',()=>setTimeout(async()=>{try{const c=navigator.connection;if(c&&(c.saveData||/2g/.test(c.effectiveType||'')))return;
-const html=await(await fetch('game.html')).text(),list=[...new Set([...html.matchAll(/<link rel="(?:modulepreload|preload|stylesheet)" href="([^"]+)"|<script(?: type="module")? src="([^"]+)"/g)].map(m=>(m[1]||m[2]).replace(/&amp;/g,'&')))];
-let i=0;const next=async()=>{while(i<list.length){const u=list[i++];try{await(await fetch(u,{priority:'low'})).arrayBuffer()}catch{}}};for(let n=0;n<6;n++)next();}catch{}},400));</script><!--/prefetch--></body></html>
+(()=>{
+const controller=new AbortController(),signal=controller.signal;
+const stop=()=>controller.abort();
+addEventListener('pagehide',stop,{once:true});
+document.addEventListener('click',event=>{
+ if(!event.defaultPrevented&&event.target.closest?.('a[href*="crossing.html"]')&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey)stop();
+});
+addEventListener('load',()=>setTimeout(async()=>{try{if(signal.aborted)return;const c=navigator.connection;if(c&&(c.saveData||/2g/.test(c.effectiveType||'')))return;
+const html=await(await fetch('game.html',{signal})).text(),list=[...new Set([...html.matchAll(/<link rel="(?:modulepreload|preload|stylesheet)" href="([^"]+)"|<script(?: type="module")? src="([^"]+)"/g)].map(m=>(m[1]||m[2]).replace(/&amp;/g,'&')))];
+let i=0;const next=async()=>{while(!signal.aborted&&i<list.length){const u=list[i++];try{await(await fetch(u,{priority:'low',signal})).arrayBuffer()}catch{stop();return;}}};for(let n=0;n<6;n++)next();}catch{}},400));
+})();</script><!--/prefetch--></body></html>
