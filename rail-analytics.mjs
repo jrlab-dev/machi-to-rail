@@ -4,6 +4,10 @@
  * 数えない端末：?nocount=1 を一度開くと、その端末では読み込まない（?nocount=0 で戻す）。 */
 const ID = 'G-W01HN3PX55';
 const KEY = 'dev_nocount';
+const CROSSING_GAME = '/play/crossing.html';
+const CROSSING_GUIDE = '/guide/crossing/';
+const crossingGame = location.pathname === CROSSING_GAME;
+const crossingGuide = location.pathname === CROSSING_GUIDE || location.pathname === CROSSING_GUIDE + 'index.html';
 
 function toast(msg) {
   const d = document.createElement('div');
@@ -34,7 +38,13 @@ function start() {
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
   window.gtag('js', new Date());
-  window.gtag('config', ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
+  const config = { allow_google_signals: false, allow_ad_personalization_signals: false };
+  if (crossingGame || crossingGuide) {
+    config.page_location = location.origin + (crossingGame ? CROSSING_GAME : CROSSING_GUIDE);
+    config.page_referrer = crossingReferrer();
+  }
+  window.gtag('config', ID, config);
+  if (crossingGame || location.pathname === '/play/game.html') watchCrossing();
   const tag = document.createElement('script');
   tag.async = true;
   tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
@@ -49,6 +59,38 @@ function start() {
   }
   if (document.getElementById('world') && document.getElementById('play')) watchGame();
   if (document.getElementById('accept') && document.getElementById('receive')) watchMove();
+}
+
+function crossingReferrer() {
+  try {
+    const referrer = new URL(document.referrer);
+    if (!['https:', 'http:'].includes(referrer.protocol)) return '';
+    const knownPaths = ['/', '/play/', '/play/index.html', CROSSING_GAME, CROSSING_GUIDE];
+    const path = referrer.origin === location.origin && knownPaths.includes(referrer.pathname) ? referrer.pathname : '/';
+    return referrer.origin + path;
+  } catch {
+    return '';
+  }
+}
+
+function watchCrossing() {
+  const actions = new Set(['start', 'kind', 'sound', 'workshop', 'save', 'keeper', 'guide']);
+  const limits = { kind: 8, sound: 12 };
+  const sent = new Set();
+  const fromGuide = new URLSearchParams(location.search).get('from') === 'guide';
+  window.addEventListener('rail-crossing', event => {
+    const { action, value } = event.detail || {};
+    if (!actions.has(action)) return;
+    const limit = limits[action];
+    if (limit && (!Number.isInteger(value) || value < 0 || value >= limit)) return;
+    // 操作と選択肢をページ内で一度ずつ集計する。作品名や設定値は受け取らない。
+    const key = limit ? action + ':' + value : action;
+    if (sent.has(key)) return;
+    sent.add(key);
+    const params = limit ? { [action]: value, place: crossingGame ? 'crossing' : 'town' } : {};
+    if (action === 'start' && fromGuide) { params.entry = 'guide'; send('crossing_guide_start'); }
+    send('crossing_' + action, params);
+  });
 }
 
 function send(name, params) {
@@ -254,5 +296,6 @@ function watchMove() {
   });
 }
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+// 専用ページのゲームモジュールより先に待ち受ける。Googleタグの取得中はdataLayerに積む。
+if (!crossingGame && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
 else start();

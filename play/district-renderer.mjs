@@ -165,19 +165,7 @@ export function createDistrictRenderer(){
       box('rubber',6,.12,.94,cx,-.07,-y);
       for(const side of[-1,1])box('rubber',6,.12,1.12,cx,-.07,-y+side*1.22);
     }
-    const gates=[],lamps=[];
-    const piece=(w,h,d,x,y,z,material,parent)=>{const mesh=new T.Mesh(cube,material);mesh.scale.set(w,h,d);mesh.position.set(x,y,z);mesh.castShadow=true;parent.add(mesh);return mesh;};
-    for(const [x,y,dir]of[[cx-3.6,274,1],[cx+3.6,296,-1]]){
-      box('yellow',.18,3.4,.18,x,1.4,-y);box('dark',.75,.95,.6,x,.25,-y);
-      for(let k=0;k<6;k++)box('dark',.19,.23,.19,x,.4+k*.46,-y);
-      for(const tilt of[-.68,.68])shape('yellow',1.15,.17,.12,x,3.0,-y,0,'box',null,tilt);
-      for(const dx of[-.3,.3]){box('dark',.46,.44,.28,x+dx,2.45,-y);const material=new T.MeshBasicMaterial({color:'#461c15'}),lamp=new T.Mesh(sphere,material);lamp.scale.set(.17,.17,.18);lamp.position.set(x+dx,2.45,-y);lamp.userData.ownedMaterial=true;group.add(lamp);lamps.push(lamp);}
-      const pivot=new T.Group();pivot.position.set(x,.8,-y);pivot.rotation.order='YXZ';pivot.rotation.y=dir*Math.PI/2;group.add(pivot);
-      piece(.12,.12,7.2,0,0,3.6,mats.get('yellow'),pivot);
-      for(let j=0;j<12;j++)piece(.125,.125,.25,0,0,.3+j*.6,mats.get('dark'),pivot);
-      gates.push({obj:pivot,s:-1});
-    }
-    group.userData.crossing={uid:CROSSING.uid,gates,lamps,angle:1,alarm:false,clear:0,district:true};
+
     }
     // River and distant terrain give the horizon depth without hiding the line.
     box('water',3600,.02,66,200,-.465,-365);for(const z of[-330,-400])box('concrete',3600,.45,3,200,-.2,z);

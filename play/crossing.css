@@ -1,0 +1,51 @@
+*{box-sizing:border-box;touch-action:manipulation}
+[hidden]{display:none!important}
+body{margin:0;color:#153e3c;background:#143d40;font: bold 16px/1.45 "Hiragino Maru Gothic ProN","Yu Gothic",sans-serif}
+main{display:grid;height:100dvh;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+#view{position:relative;min-height:0;background:linear-gradient(#7ebaea,#e9faff)}
+canvas,#desk{width:100%;height:100%;display:block}
+button,a,select,input,output{font:inherit;color:inherit;background:#fffdf5;border:none;border-radius:16px;min-height:46px;padding:8px 13px;text-decoration:none;cursor:pointer;display:inline-grid;place-items:center;box-shadow:0 3px 0 #15393445,0 3px 15px #072f3929}
+button:active{transform:translateY(2px)}button:hover,a:hover{background:#cff8df}
+.gold,.go,button[aria-pressed=true]{background:#ffda58;color:#343021}
+header,#play,#toast,#desk{position:absolute}
+header{top:max(10px,env(safe-area-inset-top));left:0;right:0;padding:0 max(10px,env(safe-area-inset-left));display:flex;justify-content:space-between;gap:5px;align-items:center}
+output{background:#103638eb;color:white;cursor:default;font-size:15px;text-align:center;white-space:pre-line}
+#play{bottom:14px;left:50%;transform:translateX(-50%);width:min(94%,420px)}
+#choose,#job{display:grid;grid-template-columns:50px 1fr 50px;gap:7px}
+#choose button{font: bold 32px/1 sans-serif}
+#kind{background:#fffdf4;text-align:center;width:100%;min-width:0;font-size:17px}
+#job{grid-template-columns:repeat(3,1fr);margin-bottom:10px}
+#job button{padding:6px 2px;background:#173d40;color:white}
+#job .go{background:#ffde56;color:#332e17;outline:3px solid white}
+nav{padding:8px max(6px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center}
+nav button{flex:1;max-width:175px;min-width:0;letter-spacing:-.04em;padding:6px 1px;font-size:clamp(12px,2.9vw,16px);line-height:1.18}
+nav button:nth-child(odd):not(:last-child){flex:1.3}
+nav b{font-size:23px;line-height:1.2;color:#15816b}
+#toast,#error{top:22%;left:50%;transform:translateX(-50%);background:#ffdf69;max-width:94%;width:max-content;border:3px solid white;border-radius:22px;padding:10px 18px;text-align:center;box-shadow:0 4px 22px #16281750}
+#error{position:fixed}
+aside{background:#fff9e8;overflow:auto;border-top:5px solid #ffcd45;padding:0 14px max(18px,env(safe-area-inset-bottom))}
+#title{position:sticky;top:0;background:#fff9e8;display:flex;align-items:center;justify-content:space-between;padding:7px 0;z-index:1;font-size:19px}
+#close{background:#16584e;color:white;font-size:15px}
+main.panel{grid-template-rows:minmax(0,1fr) 47dvh}
+.panel nav,.panel #play{display:none}
+section{display:grid;gap:10px;max-width:600px;margin:auto}
+section :is(input,select){width:100%;min-width:0;border:1px solid #d9d6c2;box-shadow:none;background:white}
+label{display:grid;gap:3px;font-size:14px;min-width:0}
+label select,label input{font-size:16px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0}
+section button{background:#dfefe6;box-shadow:0 2px 0 #c2d3cc}
+section .gold{background:#ffda58}
+section p{font-weight:500;margin:0;overflow-wrap:anywhere}
+.medal{padding:10px;border-radius:14px;background:#e6e2d5}
+.medal.on{background:#ffe287}
+#desk{inset:0;pointer-events:none;border:solid #22313b;border-width:0 3px 0;border-radius:8% 8% 0 0;background:linear-gradient(transparent 81%,#415366 81%,#192830 86%)}
+#desk:after{content:'';position:absolute;bottom:-12%;left:58%;width:24%;aspect-ratio:1;border:12px solid #243441;border-radius:50%}
+#view{overflow:hidden}
+@media(min-aspect-ratio:6/5){main.panel{grid-template-columns:minmax(0,1fr) min(37vw,390px);grid-template-rows:100%}aside{border:0}}
+@media(max-height:500px){nav{padding:5px max(11px,env(safe-area-inset-left))}nav button{display:flex;justify-content:center;align-items:center;gap:6px;font-size:14px}nav b{font-size:18px}#play{bottom:7px;display:flex;width:95%;justify-content:center;gap:10px}#job{margin:0;flex:1}#choose{width:min(43vw,320px)}#choose button{font-size:25px}header{top:5px}}
+@media(max-width:500px){header>*{font-size:13px;padding:5px 8px}#kind{font-size:15px}#choose{gap:5px}#toast{font-size:14px;top:25%}nav button{line-break:strict}}
+@media(max-width:500px){nav button{font-size:13px;line-height:1.15}nav button:first-child,nav button:nth-child(3){padding-inline:3px;text-wrap:balance;flex:1.25;letter-spacing:0}nav button:first-child span{max-width:5em}nav b{font-size:21px}}
+@media(max-height:500px) and (max-width:700px){nav button{font-size:12px}nav b{display:none}#job button{font-size:13px}#choose{grid-template-columns:42px 1fr 42px}#kind{font-size:13px;padding:2px}}
+
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#285347 50%),linear-gradient(135deg,#285347 50%,transparent 50%)!important;background-size:6px 6px!important;background-position:right 14px center,right 8px center!important;background-repeat:no-repeat!important;padding-right:23px}
+@media(max-width:370px){nav button{font-size:12px;letter-spacing:-.06em}nav button:nth-child(3){flex:1.4}nav button:first-child span{max-width:4.6em}#kind{font-size:14px}}

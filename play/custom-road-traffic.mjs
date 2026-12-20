@@ -2,6 +2,7 @@ import {BUILDING_TYPES, point, transform} from './core.mjs?v=town-edit-1';
 import {CLEARANCE, railHeight} from './rail-elevation.mjs?v=rail-90';
 import {canonicalRoadType, roadPorts, validateRoadNetwork} from './road-network.mjs?v=rail-90';
 import {propBox, rectsOverlap, roadRects, stationFootprint, stationGeometry} from './free-station.mjs?v=town-edit-1';
+import {crossingHoldsVehicle,crossingHasVehicle} from './town-crossing.mjs?v=crossing-1';
 import {selectedVehicles} from './traffic-selection.mjs?v=camp-kitchen-1';
 
 const level = -.415, lane = 1.55, speed = 3.5, tau = 2*Math.PI;
@@ -25,7 +26,7 @@ function lowerTracks(town, kit) {
       if (railHeight(r,i/count)>=CLEARANCE) continue;
       const p = transform(point(r,i/count),rail.pose), key = [Math.floor(p[0]/20),Math.floor(p[1]/20)].join(',');
       if (!buckets.has(key)) buckets.set(key,[]);
-      buckets.get(key).push(p);
+      buckets.get(key).push({p,uid:rail.uid});
     }
   }
   return buckets;
@@ -49,6 +50,14 @@ function safeRoads(town, kit) {
     const g=stationGeometry(station,town.rails,kit);
     if (g) occupied.push(...stationFootprint(g,station.side));
   }
+  const crossingCandidates=props.filter(p=>p.type==='crossing');
+  const trackCheck=crossingCandidates.length?validateRoadNetwork(props,town.rails,kit):null;
+  const crossedRails=new Map();
+  for(const hit of trackCheck?.railCrossings||[]){
+    if(hit.roadType!=='crossing'||hit.railPiece!=='crossing'||trackCheck.errors.some(e=>e.uid===hit.roadUid||e.roadUid===hit.roadUid))continue;
+    const approaches=trackCheck.connections.filter(e=>e.a.startsWith(hit.roadUid+':')||e.b.startsWith(hit.roadUid+':'));
+    if(approaches.length===2)crossedRails.set(hit.roadUid,hit.railUid);
+  }
   const checked=[];
   for (const p of sites.values()) {
     if (rejected.has(p)) continue;
@@ -64,11 +73,12 @@ function safeRoads(town, kit) {
     checked.push({p,rects});
   }
   return [...sites.values()].filter(road => {
-    if(rejected.has(road))return false;
+    if(rejected.has(road)||road.type==='crossing'&&!crossedRails.has(road.uid))return false;
     const [x,y] = road.pose, ports = roadPorts([road]);
     const bx = Math.floor(x/20), by = Math.floor(y/20);
     for (let i=bx-1; i<=bx+1; i++) for (let j=by-1; j<=by+1; j++) {
-      for (const p of rails.get(i+','+j) || []) {
+      for (const {p,uid} of rails.get(i+','+j) || []) {
+        if(crossedRails.get(road.uid)===uid)continue;
         const dx=p[0]-x, dy=p[1]-y;
         if (Math.hypot(dx,dy)>15) continue;
         if (ports.some(port => {
@@ -85,7 +95,7 @@ function circuits(roads) {
   const ports=roadPorts(roads), byKey=new Map(ports.map(p=>[p.key,p])), peers=new Map(), arms=new Map();
   const network=validateRoadNetwork(roads);
   for (const {a,b} of network.connections) {peers.set(a,byKey.get(b)); peers.set(b,byKey.get(a));}
-  const invalid=new Set(network.errors.flatMap(e=>e.uids || [e.uid ?? byKey.get(e.port)?.uid]));
+  const invalid=new Set(network.errors.filter(e=>e.code!=='invalid_crossing_module').flatMap(e=>e.uids || [e.uid ?? byKey.get(e.port)?.uid]));
   for (const p of ports) {
     if (!arms.has(p.uid)) arms.set(p.uid,[]);
     arms.get(p.uid).push(p);
@@ -173,6 +183,46 @@ function straightShuttle(route, id, occupiedLane=1) {
   };
 }
 
+function vehicleEnds(id){
+ const [half]=sizes[id];
+ return id==='scania'?[3.4,13.5]:[half,half];
+}
+function controlledCrossings(assignments,gates,start){
+ const cars=assignments.map(a=>({...a,time:start,frame:a.sample(start),gates:gates.filter(g=>a.route.tiles.has(g.roadUid))}));
+ const active=cars.some(a=>a.gates.length);
+ const snapshot=()=>active?cars.map(a=>a.time):undefined;
+ function frame(times){
+  return cars.map((a,i)=>Number.isFinite(times?.[i])?a.sample(times[i]):a.frame);
+ }
+ function hasVehicle(gate){
+  return active&&cars.some(a=>a.gates.includes(gate)&&crossingHasVehicle(gate,a.frame,...vehicleEnds(a.id)));
+ }
+ function tick(dt,steps){
+  for(const car of cars){
+    const [front,rear]=vehicleEnds(car.id);
+    const closed=car.gates.filter(g=>g.alarm||g.angle<.995);
+    const alreadyAcross=closed.some(g=>crossingHasVehicle(g,car.frame,front,rear));
+    let step=steps.get(car.id)??dt;
+    if(alreadyAcross)step=Math.max(step,dt);
+    if(!step)continue;
+    const next=car.sample(car.time+step);
+    if(closed.some(g=>crossingHoldsVehicle(g,car.frame.body,next.body,front,rear)))continue;
+    const close=cars.some(other=>{
+      if(car===other||car.route!==other.route)return false;
+      const [a,b]=[next.body,other.frame.body];
+      const distance=Math.hypot(a[0]-b[0],a[1]-b[1]);
+      if(distance>=Math.hypot(car.frame.body[0]-b[0],car.frame.body[1]-b[1]))return false;
+      const carSize=[sizes[car.id][0]+.45,sizes[car.id][1]];
+      const otherSize=sizes[other.id];
+      if(tooClose(a,b,carSize,otherSize))return true;
+      if(car.id==='scania'&&tooClose([next.trailer[0]-Math.cos(next.trailer[2])*5.5,next.trailer[1]-Math.sin(next.trailer[2])*5.5,next.trailer[2]],b,[6.4,carSize[1]],otherSize))return true;
+      return other.id==='scania'&&tooClose(a,[other.frame.trailer[0]-Math.cos(other.frame.trailer[2])*5.5,other.frame.trailer[1]-Math.sin(other.frame.trailer[2])*5.5,other.frame.trailer[2]],carSize,[6.4,otherSize[1]]);
+    });
+    if(!close){car.time+=step;car.frame=next;}
+  }
+ }
+ return active?{frame,hasVehicle,tick,snapshot}:null;
+}
 function overlapsRoads(a,b){return [...a.tiles].some(uid=>b.tiles.has(uid));}
 function tooClose(a,b,sa,sb) {
   const dx=a[0]-b[0],dy=a[1]-b[1];
@@ -183,7 +233,7 @@ function tooClose(a,b,sa,sb) {
   });
 }
 
-export function createCustomRoadTraffic(town,kit,requestedIds=town.trafficVehicles) {
+export function createCustomRoadTraffic(town,kit,requestedIds=town.trafficVehicles,gates=[],start=0) {
   const selected=selectedVehicles(requestedIds);
   const routes=selected.length ? circuits(safeRoads(town,kit)).map(routeFor).sort((a,b)=>b.total-a.total) : [];
   const assignments=[];
@@ -232,5 +282,5 @@ export function createCustomRoadTraffic(town,kit,requestedIds=town.trafficVehicl
       if(accepted)break;
     }
   }
-  return {ids:assignments.map(v=>v.id),frame:t=>assignments.map(v=>v.sample(t))};
+  return {ids:assignments.map(v=>v.id),frame:t=>assignments.map(v=>v.sample(t)),crossings:controlledCrossings(assignments,gates,start)};
 }

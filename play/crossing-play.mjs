@@ -1,0 +1,309 @@
+import * as T from 'three';
+import {makeGate,presets,options,sounds,strike} from './crossing-kit.mjs?v=crossing-1';
+import {consist,landscape,motor,traffic,setTrainWindowLights} from './crossing-scene.mjs?v=crossing-1';
+import {layout,service} from './crossing-run.mjs?v=crossing-1';
+import {readLibrary} from './train-library.mjs?v=rail-90';
+import {designFor,normalizeDesign,DESIGN_PRESETS} from './train-design.mjs?v=rail-90';
+import {TRAIN_TYPES,isMonorail} from './train-types.mjs?v=rail-90';
+import {crossingAudibility} from './crossing-audibility.mjs?v=rail-90';
+
+const $=s=>document.querySelector(s),canvas=$('canvas'),panel=$('section');
+const send=(action,value)=>window.dispatchEvent(new CustomEvent('rail-crossing',{detail:{action,value}}));
+let message;
+function say(text,ms=2300){
+ clearTimeout(message);$('#toast').textContent=text;$('#toast').hidden=false;
+ message=setTimeout(()=>$('#toast').hidden=true,ms);
+}
+function read(key,fallback){return JSON.parse(localStorage.getItem(key)??JSON.stringify(fallback));}
+const worksKey='rail-crossing-works-v1',recordKey='rail-crossing-book-v1',prefKey='rail-crossing-sounds-v1';
+let works=[],prefs={},book={kind:[],sound:[],train:[],total:0,best:0},blocked=false;
+function write(key,data){
+ try{if(blocked)throw Error();localStorage.setItem(key,JSON.stringify(data));return true;}
+ catch{say('ほぞんできません。あきようりょうを みてね');return false;}
+}
+function readWorks(){
+ const list=read(worksKey,[]);
+ if(!Array.isArray(list)||list.some(v=>!v||!presets[v.kind]||!sounds[v.sound]||typeof v.name!=='string'))throw Error();
+ return list;
+}
+const fleet=['original','tram','limited-classic','express-retro','steam','freight'].map(type=>({type,design:designFor({train:type})}));
+fleet[0].design=normalizeDesign(DESIGN_PRESETS[5]);
+try{fleet.push(...readLibrary(localStorage).filter(v=>!isMonorail(v.type)));}catch{say('ほぞんした でんしゃを よめません');}
+try{
+ works=readWorks();prefs=read(prefKey,{});
+ const saved=read(recordKey,book);
+ if(!['kind','sound','train'].every(k=>Array.isArray(saved[k]))||!prefs||typeof prefs!=='object')throw Error();
+ book=saved;
+}catch{blocked=true;say('ほぞんを よめません。もとのさくひんを まもります');}
+function collect(key,value){
+ if(book[key].includes(value))return;
+ book[key].push(value);write(recordKey,book);
+}
+const all=()=>[...presets,...works];
+let index=0,config,gate,place=0,day=0,view=0,manual=false,streak=0,round=0,speed=16,gap=3;
+let train,trainIndex=0,ticket=0,run,road,clearScene,work=false,trial=-1,copy,lastTime=0,elapsed=0;
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.06,260);
+let renderer;
+try{renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});}
+catch(e){$('#error').hidden=false;throw e;}
+renderer.setPixelRatio(Math.min(1.6,devicePixelRatio));renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=T.PCFShadowMap;
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('#error').hidden=false;});
+const choices=(el,values,id)=>{el.replaceChildren(...values.map((x,i)=>new Option(x,i)));el.value=id;};
+let ac,gain,audible=false,next=0,beat=0,preview=0;
+function enable(on=true){
+ try{
+   ac??=new (window.AudioContext||window.webkitAudioContext)();
+   if(!gain){gain=ac.createGain();gain.connect(ac.destination);}
+   if(on)ac.resume().catch(()=>{enable(false);say('もういちど ♪ をおしてね');});
+   audible=on;gain.gain.setTargetAtTime(on?.8:0,ac.currentTime,.012);
+   $('#mute').textContent=on?'♪ おと あり':'♪ おとをだす';$('#mute').setAttribute('aria-pressed',on);
+ }catch{say('おとを だせません');}
+}
+$('#mute').onclick=()=>{enable(!audible);if(audible)listen(2);};
+function listen(count=5){enable();preview=count;next=0;beat=0;}
+// A low, filtered wheel sound under the bell. One reusable buffer per page.
+let railNoise;
+function wheels(s){
+ if(!audible||!ac||ac.state!=='running'||work||preview)return;
+ for(const trainCar of s.trains){
+   const x=trainCar.front;
+   if(x< -14||x>train.length+14||x<(trainCar.next??-14))continue;
+   const j=trainCar.beat=(trainCar.beat||0)+1;
+   trainCar.next=x+(j%2?2:6.8);
+   if(!railNoise){
+     railNoise=ac.createBuffer(1,Math.floor(ac.sampleRate*.23),ac.sampleRate);
+     const v=railNoise.getChannelData(0);
+     for(let i=0;i<v.length;i++)v[i]=(Math.random()*2-1)*Math.exp(-i/v.length*5);
+   }
+   const node=ac.createBufferSource(),filter=ac.createBiquadFilter(),vol=ac.createGain();
+   filter.frequency.value=j%2?490:380;
+   vol.gain.value=.23*Math.min(1,(x+16)/15,(train.length+16-x)/15);
+   node.buffer=railNoise;node.connect(filter).connect(vol).connect(gain);
+   node.onended=()=>{node.disconnect();filter.disconnect();vol.disconnect();};node.start();
+ }
+}
+function sound(alarm){
+ if(!audible||ac.state!=='running'||(!preview&&!alarm)||ac.currentTime<next)return;
+ const volume=preview?1:crossingAudibility(camera.position.toArray(),[[0,2,0]]);
+ next=ac.currentTime+strike(ac,gain,config.sound,beat++,volume);
+ if(preview)preview--;
+ if(volume>.02)collect('sound',config.sound);
+}
+document.addEventListener('visibilitychange',()=>{
+ lastTime=0;
+ if(ac){if(document.hidden)ac.suspend();else if(audible)enable();}
+});
+function keeperLabels(){
+ const bare=config.barrier===3;
+ $('#lower').textContent=bare?'② とめる':'② おろす';
+ $('#raise').textContent=bare?'③ とおす':'③ あげる';
+}
+function rebuild(){
+ keeperLabels();
+ gate?.dispose();gate=makeGate(T,config,layout(config.kind));scene.add(gate.group);
+}
+function scenery(){
+ clearScene?.();clearScene=landscape(scene,config.kind,place,day);
+ if(train)setTrainWindowLights(train.models[0],day!==0);
+}
+function restart(){
+ if(!train)return;
+ run=service({kind:config.kind,speed,gap,length:train.length,round,manual});
+}
+function choose(i){
+ index=i;const item=all()[i];config={...item};
+ const s=item.id?item.sound:prefs[i];if(Number.isInteger(s)&&sounds[s])config.sound=s;
+ choices($('#kind'),all().map((x,j)=>j<8?(j+1)+'　'+x.name:'★ '+x.name),i);
+ collect('kind',item.kind);send('kind',item.kind);send('sound',config.sound);
+ preview=0;beat=0;next=0;round=0;
+ rebuild();scenery();restart();
+}
+$('#kind').onchange=e=>choose(+e.target.value);
+$('#prev').onclick=()=>choose((index+all().length-1)%all().length);
+$('#next').onclick=()=>choose((index+1)%all().length);
+async function changeTrain(i){
+ const request=++ticket;
+ try{
+   const stock=await consist(fleet[i]);
+   if(request!==ticket){stock.dispose();return;}
+   if(train){scene.remove(...train.models);train.dispose();}
+   trainIndex=i;train=stock;scene.add(...train.models);setTrainWindowLights(train.models[0],day!==0);
+   restart();
+ }catch(e){
+   if(request!==ticket)return;
+   console.error(e);say('でんしゃを よみこめませんでした');if(!train)$('#error').hidden=false;
+   if($('#train'))$('#train').value=trainIndex;
+ }
+}
+const views=['ぜんたい','こどもの めせん','ぼうの そば','ランプの アップ','みちから','くるまの なか','でんしゃの うんてんせき'];
+function point(s,{depth,width,single}){
+ const w=width/2,d=depth/2,p=-w-.61,h=config.mast===2?1.85:config.lampLayout===2?3.12:2.71;
+ const ratio=camera.aspect,narrow=Math.max(1,.99/ratio);
+ const tr=s.trains.find(t=>t.front<=14)??s.trains.at(-1),dir=tr.sign;
+ const shots=[
+   [-w-4,5.5,d+8,-1,2.32,1.7,47],
+   [p-.64,1.06,d+2.92,p+.65,2.15,d-1,68],
+   [p+1.2,1.3,d+1.6,1.4,1.22,d-.86,67],
+   [p+.95,h+.15,d+2.4,p,h,d-.22,48],
+   [.05,2.35,d+10,0,2,d-2,55],
+   [-w*.44,1.52,d+3.4,0,1.86,d-3,78],
+   [dir*tr.front,2.84,single?0:dir*2,dir*(tr.front+20),1.1,0,70]
+ ];
+ const id=work||view===6&&tr.front>14?0:view;
+ let [x,y,z,a,b,c,f]=shots[id];
+ if(id===0||id===4){
+   const factor=(id===0?Math.min(1.9,narrow**.73):Math.min(2,narrow**.8))*(width<5?.76:width>9?1.1:1);
+   x*=factor;z*=factor;y=b+(y-b)*factor;
+   if(id===0){
+     const high=config.mast===3;
+     if(high||ratio>1.9){x*=1.2;y+=1.5;z*=1.2;b=high?3.4:2.4;}
+     if(ratio>=.75&&width<5){b=1.6;z+=2;}
+   }
+   if(id===0&&ratio<.75){x=-w-4;z=d+9;a=p+1.9;b=2.55;c=d-.6;y=4.6;f=61;if(config.mast===3){z+=3;b=3.5;}}
+ }else if(id===3)z+=Math.max(0,narrow-1)*1.55;
+ if(id===6){
+   // The front windscreen is the camera plane.
+   x+=dir*.16;
+
+ }
+ $('#desk').hidden=id<5;
+ camera.position.set(x,y,z);camera.lookAt(a,b,c);camera.fov=f;camera.updateProjectionMatrix();
+}
+function show(title){
+ $('main').classList.add('panel');$('aside').hidden=false;$('strong').textContent=title;
+ panel.replaceChildren();$('aside').scrollTop=0;
+}
+function close(){
+ if(work){work=false;trial=-1;config=copy;rebuild();restart();}
+ $('main').classList.remove('panel');$('aside').hidden=true;
+}
+$('#close').onclick=close;
+document.onkeydown=e=>{if(e.key==='Escape')close();};
+function el(tag,text='',parent=panel){
+ const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+}
+function pair(){const box=el('div');box.className='pair';return box;}
+function button(name,fn,parent=panel,cls=''){
+ const b=el('button',name,parent);b.onclick=fn;b.className=cls;return b;
+}
+function field(name,key,values,id,fn,parent=panel){
+ const label=el('label',name,parent),select=el('select','',label);select.id=key;choices(select,values,id);
+ select.onchange=()=>fn(+select.value);return select;
+}
+function audioField(){
+ field('けいほうおん','tone',sounds,config.sound,n=>{
+   config.sound=n;send('sound',n);listen();
+   if(!work){
+     if(config.id){
+       try{
+         const fresh=readWorks(),row=fresh.find(x=>x.id===config.id);
+         if(!row)throw Error();
+         row.sound=n;if(write(worksKey,fresh))works=fresh;
+       }catch{say('おとを ほぞんできません');}
+     }else{prefs[index]=n;write(prefKey,prefs);}
+   }
+ });
+ button('♪ もういちど きく',()=>listen());
+}
+$('#camera').onclick=()=>{
+ show('カメラ と けしき');
+ surroundings();const row=pair();
+ views.forEach((v,i)=>button(v,()=>{view=i;close();},row,i===view?'gold':''));
+};
+function surroundings(){
+ const row=pair();
+ field('ばしょ','place',['えきまえ','たんぼ','うみべ','やま','じゅうたくがい'],place,n=>{place=n;scenery();},row);
+ field('じかん','day',['ひる','ゆうがた','よる'],day,n=>{day=n;scenery();},row);
+}
+$('#settings').onclick=()=>{
+ show('でんしゃ と おと');
+ field('でんしゃ','train',fleet.map(x=>x.id?'★ '+x.design.name:TRAIN_TYPES[x.type]),trainIndex,changeTrain);
+ const row=pair(),speeds=[9,16,25],gaps=[1,3,7];
+ field('はやさ','speed',['ゆっくり','ふつう','はやい'],speeds.indexOf(speed),i=>{speed=speeds[i];restart();},row);
+ field('つぎの でんしゃ','gap',['つぎつぎ','ふつう','のんびり'],gaps.indexOf(gap),i=>{gap=gaps[i];restart();},row);
+ audioField();surroundings();
+ el('p','★ は ほぞんした でんしゃ。モノレールは まちで はしらせてね。');
+};
+$('#workshop').onclick=()=>{
+ send('workshop');work=true;copy={...config};show('ふみきり こうぼう');
+ const name=el('input','',el('label','なまえ'));name.id='name';name.maxLength=24;name.value=config.id?config.name:'わたしのふみきり';
+ const row=pair();
+ button('▶ ためす',()=>{trial=0;listen(1);},row);
+ button('★ ほぞん',()=>{
+   let fresh;try{fresh=readWorks();}catch{return say('もとのさくひんを よめません');}
+   const item={...config,name:name.value.trim()||'ふみきり',id:'gate-'+Date.now().toString(36)};
+   fresh.push(item);
+   if(!write(worksKey,fresh))return;
+   works=fresh;send('save');close();choose(works.length+7);say('★ ほぞんしたよ！ まちでも つかえるよ');
+ },row,'gold');
+ const names={bell:'けいほうき',mast:'はしら',mastColor:'はしらの いろ',lamp:'ランプ',lampLayout:'ならびかた',barrier:'しゃだんき',stripe:'ぼうの もよう',sign:'ひょうしき',indicator:'やじるし'};
+ const parts=pair();
+ for(const [key,values] of Object.entries(options)){
+   field(names[key],key,values,config[key],n=>{config[key]=n;rebuild();},parts);
+ }
+ audioField();el('p','ほぞんすると あたらしい さくひんが ふえるよ。');
+};
+$('#book').onclick=()=>{
+ show('ふみきり ずかん');
+ el('strong','🚃 '+book.total+' かい つうか　★ '+book.best+' れんぞく');
+ const row=pair();
+ for(const [title,on] of [['はじめの１ほん',book.total>0],['おと はかせ',book.sound.length>=12],['８つの けしき',book.kind.length>=8],['こうぼう めいじん',works.length],['がかり ３れんぞく',book.best>=3],['１００ほん',book.total>=100]]){
+   el('div',(on?'🏅 ':'○ ')+title,row).className='medal'+(on?' on':'');
+ }
+ for(const [key,title,values] of [['kind','みつけた ふみきり',presets.map(x=>x.name)],['sound','きいた おと',sounds],['train','とおった でんしゃ',TRAIN_TYPES]]){
+   el('strong',title+'　'+book[key].length);el('p',book[key].map(i=>values[i]).join(' ・ ')||'これからのおたのしみ');
+ }
+ el('strong','つくった ふみきり　'+works.length);
+ works.forEach((v,i)=>button('★ '+v.name,()=>{choose(i+8);close();}));
+};
+$('#keeper').onclick=()=>{
+ manual=!manual;round=0;restart();
+ if(manual){send('keeper');view=0;}
+ keeperLabels();
+ $('#job').hidden=!manual;$('#keeper span').textContent=manual?'おまかせ':'ふみきりがかり';
+ $('#keeper').setAttribute('aria-pressed',manual);streak=0;
+};
+for(const action of ['warn','lower','raise'])$('#'+action).onclick=()=>{
+ if(!run?.press(action))return say('ひかった ボタンを おしてね',1100);
+ if(action==='warn'&&!audible)enable();
+ if(action==='raise'){
+   const s=run.tick(0);
+   if(!s.assist){
+     streak++;book.best=Math.max(book.best,streak);write(recordKey,book);
+     say('🌟 やったね！ '+streak+' れんぞく！');
+     $('#toast').animate?.([{transform:'translateX(-50%) scale(.6)'},{transform:'translateX(-50%) scale(1.12)'},{transform:'translateX(-50%)'}],450);
+   }else say('いっしょに できたね！');
+ }
+};
+function frame(now){
+ requestAnimationFrame(frame);
+ if(document.hidden||!gate)return;
+ const dt=lastTime?Math.min(.065,(now-lastTime)/1000):0;lastTime=now;elapsed+=dt;
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ if(!w||!h)return;
+ if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
+ camera.aspect=w/h;
+ if(run){
+   const s=run.tick(work?0:dt),spec=layout(config.kind);
+   if(work){
+     if(trial>=0){trial+=dt;if(trial>6)trial=-1;}
+     s.open=trial<0?1:Math.min(1,Math.max(0,1-(trial-.8)/1.6,(trial-4)/1.6));s.alarm=trial>=0;s.dir=3;
+   }
+   train.models.forEach((o,i)=>{
+     const t=s.trains[i];o.visible=!work&&!!t&&t.front>=-110&&t.front<110+train.length;
+     if(t){o.position.set(t.sign*t.front,0,spec.single?0:t.sign*2);o.rotation.y=t.sign>0?0:Math.PI;}
+   });
+   road?.(dt,s.alarm,{...spec,walk:spec.walk||work},view===5);
+   gate.update(s.open,s.alarm,s.dir,elapsed);point(s,spec);sound(s.alarm);wheels(s);
+   if(s.pass){book.total+=s.pass;collect('train',train.type);write(recordKey,book);}
+   const dir=['','→','←','⇄'][s.dir],status=work?'こうぼう':manual?({warn:'♪ ならそう',lower:config.barrier===3?'みちを とめよう':'ぼうを おろそう',wait:'まってね '+dir,raise:config.barrier===3?'とおそう！':'あげよう！',done:'つぎも がんばろう'})[s.step]:s.alarm?(dir?'でんしゃ '+dir:'ひらくよ'):'つうか '+book.total+' かい';
+   if($('#status').textContent!==status)$('#status').textContent=status;
+   if(manual)for(const id of ['warn','lower','raise'])$('#'+id).classList.toggle('go',s.step===id);
+   if(!work&&s.done){if(s.assist)streak=0;round++;restart();}
+ }else point({trains:[{front:-100,sign:1}],time:0},layout(config.kind));
+ renderer.render(scene,camera);
+}
+choose(0);requestAnimationFrame(frame);
+motor().then(stock=>road=traffic(scene,stock)).catch(()=>say('くるまを よみこめません'));
+changeTrain(0).then(()=>{if(train)send('start');});

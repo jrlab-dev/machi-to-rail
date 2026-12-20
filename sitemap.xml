@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://rail.jr-genius.jp/</loc><lastmod>2026-12-16</lastmod></url>
-<url><loc>https://rail.jr-genius.jp/play/</loc><lastmod>2026-12-18</lastmod></url>
+<url><loc>https://rail.jr-genius.jp/</loc><lastmod>2026-12-20</lastmod></url>
+<url><loc>https://rail.jr-genius.jp/play/</loc><lastmod>2026-12-20</lastmod></url>
+<url><loc>https://rail.jr-genius.jp/play/crossing.html</loc><lastmod>2026-12-20</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/about</loc><lastmod>2026-11-26</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/</loc><lastmod>2026-12-15</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/design/</loc><lastmod>2026-12-13</lastmod></url>
@@ -17,7 +18,7 @@
 <url><loc>https://rail.jr-genius.jp/guide/freight/</loc><lastmod>2026-12-13</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/monorail/</loc><lastmod>2026-12-13</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/transfer/</loc><lastmod>2026-12-13</lastmod></url>
-<url><loc>https://rail.jr-genius.jp/guide/crossing/</loc><lastmod>2026-12-13</lastmod></url>
+<url><loc>https://rail.jr-genius.jp/guide/crossing/</loc><lastmod>2026-12-20</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/mountain/</loc><lastmod>2026-12-13</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/double-track/</loc><lastmod>2026-12-15</lastmod></url>
 <url><loc>https://rail.jr-genius.jp/guide/track/</loc><lastmod>2026-12-15</lastmod></url>

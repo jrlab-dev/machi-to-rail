@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ふみきりであそぶ｜まちとレール</title>
+<link rel="canonical" href="https://rail.jr-genius.jp/play/crossing.html">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="crossing.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=r169-min"}}</script>
+<body>
+<main>
+<div id="view"><canvas aria-label="ふみきりのようす"></canvas>
+<div id="desk" hidden></div>
+<header><a href="./">‹ まち</a><output id="status">じゅんびちゅう</output><button id="mute" class="gold">♪ おとをだす</button></header>
+<div id="toast" role="status" hidden></div>
+<div id="play">
+<div id="job" hidden><button id="warn">① ならす</button><button id="lower">② おろす</button><button id="raise">③ あげる</button></div>
+<div id="choose"><button id="prev" aria-label="まえのふみきり">‹</button><select id="kind" aria-label="ふみきり"></select><button id="next" aria-label="つぎのふみきり">›</button></div>
+</div>
+</div>
+<nav>
+<button id="keeper"><b>★</b><span>ふみきりがかり</span></button>
+<button id="camera"><b>◉</b>カメラ</button>
+<button id="settings"><b>🚃</b>でんしゃ・おと</button>
+<button id="workshop"><b>✎</b>こうぼう</button>
+<button id="book"><b>▤</b>ずかん</button>
+</nav>
+<aside hidden><div id="title"><strong></strong><button id="close">とじる ×</button></div><section></section></aside>
+</main>
+<div id="error" hidden>よみこめませんでした。<a href="">もういちど</a> <a href="./">まちへ</a></div>
+<script type="module" src="../rail-analytics.mjs?v=crossing-1"></script>
+<script type="module" src="crossing-play.mjs" onerror="document.querySelector('#error').hidden=false"></script>
+</body></html>
