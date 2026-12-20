@@ -743,3 +743,17 @@ body.on-ferry:not(.customizing) #stage{inset:0!important;position:fixed;z-index:
  #stage:has(#cab-control:not([hidden])):has(#summit-walk:not([hidden])) #crossing-alert{left:6px;transform:none;font-size:10px}
  #stage:has(#cab-control:not([hidden])) #summit-walk{right:49px;font-size:12px;padding:6px 10px}
 }
+
+/* Keep the cabin in view above the summit connections, even on short screens. */
+#cameras button[data-camera^="ropeway-"]{min-width:max-content;padding-inline:7px}
+main:has(#cameras [data-camera="ropeway-up"].active) #stage{
+ --up-center:clamp(50% - 27px, 100% - 227px, 50%);
+ --up-slot:clamp(82px,26vw,126px);
+}
+main:has(#cameras [data-camera="ropeway-up"].active) #stage :is(#cable-transfer,#ropeway-transfer,#lakeway-transfer){
+ left:var(--up-center);transform:translateX(-50%);bottom:8px;min-height:40px;padding:5px 2px;
+ width:calc(var(--up-slot) - 3px);font-size:clamp(10px,3vw,14px)
+}
+main:has(#cameras [data-camera="ropeway-up"].active) #stage #cable-transfer{left:calc(var(--up-center) - var(--up-slot))}
+main:has(#cameras [data-camera="ropeway-up"].active) #stage #lakeway-transfer{left:calc(var(--up-center) + var(--up-slot))}
+@media(min-height:451px){main:has(#cameras [data-camera="ropeway-up"].active) #stage #toast{bottom:54px}}

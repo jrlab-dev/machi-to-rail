@@ -48,7 +48,7 @@ const glassAt=o=>{const t=Math.max(0,Math.min(1,(o-.85)/1.2));return [.02+.07*t,
 export function ropewayCabinMaterials(){return {
  paint:new T.MeshStandardMaterial({vertexColors:true,roughness:.45,metalness:.1}),
  glass:new T.MeshStandardMaterial({vertexColors:true,transparent:true,roughness:.06,metalness:.35,depthWrite:false})};}
-export function buildRopewayCabin(id,materials=ropewayCabinMaterials()){
+export function buildRopewayCabin(id,materials=ropewayCabinMaterials(),showBase=false){
  const body=lin(CABIN_PAINT[id]),white=lin('#eef0ee'),roofCol=lin('#dfe3e1'),dark=lin('#1a1d20'),under=lin('#2a2e31'),lining=lin('#c8ccc8'),floorCol=lin('#906947'),rail=lin('#d9dee0'),steel=lin('#e3e6e4'),frame=lin('#3b4247'),wheelCol=lin('#17191b'),hub=lin('#e2bd3f'),desk=lin('#314554'),seat=lin('#367781');
  const op=mesher(),gl=mesher(4),top=mesher(),F=-ROPEWAY_HANG;
  // Plan outline: a rectangle with round corners. Each point also says what the strip after it is.
@@ -68,6 +68,12 @@ export function buildRopewayCabin(id,materials=ropewayCabinMaterials()){
  const fan=(row,extra,y,col,up)=>{const pts=cols.map(c=>{const p=at(c,row,extra);return [p[0],y,p[2]];});for(let i=0;i<pts.length;i++)op.tri([0,y,0],pts[i],pts[(i+1)%pts.length],col,[0,up,0]);};
  fan(CAB_ROWS.at(-1),0,F+2.45,roofCol,1);fan(CAB_ROWS[8],.05,F+2.2,lin('#eceae0'),-1);fan(CAB_ROWS[0],0,F-.25,under,-1);
  fan(CAB_ROWS[3],.049,F,floorCol,1);
+ // Shallow service panels and braces inside the existing 30 cm floor clearance.
+ if(showBase){
+  for(const z of [-.79,.79])op.box(-2.04,2.04,F-.29,F-.246,z-.066,z+.066,steel);
+  for(const x of [-1.5,-.5,.5,1.5])op.box(x-.456,x+.456,F-.265,F-.246,-.67,.67,lin('#91a3ab'));
+  for(const x of [-1.97,0,1.97])op.box(x-.06,x+.06,F-.298,F-.27,-.86,.86,white);
+ }
  // Timber floor joints, brass edge to the entrance and corner seats with separate back cushions.
  for(let j=-5;j<=5;j++){const z=j*.208;op.quad([[-2.36,F+.003,z],[2.36,F+.003,z],[2.36,F+.003,z+.008],[-2.36,F+.003,z+.008]],lin('#6a492e'),[0,1,0]);}
  for(const s of [-1,1]){
@@ -277,7 +283,7 @@ export function createRopewayRenderer(){
  // Cabins.
  const cabinMats=ropewayCabinMaterials();mats.push(...Object.values(cabinMats));
  lights.build(line,'ropeway-night');
- const cabins=ROPEWAY_CABINS.map(cabin=>{const built=buildRopewayCabin(cabin.id,cabinMats);root.add(built.g);geos.push(...built.geometries);
+ const cabins=ROPEWAY_CABINS.map(cabin=>{const built=buildRopewayCabin(cabin.id,cabinMats,true);root.add(built.g);geos.push(...built.geometries);
   // The two ceiling lamps inside, lit from dusk on.
   const inside=kit.builder();for(const s of[-1,1])inside.box(0,-ROPEWAY_HANG+2.15,s*.25,3.2,.03,.14,[1,.95,.82]);inside.glow(0,-ROPEWAY_HANG+1.5,0,LAMP_WARM.map(v=>v*.6));inside.build(built.hang,'ropeway-cabin-lamps');
   return {...cabin,...built};});

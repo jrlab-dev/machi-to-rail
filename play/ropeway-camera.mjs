@@ -7,10 +7,29 @@ export const ROPEWAY_WINDOW=1.72;
 export function ropewayRideCabin(time,end='upper'){const {cabins}=ropewayFrame(time),top=cabins[0].s>=cabins[1].s?0:1;return end==='lower'?1-top:top;}
 // A point given in the cabin's own frame (x up the line, y up from the hanger pivot, z to the right), as three.js world coordinates.
 export function ropewayCabinPoint(c,x,y,z){const p=c.pose,a=c.swing||0,ax=x*Math.cos(a)-y*Math.sin(a),ay=x*Math.sin(a)+y*Math.cos(a);return [p[0]+ax*Math.cos(p[2])+z*Math.sin(p[2]),p[3]+ay,-p[1]-ax*Math.sin(p[2])+z*Math.cos(p[2])];}
+// End of coverage, position along the line, lateral offset. Fixed offsets
+// avoid plaza buildings and the steep bank. Else follow the cabin side.
+const LOOKOUTS=[
+ [26,34,6], [128,76,18], [310,210,24], [368,343,18],
+ [434,400,18], [620,516,24,true], [815,690,32], [984,871,24],
+ [ROPEWAY_SPAN-26,1008,-16,true], [ROPEWAY_SPAN,ROPEWAY_SPAN-34,6]
+];
+function lookUp(c,aspect,height){
+ const d=ropewayRun(c.s),[,along,side,fixed]=LOOKOUTS.find(([end])=>d<=end);
+ const [x,y]=ropewayPoint(along,fixed?side:c.lane*side);
+ // At the ends keep the sightline above the concrete lip of the berth.
+ const sill=along<40?ROPEWAY_FLOOR[0]-1:along>ROPEWAY_SPAN-40?ROPEWAY_FLOOR[1]-1:0;
+ const position=[x,Math.max(height(x,y)+1.65,sill),-y];
+ const target=ropewayCabinPoint(c,0,2.25-ROPEWAY_HANG,0);
+ const distance=Math.hypot(target[0]-x,target[1]-position[1],target[2]+y);
+ const halfFrame=(6.5+distance*.05)/Math.min(1,Math.max(.45,aspect));
+ return {position,target,fov:2*Math.atan(halfFrame/distance)*180/Math.PI,label:'ロープウェイを見上げる',station:c.station,car:c};
+}
 // 'ropeway-ride': standing at the big end window, facing the way the cabin travels (out of the station while it waits).
 // 'ropeway-view': from the air beside the cabin; from in front of the station mouth while it is under the roof.
 export function ropewayShot(mode,time,{car=0,aspect=1.6,height=()=>0}={}){
  const state=ropewayFrame(time),c=state.cabins[car]||state.cabins[0],yaw=ROPEWAY_YAW,cos=Math.cos(yaw),sin=Math.sin(yaw);
+ if(mode==='ropeway-up')return lookUp(c,aspect,height);
  if(mode==='ropeway-ride'){
   // On arrival the rider turns round inside the cabin to face the open end again.
   const turn=state.moving?1:smooth(state.elapsed/3.5),a=(1-turn)*Math.PI,fx=c.dir*Math.cos(a),fz=Math.sin(a);
