@@ -1,0 +1,27 @@
+.crossing-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
+.hero2-copy .crossing-actions .crossing-jump{margin:0;flex:1 0 auto;width:auto;padding:0 12px;gap:.3em}
+.crossing-actions .film-link,.film-cover span{font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px;border-radius:28px;background:#17473e;color:white;padding:0 15px;text-decoration:none;white-space:nowrap}
+.crossing-actions .film-link{flex:1 0 auto;font-size:15px}
+.film-link b{color:#ffda55;font-size:.94em}
+.film-link:hover span,.film-link:hover{text-decoration:underline;text-underline-offset:4px}
+.film-link:focus-visible,#crossing-film :focus-visible{outline:4px solid #e57913;outline-offset:3px}
+.film-cover{position:relative;display:block}
+.film-cover span{box-sizing:border-box;position:absolute;left:3%;bottom:7%;border:2px solid white;font-size:clamp(14px,3.3vw,19px);box-shadow:0 2px 12px #132b2a66}
+@media(max-width:510px){.film-cover span{min-height:37px;padding:0 10px;gap:5px}}
+#crossing-film{box-sizing:border-box;width:min(960px,96vw,calc((100dvh - 110px)*16/9));min-width:min(300px,96vw);max-width:96vw;max-height:97dvh;padding:0;color:#143f38;background:#fffdf6;border:0;border-radius:18px;font:700 16px/1.45 system-ui,sans-serif;overscroll-behavior:contain}
+#crossing-film::backdrop{background:#041f1ede}
+#crossing-film .strip{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 12px}
+#crossing-film strong{font-size:clamp(14px,3.5vw,20px)}
+#crossing-film button,#crossing-film a{font:inherit;font-size:15px;border:0;background:#e6eee9;color:#153b34;cursor:pointer;border-radius:24px;padding:0 14px;min-height:44px;display:inline-flex;justify-content:center;align-items:center;text-decoration:none}
+#crossing-film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#102e2c}
+#crossing-film a{background:#ffda55;color:#163934}
+#crossing-film button:hover,#crossing-film a:hover{text-decoration:underline}
+#crossing-film .after{padding:9px 12px;display:flex;justify-content:center}
+#crossing-film .after a{width:min(100%,330px)}
+#crossing-film p{margin:4px 14px;font-size:14px}
+@media(max-height:510px) and (orientation:landscape){
+ #crossing-film{width:min(96vw,calc((96dvh - 52px)*16/9));position:relative}
+ #crossing-film strong{display:none}
+ #crossing-film .strip{justify-content:flex-end;padding:4px 8px}
+ #crossing-film .after{position:absolute;left:8px;top:4px;padding:0}
+}
