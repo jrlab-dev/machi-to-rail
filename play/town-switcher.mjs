@@ -50,7 +50,7 @@ export function setupTownChooser({current,select,edit,blocked}){
  function tab(name){for(const b of tabs){const active=b.dataset.townTab===name;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;}for(const p of dialog.querySelectorAll('[data-town-panel]'))p.hidden=p.dataset.townPanel!==name;}
  function refresh(){
   const state=current();document.querySelector('#town-current').textContent='今の街：'+(TOWN_CHOICES.find(t=>t.id===state.active)?.name||'わたしの街');status.textContent=state.error||'見本はそのまま遊べます。電車や街を変えると、続きから遊べます。';cards.replaceChildren();
-for(const choice of visibleTownChoices(state)){const b=document.createElement('button'),img=document.createElement(choice.image?'img':'div'),text=document.createElement('span'),name=document.createElement('strong'),description=document.createElement('small'),saved=document.createElement('em');b.type='button';b.className='town-card';b.dataset.townId=choice.id;b.setAttribute('aria-current',String(choice.id===state.active));if(choice.image){img.src='./assets/'+choice.image;img.alt='';img.loading='lazy';img.width=360;img.height=200;}else{img.className=choice.id==='mine'?'town-mine-art':'town-empty-art';img.textContent=choice.id==='mine'?'⌂ MY TOWN':choice.id==='mountain'?'▲ 登山鉄道':'＋';img.setAttribute('aria-hidden','true');}name.textContent=choice.name;description.textContent=choice.description;saved.textContent=choice.id===state.active?'いま開いています':townSaveLabel(choice.id,state.slots?.[choice.id]);text.append(name,description,saved);b.append(img,text);b.disabled=false;b.onclick=()=>run(()=>select(choice.id,false));cards.append(b);}
+for(const choice of visibleTownChoices(state)){const b=document.createElement('button'),img=document.createElement(choice.image?'img':'div'),text=document.createElement('span'),name=document.createElement('strong'),description=document.createElement('small'),saved=document.createElement('em');b.type='button';b.className='town-card';b.dataset.townId=choice.id;b.setAttribute('aria-current',String(choice.id===state.active));if(choice.image){img.src='./assets/'+choice.image;img.alt='';img.loading='lazy';img.width=360;img.height=200;}else{img.className=choice.id==='mine'?'town-mine-art':'town-empty-art';img.textContent=choice.id==='mine'?'⌂ MY TOWN':choice.id==='mountain'?'▲ 登山鉄道':'＋';img.setAttribute('aria-hidden','true');}name.textContent=choice.name;description.textContent=choice.description;saved.textContent=choice.id===state.active?'いま開いています':townSaveLabel(choice.id,state.slots?.[choice.id]);text.append(name,description,saved);b.append(img,text);b.disabled=false;b.onclick=()=>run(()=>select(choice.id,false),choice.id);cards.append(b);}
   const hasTown=id=>id===state.active||state.saved.includes(id);
   const empty=document.querySelector('#town-empty');
   const editButton=document.querySelector('#town-edit-current');
@@ -69,7 +69,15 @@ for(const choice of visibleTownChoices(state)){const b=document.createElement('b
   }
  }
  function blockedMessage(){const reason=blocked();if(!reason)return false;status.textContent=typeof reason==='string'?reason:'準備中です。少し待ってから、もう一度街を選んでください。';return true;}
- async function run(action){if(blockedMessage())return;const buttons=[...dialog.querySelectorAll('button:not(#town-close)')];buttons.forEach(b=>b.disabled=true);status.textContent='今の街を保存し、選んだ街を準備しています…';try{if(await action()!==false)dialog.close();else if(!blockedMessage())status.textContent='街を切りかえられませんでした。もう一度選んでください。';}catch(error){status.textContent=error?.message||'街を切りかえられませんでした。もう一度選んでください。';}finally{buttons.forEach(b=>b.disabled=false);if(dialog.open){const message=status.textContent;refresh();status.textContent=message;}}}
+ async function run(action,id){if(blockedMessage())return;
+  const preparing=id&&id!==current().active;
+  if(preparing)dialog.dataset.preparing=id;
+  const buttons=[...dialog.querySelectorAll('button:not(#town-close)')];buttons.forEach(b=>b.disabled=true);status.textContent='今の街を保存し、選んだ街を準備しています…';try{if(await action()!==false){
+   if(dialog.open&&preparing)dialog.dispatchEvent?.(new Event("town-ready"));
+   dialog.close();
+  }else if(!blockedMessage())status.textContent='街を切りかえられませんでした。もう一度選んでください。';}catch(error){status.textContent=error?.message||'街を切りかえられませんでした。もう一度選んでください。';}finally{
+   if(preparing)delete dialog.dataset.preparing;
+   buttons.forEach(b=>b.disabled=false);if(dialog.open){const message=status.textContent;refresh();status.textContent=message;}}}
  function close(){if(blocked())select(null);dialog.close();}
  document.querySelector('#town-close').onclick=close;dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
  tabs.forEach((b,i)=>{b.onclick=()=>tab(b.dataset.townTab);b.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tab(tabs[next].dataset.townTab);tabs[next].focus();};});
