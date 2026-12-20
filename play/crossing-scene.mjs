@@ -1,4 +1,4 @@
-import {surfaces,roadFlare} from './crossing-art.mjs?v=lights-1';
+import {surfaces,roadFlare} from './crossing-art.mjs?v=town-lens-1';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {readPackedModel} from './packed-model.mjs';

@@ -772,3 +772,28 @@ main:has(#cameras [data-camera="ropeway-up"].active) #stage #lakeway-transfer{le
  #town-crossing-dialog{width:min(520px,calc(100vw - 24px));padding:16px}
  #town-crossing-dialog label{grid-template-columns:112px minmax(0,1fr);align-items:center;gap:8px}
 }
+.gate-sample{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:auto;max-width:350px}
+.gate-sample canvas{width:min(232px,calc(100% - 96px));height:auto;border-radius:14px}
+#town-crossing-dialog .gate-sample button{background:#ffda62;color:#164238;width:42px;flex:none;padding:0;border:0;border-radius:50%;font:bold 32px/1 system-ui}
+@media(max-height:500px) and (min-width:620px){
+ #town-crossing-dialog[open]{display:grid;grid-template-columns:minmax(210px,1fr) minmax(300px,1.4fr);column-gap:14px;width:min(790px,calc(100vw - 24px));max-width:none;align-items:center}
+ #town-crossing-dialog h2{grid-column:1/-1;margin-bottom:4px}
+ #town-crossing-dialog .gate-sample{grid-column:1;grid-row:2/6;width:100%}
+ #town-crossing-dialog .gate-sample{position:relative}
+ #town-crossing-dialog .gate-sample canvas{width:100%}
+ #town-crossing-dialog .gate-sample button{position:absolute;bottom:-18px}
+ #gate-next{right:0}
+ #town-crossing-dialog label{grid-template-columns:92px minmax(0,1fr);margin:5px 0}
+ #town-crossing-dialog .town-crossing-tone button{margin-bottom:5px}
+ #town-crossing-dialog .traffic-settings-actions,#town-crossing-status{grid-column:2}
+}
+
+#stage:has(#toast.gate-notice) #toast.gate-notice{bottom:auto;top:8px;height:fit-content;pointer-events:none}
+@media(max-width:619px) and (max-height:550px){
+ #town-crossing-dialog{padding:10px}
+ #town-crossing-dialog h2{margin:0;font-size:16px}
+ #town-crossing-dialog label{grid-template-columns:88px minmax(0,1fr);align-items:center;margin:3px 0}
+ #town-crossing-dialog .gate-sample canvas{width:min(140px,calc(100% - 96px))}
+ #town-crossing-dialog .town-crossing-tone button{margin-bottom:3px}
+}
+#editor #edit-crossing-settings{width:100%;min-height:42px;border:1px solid #e3b34a;background:#ffdf83;color:#173e32;font-weight:750;margin:4px 0 8px;border-radius:12px}

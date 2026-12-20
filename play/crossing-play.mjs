@@ -1,7 +1,7 @@
-import {detailGate} from './crossing-art.mjs?v=lights-1';
+import {detailGate} from './crossing-lens.mjs?v=town-lens-1';
 import * as T from 'three';
 import {makeGate,presets,options,sounds,strike} from './crossing-kit.mjs?v=crossing-1';
-import {consist,landscape,motor,traffic,setTrainWindowLights} from './crossing-scene.mjs?v=lights-1';
+import {consist,landscape,motor,traffic,setTrainWindowLights} from './crossing-scene.mjs?v=town-lens-1';
 import {layout,service} from './crossing-run.mjs?v=crossing-1';
 import {readLibrary} from './train-library.mjs?v=rail-90';
 import {designFor,normalizeDesign,DESIGN_PRESETS} from './train-design.mjs?v=rail-90';

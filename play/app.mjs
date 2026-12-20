@@ -105,7 +105,7 @@ import {createRoadRenderer} from './road-renderer.mjs?v=town-cars-1';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let toastTimer=0;
 // 案内は7秒で薄く消す（読み上げ用に文字は残す）。stay=true の注意は次の案内まで残す。
-function say(s,stay=false){const t=$('#toast');t.textContent=s;t.classList.remove('toast-away');clearTimeout(toastTimer);if(!stay)toastTimer=setTimeout(()=>t.classList.add('toast-away'),7000);return s;}
+function say(s,stay=false){const t=$('#toast');t.classList.toggle('gate-notice',s==='ふみきりを保存しました。');t.textContent=s;t.classList.remove('toast-away');clearTimeout(toastTimer);if(!stay)toastTimer=setTimeout(()=>t.classList.add('toast-away'),7000);return s;}
 // Start only the requested town's scenery alongside the saved works and track kit.
 const sceneryURLs={
  'san-kai':'./san-kai-landscape.mjs?v=real-trip-1',
@@ -1523,16 +1523,34 @@ function addMarker(x,y,color,r=.9,h=0){const m=new T.Mesh(new T.SphereGeometry(r
 function updateMarkers(){for(const o of [...markers.children]){o.geometry?.dispose();o.material?.dispose();markers.remove(o)}if(mode!=='build')return;markSelectedStation();for(const s of [...troubleSpots,...placeSpots])for(const[g,o]of[[new T.CircleGeometry(s.r,28),.4],[new T.RingGeometry(s.r,s.r+1.6,28),.95]]){const m=new T.Mesh(g,new T.MeshBasicMaterial({color:'#e8352b',transparent:true,opacity:o,depthTest:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(s.x,s.h+.9,-s.y);m.renderOrder=20;m.userData.trouble=o;markers.add(m);}if(category==='roads')markOpenRoads();else for(const p of ports)addMarker(p.x,p.y,p.key===selectedPort?'#efac46':'#39bac4',p.key===selectedPort?1.35:.9,p.h||0);if(selected?.kind==='prop'){const p=town.props.find(p=>p.uid===selected.uid);if(p){const ring=new T.Mesh(new T.RingGeometry(9,9.4,32),new T.MeshBasicMaterial({color:'#eaa43b',side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.set(p.pose[0],-.22,-p.pose[1]);markers.add(ring)}}}
 const crossingDialog=$('#town-crossing-dialog');
 let chosenCrossing=null,crossingSaving=false,crossingFlashTime=0;
+// Load the shared lens kit only when the town actually has a crossing.
+let lensModule,loadingLenses;
+function loadLenses(){
+ return loadingLenses??=import('./crossing-lens.mjs?v=town-lens-1').then(module=>lensModule=module).catch(()=>null);
+}
+function lightTownGates(){
+ if(!lensModule)return;
+ const day=lightingPhase==='night'?2:lightingPhase==='sunset'?1:0;
+ for(const row of gateRows){
+   const gate=row.model;
+   if(!gate.illuminate){
+     if(camera.position.distanceToSquared(gate.group.position)>90*90)continue;
+     lensModule.detailGate(gate,row.config);
+   }
+   gate.illuminate(day,camera);
+ }
+}
 function newCrossing({owner,kind,x,y,height=0,angleY=0,width=8,depth=9,...data}){
  const row={owner,kind,x,y,height,angleY,width,depth,...data,angle:1,alarm:false,clear:0,dir:0};
  setCrossingEquipment(row);
  gateRows.push(row);
+ loadLenses();
  return row;
 }
 function setCrossingEquipment(row){
  row.model?.dispose();
  row.model?.group.removeFromParent();
- row.config=crossingConfig(row.owner.crossing,row.kind);
+ row.config=crossingConfig(row.owner.crossing??row.track?.crossing,row.kind);
  row.model=makeGate(T,row.config,{width:row.width,depth:row.depth});
  row.model.group.position.set(row.x,row.height,-row.y);
  row.model.group.rotation.y=row.angleY;
@@ -1540,12 +1558,17 @@ function setCrossingEquipment(row){
  row.model.update(row.angle,row.alarm,row.dir,crossingFlashTime);
  railRoot.add(row.model.group);
 }
+function selectedGate(){
+ if(selected?.kind==='prop')return gateRows.find(g=>g.roadUid===selected.uid);
+ if(selected?.kind==='rail')return gateRows.find(g=>g.track?.uid===selected.uid);
+}
 function syncCrossingChoices(){
  const open=$('#town-crossing-settings'),edit=$('#edit-crossing-settings');
  open.hidden=!gateRows.length;
  open.disabled=edit.disabled=townBlocked()||journeyCapturing||crossingSaving;
- edit.hidden=!(selected?.kind==='prop'&&gateRows.some(g=>g.roadUid===selected.uid));
- edit.textContent='この道路のふみきり';
+ const here=selectedGate();
+ edit.hidden=!gateRows.length||(!here&&!['roads','rails'].includes(category));
+ edit.textContent=here?(selected.kind==='prop'?'この道路のふみきり':'この線路のふみきり'):'ふみきりを変える';
 }
 function rebuildRails(){
  freeStationRenderer.clear();
@@ -1575,7 +1598,7 @@ function rebuildRails(){
    const [x,y,trackAngle]=hit?[hit.at.x,hit.at.y,it.pose[2]]:sampleItem(it,part,.5);
    const angleY=road?road.pose[2]-Math.PI/2:trackAngle;
    const offset=(x-it.pose[0])*Math.cos(trackAngle)+(y-it.pose[1])*Math.sin(trackAngle);
-   newCrossing({owner:road||it,kind:TOWN_CROSSING_DEFAULTS.road,uid:it.uid,roadUid:road?.uid,x,y,angleY,offset,width:road?8:6,depth:9,deck:!road,label:`ふみきり ${index+1}`});
+   newCrossing({owner:road||it,track:it,kind:TOWN_CROSSING_DEFAULTS.road,uid:it.uid,roadUid:road?.uid,x,y,angleY,offset,width:road?8:6,depth:9,deck:!road,label:`ふみきり ${index+1}`});
  }
  syncCrossingChoices();
   railRoot.add(freeStationRenderer.build(freeStationGeometries()));
@@ -2784,9 +2807,12 @@ function moveCamera(v){
   else if(camMode==='crossing'){
     const g=chosenCrossing;
     if(g){
-      target=new T.Vector3(g.x,g.height+1.25,-g.y);
-      const angle=g.angleY+.65;
-      pos=new T.Vector3(g.x+Math.cos(angle)*22,g.height+7,-g.y-Math.sin(angle)*22);
+      const local=(x,y,z)=>new T.Vector3(x,y,z).applyMatrix4(g.model.group.matrixWorld);
+      g.model.group.updateWorldMatrix(true,false);
+      const edge=g.depth/2,post=-g.width/2-.61,high=g.config.mast===3;
+      const portrait=camera.aspect<.9;
+      pos=local(g.district?1.7:post-3.7,high?4.6:3.6,edge+(portrait?8.5:7.3));
+      target=local(post+(portrait?.95:2.7),high?2.95:2.0,edge-1.5);
     }else{pos=new T.Vector3(215,12,-319);target=new T.Vector3(185,1,-281);}
     camera.fov=50;
   }
@@ -2888,7 +2914,7 @@ function moveCamera(v){
     let shot=mountainExteriorCamera(v,camMode,{carLength:viewLength,aspect:camera.aspect,height:mountainSurfaceHeight,anchor:camMode==='trackside'?trackside.toArray():null});
     const cameraKey=camMode+':'+viewTrain+':'+camera.aspect.toFixed(3);if(camMode!=='trackside')shot=smoothMountainCamera(shot,mountainCameraKey===cameraKey?mountainCameraPose:null,cameraFrameDelta,mountainSurfaceHeight);mountainCameraPose=shot;mountainCameraKey=cameraKey;
     pos=new T.Vector3(...shot.position);target=new T.Vector3(...shot.target);camera.fov=shot.fov;if(shot.anchor)trackside.fromArray(shot.anchor);
-   }else if(camMode==='traffic'){if(roadLook.value==='outside')pos.fromArray(clearMountainTerrain(pos.toArray(),target.toArray(),mountainSurfaceHeight));}else if(!cableMode(camMode)&&!ropewayMode(camMode)&&!lakewayMode(camMode)){const floor=mountainHeight(pos.x,-pos.z);if(!['left','right','front','panorama','station-doors'].includes(camMode))pos.y=Math.max(pos.y,floor+7);}
+   }else if(camMode==='traffic'){if(roadLook.value==='outside')pos.fromArray(clearMountainTerrain(pos.toArray(),target.toArray(),mountainSurfaceHeight));}else if(!cableMode(camMode)&&!ropewayMode(camMode)&&!lakewayMode(camMode)){const floor=mountainHeight(pos.x,-pos.z);if(!['left','right','front','panorama','station-doors'].includes(camMode))pos.y=Math.max(pos.y,floor+(camMode==='crossing'&&chosenCrossing?2:7));}
 
   }
   const guided=insideHeli()||!rideAuto?0:shipCameraWeight();
@@ -3233,6 +3259,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
   syncCruiseEntry();syncFerry();
   const cruiseScene=lakeCruise?.tick(Math.min(.12,elapsed),camera,lightingPhase,renderer);
   if(layingTrack)trainRoot.visible=oppositeRoot.visible=districtRoot.visible=false;
+  if(gateRows.length&&!cruiseScene&&!shipInterior)lightTownGates();
   if(cruiseScene)renderer.render(cruiseScene,camera);
   else renderer.render(shipInterior?.scene||scene,camera);frameCount++;
   // 最初の絵が本当に描き終わるまで読み込み表示を残す（readPixels で描画の完了を待つ）。
@@ -3344,6 +3371,20 @@ crossingSound.onchange=stopCrossingPreview;
 function fillCrossingOptions(select,rows){
  select.replaceChildren(...rows.map(([value,label])=>new Option(label,value)));
 }
+let previewRevision=0;
+const gatePicture=$('#town-gate-picture');
+async function drawGateChoice(){
+ const revision=++previewRevision;
+ const source=crossingSources[Number(crossingKind.value)];
+ const place=crossingTarget;
+ gatePicture.hidden=true;
+ try{
+   const [{drawGate},lens]=await Promise.all([import('./town-gate-picture.mjs?v=town-lens-1'),loadLenses()]);
+   if(revision!==previewRevision||!crossingDialog.open)return;
+   drawGate(renderer,gatePicture,source,place,makeGate,lens);
+   gatePicture.hidden=false;
+ }catch(error){console.warn('ふみきりの見本を表示できませんでした',error);}
+}
 function showCrossingSelection(){
  stopCrossingPreview();
  crossingTarget=gateRows.find(g=>String(g.uid)===crossingSite.value);
@@ -3353,6 +3394,7 @@ function showCrossingSelection(){
  fillCrossingOptions(crossingKind,crossingSources.map((source,i)=>[i,i===0?`いまの形 · ${config.name||presets[config.kind].name}`:i<=presets.length?source.name:`工房 · ${source.name}`]));
  crossingSound.value=String(config.sound);
  crossingStatus.textContent='';
+ drawGateChoice();
 }
 function openCrossingDialog(preferred){
  if(!gateRows.length||townBlocked()||journeyCapturing||crossingSaving)return;
@@ -3363,9 +3405,17 @@ function openCrossingDialog(preferred){
  crossingDialog.showModal();
 }
 $('#town-crossing-settings').onclick=()=>openCrossingDialog(chosenCrossing);
-$('#edit-crossing-settings').onclick=()=>openCrossingDialog(gateRows.find(g=>g.roadUid===selected?.uid));
+$('#edit-crossing-settings').onclick=()=>openCrossingDialog(selectedGate()||chosenCrossing);
 crossingSite.onchange=showCrossingSelection;
-crossingKind.onchange=()=>{stopCrossingPreview();crossingSound.value=String(crossingSources[Number(crossingKind.value)].sound);};
+crossingKind.onchange=()=>{stopCrossingPreview();crossingSound.value=String(crossingSources[Number(crossingKind.value)].sound);drawGateChoice();};
+for(const [id,step] of [['gate-prev',-1],['gate-next',1]]){
+ $('#'+id).onclick=()=>{
+   const count=crossingSources.length-1;
+   const index=Number(crossingKind.value);
+   crossingKind.value=String(index===0?(step===1?1:count):1+(index-1+step+count)%count);
+   crossingKind.onchange();
+ };
+}
 $('#town-crossing-cancel').onclick=()=>crossingDialog.close();
 crossingDialog.addEventListener('cancel',e=>{if(crossingSaving)e.preventDefault();});
 $('#town-crossing-apply').onclick=async()=>{
