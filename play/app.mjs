@@ -3082,7 +3082,13 @@ function prepareSummitWarning(dt){
 }
 // 12月1日〜25日だけ、サンタクロースのソリが空を通る（?santa=1 でいつでも確認できる）。読めなくてもゲームは続ける。
 let santa=null;
-{const today=new Date();if((today.getMonth()===11&&today.getDate()<=25)||new URLSearchParams(location.search).get('santa')==='1')import('./santa.mjs?v=santa-1').then(({createSanta})=>{santa=createSanta(scene,{calm:reducedCameraMotion.matches});}).catch(error=>console.warn('サンタクロースを よべませんでした',error));}
+const santaStill=new Set(['orbit','station','station-doors','crossing','crossing-person','trackside','bridge-town','cable-view','ropeway-view','ropeway-up','airport-gate','ship-deck']);
+function santaRide(){
+ if(santaStill.has(camMode))return null;
+ if(camMode==='traffic'||camMode==='airliner'||camMode.endsWith('-ride'))return camera.position.toArray();
+ const p=trainView(lastVisual,viewTrain===1)?.body;return p?[p[0],p[3]||0,-p[1]]:null;
+}
+{const today=new Date();if((today.getMonth()===11&&today.getDate()<=25)||new URLSearchParams(location.search).get('santa')==='1')import('./santa.mjs?v=santa-2').then(({createSanta})=>{santa=createSanta(scene,{calm:reducedCameraMotion.matches});}).catch(error=>console.warn('サンタクロースを よべませんでした',error));}
 function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/1000,dt=Math.min(.06,elapsed);last=now;if(document.hidden||renderer.getContext().isContextLost())return;if(resizePending)resizeViewport();if(summitTrip||ferryTrip)santa?.hide();if(summitTrip){summitTrip.draw(dt);return;}if(ferryTrip){ferryTrip.draw(Math.min(.1,elapsed));return;}localUrbanAnchor?.userData.turnWheel?.(dt);wheelTick();localUrbanAnchor?.userData.spinMill?.(dt);const replayBefore=replayTime,clockRunning=!loadingModel&&!townSwitchBusy&&!townImportBusy&&!sceneReading&&!paintDraft&&mode!=='build';if(!replay&&clockRunning&&trainState.playing)simulationTime+=dt;if(!replay&&clockRunning&&isMountain(town))cableTime+=dt;cameraFrameDelta=clockRunning&&(replay?replayPlaying:trainState.playing)?dt:0;const roadKey=townStore.active;if(roadTownKey!==roadKey){roadDrive.reset();resetRoadView();roadTownKey=roadKey;}
  if(camMode==='airport-gate'&&clockRunning&&!replay&&(gateWalk.phase==='enter'||trainState.playing)){
    const ready=gateWalk.advance(Math.min(.25,elapsed));
@@ -3294,7 +3300,7 @@ function animate(now){requestAnimationFrame(animate);const elapsed=(now-last)/10
   const cruiseScene=lakeCruise?.tick(Math.min(.12,elapsed),camera,lightingPhase,renderer);
   if(layingTrack)trainRoot.visible=oppositeRoot.visible=districtRoot.visible=false;
   if(gateRows.length&&!cruiseScene&&!shipInterior)lightTownGates();
-  santa?.update({dt:Math.min(.1,elapsed),camera,phase:lightingPhase,still:camMode==='orbit',active:$('#loading').hidden&&mode!=='build'&&!paintDraft&&!townSwitchBusy&&!townImportBusy&&!sceneReading&&!cruiseScene&&!shipInterior&&!document.body.classList.contains('in-lesson')});
+  santa?.update({dt:Math.min(.1,elapsed),camera,phase:lightingPhase,view:camMode+'/'+viewTrain,ride:santaRide(),active:$('#loading').hidden&&mode!=='build'&&!paintDraft&&!townSwitchBusy&&!townImportBusy&&!sceneReading&&!cruiseScene&&!shipInterior&&!document.body.classList.contains('in-lesson')});
   if(cruiseScene)renderer.render(cruiseScene,camera);
   else renderer.render(shipInterior?.scene||scene,camera);frameCount++;
   // 最初の絵が本当に描き終わるまで読み込み表示を残す（readPixels で描画の完了を待つ）。

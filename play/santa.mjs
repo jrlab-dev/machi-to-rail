@@ -4,7 +4,7 @@ import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js';
 // クリスマスの空を横切る、サンタクロースとソリと9頭のトナカイ。
 // 模型の前は +X、上は +Y。1単位＝1m で組み、遠くからでも形が分かるよう拡大して飛ばす。
 const {PI,sin,cos,max,min,hypot,atan2,asin}=Math,RAD=PI/180;
-const FIRST=9,PAUSE=50,SECONDS=17,SCALE=1.45,MIDDLE=8.6;
+const FIRST=9,PAUSE=50,AGAIN=4,SECONDS=17,SCALE=1.45,MIDDLE=8.6;
 const red='#c8202c',deep='#8f1420',white='#fbf7ef',gold='#e8b23c',fur='#876a50',dark='#4b3a2c',cream='#d9c7ab',horn='#d9bb87',skin='#f0c19c',black='#25201f',green='#2c7d49';
 
 // ───── 飛び方（画面を作らずに検査できる計算） ─────
@@ -15,7 +15,7 @@ export function planFlight({position,direction,up=[0,1,0],fov=48,aspect=1.6,side
  if(hypot(fx,fz)<.05){fx=up[0];fz=up[2];}
  const n=hypot(fx,fz)||1;fx/=n;fz/=n;
  const sky=4*RAD;
- let rise=pitch+half*.42;
+ let rise=pitch+half*.6;
  if(rise<sky&&sky-pitch<half*.75)rise=sky;
  rise=min(rise,55*RAD);
  let near=aspect<1?88:62;
@@ -176,6 +176,16 @@ export function createSleighTeam(){
 }
 
 // ───── 街の空へ ─────
+// 道すじは街の中に固定する。乗っている視点だけ、乗り物が進んだ分を足す。視点の切り替えや巻き戻しの飛びは足さない。
+export function createCarrier(){
+ let key=null,last=null;
+ return (view,ride)=>{
+  const changed=key!==null&&key!==view,step=[0,0,0];
+  if(ride&&last&&!changed){const d=ride.map((v,i)=>v-last[i]);if(hypot(...d)<20)d.forEach((v,i)=>step[i]=v);}
+  key=view;last=ride?[...ride]:null;
+  return {changed,step};
+ };
+}
 export function createSanta(scene,{calm=false}={}){
  const sleighTeam=createSleighTeam(),{root}=sleighTeam;root.visible=false;scene.add(root);
  const COUNT=calm?0:150,places=new Float32Array(COUNT*3),shades=new Float32Array(COUNT*4),seeds=Array.from({length:COUNT},(_,i)=>{const r=k=>{const v=sin((i+1)*k)*43758.5453;return v-Math.floor(v);};return [r(12.9898),r(78.233),r(37.719),r(4.1414)];});
@@ -183,22 +193,27 @@ export function createSanta(scene,{calm=false}={}){
  const dustMaterial=new T.PointsMaterial({map:sleighTeam.dot,size:1.9,vertexColors:true,transparent:true,depthWrite:false,fog:false,toneMapped:false}),trail=new T.Points(dust,dustMaterial);
  trail.frustumCulled=false;trail.visible=false;scene.add(trail);
  const anchor=new T.Vector3(),look=new T.Vector3(),top=new T.Vector3(),here=new T.Vector3(),ahead=new T.Vector3(),forward=new T.Vector3(),right=new T.Vector3(),upward=new T.Vector3(),basis=new T.Matrix4();
- let wait=FIRST,plan=null,clock=0,side=1,fixed=false;
+ const carry=createCarrier();let wait=FIRST,plan=null,clock=0,side=1;
  const put=(u,v)=>v.fromArray(flightPoint(plan,u)).add(anchor);
  function hide(){root.visible=trail.visible=false;}
  function land(){plan=null;wait=PAUSE;hide();}
- function begin(camera,still){
+ function begin(camera){
   camera.updateMatrixWorld();camera.getWorldDirection(look);top.set(0,1,0).transformDirection(camera.matrixWorld);
   plan=planFlight({position:camera.position.toArray(),direction:look.toArray(),up:top.toArray(),fov:camera.fov,aspect:camera.aspect,side});
-  side=-side;clock=0;fixed=still;anchor.copy(camera.position);
+  side=-side;clock=0;anchor.copy(camera.position);
  }
- // still：視点を手で回す画面では街に固定し、走る列車などの視点では一緒に進む。
- function update({dt,camera,phase='day',active=true,still=false}){
+ // view：視点の名前。ride：乗っている乗り物の位置（止まった視点では null）。
+ function update({dt,camera,phase='day',active=true,view='',ride=null}){
+  const {changed,step}=carry(view,ride);
   if(!active){hide();return;}
-  if(!plan){wait-=dt;if(wait>0)return;begin(camera,still);}
+  if(plan){
+   anchor.x+=step[0];anchor.y+=step[1];anchor.z+=step[2];
+   // 切り替えた先の画面に入っていなければ、少し待ってその視点で飛び直す。
+   if(changed){camera.updateMatrixWorld();put(clock/SECONDS,here);const far=here.distanceTo(camera.position)>260;here.project(camera);if(far||here.z>1||Math.abs(here.x)>1.1||Math.abs(here.y)>1.1){land();wait=AGAIN;}}
+  }
+  if(!plan){wait-=dt;if(wait>0)return;begin(camera);}
   clock+=dt;const u=clock/SECONDS;
   if(u>=1){land();return;}
-  if(!fixed)anchor.copy(camera.position);
   put(u,here);put(min(1.02,u+.012),ahead);
   forward.copy(ahead).sub(here).normalize();right.crossVectors(forward,top.set(0,1,0)).normalize();upward.crossVectors(right,forward);
   // 曲がる内側へ少し傾ける
