@@ -7,6 +7,9 @@ import {readLibrary} from './train-library.mjs?v=rail-90';
 import {designFor,normalizeDesign,DESIGN_PRESETS} from './train-design.mjs?v=rail-90';
 import {TRAIN_TYPES,isMonorail} from './train-types.mjs?v=rail-90';
 import {crossingAudibility} from './crossing-audibility.mjs?v=rail-90';
+import {setupAdventure} from './adventure.mjs?v=adventure-1';
+import {destinationURL} from './adventure-record.mjs?v=adventure-1';
+import {createCrossingWatch} from './adventure-watch.mjs?v=adventure-1';
 
 const $=s=>document.querySelector(s),canvas=$('canvas'),panel=$('section');
 const send=(action,value)=>window.dispatchEvent(new CustomEvent('rail-crossing',{detail:{action,value}}));
@@ -61,7 +64,7 @@ try{shortWait=read('rail-crossing-wait-v1','normal')==='short';}catch{}
 const skipButton=$('#skip-wait');
 skipButton.onclick=()=>{if(run?.skip())skipButton.hidden=true;};
 let index=0,config,gate,place=0,day=0,view=0,manual=false,streak=0,round=0,speed=16,gap=3;
-let train,trainIndex=0,requestedTrain=0,ticket=0,run,road,clearScene,work=false,trial=-1,copy,lastTime=0,elapsed=0;
+let passing,train,trainIndex=0,requestedTrain=0,ticket=0,run,road,clearScene,work=false,trial=-1,copy,lastTime=0,elapsed=0;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.06,260);
 let renderer;
 try{renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});}
@@ -130,6 +133,7 @@ function scenery(){
 }
 function restart(){
  if(!train)return;
+ passing=createCrossingWatch();
  skipButton.hidden=true;
  run=service({kind:config.kind,barrier:config.barrier,short:shortWait,speed,gap,length:train.length,round,manual});
 }
@@ -287,8 +291,21 @@ $('#workshop').onclick=()=>{
  }
  audioField();el('p','ほぞんすると あたらしい さくひんが ふえるよ。');
 };
+// 街のゲームと同じ端末の記録を使う。ここには保存前の街がないので、行き先はそのまま開く。
+const adventure=setupAdventure({
+ sound:()=>audible&&ac?.state==='running'?{context:ac,gain}:null,
+ travel:{reachable:()=>['train','station','crossing','mountain','ship','make'],editing:()=>false,async go(id){
+  if(id==='crossing')return {ok:true,arrive:close};
+  location.assign(destinationURL(id,location.href,new URLSearchParams(location.search).get('collection')));
+  return {ok:true};
+ }}
+});
 $('#book').onclick=()=>{
  show('ふみきり ずかん');
+ if(adventure.enabled){
+  const open=button('旅の記念印帳',()=>adventure.open(()=>open.isConnected&&!$('aside').hidden?open:$('#book')),panel,'gold');
+  open.setAttribute('aria-haspopup','dialog');
+ }
  el('strong','🚃 '+book.total+' かい つうか　★ '+book.best+' れんぞく');
  if(!config.id&&config.kind>=8){
    el('strong','いまの ふみきり　'+config.name);
@@ -352,6 +369,7 @@ function frame(now){
    });
    road?.(dt,s.blocked,{...spec,walk:spec.walk||work},view===5,day);
    gate.update(s.open,s.alarm,s.dir,elapsed);point(s,spec);sound(s.alarm);wheels(s);
+   if(!work&&passing({closed:s.blocked&&s.open<=.05,train:s.pass>0,open:!s.blocked}))adventure.award('crossing');
    if(s.pass){book.total+=s.pass;collect('train',train.type);write(recordKey,book);}
    const dir=['','→','←','⇄'][s.dir],status=work?'こうぼう':manual?({warn:'♪ ならそう',lower:config.barrier===3?'みちを とめよう':'ぼうを おろそう',wait:'まってね '+dir,raise:config.barrier===3?'とおそう！':'あげよう！',done:'つぎも がんばろう'})[s.step]:s.alarm?(dir?'でんしゃ '+dir:'ひらくよ'):'つうか '+book.total+' かい';
    skipButton.hidden=work||!s.skip;

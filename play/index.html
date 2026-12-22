@@ -36,7 +36,7 @@
 <button type="button" aria-haspopup="dialog" style="min-height:44px;padding:6px 14px;font:inherit" onclick="import('./tv-guide.mjs').then(m => m.openGuide(this)).catch(() => { this.nextElementSibling.hidden = false; })">テレビで遊ぶ（テスト）</button>
 <span role="status" hidden>案内を読み込めませんでした。もう一度押してください。</span></details></main><script>const params=new URLSearchParams(location.search),collection=params.get('collection');
 const cards=[...document.querySelectorAll('[data-town]')],titles=Object.fromEntries(cards.map(a=>[a.dataset.town,a.querySelector('strong').textContent]));
-function game(id){const url=new URL('game.html',location.href);url.search=params;url.searchParams.delete('start');url.searchParams.set('town',id);return url.href;}
+function game(id){const url=new URL('game.html',location.href);url.search=params;url.searchParams.delete('start');url.searchParams.delete('ride');url.searchParams.set('town',id);return url.href;}
 const direct=location.hash==='#san-kai'?'san-kai':params.get('start');
 if(Object.hasOwn(titles,direct)||['workshop','resume'].includes(direct))location.replace(game(direct));
 for(const a of cards)a.href=game(a.dataset.town);

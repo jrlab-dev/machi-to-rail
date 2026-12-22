@@ -3,7 +3,7 @@ import * as T from 'three';
 import {roadSample} from './mountain-road.mjs?v=drive-view-2';
 import {center} from './san-kai-service.mjs';
 import {beacon,chase,scenery} from './passage.mjs';
-import {passagePose,startTransfer} from './transfer-ride.mjs';
+import {passagePose,startTransfer} from './transfer-ride.mjs?v=adventure-1';
 
 const names={mountain:'温泉街','san-kai':'山海温泉港'};
 const other=id=>id==='mountain'?'san-kai':'mountain';

@@ -1,0 +1,86 @@
+/* 冒険スタンプ帳（2026-12-22）。ゲームと専用踏切の両方で読む。 */
+#adventure-book{box-sizing:border-box;width:min(860px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);margin:auto;padding:0 14px max(14px,env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;border:0;border-radius:20px;color:#3b2f22;background:#fff8e6;box-shadow:0 0 0 7px #2c7060,0 12px 40px #0c2b2b8c;font:700 15px/1.45 "Hiragino Maru Gothic ProN",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+#adventure-book::backdrop{background:#0f3236b8}
+#adventure-book [hidden]{display:none!important}
+#adventure-book button{display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;margin:0;padding:8px 16px;border:2px solid #d8c69d;border-radius:14px;background:#fffdf6;color:#2c4b40;font:inherit;white-space:normal;box-shadow:none;cursor:pointer}
+#adventure-book button:disabled{opacity:.55;cursor:default}
+#adventure-book button:focus-visible{outline:3px solid #b8530b;outline-offset:2px}
+#adventure-book .adventure-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 -14px 10px;padding:14px 14px 8px;background:radial-gradient(circle at 50% 50%,#2c7060 0 3.5px,transparent 4px) 0 0/24px 12px repeat-x,#fff8e6;border-bottom:2px dashed #e4d2a7}
+#adventure-book h2{margin:0;font-size:clamp(20px,5.6vw,27px);letter-spacing:.04em;color:#1f5a4b}
+#adventure-book .adventure-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none}
+#adventure-book .adventure-stamp{display:grid;grid-template-rows:auto auto 1fr;gap:2px;min-width:0;padding:7px 7px 9px;border:2px dashed #dccba3;border-radius:14px;background:#fffdf5}
+#adventure-book .adventure-stamp.got{border:2px solid #efbf5a;background:#fff;box-shadow:0 3px 0 #ecd6a0}
+#adventure-book .adventure-stamp strong{font-size:17px;line-height:1.35;margin:4px 4px 0}
+#adventure-book .adventure-stamp small{margin:0 4px;font-size:13px;font-weight:600;line-height:1.45;color:#65573f}
+#adventure-book .adventure-art{position:relative;display:block;aspect-ratio:4/3;overflow:hidden;border-radius:9px;background:#f0e6cb}
+#adventure-book .adventure-art>svg{display:block;width:100%;height:100%}
+#adventure-book .adventure-list .adventure-stamp:not(.got) .adventure-art>svg{opacity:.45;filter:grayscale(.75)}
+#adventure-book .adventure-art>.adventure-mark,.adventure-pop .adventure-mark{position:absolute;right:3%;bottom:4%;width:34%;height:auto;transform:rotate(-13deg)}
+#adventure-book .adventure-extra{display:grid;gap:8px;margin-top:10px}
+#adventure-book .adventure-extra:empty{display:none}
+#adventure-book .adventure-extra .adventure-stamp.got,#adventure-book .adventure-mystery{display:grid;grid-template-columns:37% 1fr;grid-template-rows:auto auto;align-items:center;column-gap:14px;background:#193849;color:#fff9ea;border:1px solid #b7904b;padding:8px}
+#adventure-book .adventure-extra .adventure-art,#adventure-book .adventure-mystery b{grid-row:1/3}
+#adventure-book .adventure-extra small{color:#f2e6c9;margin:0 4px;font-size:13px}
+#adventure-book .adventure-mystery strong{margin:0 4px;letter-spacing:.08em}
+#adventure-book .adventure-mystery b{display:grid;place-items:center;font:26px Georgia,serif;color:#ffe3a6;background:repeating-linear-gradient(-45deg,#254556 0 1px,transparent 1px 5px);border:1px solid #ad966b;height:44px}
+#adventure-book .adventure-today{margin-top:14px}
+#adventure-book .adventure-ask{width:100%;min-height:56px;font-size:17px;background:#ffd764;border-color:#e9b53b;color:#40331a}
+#adventure-book .adventure-ask+.adventure-card{margin-top:0}
+#adventure-book .adventure-ask:not([hidden])+.adventure-card:not([hidden]){margin-top:10px}
+#adventure-book .adventure-card{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px;border:2px solid #efbf5a;border-radius:16px;background:#fff}
+#adventure-book .adventure-card:has(.adventure-art){grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center}
+#adventure-book .adventure-card strong,#adventure-book .adventure-card small{display:block}
+#adventure-book .adventure-card strong{font-size:18px}
+#adventure-book .adventure-card small{font-size:13px;font-weight:600;color:#65573f}
+#adventure-book .adventure-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#adventure-book .adventure-actions button{flex:1 1 84px}
+#adventure-book .adventure-go{background:#1f6a56;border-color:#1f6a56;color:#fff}
+#adventure-book .adventure-status{margin:8px 4px 0;font-size:14px}
+#adventure-book .adventure-status:empty{margin:0}
+@media(orientation:landscape),(min-width:700px){
+ #adventure-book .adventure-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(orientation:landscape) and (max-height:500px){
+ #adventure-book .adventure-head{padding:10px 14px 4px}
+ #adventure-book .adventure-list{gap:9px}
+ #adventure-book .adventure-art{aspect-ratio:16/10}
+ #adventure-book .adventure-card:has(.adventure-art){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+}
+/* もらった知らせ。操作を受け止めず、下のボタンはそのまま押せる。 */
+.adventure-pop{position:fixed;inset:auto;left:50%;top:max(25dvh,calc(env(safe-area-inset-top) + 160px));z-index:1150;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(360px,calc(100vw - 24px));margin:0;padding:7px 16px 7px 7px;overflow:visible;border:3px solid #ffcf52;border-radius:18px;background:#fffaf0;color:#3b2f22;box-shadow:0 4px 18px #0f323659;font:700 15px/1.4 "Hiragino Maru Gothic ProN",system-ui,sans-serif;pointer-events:none;word-break:keep-all;overflow-wrap:anywhere;transform:translateX(-50%);animation:adventure-pop 2.1s both}
+.adventure-pop span{position:relative;flex:none;width:84px;aspect-ratio:4/3;overflow:hidden;border-radius:10px}
+.adventure-pop span>svg:first-child{display:block;width:100%;height:100%}
+.adventure-pop .adventure-mark{width:40%}
+.adventure-pop small{display:block;font-size:12px;font-weight:600}
+.adventure-spoken{position:fixed;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@keyframes adventure-pop{0%{opacity:0;transform:translateX(-50%) translateY(-10px) scale(.85)}10%{opacity:1;transform:translateX(-50%) scale(1.05)}16%,86%{opacity:1;transform:translateX(-50%)}100%{opacity:0;transform:translateX(-50%) translateY(-6px)}}
+@media(max-height:500px){.adventure-pop{top:max(29dvh,calc(env(safe-area-inset-top) + 70px));font-size:13px}.adventure-pop span{width:58px}}
+@media(prefers-reduced-motion:reduce){.adventure-pop{animation:none}}
+/* ゲーム本体のメニューと、路面電車のおためし */
+#file-menu #adventure-open{order:-1;grid-column:1/-1;min-height:48px;background:#ffd764;border-color:#e9b53b;color:#40331a;font-size:16px}
+#trial-note,#trial-home{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;font-size:14px;font-weight:700;white-space:nowrap}
+#trial-note{padding:0 10px;background:#fff0bd;color:#59431a}
+#trial-home{padding:0 14px;background:#1f6a56;color:#fff;text-decoration:none}
+body.tram-trial header nav{display:flex;align-items:center;gap:8px}
+body.tram-trial header nav button,body.tram-trial #town-crossing-settings,body.tram-trial #ferry-open,
+body.tram-trial #file-menu :is(h2,#rail-collections,#save-status,.help),
+body.tram-trial #file-menu .menu-grid>:not(#adventure-open,#menu-quality,#menu-close){display:none!important}
+@media(max-width:600px){body.tram-trial header nav{justify-content:space-between}#trial-home{flex:1}}
+
+@media(max-width:600px){#adventure-book .adventure-list .adventure-art{aspect-ratio:1.5}#adventure-book .adventure-list{gap:9px}#adventure-book .adventure-stamp small{font-size:clamp(12px,3.2vw,14px);margin:0 2px}}
+#adventure-book{border-radius:7px;background:#f3efe3;color:#162f3c;box-shadow:0 0 0 3px #ad9156,0 12px 42px #07142199;padding-inline:11px;word-break:normal;font-weight:500}
+#adventure-book .adventure-head{margin:0 -11px 12px;background:#153748;color:#fff8e4;padding:9px 14px;border-bottom:3px double #d2ad6a}
+#adventure-book h2{font:700 22px/1.2 "Hiragino Mincho ProN",serif;letter-spacing:.12em;color:inherit}
+#adventure-book h2:after{content:"RAIL  ·  TRAVEL JOURNAL";display:block;font:10px/1.6 Georgia,serif;letter-spacing:.17em;color:#e6cb95}
+#adventure-book button{border-radius:5px;font-weight:600;color:#183545;border:1px solid #ae9b78}
+#adventure-book .adventure-close{background:transparent;color:#fff8e4;font-size:14px}
+#adventure-book .adventure-ask,#adventure-book .adventure-go,#file-menu #adventure-open{background:#16394b;color:#fff8e4;border-color:#ad9156;min-height:48px}
+#adventure-book .adventure-stamp{padding:6px;border-radius:3px;border:1px dashed #a89d87;background:#ede9dc;box-shadow:none}
+#adventure-book .adventure-stamp.got{border:1px solid #c0aa80;background:#fffaf0;box-shadow:0 2px 0 #ded4bf}
+#adventure-book .adventure-list .adventure-art,#adventure-book .adventure-art,.adventure-pop span{aspect-ratio:2;border-radius:1px;background:#fffaf0}
+#adventure-book .adventure-list .adventure-stamp:not(.got) .adventure-art>svg{opacity:.42;filter:grayscale(1)}
+#adventure-book .adventure-stamp strong{font-family:"Hiragino Mincho ProN",serif;font-size:17px;letter-spacing:.05em}
+#adventure-book .adventure-list small{font-weight:500;line-height:1.4;margin:0 3px;font-size:clamp(12px,3.35vw,14px)}
+#adventure-book .adventure-card{border-radius:4px;border:1px solid #af9565}
+.adventure-pop{border-radius:4px;border:2px solid #ac8d56;color:#193849;font-weight:600;background:#fffaf0}
+#adventure-book .adventure-art>.adventure-mark,.adventure-pop .adventure-mark{width:23%}
