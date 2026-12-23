@@ -1,0 +1,38 @@
+#stage:has(>#arcade) :is(#ship-interior,#flight-controls,#deck-free-controls,#toast,.zoom,#fit){visibility:hidden}
+#arcade{position:absolute;inset:0;z-index:12;color:#fff;font-weight:700;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#arcade [hidden]{display:none}
+.arcade-surface{position:absolute;inset:0;touch-action:none;outline:none}
+.arcade-surface:focus-visible{box-shadow:inset 0 0 0 3px #ffe27a}
+.arcade-bar{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));display:flex;align-items:center;gap:8px;pointer-events:none}
+.arcade-bar button{pointer-events:auto;min-height:44px;padding:4px 14px;color:#fff;background:#1c2350e6;border:1px solid #ffffff66;border-radius:12px}
+.arcade-bar strong{white-space:nowrap;font-size:13px;text-shadow:0 1px 4px #000}
+.arcade-score{white-space:nowrap;margin-left:auto;padding:6px 14px;border-radius:12px;background:#1c2350e6;font-size:18px;font-variant-numeric:tabular-nums}
+.arcade-score:empty{display:none}
+.arcade-score:empty+.arcade-sound{margin-left:auto}
+.arcade-layer{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.arcade-message{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 58px);left:50%;transform:translateX(-50%);width:max-content;max-width:92%;padding:8px 18px;border-radius:999px;background:#10152fe6;font-size:18px;text-align:center;opacity:0;transition:opacity .15s;pointer-events:none}
+.arcade-message.on{opacity:1}
+.arcade-buttons{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;justify-content:center;gap:14px;pointer-events:none}
+.arcade-btn{white-space:nowrap;pointer-events:auto;min-width:92px;min-height:64px;padding:8px 20px;border:0;border-radius:18px;color:#3b1d00;background:#ffd24a;box-shadow:0 5px 0 #b77a12;font-size:20px;font-weight:800;touch-action:none}
+.arcade-btn:is(.held,:active){transform:translateY(4px);box-shadow:0 1px 0 #b77a12}
+#arcade .arcade-btn:hover{color:#3b1d00;background:#ffd24a;border-color:transparent}
+#arcade .arcade-btn.red:hover{color:#fff;background:#ef4b5c}
+#arcade .arcade-btn.blue:hover{color:#fff;background:#2f86ea}
+#arcade .arcade-bar button:hover{color:#fff;background:#1c2350}
+.arcade-btn:disabled{filter:grayscale(.9) brightness(.75)}
+.arcade-btn:focus-visible,.arcade-bar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.arcade-btn.red{color:#fff;background:#ef4b5c;box-shadow:0 5px 0 #99202f}
+.arcade-btn.blue{color:#fff;background:#2f86ea;box-shadow:0 5px 0 #164f94}
+.arcade-panel{pointer-events:auto;width:min(88%,380px);max-height:calc(100% - 140px);overflow:auto;padding:18px;border-radius:22px;text-align:center;background:#1a2150f2;border:2px solid #ffd24a}
+#arcade .arcade-panel h2{margin:0 0 8px;color:#ffe27a;font-size:24px}
+#arcade .arcade-panel p{margin:4px 0;color:#fff;font-size:16px;line-height:1.5}
+.arcade-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:14px 0 6px}
+@media(max-height:430px){.arcade-btn{min-height:50px}#arcade .arcade-panel{width:min(94%,520px);max-height:calc(100% - 64px);margin-top:56px;padding:8px 18px}#arcade .arcade-panel h2{margin:0 0 2px;font-size:20px}#arcade .arcade-panel p{margin:1px 0;font-size:14px}.arcade-actions{gap:10px;margin:8px 0 6px}.arcade-actions .arcade-btn{min-width:0;min-height:46px;padding:6px 14px;font-size:16px}.arcade-message{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.arcade-message{transition:none}}
+@media(max-width:360px){.arcade-bar strong{display:none}}
+@media(min-width:1500px) and (min-height:850px){.arcade-panel{width:480px;padding:26px}.arcade-bar button,.arcade-score{min-height:54px;font-size:20px}.arcade-bar strong{font-size:18px}}
+@media(orientation:landscape){#arcade .arcade-panel.side{justify-self:end;width:43%;max-width:420px;margin-right:max(12px,env(safe-area-inset-right))}}
+@media(orientation:portrait){#arcade .arcade-panel.side{align-self:end;margin-bottom:max(12px,env(safe-area-inset-bottom))}}
+@media(max-width:360px){.arcade-actions{gap:8px}.arcade-actions:not(:has(:nth-child(3))){flex-wrap:nowrap}.arcade-actions .arcade-btn{min-width:0;min-height:50px;padding:6px 10px;font-size:16px}}
+#arcade .arcade-bar strong{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}#arcade .arcade-bar button,#arcade .arcade-score{flex:none}
+@media(max-width:430px){#arcade .arcade-bar{gap:6px}#arcade .arcade-bar strong{font-size:11px;white-space:normal;line-height:1.15;word-break:keep-all}}

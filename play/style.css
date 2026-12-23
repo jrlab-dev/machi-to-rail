@@ -418,6 +418,7 @@ body #transport{position:relative;inset:auto;grid-row:3;height:auto;min-height:8
 #stage:has(#ship-interior:not([hidden]))~:is(#cameras,#transport){display:none}
 #stage:has(#ship-interior:not([hidden])) #deck-near{background:#e3d2a6;color:#153c41;border-color:#bfa67a}
 #stage:has(#ship-interior:not([hidden])) #deck-near[hidden]{display:none}
+@media(max-width:350px){#stage:has(#ship-interior:not([hidden])) #deck-near{padding:8px 9px;font-size:13px}}
 
 #lake-cruise-start,#deck-cruise-return{position:absolute;z-index:6;min-height:44px;padding:8px 14px;border:2px solid white;border-radius:12px;background:#145e63;color:white;font-weight:700}
 #lake-cruise-start{left:50%;transform:translateX(-50%);bottom:116px;white-space:nowrap}
