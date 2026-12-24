@@ -127,7 +127,13 @@ function rebuild(){
  keeperLabels();
  gate?.dispose();gate=makeGate(T,config,layout(config.kind));detailGate(gate,config);scene.add(gate.group);
 }
+// The child from the ropeway waits beside the road. Fetched once the first train is ready.
+let childFile=null,child=null;
+function meetChild(){
+ child?.dispose();child=childFile?.createCrossingChild({parent:scene,size:layout(config.kind),day})??null;
+}
 function scenery(){
+ meetChild();
  clearScene?.();clearScene=landscape(scene,config.kind,place,day);
  if(train)setTrainWindowLights(train.models[0],day!==0);
 }
@@ -368,7 +374,7 @@ function frame(now){
      if(t){o.position.set(t.sign*t.front,0,spec.single?0:t.sign*2);o.rotation.y=t.sign>0?0:Math.PI;}
    });
    road?.(dt,s.blocked,{...spec,walk:spec.walk||work},view===5,day);
-   gate.update(s.open,s.alarm,s.dir,elapsed);point(s,spec);sound(s.alarm);wheels(s);
+   gate.update(s.open,s.alarm,s.dir,elapsed);point(s,spec);if(child){if(work)child.root.visible=false;else child.tick(dt,s,train.length,camera);}sound(s.alarm);wheels(s);
    if(!work&&passing({closed:s.blocked&&s.open<=.05,train:s.pass>0,open:!s.blocked}))adventure.award('crossing');
    if(s.pass){book.total+=s.pass;collect('train',train.type);write(recordKey,book);}
    const dir=['','→','←','⇄'][s.dir],status=work?'こうぼう':manual?({warn:'♪ ならそう',lower:config.barrier===3?'みちを とめよう':'ぼうを おろそう',wait:'まってね '+dir,raise:config.barrier===3?'とおそう！':'あげよう！',done:'つぎも がんばろう'})[s.step]:s.alarm?(dir?'でんしゃ '+dir:'ひらくよ'):'つうか '+book.total+' かい';
@@ -384,4 +390,4 @@ function frame(now){
 }
 choose(8);requestAnimationFrame(frame);
 motor().then(stock=>road=traffic(scene,stock)).catch(()=>say('くるまを よみこめません'));
-changeTrain(0).then(()=>{if(train)send('start');});
+changeTrain(0).then(()=>{if(train)send('start');return import('./town-child.mjs?v=town-child-1');}).then(m=>{childFile=m;meetChild();}).catch(e=>console.warn('town-child',e));
