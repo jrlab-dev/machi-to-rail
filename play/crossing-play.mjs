@@ -390,4 +390,4 @@ function frame(now){
 }
 choose(8);requestAnimationFrame(frame);
 motor().then(stock=>road=traffic(scene,stock)).catch(()=>say('くるまを よみこめません'));
-changeTrain(0).then(()=>{if(train)send('start');return import('./town-child.mjs?v=town-child-1');}).then(m=>{childFile=m;meetChild();}).catch(e=>console.warn('town-child',e));
+changeTrain(0).then(()=>{if(train)send('start');return import('./town-child.mjs?v=town-child-2');}).then(m=>{childFile=m;meetChild();}).catch(e=>console.warn('town-child',e));
