@@ -361,7 +361,7 @@ export function createMountainRenderer(){
   }
   rect(0,0,2048,512,'#113f3e');
   for(const t of [19,481])rect(19,t,2010,10,'#e9bb6b');
-  text('お文具マート',1024,213,292,'#fff3ce',1900);
+  text('お文具モール',1024,213,292,'#fff3ce',1900);
   text('見 晴 ら し 駅 前   •   シ ョ ッ ピ ン グ セ ン タ ー',1024,410,71,'#ffda87',1870);
   panel(0,6.79,-1.53,11.86,3.85,0,0,2048,512);
   panel(0,2.52,-.66,2.2,.62,0,0,2048,512);
@@ -395,7 +395,7 @@ export function createMountainRenderer(){
   const facing=geo(new T.BufferGeometry());facing.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   facing.setAttribute('uv',new T.Float32BufferAttribute(uv,2));facing.setIndex(indices);
   const lettering=new T.MeshBasicMaterial({map:tx});mats.push(lettering);
-  const front=new T.Mesh(facing,lettering);front.name='見晴らし駅前・お文具マート';root.add(front);
+  const front=new T.Mesh(facing,lettering);front.name='見晴らし駅前・お文具モール';root.add(front);
   return phase=>{light.emissiveIntensity=phase==='night'?1.4:phase==='sunset' ? .76 : .18;};
  }
  const mallLighting=buildStationeryCentre();
