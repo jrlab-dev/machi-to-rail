@@ -3,5 +3,5 @@ if(collections){
   collections.textContent='引っ越し・保存庫を選ぶ';
   collections.hidden=false;
 }
-import('/rail-analytics.mjs?v=arcade-4').catch(()=>{});
+import('/rail-analytics.mjs?v=arcade-6').catch(()=>{});
 if(location.pathname.startsWith('/play')&&new URLSearchParams(location.search).has('start'))import('/play-start.mjs?v=20261129').catch(()=>{});

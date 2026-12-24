@@ -36,3 +36,9 @@
 @media(max-width:360px){.arcade-actions{gap:8px}.arcade-actions:not(:has(:nth-child(3))){flex-wrap:nowrap}.arcade-actions .arcade-btn{min-width:0;min-height:50px;padding:6px 10px;font-size:16px}}
 #arcade .arcade-bar strong{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}#arcade .arcade-bar button,#arcade .arcade-score{flex:none}
 @media(max-width:430px){#arcade .arcade-bar{gap:6px}#arcade .arcade-bar strong{font-size:11px;white-space:normal;line-height:1.15;word-break:keep-all}}
+.arcade-show{position:absolute;inset:calc(max(8px,env(safe-area-inset-top)) + 54px) 12px calc(max(16px,env(safe-area-inset-bottom)) + 84px);display:grid;place-items:center;pointer-events:none;container-type:size}
+.arcade-show video{box-sizing:border-box;display:block;max-width:100%;max-height:100%;height:auto;width:min(100cqw,100cqh*var(--shape,.588));border-radius:20px;border:5px solid #fff4dc;background:#10152f;box-shadow:0 10px 34px #05071acc}
+#arcade a.arcade-btn{display:grid;place-items:center;text-decoration:none;color:#fff;background:#ef4b5c;box-shadow:0 5px 0 #99202f}
+#arcade .arcade-actions .go{flex:1 0 100%;font-size:24px}
+@media(orientation:landscape){.arcade-show{bottom:max(12px,env(safe-area-inset-bottom))}#arcade:has(.arcade-show) .arcade-buttons{justify-content:flex-end}}
+.arcade-show.ask{visibility:hidden}

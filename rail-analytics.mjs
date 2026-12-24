@@ -110,6 +110,9 @@ function watchArcade() {
       if (typeof game !== 'string' || !/^[a-z-]{1,20}$/.test(game)) return;
       once('arcade_play', { game }, 'play:' + game);
       if (action === 'again') once('arcade_after_complete');
+    } else if (action === 'preview' || action === 'visit') {
+      // ほかのゲームの紹介を見た人と、「あそぶ」を押した人。
+      if (typeof game === 'string' && /^site-[a-z]{1,12}$/.test(game)) once('arcade_' + action, { game }, action + ':' + game);
     } else if (action === 'kind' && steps.includes(value)) once('arcade_kinds_' + value);
     else if (action === 'complete') once('arcade_complete');
   });
