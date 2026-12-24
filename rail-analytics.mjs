@@ -45,6 +45,7 @@ function start() {
   }
   window.gtag('config', ID, config);
   if (crossingGame || location.pathname === '/play/game.html') watchCrossing();
+  if (location.pathname === '/play/game.html') watchArcade();
   const tag = document.createElement('script');
   tag.async = true;
   tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
@@ -90,6 +91,27 @@ function watchCrossing() {
     const params = limit ? { [action]: value, place: crossingGame ? 'crossing' : 'town' } : {};
     if (action === 'start' && fromGuide) { params.entry = 'guide'; send('crossing_guide_start'); }
     send('crossing_' + action, params);
+  });
+}
+
+// 船のゲームセンター。遊んだ台、景品が何種類になったか、全部そろったかだけを数える。景品の名前は受け取らない。
+// arcade_complete は全部そろった時の1回だけ。arcade_after_complete は、そろえた人がその後も遊んだ時（ページごとに1回）。
+function watchArcade() {
+  const steps = [1, 10, 30, 50];
+  const sent = new Set();
+  function once(name, params, key = name) {
+    if (sent.has(key)) return;
+    sent.add(key);
+    send(name, params);
+  }
+  window.addEventListener('rail-arcade', event => {
+    const { action, value, game } = event.detail || {};
+    if (action === 'play' || action === 'again') {
+      if (typeof game !== 'string' || !/^[a-z-]{1,20}$/.test(game)) return;
+      once('arcade_play', { game }, 'play:' + game);
+      if (action === 'again') once('arcade_after_complete');
+    } else if (action === 'kind' && steps.includes(value)) once('arcade_kinds_' + value);
+    else if (action === 'complete') once('arcade_complete');
   });
 }
 
