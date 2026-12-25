@@ -1,7 +1,7 @@
 import {createSoundPlayer} from './train-sound-player.mjs?v=rail-90';
 import {createSoundEvents} from './train-sound-events.mjs?v=rail-90';
 import {hasWorkshopSound} from './train-sound-recipe.mjs?v=rail-90';
-import {brakeLoop,runningLoop} from './train-samples.mjs?v=contact-1';
+import {brakeLoop,runningLoop} from './train-samples.mjs?v=axles-1';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function trainSoundGain(distance,inside=false){
   if(inside)return .95;
@@ -45,6 +45,11 @@ export function soundParameters(speed,acceleration=0,kind='electric',sampledExpr
   return p;
 }
 
+// Axle positions in metres and relative impact levels, repeated per rail.
+const electricAxles=[[0,1],[2.1,.83],[13.8,.66],[15.9,.56]];
+const steamAxles=[[0,.32],[1.3,.27],[4.35,.77],[6.65,.81],[8.95,.74],[13.25,.24],[14.35,.21],[16.45,.18],[17.55,.16]];
+const railLength=25;
+
 // Procedural rolling sound with locally bundled licensed event samples.
 export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={}){
   const noise=context.createBuffer(1,context.sampleRate*8,context.sampleRate),data=noise.getChannelData(0);
@@ -71,7 +76,17 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
     function tone(f,offset,duration,volume){volume*=level;const o=context.createOscillator(),g=context.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+offset);g.gain.linearRampToValueAtTime(volume,t+offset+.012);g.gain.exponentialRampToValueAtTime(.00001,t+offset+duration);o.connect(g);g.connect(row.gain);o.start(t+offset);o.stop(t+offset+duration+.02);sourceEnds.set(o,t+offset+duration+.02);nodes.push(o,g);sources.push(o);}
     function noiseHit(f,offset,duration,volume,rate=1){volume*=level;const o=context.createBufferSource(),filter=context.createBiquadFilter(),g=context.createGain();o.buffer=noise;o.playbackRate.value=rate;filter.type='bandpass';filter.frequency.value=f;filter.Q.value=.65;g.gain.setValueAtTime(0,t+offset);g.gain.linearRampToValueAtTime(volume,t+offset+.008);g.gain.exponentialRampToValueAtTime(.00001,t+offset+duration);o.connect(filter);filter.connect(g);g.connect(row.gain);o.start(t+offset);o.stop(t+offset+duration+.02);sourceEnds.set(o,t+offset+duration+.02);nodes.push(o,filter,g);sources.push(o);}
     const buffer=samples[kind];
-    if(buffer){
+    if(kind==='joint'&&samples.impact&&row.axles){
+      const source=context.createBufferSource(),g=context.createGain();
+      const cycle=row.cycle;
+      source.buffer=samples.impact;
+      source.playbackRate.value=1+.023*Math.sin(cycle*2+jointStep);
+      g.gain.value=level*(1+.06*Math.cos(cycle*4));
+      source.connect(g);g.connect(row.gain);
+      source.start(t,(jointStep%4)*.16,.16);
+      sources.push(source);nodes.push(source,g);
+      if(jointStep===0)stats.joints++;
+    }else if(buffer){
       const source=context.createBufferSource(),g=context.createGain(),volume={doorContact:3.85,departure:1.7,air:1.35,door:1.9,chuff:.95}[kind]??1;
       source.buffer=buffer;
       if(kind==='chuff')source.playbackRate.value=clamp(1+(row.previous?.speed??0)*.085,1,2.8);
@@ -99,7 +114,7 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
     const entry={nodes,sources,kind,row};shots.add(entry);let remaining=sources.length;
     for(const source of sources)source.onended=()=>{if(--remaining===0){nodes.forEach(n=>n.disconnect());shots.delete(entry);}};
   }
-  function clearShots(row=null,atTime=null,allKinds=false){for(const entry of shots){if(row&&(entry.row!==row||(!allKinds&&entry.kind!=='joint')))continue;if(atTime!==null){for(const s of entry.sources)if((sourceEnds.get(s)??Infinity)>atTime)try{s.stop(atTime);sourceEnds.set(s,atTime);}catch{}continue;}for(const s of entry.sources){s.onended=null;try{s.stop();}catch{}}entry.nodes.forEach(n=>n.disconnect());shots.delete(entry);}}
+  function clearShots(row=null,atTime=null,allKinds=false){for(const entry of shots){if(row&&(entry.row!==row||(!allKinds&&entry.kind!=='joint'&&entry.kind!=='chuff')))continue;if(atTime!==null){for(const s of entry.sources)if((sourceEnds.get(s)??Infinity)>atTime)try{s.stop(atTime);sourceEnds.set(s,atTime);}catch{}continue;}for(const s of entry.sources){s.onended=null;try{s.stop();}catch{}}entry.nodes.forEach(n=>n.disconnect());shots.delete(entry);}}
   function reset(t=context.currentTime){
     clearShots();for(const r of rows){r.soundPlayer.stop();r.soundEvents.reset();r.previous=null;r.acceleration=0;r.chuffTravel=0;r.travel=0;r.jointStep=0;r.nextJoint=1+r.index*6.25;smooth(r.gain.gain,0,t,.015);for(const key of['motor','harmonic','carrier','squeal','roll','rumble','body','wind','brake','brakeSample','expressSample','steamIdle'])if(r[key])smooth(r[key].g.gain,0,t,.015);}
   }
@@ -112,6 +127,10 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
       let previous=r.previous;
       if(previous&&previous.kind!==kind){clearShots(r,time,true);previous=null;r.acceleration=0;r.travel=0;r.nextJoint=1+r.index*6.25;r.jointStep=0;r.chuffTravel=0;}
       const steam=kind==='steam',freight=kind==='freight',workshop=hasWorkshopSound(state.soundProfile);
+      const axles=steam?steamAxles:kind==='electric'&&!state.limitedExpress?electricAxles:null;
+      if(!previous||r.axles!==axles||r.travel===0){
+        r.axles=axles;r.cycle=0;r.travel=0;r.jointStep=0;r.nextJoint=1+r.index*6.25;
+      }
       const stationEvents=r.soundEvents.update(state,{enabled:audible,events});
       if(!state.playing)r.soundPlayer.stop();
       if(workshop)for(const slot of stationEvents){const setting=state.soundProfile[slot];if(setting.mode==='off'||setting.mode==='legacy'&&slot!=='departure')continue;stats.workshop.push({row:i,slot,time,dwell:state.dwell});if(stats.workshop.length>64)stats.workshop.shift();if(slot==='departure'&&(setting.mode==='legacy'||setting.id==='usual'))shot(r,'departure',time,0,.85/1.7);else if(setting.mode!=='legacy')r.soundPlayer.play(setting,slot,time);}
@@ -151,14 +170,36 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
           if(prior>=.999999&&amount<.999999&&state.dwell<=2.5&&
              (!state.soundProfile?.signal||state.soundProfile.signal.mode==='legacy'))shot(r,'doorCloseChime',time);
         }
-        if(steam&&speed>.3){r.chuffTravel=(r.chuffTravel||0)+speed*dt;if(r.chuffTravel>=1.5){r.chuffTravel%=1.5;shot(r,'chuff',time);}}else r.chuffTravel=0;
+        // Schedule each crossing separately even when two wheels pass in one frame.
+        const distance=(previous.speed+speed)*.5*dt;
+        const at=(overrun,lag)=>time+Math.max(.002,lag-overrun/Math.max(distance,1e-9)*dt);
+        if(steam&&speed>.3){
+          r.chuffTravel=(r.chuffTravel||0)+distance;
+          while(r.chuffTravel>=1.5){
+            r.chuffTravel-=1.5;
+            shot(r,'chuff',at(r.chuffTravel,.105),0,.88);
+          }
+        }else r.chuffTravel=0;
         if(previous.speed>.12&&speed<=.12){clearShots(r,time);shot(r,'air',time);}
         if(!freight&&state.playing&&state.phase==='dwell'&&previous.phase!=='dwell')shot(r,'door',time+.22);
         if(!workshop&&!freight&&state.playing&&state.phase==='dwell'&&previous.phase==='dwell'&&previous.dwell>3&&state.dwell<=3)shot(r,'departure',time);
-        if(p.jointGain>0)r.travel+=speed*dt;
-        while(r.travel>=r.nextJoint){
-          const step=r.jointStep??0;if(speed>.5)shot(r,'joint',time,step);
-          r.nextJoint+=step%2?4.15:2.1;r.jointStep=(step+1)%4;
+        if(axles){
+          r.travel+=distance;
+          while(r.travel>=r.nextJoint){
+            const step=r.jointStep,overrun=r.travel-r.nextJoint;
+            const velocity=speed+(previous.speed-speed)*overrun/Math.max(distance,1e-9);
+            const level=axles[step][1]*(1-.10*clamp((velocity*3.6-50)/70,0,1));
+            if(speed>.5)shot(r,'joint',at(overrun,.085),step,level*1.15);
+            r.jointStep=(step+1)%axles.length;
+            if(!r.jointStep)r.cycle++;
+            r.nextJoint=1+r.index*6.25+r.cycle*railLength+axles[r.jointStep][0];
+          }
+        }else if(p.jointGain>0){
+          r.travel+=speed*dt;
+          while(r.travel>=r.nextJoint){
+            const step=r.jointStep;if(speed>.5)shot(r,'joint',time,step);
+            r.nextJoint+=step%2?4.15:2.1;r.jointStep=(step+1)%4;
+          }
         }
       }
       r.previous={speed,phase:state.phase,dwell:state.dwell,kind,doorAmount:state.doorAmount??0};
