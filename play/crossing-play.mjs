@@ -1,3 +1,4 @@
+import {visitChild} from './child-visits.mjs?v=child-visits-1';
 import {detailGate} from './crossing-lens.mjs?v=field-1';
 import * as T from 'three';
 import {makeGate,presets,options,sounds,strike} from './crossing-kit.mjs?v=field-1';
@@ -390,4 +391,4 @@ function frame(now){
 }
 choose(8);requestAnimationFrame(frame);
 motor().then(stock=>road=traffic(scene,stock)).catch(()=>say('くるまを よみこめません'));
-changeTrain(0).then(()=>{if(train)send('start');return import('./town-child.mjs?v=town-child-2');}).then(m=>{childFile=m;meetChild();}).catch(e=>console.warn('town-child',e));
+changeTrain(0).then(()=>{if(train)send('start');return visitChild('crossing')?import('./town-child.mjs?v=town-child-2'):null;}).then(m=>{childFile=m;meetChild();}).catch(e=>console.warn('town-child',e));
