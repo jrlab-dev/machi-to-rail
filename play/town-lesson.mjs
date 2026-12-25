@@ -77,7 +77,7 @@ export function startLesson(api){
     if(!active)return;
     busy=false;
     if(step===0)display('どんな街をつくる？','黄色い丸は駅の予定地。好きな街を選んでね。',Object.entries(styles).map(([key,[label,note]])=>[key,label,note,()=>{theme=key;step=1;ask();}]));
-    if(step===1)display('どの線路で駅をつなぐ？',styles[theme][0]+'だね。駅を2つ作って、ぐるっと一周できるようにしよう。',[
+    if(step===1)display('駅を２つつくろう！','電車が一周できる線路を選んでね',[
       ['twin','複線の環状線','2本の電車がすれ違う',()=>build('twin')],
       ['single','単線の環状線','1本の電車でのんびり',()=>build('single')]
     ]);
