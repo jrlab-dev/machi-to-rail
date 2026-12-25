@@ -1,6 +1,6 @@
 // Keep one loop of each kind, following the loudest nearby vehicle.
 const sounds={
-  heli:{file:'helicopter-loop.wav',range:380,near:85,gain:.72},
+  heli:{file:'rotor-cabin.wav',range:380,near:85,gain:.72},
   jet:{file:'airliner-cruise.wav',range:1050,near:185,gain:.70},
   car:{file:'road-engine-loop.wav',range:110,near:23,gain:.53}
 };

@@ -1,7 +1,7 @@
 import {createSoundPlayer} from './train-sound-player.mjs?v=rail-90';
 import {createSoundEvents} from './train-sound-events.mjs?v=rail-90';
 import {hasWorkshopSound} from './train-sound-recipe.mjs?v=rail-90';
-import {brakeLoop,runningLoop} from './train-samples.mjs?v=steam-sound-1';
+import {brakeLoop,runningLoop} from './train-samples.mjs?v=contact-1';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function trainSoundGain(distance,inside=false){
   if(inside)return .95;
@@ -50,7 +50,7 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
   const noise=context.createBuffer(1,context.sampleRate*8,context.sampleRate),data=noise.getChannelData(0);
   let random=seed,low=0;
   for(let i=0;i<data.length;i++){random=(Math.imul(random,1664525)+1013904223)>>>0;const white=random/2147483648-1;low=.985*low+.015*white;data[i]=white*.48+low*2.8;}
-  const stats={departure:0,air:0,door:0,doorOpenChime:0,doorCloseChime:0,joints:0,chuffs:0,updates:0,workshop:[]},shots=new Set(),sourceEnds=new WeakMap();
+  const stats={departure:0,air:0,door:0,doorOpenChime:0,doorCloseChime:0,doorContact:0,joints:0,chuffs:0,updates:0,workshop:[]},shots=new Set(),sourceEnds=new WeakMap();
   const smooth=(param,value,t,lag=.065)=>{param.cancelScheduledValues(t);param.setTargetAtTime(value,t,lag);};
   const brakeBuffer=samples.brake?brakeLoop(context,samples.brake):null;
   const expressBuffer=samples.express?runningLoop(context,samples.express):null;
@@ -72,7 +72,7 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
     function noiseHit(f,offset,duration,volume,rate=1){volume*=level;const o=context.createBufferSource(),filter=context.createBiquadFilter(),g=context.createGain();o.buffer=noise;o.playbackRate.value=rate;filter.type='bandpass';filter.frequency.value=f;filter.Q.value=.65;g.gain.setValueAtTime(0,t+offset);g.gain.linearRampToValueAtTime(volume,t+offset+.008);g.gain.exponentialRampToValueAtTime(.00001,t+offset+duration);o.connect(filter);filter.connect(g);g.connect(row.gain);o.start(t+offset);o.stop(t+offset+duration+.02);sourceEnds.set(o,t+offset+duration+.02);nodes.push(o,filter,g);sources.push(o);}
     const buffer=samples[kind];
     if(buffer){
-      const source=context.createBufferSource(),g=context.createGain(),volume={departure:1.7,air:1.35,door:1.9,chuff:.95}[kind]??1;
+      const source=context.createBufferSource(),g=context.createGain(),volume={doorContact:3.85,departure:1.7,air:1.35,door:1.9,chuff:.95}[kind]??1;
       source.buffer=buffer;
       if(kind==='chuff')source.playbackRate.value=clamp(1+(row.previous?.speed??0)*.085,1,2.8);
       g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume*level,t+.012);g.gain.setValueAtTime(volume*level,t+Math.max(.013,buffer.duration-.07));g.gain.linearRampToValueAtTime(0,t+buffer.duration);
@@ -144,6 +144,9 @@ export function createTrainAudio(context,output,{seed=817,voices=2,samples={}}={
         const amount=state.doorAmount??0,prior=previous.doorAmount;
         if(state.playing&&state.phase==='dwell'&&speed<=.01&&prior!==undefined&&
            (!state.soundProfile?.close||state.soundProfile.close.mode==='legacy')){
+          // The seal meets 1.03 s into the sample, 0.8 s before departure.
+          if(samples.doorContact&&!freight&&amount>0&&previous.dwell>1.83&&state.dwell<=1.83&&state.dwell>1.58)
+            shot(r,'doorContact',time);
           if(prior===0&&amount>0&&state.dwell>2.5)shot(r,'doorOpenChime',time);
           if(prior>=.999999&&amount<.999999&&state.dwell<=2.5&&
              (!state.soundProfile?.signal||state.soundProfile.signal.mode==='legacy'))shot(r,'doorCloseChime',time);
