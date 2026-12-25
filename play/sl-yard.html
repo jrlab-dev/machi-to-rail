@@ -1,0 +1,16 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>蒸気機関車の転車台｜まちとレール</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f3e7;color:#193d36;font: bold 16px system-ui;display:grid;height:100dvh;grid-template-rows:auto 1fr auto}
+header,footer,nav{display:flex;align-items:center;justify-content:center;gap:8px}
+header{justify-content:space-between;padding:8px 12px}h1{font-size:clamp(15px,3vw,21px);margin:0}button,a{border:0;border-radius:12px;background:#e2e7d9;color:inherit;padding:10px 14px;min-height:44px;font:inherit;cursor:pointer;text-decoration:none}
+header a,header button{font-size:13px;padding:11px 9px}main{min-height:0;position:relative;background:#a9d6dc}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}
+#view{position:absolute;bottom:10px;right:10px;background:#fffde9ef;font-size:14px}
+footer{flex-direction:column;padding:12px 4px max(14px,env(safe-area-inset-bottom));text-align:center}nav button{background:#185345;color:white;box-shadow:0 3px #0a382e;padding:10px clamp(14px,5vw,44px)}
+nav button:hover{background:#246858}nav:empty{display:none}#hint{font-size:clamp(14px,4vw,18px)}progress{accent-color:#bc602c;width:min(70vw,340px);height:18px}footer{min-height:105px}
+@media(max-height:500px){footer{min-height:62px;flex-direction:row;padding:6px}header{padding:2px 10px}nav button{padding:6px 14px}}
+</style>
+<header><a href="./">‹ 街を選ぶ</a><h1>蒸気機関車の転車台</h1><button id="sound">音 OFF</button></header>
+<main><canvas aria-label="蒸気機関車と３つの車庫。指で動かすと見る方向が変わるよ"></canvas><button id="view">近くで見る</button></main>
+<footer><div id="hint" aria-live="polite">機関車をよんでいるよ…</div><nav></nav><progress aria-label="進みぐあい"></progress></footer>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="sl-yard.mjs"></script></html>
