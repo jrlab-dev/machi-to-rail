@@ -6,12 +6,15 @@ export function crank(turn,side){
  const y=.875+dy,slide=3.14+dx+sqrt(2.68**2-(1.03-y)**2);
  return {dx,dy,y,slide,angle:Math.atan2(1.03-y,slide-3.14-dx)}
 }
-export function createExpress(T){
+export function createExpress(T,street=false){
  const root=new T.Group(),parts=new Map(),materials=new Map(),wheels=[],links=[];
+ const front=new T.Group(),rear=new T.Group();
+ const carrier=(x,y)=>!street?root:x<-2.78?rear:x>7.3&&x<9.86&&y<.91?front:root;
  const black=0x161a20,blue=0x212932,iron=0x353c44,rim=0x869099,steel=0xb8c1c5,dark=0x090e13,bronze=0xc3a365,glass=0x547284;
  const boxGeo=new T.BoxGeometry(),tube=new T.CylinderGeometry(1,1,1,24),bolt=new T.CylinderGeometry(1,1,1,10),lump=new T.DodecahedronGeometry(1),round=new T.SphereGeometry(1,24,12);
- function group(x,y,z){const g=new T.Group();g.position.set(x,y,z);root.add(g);return g}
+ function group(x,y,z){const g=new T.Group();g.position.set(x,y,z);carrier(x,y).add(g);return g}
  function add(c,x,y,z,w,h,d,geo=boxGeo,rx=0,ry=0,rz=0,parent=root){
+  if(parent===root)parent=carrier(x,y);
   const key=[parent.id,c,geo.id].join(':');
   if(!parts.has(key))parts.set(key,{parent,geo,c,matrices:[]});
   const o=new T.Object3D();o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.scale.set(w,h,d);o.updateMatrix();parts.get(key).matrices.push(o.matrix)
@@ -165,5 +168,74 @@ export function createExpress(T){
    tie.position.set(3.14+dx,y,s*.999);rod.position.set(3.14+dx,y,s*1.135);rod.rotation.z=angle;slider.position.x=slide
   }
  }
- move(0);return {root,move}
+ move(0);
+ const groups=[root,front,rear];
+ function dispose(){
+  const resources=new Set();
+  for(const group of groups)group.traverse(o=>{
+   if(!o.isMesh)return;
+   if(o.isInstancedMesh)resources.add(o);
+   resources.add(o.geometry);resources.add(o.material);
+   if(o.material.map)resources.add(o.material.map)
+  });
+  for(const item of resources)item.dispose()
+ }
+ return {root,front,rear,move,dispose}
+}
+
+// 街の車両間隔に合わせる。動輪は缶胴と一体、先台車と炭水車は独立して線路に沿う。
+export function cityEngine(T){
+ const machine=createExpress(T,true);
+ const scale=10/dimensions.half;
+ const parts={body:new T.Group(),bogieFront:new T.Group(),bogieBack:new T.Group()};
+ for(const [name,unit] of [['body',machine.root],['bogieFront',machine.front],['bogieBack',machine.rear]]){
+  unit.scale.x=scale;parts[name].add(unit);
+  unit.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+ }
+ // 発生した位置を保持し、カーブでも蒸気を車体と一緒に回さない。
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+ const brush=canvas.getContext('2d'),fade=brush.createRadialGradient(32,32,0,32,32,32);
+ fade.addColorStop(0,'#ffffff');fade.addColorStop(.42,'#ffffff94');fade.addColorStop(1,'#ffffff00');
+ brush.fillStyle=fade;brush.fillRect(0,0,64,64);
+ const haze=new T.CanvasTexture(canvas);
+ const clouds=Array.from({length:12},()=>{
+  const sprite=new T.Sprite(new T.SpriteMaterial({map:haze,transparent:true,depthWrite:false,color:0xe8e6df}));
+  sprite.visible=false;parts.body.add(sprite);
+  return {sprite,x:0,y:0,z:0,age:2}
+ });
+ let next=0,delay=0,stamp=0;
+ function exhaust(q,dist){
+  const now=performance.now(),dt=Math.min(.12,(now-stamp)/1000);stamp=now;
+  const c=Math.cos(q[2]),s=Math.sin(q[2]),a=Math.cos(q[4]||0),b=Math.sin(q[4]||0),h=q[3]||0;
+  delay-=dt;
+  if(dist>=5)for(const puff of clouds)puff.age=2;
+  if(dist>.0001&&dist<5&&delay<=0){
+   const puff=clouds[next++%clouds.length],x=dimensions.stack[0]*scale,y=dimensions.stack[1];
+   puff.x=q[0]+c*(a*x-b*y);puff.z=q[1]+s*(a*x-b*y);puff.y=h+b*x+a*y;
+   puff.age=0;delay=.09
+  }
+  for(const puff of clouds){
+   const m=puff.sprite,t=puff.age+=dt;
+   if(t>=1){m.visible=false;continue}
+   const dx=puff.x-q[0]+t*.37,dz=puff.z-q[1],dy=puff.y-h+t*2.55;
+   const along=dx*c+dz*s;
+   m.position.set(a*along+b*dy,a*dy-b*along,dx*s-dz*c);
+   m.visible=true;m.scale.setScalar(.8+2.86*t);m.material.opacity=.57*(1-t)**1.6
+  }
+ }
+ function release(){
+  for(const puff of clouds)puff.sprite.material.dispose();
+  haze.dispose();machine.dispose()
+ }
+ let previous=null,travel=0;
+ function roll(body){
+  if(previous){
+   const dx=body[0]-previous[0],dy=body[1]-previous[1],dz=(body[3]||0)-(previous[3]||0);
+   const along=dx*Math.cos(previous[2])+dy*Math.sin(previous[2]);
+   const dist=Math.hypot(dx,dy,dz);exhaust(body,dist);
+   if(dist<5)travel+=Math.sign(along)*Math.hypot(along,dz);
+  }
+  previous=body.slice();machine.move(travel/scale)
+ }
+ return {parts,roll,dispose:release,bodyAnchor:3.14*scale,bogieOffsets:[8.3*scale,-6.595*scale],bogieOffset:8.3*scale,doors:[],doorTargets:[],tail:false}
 }

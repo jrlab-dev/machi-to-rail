@@ -54,7 +54,11 @@ export function createTrainPreview(canvas,loadAsset,onRotationChange=()=>{}){
   stop(){orbit.cancel();active=false;ticket++;cancelAnimationFrame(raf);clear();renderer.render(scene,camera);},
   async show(type,design,spec){const own=++ticket;clear();paused=false;onRotationChange();
    let root;
-   if(isLimitedExpress(type)){
+   if(type==='steam'&&design.engine==='night-01'){
+     const {createExpress}=await import('./night-steam.mjs?v=city1');
+     if(own!==ticket||!active)return false;
+     const machine=createExpress(T);root=machine.root;paint={dispose:machine.dispose};
+   }else if(isLimitedExpress(type)){
      const {createLimitedExpress}=await import('./limited-express-model.mjs?v=train-lamps-1');
      if(own!==ticket||!active)return false;
      const model=createLimitedExpress(type,{count:1,cars:[{kind:'cab',orientation:'front',roofVariant:'plain'}]},design);
