@@ -5,19 +5,112 @@ import {angles,pose,times,doorLift,nextStage} from './sl-route.mjs?v=depot2';
 const $=s=>document.querySelector(s),canvas=$('canvas'),scene=new T.Scene(),cam=new T.PerspectiveCamera(42,1,.2,400);
 const renderer=new T.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
-scene.background=new T.Color(0xb7def3);scene.fog=new T.Fog(0xd5e4df,84,211);
-const sun=new T.DirectionalLight(0xfff5e4,2.65);sun.position.set(-42,59,29);
-scene.add(sun,new T.HemisphereLight(0xfff9ef,0x99a2b0,1.7));
+scene.background=new T.Color(0xe7edf5);scene.fog=new T.Fog(0xe3e7ee,57,179);
+const sun=new T.DirectionalLight(0xfff6ee,1.23);sun.position.set(-42,59,29);
+scene.add(sun,new T.HemisphereLight(0xeef3ff,0x938885,.83));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFShadowMap;
-sun.castShadow=true;
+sun.castShadow=true;sun.shadow.radius=3.3;
 Object.assign(sun.shadow.camera,{left:-48,right:48,top:45,bottom:-45,near:1,far:155});
 sun.shadow.camera.updateProjectionMatrix();
-sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.045;sun.shadow.bias=-.00032;
+const resolution=innerWidth<700?1024:2048;
+sun.shadow.mapSize.set(resolution,resolution);sun.shadow.normalBias=.045;sun.shadow.bias=-.00032;
+// 撮影素材は Poly Haven (CC0) の Overcast Industrial Courtyard、Gravel Floor 02、Dirty Concrete。
+// 画像が使えない場合にも地色と従来の手続き模様で運転を続ける。
+const loader=new T.TextureLoader();
+function load(name){
+ return loader.loadAsync('assets/sl-yard/'+name+'.jpg').catch(()=>null)
+}
+const [sky,rock,relief,stains]=await Promise.all(['overcast_industrial_courtyard_2k','gravel_floor_02_diff_1k','gravel_floor_02_nor_gl_1k','dirty_concrete_diff_1k'].map(load));
+if(sky){
+ sky.mapping=T.EquirectangularReflectionMapping;sky.colorSpace=T.SRGBColorSpace;
+ scene.environment=sky;scene.environmentIntensity=.82;
+ scene.environmentRotation.y=1.48;
+
+}
+for(const t of [rock,relief,stains])if(t){
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
+ if(t!==relief)t.colorSpace=T.SRGBColorSpace;
+}
+const trainPose=new T.Vector4(-29,0,1,0);
+// ワールド座標で扇形庫の奥行きと橋下の陰を計算。機関車直下の接地影は移動・回転に追従。
+function finish(mat,type){
+ if(!mat.isMeshStandardMaterial||mat.userData.yard)return;
+ mat.userData.yard=true;
+ mat.customProgramCacheKey=()=> 'yard-'+type;
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.yardPose={value:trainPose};
+  shader.uniforms.weather={value:stains||grit};
+  shader.vertexShader='varying vec3 yardPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   vec4 yp=vec4(transformed,1.);
+   #ifdef USE_INSTANCING
+    yp=instanceMatrix*yp;
+   #endif
+   yardPoint=(modelMatrix*yp).xyz;
+   #include <project_vertex>`);
+  shader.fragmentShader='varying vec3 yardPoint; uniform vec4 yardPose; uniform sampler2D weather;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 p=yardPoint;
+   float r=length(p.xz);
+   float shed=smoothstep(20.55,24.2,r)*(1.-smoothstep(42.,45.,r))*smoothstep(.127,.158,p.x/max(.01,r))*(1.-smoothstep(5.2,7.55,p.y));
+   float light=1.-.92*shed;
+   ${type==='engine'?`
+    // 曇天が缶胴に映る帯と、台枠の下にたまる陰。
+    vec3 wn=inverseTransformDirection(normal,viewMatrix);
+    float highlight=smoothstep(.12,.89,wn.y);
+    vec3 localPoint=vec3(dot(p.xz-yardPose.xy,yardPose.zw),p.y,dot(p.xz-yardPose.xy,vec2(-yardPose.w,yardPose.z)));
+    if(abs(localPoint.z)>2.1||abs(localPoint.x)>11.)localPoint=p;
+    float soot=texture2D(weather,localPoint.xy*.19+localPoint.z*vec2(.06,.17)).g;
+    highlight*=.72+.91*soot;
+    light*=.79+soot*.63;
+    float edge=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
+    outgoingLight=outgoingLight*vec3(.82,.79,.76)+vec3(.069,.078,.096)*highlight*highlight+vec3(.055)*edge;
+    light*=.32+.68*smoothstep(.04,1.66,p.y);
+   `:`
+    vec2 surface=p.xz+vec2(.47,1.)*p.y;
+    float wear=texture2D(weather,surface*.106).g;
+    if(p.y>.1&&r>19.)wear=mix(wear,texture2D(weather,vec2((p.x+p.z)*.47,p.y*.12)).g,.46);
+    float grime=texture2D(weather,surface*.36).g;
+    light*=clamp(.67+wear*1.28,.68,1.36);
+    vec2 shop=max(abs(p.xz-vec2(-9.,-35.))-vec2(12.,13.),vec2(0.));
+    light*=1.-.79*(1.-smoothstep(0.,3.8,length(shop)))*(1.-smoothstep(-.24,1.8,p.y));
+    light*=1.-.66*(1.-smoothstep(0.,.63,abs(p.z+21.86)))*(1.-smoothstep(.0,.67,abs(p.y-5.71)));
+    light*=1.-.46*(1.-smoothstep(0.,1.8,abs(r-21.1)))*(1.-smoothstep(-.17,1.76,p.y))*step(.14,p.x/max(.1,r));
+    light*=mix(.5,1.,smoothstep(-1.84,.05,p.y));
+    if(p.y<.08){
+     vec2 off=p.xz-yardPose.xy;
+     vec2 d=abs(vec2(dot(off,yardPose.zw),dot(off,vec2(-yardPose.w,yardPose.z))));
+     light*=1.-.9*(1.-smoothstep(9.,11.4,d.x))*(1.-smoothstep(.46,2.23,d.y));
+     // 各線の中心からの距離。非線路部分には道床の汚れを付けない。
+     float a=atan(p.z,abs(p.x)+.01);
+     float track=floor(a/.22+.5);
+     float side=abs(sin(a-track*.22))*r;
+     float along=r*cos(a-track*.22);
+     if(r>12.54 && abs(track)<(p.x>0.?6.5:3.5) && along<43.){
+      float soot=1.-smoothstep(.95,1.97,side+grime*.52-wear*.46);
+      if(p.y<-.17){
+       light*=mix(1.,clamp(.18+wear*.84+grime*.39,.17,.89),soot);
+       light*=clamp(.15+grime*2.4,.3,1.53);
+       outgoingLight*=mix(vec3(1.),vec3(.98,.89,.86),soot);
+       float oil=(1.-smoothstep(.036,.27,abs(side-.38)+grime*.15))*smoothstep(.15,.36,wear);
+       outgoingLight+=vec3(.17,.14,.09)*oil;
+      }
+      if(p.x<0.&&track==2.)light*=1.-.96*(1.-smoothstep(.72,2.37,side))*(1.-smoothstep(9.2,11.5,abs(along-30.4)));
+     }
+     light*=1.-.36*(1.-smoothstep(.0,1.3,abs(r-20.9)))*step(.14,p.x/max(.01,r));
+    }
+   `}
+   outgoingLight*=light;
+   #include <opaque_fragment>`).replace('#include <dithering_fragment>',`
+    #include <dithering_fragment>
+    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+    gl_FragColor.rgb+=(grain-.5)*.026;`);
+ }
+}
+
 const {PI,sin,cos}=Math;
 function group(parent,angle=0){const g=new T.Group();parent.add(g);g.rotation.y=angle;return g}
 const bridge=group(scene),cube=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,80),pine=new T.ConeGeometry(1,1,8);
-const iron=0x304147,rail=0xa1a8a8,wood=0x594a42,cream=0xffe4b5,red=0xa54830,roof=0x475357,gold=0xd4ab56;
+const iron=0x304147,rail=0xa1a8a8,wood=0x85776a,cream=0xe9e6d8,red=0xa54830,roof=0x626567,gold=0x95a59f;
 const batches=new Map();
 function part(g,color,x,y,z,w,h,d,geo=cube,tilt=0){
  // 固定された各線の部品をワールド座標でまとめ、可動部だけ個別に描く。
@@ -30,12 +123,15 @@ function part(g,color,x,y,z,w,h,d,geo=cube,tilt=0){
 function disk(g,c,x,y,z,r,h){part(g,c,x,y,z,r,h,r,round)}
 function track(g,from,to){
  const l=to-from,x=(from+to)/2;
- if(g!==bridge)part(g,0x686361,x,-.31,0,l,.2,2.73);
- for(let j=from+.3;j<to;j+=.72)part(g,wood,j,-.18,0,.26,.13,2.64);
+
+ for(let j=from+.3;j<to;j+=.72){
+  const shade=[wood,0x746b65,0x554944,0x52463f][Math.abs(Math.round(j*13))%4];
+  part(g,shade,j,-.186,0,.241,.139,2.57);
+ }
  for(const z of [-.76,.76]){
   part(g,0x684a39,x,-.085,z,l,.09,.14);
   part(g,rail,x,-.018,z,l,.036,.083);
-  if(g!==bridge)part(g,0x50483f,x,-.203,z,l,.02,.49)
+
  }
  if(g!==bridge)for(let j=from+.3;j<to;j+=.72)for(const z of [-.76,.76])part(g,iron,j,-.112,z,.19,.04,.36);
 }
@@ -57,10 +153,13 @@ for(let i=0;i<750;i++){
 const grit=new T.CanvasTexture(stone);grit.wrapS=grit.wrapT=T.RepeatWrapping;grit.repeat.set(13,13);grit.colorSpace=T.SRGBColorSpace;grit.anisotropy=4;
 function ring(inner,outer,y,color,map=null){
  const m=new T.Mesh(new T.RingGeometry(inner,outer,128),new T.MeshStandardMaterial({color,map}));
+ if(map&&map===rock&&relief){m.material.normalMap=relief;m.material.normalScale.set(.75,.75)}
  m.rotation.x=-PI/2;m.position.y=y;m.receiveShadow=true;scene.add(m)
 }
-ring(48,195,-.5,0x849264);ring(13.35,48.05,-.45,0xafaeb0,grit);
-ring(12.54,13.4,-.32,0x9a968d);
+for(const t of [rock,relief])if(t)t.repeat.set(8,8);
+ring(48,195,-.29,0x78797b);
+ring(13.35,48.05,-.196,0xbebcbf,rock||grit);
+ring(12.54,13.4,-.199,0xc0bbb0);
 const wall=new T.Mesh(new T.CylinderGeometry(12.55,12.55,2,128,1,true),new T.MeshStandardMaterial({side:T.BackSide,color:0x9c8d7b}));
 wall.position.y=-1.32;wall.receiveShadow=true;scene.add(wall);
 disk(scene,0x534d46,0,-2.15,0,12.59,.2);
@@ -74,7 +173,7 @@ for(let i=0;i<112;i++){
  part(rib,wood,11.23,-1.98,0,1.17,.11,.26);
  part(rib,iron,12.47,-1.21,0,.09,1.68,.069);
  if(i%4===0)part(rib,iron,6.38,-2.025,0,8.45,.021,.05);
- if(i%2===0)part(rib,iron,12.92,-.31,0,.84,.03,.036)
+ if(i%2===0)part(rib,iron,12.92,-.196,0,.84,.03,.036)
 }
 const axle=new T.CylinderGeometry(1,1,1,24).rotateX(PI/2);
 for(const s of [-1,1]){
@@ -143,6 +242,37 @@ function sign(g,n){
 
 // 隣り合う線のちょうど中間を柱の中心とし、台形の屋根を継ぎ目なくつなぐ。
 const express={...createExpress(T),...dimensions};
+// 本線の共通モデルは変更せず、転車台で見える給水口、炭庫内張り、手すり、配管を加える。
+const fittings=group(express.root);fittings.userData.moving=true;
+const enamel=0x15171a,lining=0x9c372a,stripe=0xb3afa5;
+for(const s of [-1,1]){
+ part(fittings,enamel,-5.42,3.21,s*1.308,4.54,.43,.079);
+ part(fittings,lining,-5.42,3.21,s*1.26,4.47,.4,.022);
+ part(fittings,stripe,-5.42,3.43,s*1.301,4.54,.029,.081);
+ part(fittings,stripe,-8.85,2.92,s*1.317,2.33,.055,.05);
+ part(fittings,iron,-10.183,2.034,s*1.11,.05,1.76,.05);
+ part(fittings,enamel,-10.28,1.24,s*.95,.164,.197,.21);
+ part(fittings,0x9e3221,-10.37,1.24,s*.95,.041,.134,.144);
+ part(fittings,iron,-8.76,3.16,s*1.194,2.07,.039,.041);
+ for(const x of [-9.77,-8.77,-7.77])part(fittings,iron,x,3.024,s*1.194,.041,.32,.041);
+ for(let k=0;k<12;k++)part(fittings,iron,-7.53+k*.38,3.35,s*1.355,.035,.034,.025);
+ for(let k=0;k<4;k++)part(fittings,iron,-9.93+k*.77,2.18,s*1.342,.04,1.37,.027);
+ part(fittings,stripe,3.05,1.89,s*1.422,7.53,.036,.019);
+ part(fittings,0x923828,3.07,1.405,s*1.201,5.69,.067,.078);
+ for(let k=0;k<7;k++){
+  part(fittings,iron,k+.23,3.03,s*.963,.057,.08,.18);
+  part(fittings,iron,k+.23,2.26,s*1.086,.051,.45,.068)
+ }
+ part(fittings,iron,3.29,3.046,s*1.055,6.36,.047,.052);
+ part(fittings,0x73482f,3.57,2.364,s*1.085,5.89,.039,.044)
+}
+part(fittings,lining,-7.643,3.19,0,.061,.45,2.6);
+part(fittings,enamel,-7.711,3.19,0,.08,.45,2.68);
+part(fittings,enamel,-10.19,1.06,0,.19,.31,2.64);
+part(fittings,iron,-10.181,2.51,0,.039,.088,2.54);
+disk(fittings,enamel,-9.094,3.044,0,.452,.057);
+part(fittings,iron,-9.094,3.118,0,.36,.084,.07);
+for(let j=0;j<24;j++)part(fittings,iron,-9.094+.439*sin(j*PI/12),3.075,.439*cos(j*PI/12),.038,.018,.04);
 const step=angles[0]/2,spread=Math.tan(step/2);
 const plaster=0xe4e3dd,trim=0xaaa99e,glass=0x34414a,soot=0x202329;
 const roofTile=new T.BoxGeometry(),pos=roofTile.attributes.position;
@@ -184,7 +314,7 @@ function parked(g,j){
 for(let j=-6;j<=6;j++){
  const a=j*step,line=group(scene,a),i=angles.indexOf(a);
  track(line,12.55,43.7);
- part(line,0x575653,32.5,-.33,0,23,.15,4.5);
+ part(line,0x575653,32.5,-.265,0,23,.15,4.5);
  part(line,iron,43.7,3.6,0,.44,8,9.82);
  part(line,roof,32.5,7.73,0,23.8,.24,1,roofTile);
  part(line,trim,32.5,7.49,0,23.8,.18,1,roofTile);
@@ -236,47 +366,139 @@ for(let j=-6.5;j<=6.5;j++){
  }
 }
 // 進入線の両側には留置用の引き込み線。車止めは転車台の反対側。
+let siding;
 for(const j of [-3,-2,-1,1,2,3]){
  const line=group(scene,PI+j*step);
  track(line,12.55,42);
- if(j===-2||j===3){
-  const machine=express.root.clone();
-  machine.traverse(o=>{if(o.isMesh)o.receiveShadow=true});
-  part(line,0x302e2c,30.4,-.098,0,20.5,.01,2.52);
-  machine.position.x=30.4;machine.rotation.y=PI;line.add(machine)
- }
+ if(j===2)siding=line;
  part(line,iron,41.67,.51,0,.55,1.4,2.32);
  part(line,red,41.32,.91,0,.2,.26,2.5)
 }
 let seed=27;function random(){seed=48271*seed%2147483647;return seed/2147483647}
-for(let j=0;j<320;j++){
- const a=random()*PI*2,r=48+random()*25,x=r*cos(a),z=r*sin(a),h=3+random()*6;
- if(Math.abs(z)<5||x<0&&Math.abs(z)<42)continue;
- part(scene,wood,x,1,z,.6,3,.6);
- for(let i=0;i<3;i++)part(scene,[0x326652,0x487e54,0x639455][i],x,h*(.42+i*.23),z,h*(.38-.06*i),h*.7,h*(.38-.06*i),pine)
+// 低層の工場群。窓の奥行き、屋上の配管と機器、外階段の踊り場。
+for(let j=0;j<44;j++){
+ const block=group(scene,j*PI/22),x=69+random()*25,w=9+random()*9;
+ const levels=2+Math.floor(random()*5),h=2.7*levels;
+ if(j===22)continue;
+ part(block,[0xc5c2bb,0xadafb2,0xcac7bf,0x999997][j%4],x,h/2-1,0,14,h+1,w);
+ part(block,trim,x,h-.55,0,14.6,.26,w+.5);
+ part(block,glass,x-7,h-.92,0,.16,.26,w);
+ for(let i=0;i<levels;i++){
+  const y=i*2.7+1.06;
+  part(block,trim,x-7.24,y-.91,0,.58,.12,w);
+  for(let k=1;k<w-1;k+=1.68){
+   const z=k-w/2;
+   part(block,[0x474c54,0x64717e,0x858d95][Math.floor(random()*3)],x-7.08,y,z,.13,1.54,1.32);
+   part(block,trim,x-7.19,y,z,.1,1.55,.064)
+  }
+ }
+ part(block,trim,x,h+.7,w*.19,5,2.56,4);
+ for(let k=0;k<4;k++)part(block,plaster,x-4.1,h+.04,k*1.36,1.91,1.11,1.07);
+ if(j%4===0){
+  disk(block,trim,x,h+3,0,1.51,3.7);
+  for(let i=-1;i<=1;i++)disk(block,iron,x,h+3+i*1.48,0,1.55,.09)
+ }
 }
-const bush=new T.DodecahedronGeometry(1,0);
-for(let i=0;i<48;i++)part(scene,i%2?0x72938a:0x527975,145*cos(i),-9,145*sin(i),37,16+random()*17,37,bush);
-for(let i=0;i<190;i++){
- const x=random()*100-50,z=random()*100-50;if(Math.hypot(x,z)<15||Math.hypot(x,z)>51)continue;
- part(scene,i%2?0xaa957a:0xc1ac92,x,-.446,z,.35+random(),.015,.24)
+for(let j=-6;j<=6;j++){
+ const rib=group(scene,j*step);
+ for(let i=-5;i<=5;i++)part(rib,trim,32.5,7.886,i*.39,23.8,.052,.048);
+ for(const s of [-1,1]){
+  part(rib,iron,20.47,7.12,s*2.12,.19,.075,.31);
+  for(let k=0;k<4;k++)part(rib,trim,20.45,5.75+k*.36,s*2.11,.11,.12,.28)
+ }
+ part(rib,trim,20.35,5.86,0,.44,.075,4.54);
+ part(rib,iron,20.63,5.09,0,.25,.11,4.3);
+ for(let k=0;k<6;k++){
+  const z=k*.73-1.84;
+  part(rib,iron,20.72,8.25,z,.044,1.15,.044)
+ }
+ for(const y of [8.21,8.79])part(rib,iron,20.72,y,0,.048,.042,4.59)
 }
-const water=group(scene);water.position.set(11,0,-16);
+// 検修工場は扇形庫脇の線路を避けて配置
+for(let j=0;j<2;j++){
+ const x=-3-j*12,z=-35;
+ part(scene,plaster,x,5,z,11.98,10.52,26);
+ part(scene,trim,x,10.3,z,12,.34,26.6);
+ for(const y of [3.9,8.3])for(let k=0;k<5;k++){
+  const u=x-4.93+k*2.45;
+  for(let m=0;m<4;m++)for(const dy of [-.66,.66]){
+   const pane=[0x212831,0x394552,0x505563,0x35383f,0x22262b][Math.floor(random()*5)];
+   part(scene,pane,u+(m-1.5)*.49,y+dy,-21.89,.497,1.34,.21)
+  }
+  for(let m=-1;m<=1;m++)part(scene,trim,u+m*.49,y,-21.74,.057,2.69,.097);
+  part(scene,trim,u,y,-21.74,2,.085,.097);
+  part(scene,trim,u,y-1.38,-21.8,2.34,.13,.45)
+ }
+ for(const y of [5.9,10.4])part(scene,trim,x,y,-21.59,12,.22,.92);
+ for(const u of [x-5.67,x+5.67])part(scene,iron,u,4.92,-21.51,.11,10.63,.11)
+}
+// 正面の保守通路と検修棟の屋上
+for(let i=0;i<10;i++){
+ const x=-20+i*2.17;
+ part(scene,iron,x,10.92,-21.69,.045,1.24,.045);
+ part(scene,iron,x,.28,-19.08,.065,1.03,.065);
+ part(scene,cream,x,.76,-19.08,.079,.21,.079)
+}
+for(const y of [10.94,11.49])part(scene,iron,-10.23,y,-21.69,19.56,.042,.04);
+for(let i=0;i<3;i++){
+ const x=-16+i*6;
+ part(scene,trim,x,11.11,-26,3.7,1.9,2.71);
+ for(let k=0;k<8;k++)part(scene,iron,x,10.63+k*.157,-24.6,3.12,.082,.073);
+ part(scene,trim,x,12.13,-26,3.94,.13,3.04)
+}
+for(let i=0;i<14;i++){
+ const a=-1.43+i*.22,g=group(scene,a);
+ part(g,trim,18.83,.27,0,.082,.96,.082);
+ part(g,cream,18.83,.77,0,.036,.22,.46);
+ part(g,iron,18.83,-.124,0,.28,.136,.28)
+}
+// 点検通路。線路・車両の動く範囲から外して整備員と工具箱を置く。
+const oval=new T.SphereGeometry(1,12,8);
+function crew(x,z,a,coat){
+ const g=group(scene,a);g.position.set(x,-.2,z);
+ const boots=0x1d2024,cloth=0x313746;
+ for(const side of [-1,1]){
+  part(g,boots,.042,.067,side*.111,.268,.135,.133,oval);
+  part(g,cloth,0,.49,side*.111,.096,.458,.094,oval);
+  part(g,coat,0,1.18,side*.219,.075,.277,.079,oval);
+  part(g,cream,.02,.92,side*.22,.063,.114,.062,oval)
+ }
+ part(g,coat,0,1.15,0,.161,.39,.226,oval);
+ part(g,0xc78f67,.014,1.61,0,.113,.144,.112,oval);
+ part(g,cream,0,1.708,0,.14,.118,.134,oval);
+ part(g,cream,.036,1.68,0,.189,.017,.138,oval);
+ part(g,boots,0,.011,0,.35,.012,.31,oval)
+}
+crew(-8,-19.94,-1.2,0x314463);
+crew(-9.5,-20.2,-2.3,0xb4b6b0);
+crew(6,-15.4,-.7,0x454e61);
+for(const x of [-15,-13.7,-6]){
+ part(scene,iron,x,.28,-20.8,1.14,.92,.67);
+ for(let k=0;k<4;k++)part(scene,trim,x,.12+.14*k,-20.45,.69,.026,.052);
+ part(scene,roof,x,.81,-20.8,1.24,.14,.79)
+}
+for(let k=0;k<6;k++){
+ const x=-20+k*3.77;
+ part(scene,trim,x,1.96,-21.73,.19,4.35,.48);
+ part(scene,iron,x,5.13,-21.44,.06,1.4,.06);
+ part(scene,iron,x,5.73,-21.22,.33,.11,.61)
+}
+for(const s of [-1,1])part(scene,plaster,-8,2.22,-21.61,1,1,1,new T.BoxGeometry(.23,6.02,.19).rotateZ(s*.81));
+for(let i=0;i<16;i++){
+ const x=-18.46+i*.29;
+ part(scene,trim,x,.4,-21.19,.137,1.21,.1)
+}
+part(scene,trim,-16.26,1.04,-21.19,4.66,.062,.105);
+const water=group(scene);water.position.set(-11,0,-30);
 
 for(const x of [-20,-16])for(const z of [-11,-7])part(water,wood,x,3,z,.45,7,.45);
 disk(water,roof,-18,8,-9,3.5,4);for(const y of [6,9.85])disk(water,iron,-18,y,-9,3.63,.28);
-part(water,red,-18,11,-9,4,2,4,pine);
+part(water,roof,-18,11,-9,4,2,4,pine);
 // 水槽の帯、点検はしご、給水管
 for(let i=0;i<16;i++)part(water,iron,-18,i*.57,-5.36,1.14,.08,.12);
 for(const x of [-18.55,-17.45])part(water,iron,x,4.5,-5.36,.09,10,.09);
 for(const y of [6.8,8,9.2])disk(water,iron,-18,y,-9,3.54,.115);
 disk(water,iron,-16,2.67,-3.7,.27,6.27);part(water,iron,-16,5.67,-6.3,.55,.55,5.8);
-for(let i=0;i<125;i++){
- const a=noise()*PI*2,r=47+noise()*7,x=r*cos(a),z=r*sin(a);
- if(x<0&&Math.abs(z)<40 || x>0&&Math.abs(z)<x*.52+6)continue;
- const h=1+noise()*2.6;
- for(let k=0;k<3;k++)part(scene,[0x496c36,0x729643,0x92a748][k],x+k*.58,h*.2,z,h*.62,h*(1-.15*k),h*.64,bush)
-}
 for(const {g,geo,color,list} of batches.values()){
  const m=new T.InstancedMesh(geo,new T.MeshStandardMaterial({color}),list.length);
  m.castShadow=color!==0xffe8a0;m.receiveShadow=true;
@@ -285,6 +507,19 @@ for(const {g,geo,color,list} of batches.values()){
  list.forEach((matrix,i)=>m.setMatrixAt(i,matrix));g.add(m)
 }
 batches.clear();
+function metal(root){
+ root.traverse(o=>{
+  if(!o.isMesh||!o.material.isMeshStandardMaterial)return;
+  const m=o.material;
+  m.metalness=.64;m.roughness=.28;m.envMapIntensity=.42;
+  finish(m,'engine')
+ })
+}
+metal(express.root);
+const stationary=express.root.clone();
+stationary.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+stationary.position.x=30.4;stationary.rotation.y=PI;siding.add(stationary);
+scene.traverse(o=>{if(o.isMesh)finish(o.material,'yard')});
 const hint=$('#hint'),bar=$('progress'),nav=$('nav');
 let stage=0,bay=1,elapsed=0,train,motion,near=false,yaw=-1.23,pitch=.74,drag,sound=false,last=0,frame=0;
 // 減速機の低い振動を橋の回転に合わせて変える。停止時は発音を止める。
@@ -430,7 +665,7 @@ function update(now){
  const p=pose(stage,u,bay);
  bridge.rotation.y=train.rotation.y=p.bridge;
  doors.forEach((gate,i)=>{const lift=doorLift(stage,u,i,bay);gate.scale.y=1-lift*.97;gate.position.y=5.12*lift});
- train.position.set(p.x,0,p.z);
+ train.position.set(p.x,0,p.z);trainPose.set(p.x,p.z,cos(p.bridge),-sin(p.bridge));
  const moving=[1,4,6,8].includes(stage);
  if(moving){
   const d=stage===1?p.distance:-p.distance;
@@ -446,16 +681,22 @@ function update(now){
  const wide=T.MathUtils.smoothstep(cam.aspect,1.05,2.1);
  const focus=near?1:.57;
  const intro=near&&stage===0;
- const distance=intro?Math.max(34,31/portrait):near?Math.max(31,34/portrait):Math.max(74-15*wide,55/portrait);
- const heading=yaw+(intro ? .17-.22*(1-portrait):near ? .53 : wide*.24);
- const elev=intro?Math.max(.09,pitch-.43+.16*(1-portrait)):near?Math.max(.13,pitch-.4):pitch;
+ const distance=intro?Math.max(31.8,34.7/portrait-2.9):near?Math.max(31,34/portrait):Math.max(74-15*wide,55/portrait);
+ // 縦画面では画角を広げて、後方の工場棟までカメラが下がらないようにする。
+ const range=intro?Math.min(41,distance):distance;
+ cam.fov=intro?2*Math.atan(Math.tan(15.5*PI/180)*distance/range)*180/PI:42;
+ cam.updateProjectionMatrix();
+ const haze=Math.max(0,range-50);
+ scene.fog.near=55+haze;scene.fog.far=176+haze;
+ const heading=yaw+(intro ? .19-.19*(1-portrait):near ? .53 : wide*.24);
+ const elev=intro?Math.max(.09,pitch-.456+.16*(1-portrait)):near?Math.max(.13,pitch-.4):pitch;
  const axis=angles[bay];
- const x=p.x*focus+(intro ? 6.3*portrait:near?0:3),z=p.z*focus;
- cam.position.set(x+distance*cos(elev)*sin(heading),2+distance*sin(elev),z+distance*cos(elev)*cos(heading));
+ const x=p.x*focus+(intro ? 3.3*portrait:near?0:3),z=p.z*focus+(intro?1.39*portrait:0);
+ cam.position.set(x+range*cos(elev)*sin(heading),2+range*sin(elev),z+range*cos(elev)*cos(heading));
  const side=T.MathUtils.clamp((yaw+1.23)*3,-1.35,1.35);
  const eye=p.distance-active.half-Math.max(7.9,5.9/portrait);
  cam.position.lerp(new T.Vector3(eye*cos(axis)+side*sin(axis),T.MathUtils.clamp(2.38+(pitch-.74)*4,1.1,4),-eye*sin(axis)+side*cos(axis)),close);
- cam.lookAt(x-close*8*cos(axis),2,z+close*8*sin(axis));
+ cam.lookAt(x-close*8*cos(axis),intro?3.22:2,z+close*8*sin(axis));
  labels.forEach((label,i)=>{
   label.visible=stage>=2&&stage<=6&&(!near||p.distance<5);
   label.scale.setScalar(stage===2||stage>=3&&stage<=6&&bay===i?4.35:3.45);
@@ -478,7 +719,7 @@ function install(engine){
  active=engine;train=engine.root;
  if(!engine.ready){
   train.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
-  partShadow(train);engine.ready=true
+  if(engine!==express)metal(train);engine.ready=true
  }
  motion=engine.motion;scene.add(train);
  $('#black').setAttribute('aria-pressed',String(active===express));
@@ -499,7 +740,3 @@ $('#green').onclick=async()=>{
  finally{$('#black').disabled=$('#green').disabled=false}
 };
 install(express);
-function partShadow(root){
- const mesh=new T.Mesh(new T.PlaneGeometry(active.half*2-.6,3.3),new T.MeshBasicMaterial({color:0x281c14,transparent:true,opacity:.38,depthWrite:false}));
- mesh.rotation.x=-PI/2;mesh.position.y=.016;root.add(mesh)
-}
