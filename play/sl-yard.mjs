@@ -1,13 +1,13 @@
 import * as T from 'three';
 import {createExpress,dimensions} from './night-steam.mjs?v=coal1';
 import {prepareSteamMotion,animateSteamMotion} from './steam-motion.mjs';
-import {angles,pose,times,doorLift,nextStage} from './sl-route.mjs?v=depot2';
+import {angles,pose,times,doorLift,nextStage,rotating,ALIGN} from './sl-route.mjs?v=align3';
 const $=s=>document.querySelector(s),canvas=$('canvas'),scene=new T.Scene(),cam=new T.PerspectiveCamera(42,1,.2,400);
 const renderer=new T.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
-scene.background=new T.Color(0xe7edf5);scene.fog=new T.Fog(0xe3e7ee,57,179);
-const sun=new T.DirectionalLight(0xfff6ee,1.23);sun.position.set(-42,59,29);
-scene.add(sun,new T.HemisphereLight(0xeef3ff,0x938885,.83));
+
+scene.background=new T.Color(0xecf3fa);scene.fog=new T.Fog(0xe3e7ee,57,179);
+const sun=new T.DirectionalLight(0xfff5e9,1.57);sun.position.set(-42,59,29);
+scene.add(sun,new T.HemisphereLight(0xeef3ff,0x938885,.76));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFShadowMap;
 sun.castShadow=true;sun.shadow.radius=3.3;
@@ -56,15 +56,15 @@ function finish(mat,type){
    ${type==='engine'?`
     // 曇天が缶胴に映る帯と、台枠の下にたまる陰。
     vec3 wn=inverseTransformDirection(normal,viewMatrix);
-    float highlight=smoothstep(.12,.89,wn.y);
+    float highlight=smoothstep(.17,.96,wn.y);
     vec3 localPoint=vec3(dot(p.xz-yardPose.xy,yardPose.zw),p.y,dot(p.xz-yardPose.xy,vec2(-yardPose.w,yardPose.z)));
     if(abs(localPoint.z)>2.1||abs(localPoint.x)>11.)localPoint=p;
     float soot=texture2D(weather,localPoint.xy*.19+localPoint.z*vec2(.06,.17)).g;
-    highlight*=.72+.91*soot;
+    highlight*=.64+1.19*soot;
     light*=.79+soot*.63;
     float edge=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
-    outgoingLight=outgoingLight*vec3(.82,.79,.76)+vec3(.069,.078,.096)*highlight*highlight+vec3(.055)*edge;
-    light*=.32+.68*smoothstep(.04,1.66,p.y);
+    outgoingLight=outgoingLight*vec3(.82,.79,.76)+vec3(.074,.086,.114)*highlight*highlight+vec3(.055)*edge;
+    light*=.31+.69*smoothstep(.04,1.49,p.y);
    `:`
     vec2 surface=p.xz+vec2(.47,1.)*p.y;
     float wear=texture2D(weather,surface*.106).g;
@@ -91,21 +91,103 @@ function finish(mat,type){
        light*=mix(1.,clamp(.18+wear*.84+grime*.39,.17,.89),soot);
        light*=clamp(.15+grime*2.4,.3,1.53);
        outgoingLight*=mix(vec3(1.),vec3(.98,.89,.86),soot);
-       float oil=(1.-smoothstep(.036,.27,abs(side-.38)+grime*.15))*smoothstep(.15,.36,wear);
-       outgoingLight+=vec3(.17,.14,.09)*oil;
+       float oil=(1.-smoothstep(.04,.31,abs(side-.36)+grime*.13))*smoothstep(.12,.31,wear+grime*.24);
+       outgoingLight+=vec3(.52,.425,.301)*oil;
       }
-      if(p.x<0.&&track==2.)light*=1.-.96*(1.-smoothstep(.72,2.37,side))*(1.-smoothstep(9.2,11.5,abs(along-30.4)));
+      if(p.x<0.&&track==3.)light*=1.-.96*(1.-smoothstep(.72,2.37,side))*(1.-smoothstep(9.2,11.5,abs(along-30.4)));
      }
      light*=1.-.36*(1.-smoothstep(.0,1.3,abs(r-20.9)))*step(.14,p.x/max(.01,r));
     }
    `}
    outgoingLight*=light;
-   #include <opaque_fragment>`).replace('#include <dithering_fragment>',`
-    #include <dithering_fragment>
-    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-    gl_FragColor.rgb+=(grain-.5)*.026;`);
+   #include <opaque_fragment>`);
  }
 }
+
+// 深度から接地陰を求める。左右の深度差の小さい側を採用し、輪郭に沿った黒い縁を抑える。
+function yardLens(){
+ const size=new T.Vector2(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
+ const depth=new T.DepthTexture(1,1,T.UnsignedIntType);
+ const frame=new T.WebGLRenderTarget(1,1,{depthTexture:depth,samples:Math.min(4,renderer.capabilities.maxSamples),colorSpace:T.SRGBColorSpace});
+ const lens=new T.ShaderMaterial({
+  depthTest:false,depthWrite:false,
+  uniforms:{picture:{value:frame.texture},depthMap:{value:depth},pixel:{value:new T.Vector2()},lensScale:{value:new T.Vector2()},clip:{value:new T.Vector2(cam.near,cam.far)}},
+  vertexShader:`varying vec2 vUv;
+  void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`
+  varying vec2 vUv;
+  uniform sampler2D picture,depthMap;
+  uniform vec2 pixel,lensScale,clip;
+  float distanceAt(vec2 uv){
+   float z=texture2D(depthMap,uv).r;
+   return clip.x*clip.y/(clip.y-z*(clip.y-clip.x));
+  }
+  vec3 pointAt(vec2 uv){float z=distanceAt(uv);return vec3((uv-.5)*lensScale*z,-z);}
+  vec3 tangentAt(vec3 p,vec2 delta){
+   vec3 a=pointAt(vUv+delta)-p,b=p-pointAt(vUv-delta);
+   return abs(a.z)<abs(b.z)?a:b;
+  }
+  float occlusion(vec3 p,float scale){
+   vec3 dx=tangentAt(p,vec2(pixel.x,0.)),dy=tangentAt(p,vec2(0.,pixel.y));
+   vec3 n=normalize(cross(dx,dy));
+   float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+   vec2 ray=vec2(cos(noise*6.28),sin(noise*6.28));
+   float sum=0.;
+   for(int i=0;i<12;i++){
+    float u=(float(i)+.5)/12.;
+    vec2 stepUV=ray*pixel*max(1.5,scale*(.025+u*u));
+    vec3 diff=pointAt(vUv+stepUV)-p;
+    float d=length(diff);
+    sum+=max(0.,dot(n,diff)/max(.001,d)-.08)*(1.-smoothstep(.12,1.15,d));
+    ray=mat2(-.73737,.67549,-.67549,-.73737)*ray;
+   }
+   return exp(-.285*sum);
+  }
+  void main(){
+   vec3 p=pointAt(vUv);
+   // 合焦面を機関車と転車台に置き、遠方の窓の細い縞をならす。
+   float spread=.27+.7*smoothstep(48.,107.,-p.z);
+   vec2 h=pixel*spread;
+   vec3 rgb=texture2D(picture,vUv).rgb*.4;
+   rgb+=.15*(texture2D(picture,vUv+h).rgb+texture2D(picture,vUv-h).rgb
+      +texture2D(picture,vUv+vec2(h.x,-h.y)).rgb+texture2D(picture,vUv+vec2(-h.x,h.y)).rgb);
+   if(p.z> -115.){
+    float ao=occlusion(p,min(46.,.83/(-p.z*pixel.y*lensScale.y)));
+    rgb*=mix(vec3(.18,.21,.25),vec3(1.),ao);
+   }
+   // 白壁を明るく保ちつつ暗い鋼板の階調を残す。
+   float luma=dot(rgb,vec3(.2126,.7152,.0722));
+   rgb*=mix(1.07,1.34,smoothstep(.015,.55,luma));
+   rgb=rgb/(1.+.28*max(vec3(0.),rgb-.61));
+   vec2 rim=vUv-.5;
+   rgb*=1.-.27*dot(rim,rim);
+   gl_FragColor=vec4(rgb,1.);
+   #include <colorspace_fragment>
+   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+   gl_FragColor.rgb+=(grain-.5)*.012;
+  }`
+ });
+ const screen=new T.Scene();screen.add(new T.Mesh(new T.PlaneGeometry(2,2),lens));
+ let direct=false;
+ return ()=>{
+  if(direct){renderer.render(scene,cam);return}
+  renderer.getDrawingBufferSize(size);
+  if(!size.x||!size.y)return;
+  if(size.x!==frame.width||size.y!==frame.height){
+   frame.setSize(size.x,size.y);
+   lens.uniforms.pixel.value.set(1/size.x,1/size.y);
+   renderer.setRenderTarget(frame);
+   const gl=renderer.getContext();
+   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+    renderer.setRenderTarget(null);direct=true;frame.dispose();renderer.render(scene,cam);return
+   }
+  }
+  lens.uniforms.lensScale.value.set(2/cam.projectionMatrix.elements[0],2/cam.projectionMatrix.elements[5]);
+  renderer.setRenderTarget(frame);renderer.render(scene,cam);
+  renderer.setRenderTarget(null);renderer.render(screen,ortho)
+ }
+}
+const photograph=yardLens();
 
 const {PI,sin,cos}=Math;
 function group(parent,angle=0){const g=new T.Group();parent.add(g);g.rotation.y=angle;return g}
@@ -273,13 +355,55 @@ part(fittings,iron,-10.181,2.51,0,.039,.088,2.54);
 disk(fittings,enamel,-9.094,3.044,0,.452,.057);
 part(fittings,iron,-9.094,3.118,0,.36,.084,.07);
 for(let j=0;j<24;j++)part(fittings,iron,-9.094+.439*sin(j*PI/12),3.075,.439*cos(j*PI/12),.038,.018,.04);
+// 露出する炭粒、給水口のヒンジ、後部の灯具と制動ホース。
+const coal=new T.IcosahedronGeometry(1,0),tubeX=new T.CylinderGeometry(1,1,1,12).rotateZ(PI/2);
+for(let k=0;k<1450;k++){
+ const dx=noise()*4.08-2.04,z=noise()*2.3-1.15;
+ const y=3.23+.49*(1-(dx/2.11)**2)*(1-(z/1.2)**2)+noise()*.12;
+ const h=.034+noise()*.062;
+ part(fittings,[0x090a0c,0x131519,0x27282a][k%3],dx-5.39,y,z,h*1.3,h,h*.93,coal,noise()*PI)
+}
+for(const s of [-1,1]){
+ part(fittings,iron,-9.28,3.101,s*.18,.42,.032,.047);
+ part(fittings,iron,-10.321,1.81,s*.86,.14,.128,.128,tubeX);
+ part(fittings,0x912b1e,-10.4,1.81,s*.86,.026,.091,.091,tubeX);
+ part(fittings,iron,-10.31,1.67,s*.86,.21,.044,.29);
+ for(let k=0;k<14;k++){
+  const a=k*.205;
+  part(fittings,enamel,-10.29-.06*sin(a),.69-.28*sin(a),s*(.59+.16*cos(a)),.08,.088,.085)
+ }
+ for(let k=0;k<9;k++){
+  const x=-9.9+k*.8;
+  part(fittings,iron,x,1.17,s*1.39,.085,.12,.065);
+  part(fittings,iron,x,1.02,s*1.43,.146,.064,.11)
+ }
+ for(const x of [-2.24,-.39]){
+  part(fittings,stripe,x,2.53,s*1.41,.033,1.66,.035);
+  part(fittings,iron,x,3.42,s*1.416,.078,.25,.043)
+ }
+ part(fittings,iron,-1.32,3.74,s*1.49,2.57,.053,.062);
+ part(fittings,stripe,-1.32,3.69,s*1.49,2.54,.021,.031);
+ part(fittings,iron,-1.3,3.9,s*.75,1.95,.038,.05);
+ part(fittings,iron,3.23,2.97,s*1.098,6.48,.038,.038,tubeX);
+ part(fittings,stripe,8.23,3.524,s*1.36,2.14,.018,.017);
+ for(let k=0;k<12;k++){
+  const x=.55+k*.51;
+  part(fittings,iron,x,1.757,s*1.29,.077,.18,.13);
+  part(fittings,iron,x,1.57,s*1.282,.12,.046,.056)
+ }
+}
+for(let k=0;k<6;k++)part(fittings,iron,-1.87+k*.226,3.99,0,.061,.036,.99);
+for(const x of [3.21,4.83,6.25]){
+ disk(fittings,iron,x,3.633,0,.141,.2);
+ disk(fittings,enamel,x,3.74,0,.17,.044)
+}
 const step=angles[0]/2,spread=Math.tan(step/2);
 const plaster=0xe4e3dd,trim=0xaaa99e,glass=0x34414a,soot=0x202329;
 const roofTile=new T.BoxGeometry(),pos=roofTile.attributes.position;
 for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)*2*(32.5+pos.getX(i)*23.8)*spread);
 const barrel=new T.CylinderGeometry(1,1,1,32).rotateZ(PI/2);
 function parked(g,j){
- const x=21.95+(Math.abs(j)*7%4)*.69;
+ const x=22.14+((j+6)*7%5)*.49;
  part(g,0x141619,x+9,1.04,0,19,.44,2.82);
  part(g,soot,x+13,2.16,0,8,2.14,2.91);
  part(g,iron,x+9,3.9,0,3,.15,3.25);
@@ -287,15 +411,39 @@ function parked(g,j){
   part(g,c,x+dx,2.49,0,l,r,r,barrel);
  for(const dx of [1,3.8,5.7])disk(g,soot,x+dx,3.52,0,dx===1?.25:.42,.91);
  part(g,iron,x-.15,3.63,0,.3,.42,.42);
- part(g,cream,x-.32,3.63,0,.05,.25,.25);
+
  part(g,0x852d1c,x-.17,2.93,0,.05,.21,.67);
- for(let k=-2;k<=2;k++)part(g,cream,x-.21,2.93,k*.097,.04,.11,.048);
+
  for(let k=0;k<16;k++){
   const t=k*PI/8;
   part(g,iron,x-.12,2.49+.79*cos(t),.79*sin(t),.08,.056,.056)
  }
- part(g,iron,x-.14,2.49,0,.075,.063,1.28);
- part(g,iron,x-.14,2.49,0,.075,1.28,.063);
+ // 煙室戸の止め金、ヒンジ、前梁の鋲、解放てこと前照灯。
+ for(const [dx,y,r,c] of [[-.25,3.63,.216,soot],[-.337,3.63,.188,trim],[-.35,3.63,.151,0xaba993],[-.159,2.49,.653,iron],[-.18,2.49,.621,0x15171a],[-.263,2.35,.115,0x967650]]){
+  part(g,c,x+dx,y,0,.049,r,r,barrel)
+ }
+ for(let k=0;k<12;k++){
+  const a=k*PI/6;
+  part(g,0x676661,x-.183,2.49+.713*sin(a),.713*cos(a),.096,.045,.045)
+ }
+ for(let k=0;k<6;k++)part(g,trim,x-.237,2.35,0,.032,.048,.537,cube,k*PI/6);
+ for(const y of [2.17,2.73])part(g,iron,x-.226,y,.66,.08,.089,.52);
+ for(const side of [-1,1]){
+  part(g,iron,x-.753,1.24,side*.82,.05,.04,1.1);
+  part(g,trim,x-.692,1.43,side*1.19,.044,.55,.045);
+  part(g,iron,x-.702,1.16,side*.938,.085,.21,.09);
+  part(g,iron,x-.673,.63,side*.64,.061,.55,.071,cube,side*.24);
+  for(let k=0;k<8;k++)part(g,trim,x-.623,.982,side*(.145+k*.144),.042,.032,.032)
+ }
+ const id=document.createElement('canvas');id.width=256;id.height=76;
+ const ink=id.getContext('2d');ink.fillStyle=j%2?'#311a15':'#15161b';ink.fillRect(0,0,256,76);
+ ink.strokeStyle=ink.fillStyle='#e4c28a';ink.lineWidth=5;ink.strokeRect(3,3,250,70);
+ ink.font='bold 53px serif';ink.textAlign='center';ink.fillText('山 岳  '+String(j+10).padStart(2,'0'),128,56);
+ const tex=new T.CanvasTexture(id);tex.colorSpace=T.SRGBColorSpace;
+ const plate=new T.Mesh(new T.PlaneGeometry(.737,.216),new T.MeshStandardMaterial({map:tex}));
+ plate.rotation.y=-PI/2;plate.position.set(x-.265,2.96,0);g.add(plate);
+
+
  for(const k of [-1,1]){
   part(g,trim,x-.64,1.07,k*1.18,.04,.055,.38);
   part(g,red,x-.64,.87,k*1.18,.05,.14,.14);
@@ -305,9 +453,9 @@ function parked(g,j){
  part(g,iron,x-.46,.87,0,.29,.42,2.85);
  part(g,soot,x-.73,.84,0,.45,.33,.37);
  for(const s of [-1,1]){
-  part(g,soot,x+.49,2.39,s*1.25,1.73,2.16,.09);
-  part(g,trim,x+.49,3.46,s*1.25,1.75,.04,.1);
-  part(g,soot,x+5,.46,s*.8,10,.88,.3);
+  if(j%3)part(g,soot,x+.49,2.39,s*1.25,1.73,2.16,.09);
+  if(j%3)part(g,trim,x+.49,3.46,s*1.25,1.75,.04,.1);
+  for(let k=0;k<5;k++)part(g,soot,x+1.54+k*1.78,.796,s*.8,.79,.79,.22,axle);
   part(g,iron,x+.3,.57,s*1.07,1.27,.87,.61)
  }
 }
@@ -328,6 +476,15 @@ for(let j=-6;j<=6;j++){
  for(let k=-3;k<=3;k++)part(line,trim,20.94,6.36,k*.66,.15,1.37,.076);
  part(line,trim,20.94,6.32,0,.15,.08,4.64);
  part(line,trim,20.46,7.64,0,.56,.14,4.64);
+ for(const z of [-1.89,1.89]){
+  part(line,iron,20.54,6.34,z,.14,1.4,.078);
+  part(line,trim,20.24,5.41,z,.37,.07,.09)
+ }
+ if(j%2===0){
+  disk(line,iron,26,8.72,.44,.33,2.14);
+  disk(line,trim,26,9.68,.44,.46,.129);
+  disk(line,roof,26,9.94,.44,.53,.105)
+ }
  for(const x of [22,27,32,37,42]){
   part(line,iron,x,5.85,0,.25,.26,2*x*spread);
   part(line,0xffe8a0,x,5.65,0,.23,.1,1.35)
@@ -370,7 +527,7 @@ let siding;
 for(const j of [-3,-2,-1,1,2,3]){
  const line=group(scene,PI+j*step);
  track(line,12.55,42);
- if(j===2)siding=line;
+ if(j===3)siding=line;
  part(line,iron,41.67,.51,0,.55,1.4,2.32);
  part(line,red,41.32,.91,0,.2,.26,2.5)
 }
@@ -379,13 +536,18 @@ let seed=27;function random(){seed=48271*seed%2147483647;return seed/2147483647}
 for(let j=0;j<44;j++){
  const block=group(scene,j*PI/22),x=69+random()*25,w=9+random()*9;
  const levels=2+Math.floor(random()*5),h=2.7*levels;
- if(j===22)continue;
+ if(j===22||j%7===3)continue;
  part(block,[0xc5c2bb,0xadafb2,0xcac7bf,0x999997][j%4],x,h/2-1,0,14,h+1,w);
  part(block,trim,x,h-.55,0,14.6,.26,w+.5);
  part(block,glass,x-7,h-.92,0,.16,.26,w);
  for(let i=0;i<levels;i++){
   const y=i*2.7+1.06;
   part(block,trim,x-7.24,y-.91,0,.58,.12,w);
+  if(j%3!==1){
+   part(block,trim,x-7.85,y-.93,0,1.82,.19,w);
+   part(block,trim,x-8.71,y-.41,0,.11,.85,w);
+   for(let t=-1;t<=1;t++)part(block,trim,x-7.82,y,t*w*.33,1.75,2.7,.12)
+  }
   for(let k=1;k<w-1;k+=1.68){
    const z=k-w/2;
    part(block,[0x474c54,0x64717e,0x858d95][Math.floor(random()*3)],x-7.08,y,z,.13,1.54,1.32);
@@ -458,12 +620,20 @@ function crew(x,z,a,coat){
  const g=group(scene,a);g.position.set(x,-.2,z);
  const boots=0x1d2024,cloth=0x313746;
  for(const side of [-1,1]){
-  part(g,boots,.042,.067,side*.111,.268,.135,.133,oval);
-  part(g,cloth,0,.49,side*.111,.096,.458,.094,oval);
+  const stride=side*(coat===0x454e61 ? .14 : .045);
+  part(g,boots,stride+.051,.067,side*.111,.169,.075,.077,oval);
+  part(g,cloth,stride,.274,side*.105,.084,.242,.083,oval);
+  part(g,cloth,stride*.45,.688,side*.105,.099,.263,.091,oval);
+  part(g,trim,stride,.237,side*.105,.086,.029,.086,oval);
+
   part(g,coat,0,1.18,side*.219,.075,.277,.079,oval);
   part(g,cream,.02,.92,side*.22,.063,.114,.062,oval)
  }
  part(g,coat,0,1.15,0,.161,.39,.226,oval);
+ part(g,cloth,0,.974,0,.27,.073,.38);
+ part(g,cream,.155,1.29,0,.018,.06,.32);
+ part(g,cloth,.163,1.207,-.085,.028,.071,.084);
+ part(g,cloth,0,1.49,0,.16,.13,.184);
  part(g,0xc78f67,.014,1.61,0,.113,.144,.112,oval);
  part(g,cream,0,1.708,0,.14,.118,.134,oval);
  part(g,cream,.036,1.68,0,.189,.017,.138,oval);
@@ -472,6 +642,8 @@ function crew(x,z,a,coat){
 crew(-8,-19.94,-1.2,0x314463);
 crew(-9.5,-20.2,-2.3,0xb4b6b0);
 crew(6,-15.4,-.7,0x454e61);
+crew(7.16,-15.1,2.72,0x485965);
+crew(13.54,-13.11,-.28,0xa7a9a2);
 for(const x of [-15,-13.7,-6]){
  part(scene,iron,x,.28,-20.8,1.14,.92,.67);
  for(let k=0;k<4;k++)part(scene,trim,x,.12+.14*k,-20.45,.69,.026,.052);
@@ -489,6 +661,25 @@ for(let i=0;i<16;i++){
  part(scene,trim,x,.4,-21.19,.137,1.21,.1)
 }
 part(scene,trim,-16.26,1.04,-21.19,4.66,.062,.105);
+// 検修棟の扉、雨樋、窓のひさし。
+for(const x of [-18.3,-2.25]){
+ part(scene,iron,x,1.17,-21.63,1.72,2.82,.23);
+ for(const side of [-1,1]){
+  part(scene,roof,x+side*.388,1.17,-21.49,.746,2.69,.063);
+  part(scene,glass,x+side*.388,1.97,-21.44,.61,.79,.036);
+  part(scene,trim,x+side*.103,1.12,-21.417,.042,.31,.047)
+ }
+ part(scene,trim,x,2.7,-21.34,1.97,.084,1.22);
+}
+for(const z of [-25,-32,-39,-46]){
+ for(const y of [3.7,8.14]){
+  part(scene,trim,-21.07,y,z,.23,2.95,4.27);
+  part(scene,glass,-21.22,y,z,.096,2.67,3.99);
+  for(let i=-2;i<=2;i++)part(scene,trim,-21.29,y,z+i*.65,.085,2.71,.069);
+  part(scene,trim,-21.3,y,z,.095,.084,4.1);
+  part(scene,trim,-21.35,y-1.39,z,.72,.17,4.42)
+ }
+}
 const water=group(scene);water.position.set(-11,0,-30);
 
 for(const x of [-20,-16])for(const z of [-11,-7])part(water,wood,x,3,z,.45,7,.45);
@@ -501,6 +692,8 @@ for(const y of [6.8,8,9.2])disk(water,iron,-18,y,-9,3.54,.115);
 disk(water,iron,-16,2.67,-3.7,.27,6.27);part(water,iron,-16,5.67,-6.3,.55,.55,5.8);
 for(const {g,geo,color,list} of batches.values()){
  const m=new T.InstancedMesh(geo,new T.MeshStandardMaterial({color}),list.length);
+ if(color===rail||color===stripe){m.material.metalness=.63;m.material.roughness=.26;m.material.envMapIntensity=1.45}
+ if(color===glass){m.material.metalness=.44;m.material.roughness=.21}
  m.castShadow=color!==0xffe8a0;m.receiveShadow=true;
  if(color===0x92bbca)m.material.emissive.setHex(0x466978);
  if(color===0xffe8a0||color===0xffcf61)m.material.emissive.setHex(0xffae41);
@@ -511,7 +704,7 @@ function metal(root){
  root.traverse(o=>{
   if(!o.isMesh||!o.material.isMeshStandardMaterial)return;
   const m=o.material;
-  m.metalness=.64;m.roughness=.28;m.envMapIntensity=.42;
+  m.metalness=.72;m.roughness=.27;m.envMapIntensity=.52;
   finish(m,'engine')
  })
 }
@@ -562,7 +755,7 @@ function play(audio){if(sound){audio.currentTime=0;audio.play().catch(()=>{})}}
 $('#sound').onclick=e=>{
  sound=!sound;e.target.textContent=sound?'音 ON':'音 OFF';
  if(sound){
-  try{audio??=new AudioContext();audio.resume().catch(()=>{});if(stage===3||stage===7)drive(true)}catch{}
+  try{audio??=new AudioContext();audio.resume().catch(()=>{});if(rotating(stage))drive(true)}catch{}
   whistle.src='assets/audio/steam-whistle.mp3';puff.src='assets/audio/steam-puff.wav';play(whistle)}
  else{drive(false);audio?.suspend().catch(()=>{});whistle.pause();puff.pause()}
 };
@@ -587,6 +780,9 @@ canvas.onpointerup=e=>{
 $('#reset').onclick=()=>{yaw=-1.23;pitch=.74;near=false;refresh()};
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
+ if(!w||!h)return;
+ const ratio=Math.min(devicePixelRatio,1.5,Math.sqrt(2100000/(w*h)));
+ if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
  renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();refresh()
 }
 new ResizeObserver(resize).observe(canvas);
@@ -612,27 +808,45 @@ loop.onclick=()=>{
 };
 function start(k){
  clearTimeout(timer);
- if(stage===3||stage===7){drive(false);lockBridge()}
- if(k===3||k===7)drive(true);
+ if(rotating(stage)){drive(false);lockBridge()}
+ if(rotating(k))drive(true);
  stage=k;elapsed=0;last=0;nav.replaceChildren();bar.hidden=!times[k];bar.value=0;
  const n=bay+1;
- hint.textContent=['まるい転車台に機関車をのせよう','転車台のまん中まで進むよ','どの車庫に入れる？',n+'番の線路に向けて回るよ',n+'番の車庫にバックで入るよ',n+'番の車庫に入ったよ！','車庫から出るよ','出口の線路に合わせるよ','出発進行！'][k];
+ hint.textContent=['まるい転車台に機関車をのせよう','転車台のまん中まで進むよ','どの車庫に入れる？',n+'番の線路に向けて回るよ',n+'番の車庫にバックで入るよ',n+'番の車庫に入ったよ！','車庫から出るよ','出口の線路に合わせるよ','出発進行！','転車台を手前の線路に合わせるよ'][k];
  $('#engines').hidden=k!==0;
  if(k===0){near=true;yaw=-1.23;pitch=.74}
- if(k===0)action('転車台にのる',()=>{near=false;yaw=-1.23;pitch=.74;play(whistle);start(1)});
+ if(k===0)action('転車台にのる',()=>{yaw=-1.23;pitch=.74;start(ALIGN)});
  if(k===2)angles.forEach((_,i)=>action(i+1+'番',()=>{bay=i;start(3)}));
  if(k===5)action('車庫から出す',()=>{play(whistle);start(6)});
  schedule();
  refresh()
 }
-const smoke=Array.from({length:22},()=>sprite(0xfefcf3,0));
+// 大小の粒を重ねて、排気の縁が一様な円にならないようにする。
+function vapour(){
+ const c=document.createElement('canvas');c.width=c.height=128;
+ const g=c.getContext('2d');
+ for(let i=0;i<148;i++){
+  const a=noise()*2*PI,d=noise()**.7*43;
+  const x=64+cos(a)*d,y=64+sin(a)*d,r=(6+noise()*22)*(1-d*.009);
+  const edge=g.createRadialGradient(x,y,0,x,y,r);
+  edge.addColorStop(0,'rgba(255,255,255,.48)');edge.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=edge;g.fillRect(x-r,y-r,r*2,r*2)
+ }
+ return new T.CanvasTexture(c)
+}
+const steamMaps=[vapour(),vapour(),vapour()];
+const smoke=Array.from({length:22},(_,i)=>{
+ const m=sprite(i%3?0xe1dcd5:0xbdbaba,0);
+ m.material.map=steamMaps[i%3];return m
+});
+
 function steam(p,moving,u){
- const a=p.bridge;
+ const a=p.heading;
  const [lightX,lightY]=active.lamp,[chimneyX,chimneyY]=active.stack;
  lamp.position.set(p.x+lightX*cos(a),lightY,p.z-lightX*sin(a));
  lamp.scale.setScalar(active===express ? .86:1.55);
  const lift=doorLift(stage,u,bay);
- fill.position.set(19*cos(angles[bay]),4,-19*sin(angles[bay]));fill.intensity=lift*78;
+ fill.position.set(19*cos(angles[bay]),4,-19*sin(angles[bay]));fill.intensity=lift*128;
  smoke.forEach((m,i)=>{
   const age=(elapsed+i*.082)%1.804;
   m.visible=moving&&age<elapsed&&u<1;
@@ -640,13 +854,14 @@ function steam(p,moving,u){
   const q=pose(stage,Math.max(0,(elapsed-age)/times[stage]),bay);
   const rise=age/1.804;
   m.position.set(q.x+chimneyX*cos(a)+age*.74,chimneyY+age*3.6,q.z-chimneyX*sin(a)+age*.37+.23*sin(i)*rise);
-  m.scale.setScalar(1.12+rise*3.5);m.material.opacity=.74*(1-rise)**2*Math.min(1,(1-u)*9)
+  m.material.rotation=.78*i+rise*.66;
+  m.scale.setScalar(1.1+rise*4.65);m.material.opacity=.56*(1-rise)**1.73*Math.min(1,(1-u)*9)
  })
 }
 document.addEventListener('visibilitychange',()=>{
  schedule();
  if(document.hidden){drive(false);puff.pause();whistle.pause()}
- else{last=0;if(stage===3||stage===7)drive(true);refresh()}
+ else{last=0;if(rotating(stage))drive(true);refresh()}
 });
 function update(now){
  frame=0;
@@ -663,9 +878,9 @@ function update(now){
   motor.gain.gain.setTargetAtTime(.045*speed,audio.currentTime,.04)
  }
  const p=pose(stage,u,bay);
- bridge.rotation.y=train.rotation.y=p.bridge;
+ bridge.rotation.y=p.bridge;train.rotation.y=p.heading;
  doors.forEach((gate,i)=>{const lift=doorLift(stage,u,i,bay);gate.scale.y=1-lift*.97;gate.position.y=5.12*lift});
- train.position.set(p.x,0,p.z);trainPose.set(p.x,p.z,cos(p.bridge),-sin(p.bridge));
+ train.position.set(p.x,0,p.z);trainPose.set(p.x,p.z,cos(p.heading),-sin(p.heading));
  const moving=[1,4,6,8].includes(stage);
  if(moving){
   const d=stage===1?p.distance:-p.distance;
@@ -679,24 +894,29 @@ function update(now){
  const close=near?into:0;
  const portrait=Math.min(1,cam.aspect);
  const wide=T.MathUtils.smoothstep(cam.aspect,1.05,2.1);
- const focus=near?1:.57;
- const intro=near&&stage===0;
- const distance=intro?Math.max(31.8,34.7/portrait-2.9):near?Math.max(31,34/portrait):Math.max(74-15*wide,55/portrait);
+ // 空の橋の後半でカメラを引き、発車前に全体を収める。
+ const intro=near&&(stage===0||stage===ALIGN);
+ const pull=intro&&stage===ALIGN?T.MathUtils.smoothstep(u,.36,1):0;
+ const focus=near?1-.43*pull:.57;
+ const distance=intro?Math.max(35.7,41.4/portrait-5.7):near?Math.max(31,34/portrait):Math.max(74-15*wide,55/portrait);
  // 縦画面では画角を広げて、後方の工場棟までカメラが下がらないようにする。
- const range=intro?Math.min(41,distance):distance;
- cam.fov=intro?2*Math.atan(Math.tan(15.5*PI/180)*distance/range)*180/PI:42;
+ const range=intro?T.MathUtils.lerp(Math.min(41,distance),Math.max(74-15*wide,55/portrait),pull):distance;
+ cam.fov=intro?T.MathUtils.lerp(2*Math.atan(Math.tan(13.55*PI/180)*distance/Math.min(41,distance))*180/PI,42,pull):42;
  cam.updateProjectionMatrix();
  const haze=Math.max(0,range-50);
- scene.fog.near=55+haze;scene.fog.far=176+haze;
- const heading=yaw+(intro ? .19-.19*(1-portrait):near ? .53 : wide*.24);
- const elev=intro?Math.max(.09,pitch-.456+.16*(1-portrait)):near?Math.max(.13,pitch-.4):pitch;
+ scene.fog.near=81+haze;scene.fog.far=195+haze;
+ const heading=yaw+(intro ? T.MathUtils.lerp(.25-.22*(1-portrait),wide*.24,pull):near ? .53 : wide*.24);
+ const elev=intro?T.MathUtils.lerp(Math.max(.09,pitch-.504+.19*(1-portrait)),pitch,pull):near?Math.max(.13,pitch-.4):pitch;
  const axis=angles[bay];
- const x=p.x*focus+(intro ? 3.3*portrait:near?0:3),z=p.z*focus+(intro?1.39*portrait:0);
+ const x=p.x*focus+(intro ? T.MathUtils.lerp(3.3*portrait-2.2*(1-portrait),3,pull):near?0:3),z=p.z*focus+(intro?(1.18*portrait**3-1.24*(1-portrait))*(1-pull):0);
  cam.position.set(x+range*cos(elev)*sin(heading),2+range*sin(elev),z+range*cos(elev)*cos(heading));
  const side=T.MathUtils.clamp((yaw+1.23)*3,-1.35,1.35);
  const eye=p.distance-active.half-Math.max(7.9,5.9/portrait);
  cam.position.lerp(new T.Vector3(eye*cos(axis)+side*sin(axis),T.MathUtils.clamp(2.38+(pitch-.74)*4,1.1,4),-eye*sin(axis)+side*cos(axis)),close);
- cam.lookAt(x-close*8*cos(axis),intro?3.22:2,z+close*8*sin(axis));
+ cam.lookAt(x-close*8*cos(axis),intro?2.63-.63*pull:2,z+close*8*sin(axis));
+ // 光源を背面から見た場合、煙室の向こうには光芒が出ない。
+ const towards=(cam.position.x-p.x)*cos(p.heading)-(cam.position.z-p.z)*sin(p.heading);
+ lamp.material.opacity=T.MathUtils.smoothstep(towards,active.half-1,active.half+5);
  labels.forEach((label,i)=>{
   label.visible=stage>=2&&stage<=6&&(!near||p.distance<5);
   label.scale.setScalar(stage===2||stage>=3&&stage<=6&&bay===i?4.35:3.45);
@@ -705,9 +925,10 @@ function update(now){
  $('#reset').hidden=yaw===-1.23&&pitch===.74;
  const caption=near?'全体を見る':into>.9?'正面から見る':'近くで見る';
  if($('#view').textContent!==caption)$('#view').textContent=caption;
- renderer.render(scene,cam);
+ photograph();
  if(duration&&!nav.childElementCount){
   if(u<1)refresh();
+  else if(stage===ALIGN){near=false;play(whistle);start(1)}
   else if(stage===8){action('もう一度あそぶ',()=>start(0));bar.hidden=true;hint.textContent='いってらっしゃい！';schedule()}
   else start(nextStage(stage,bay))
  }
