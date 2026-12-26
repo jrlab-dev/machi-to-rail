@@ -1,17 +1,23 @@
 import * as T from 'three';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {prepareSteamMotion,animateSteamMotion} from './steam-motion.mjs';
-import {angles,pose,times} from './sl-route.mjs';
+import {angles,pose,times,doorLift,nextStage} from './sl-route.mjs?v=depot2';
 const $=s=>document.querySelector(s),canvas=$('canvas'),scene=new T.Scene(),cam=new T.PerspectiveCamera(42,1,.2,400);
 const renderer=new T.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
-scene.background=new T.Color(0xcce9ed);scene.fog=new T.FogExp2(0xd6e6df,.004);
-const sun=new T.DirectionalLight(0xffefd3,2.15);sun.position.set(-40,80,38);
-scene.add(sun,new T.HemisphereLight(0xfff8e9,0xc1b3a4,2.15));
+scene.background=new T.Color(0xb7def3);scene.fog=new T.Fog(0xd5e4df,84,211);
+const sun=new T.DirectionalLight(0xffedcc,2.65);sun.position.set(-42,59,29);
+scene.add(sun,new T.HemisphereLight(0xfff9ef,0x99a2b0,1.7));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=T.PCFShadowMap;
+sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-48,right:48,top:45,bottom:-45,near:1,far:155});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.045;sun.shadow.bias=-.00032;
 const {PI,sin,cos}=Math;
 function group(parent,angle=0){const g=new T.Group();parent.add(g);g.rotation.y=angle;return g}
 const bridge=group(scene),cube=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,80),pine=new T.ConeGeometry(1,1,8);
-const iron=0x304147,rail=0xa1a8a8,wood=0x695143,cream=0xffe4b5,red=0xb55136,roof=0x346166,gold=0xf9af31;
+const iron=0x304147,rail=0xa1a8a8,wood=0x695143,cream=0xffe4b5,red=0xa54830,roof=0x2b4c54,gold=0xf9af31;
 const batches=new Map();
 function part(g,color,x,y,z,w,h,d,geo=cube,tilt=0){
  const key=[g.id,geo.id,color].join('/');
@@ -25,28 +31,80 @@ function track(g,from,to){
  for(let j=from+.3;j<to;j+=.72)part(g,wood,j,-.18,0,.26,.13,2.8);
  for(const z of [-.76,.76])part(g,rail,x,-.06,z,l,.12,.13);
 }
-part(scene,0x91ae70,0,-1,0,330,1,330);
-disk(scene,0xc5ac87,0,-.49,0,53,.08);
-disk(scene,0xaaa28d,0,-.4,0,13.5,.12);
-disk(scene,0x464950,0,-.33,0,12.53,.05);
-disk(scene,rail,0,-.28,0,11.6,.06);disk(scene,0x696660,0,-.24,0,11.42,.05);
-for(let i=0;i<80;i++){
- const a=i*PI/40;part(scene,i%2?iron:gold,12.93*cos(a),-.29,12.93*sin(a),.42,.06,.42)
+// 同じ粒模様を繰り返し、通信なしで敷地の砕石を描く。
+let noiseSeed=91;
+function noise(){noiseSeed=noiseSeed*16807%2147483647;return noiseSeed/2147483647}
+const stone=document.createElement('canvas');stone.width=stone.height=256;
+const ctx=stone.getContext('2d');ctx.fillStyle='#cfc3ac';ctx.fillRect(0,0,256,256);
+for(let i=0;i<22000;i++){
+ const l=100+noise()*150;ctx.fillStyle='rgba('+l+','+l+','+l+',.48)';
+ ctx.fillRect(noise()*256,noise()*256,1+noise()*4,1+noise()*3)
 }
+const grit=new T.CanvasTexture(stone);grit.wrapS=grit.wrapT=T.RepeatWrapping;grit.repeat.set(13,13);grit.colorSpace=T.SRGBColorSpace;grit.anisotropy=4;
+function ring(inner,outer,y,color,map=null){
+ const m=new T.Mesh(new T.RingGeometry(inner,outer,128),new T.MeshStandardMaterial({color,map}));
+ m.rotation.x=-PI/2;m.position.y=y;m.receiveShadow=true;scene.add(m)
+}
+ring(48,195,-.5,0x8ba560);ring(13.35,48.05,-.45,0xe5d2b6,grit);
+ring(12.54,13.4,-.32,0xe5d5b7);
+const wall=new T.Mesh(new T.CylinderGeometry(12.55,12.55,2,128,1,true),new T.MeshStandardMaterial({side:T.BackSide,color:0x9c8d7b}));
+wall.position.y=-1.32;wall.receiveShadow=true;scene.add(wall);
+disk(scene,0x534d46,0,-2.15,0,12.59,.2);
+ring(11.12,11.36,-1.94,rail);ring(10.8,11.65,-2.02,wood);
+disk(scene,iron,0,-1.45,0,1.7,1.25);
+for(let i=0;i<96;i++){
+ const a=i*PI/48;
+ part(scene,i%2?iron:gold,12.95*cos(a),-.29,12.95*sin(a),.42,.06,.42);
+ part(scene,0x756a5d,12.43*cos(a),-1.2,12.43*sin(a),.12,1.65,.12)
+}
+for(const s of [-1,1]){
+ part(bridge,iron,0,-.8,s*2,24.55,1.13,.18);
+ part(bridge,0x9e472d,0,-1.36,s*2,24.55,.16,.33);
+ for(let x=-12;x<=12;x++){
+  part(bridge,0xa95035,x,-.8,s*2.13,.12,1.12,.13);
+  for(const y of [-.42,-1.17])part(bridge,cream,x,y,s*2.22,.08,.08,.05);
+ }
+ part(bridge,iron,s*11.2,-1.51,0,.8,.84,3.2);
+ for(let x=-12;x<=12;x+=.33)part(bridge,wood,x,.018,s*1.77,.3,.045,.8)
+}
+// 橋と一緒に動く操作室。車体との間隔は45cm以上。
+part(bridge,iron,-7,-.23,-2.86,3,.36,2.3);
+part(bridge,0xb94b2d,-7,.55,-2.92,2.54,1.24,1.65);
+part(bridge,0x486576,-7,1.83,-2.92,2.46,1.36,1.6);
+for(const x of [-8.2,-7,-5.8])for(const z of [-3.72,-2.13])part(bridge,cream,x,1.82,z,.12,1.45,.12);
+part(bridge,cream,-7,1.12,-2.92,2.75,.14,1.84);
+part(bridge,roof,-7,2.58,-2.92,3,.22,2.14);
+disk(bridge,gold,-7,2.88,-2.92,.23,.42);
 track(scene,-63,-12.5);
-part(bridge,iron,0,-.23,0,24.9,.21,4.6);track(bridge,-12.48,12.48);
+part(bridge,iron,0,-.23,0,24.46,.21,4.6);track(bridge,-12.48,12.48);
 for(const s of [-1,1]){
  part(bridge,0x957450,0,-.08,s*1.82,24.5,.17,.84);
- for(let i=-12;i<=12;i+=2)part(bridge,gold,i,.52,s*2.18,.075,1.04,.075);
- for(const y of [.5,1])part(bridge,gold,0,y,s*2.18,24,.08,.08);
+ for(let i=-12;i<=12;i+=2)if(s>0||i<-8||i>-6)part(bridge,gold,i,.52,s*2.18,.075,1.04,.075);
+ for(const y of [.5,1]){
+  if(s>0)part(bridge,gold,0,y,s*2.18,24,.08,.08);
+  else for(const [x,w] of [[-10.125,3.75],[3.125,17.75]])part(bridge,gold,x,y,s*2.18,w,.08,.08)
+ }
 }
+const labels=[],doors=[];
+const fill=new T.PointLight(0xffe5ad,0,18);scene.add(fill);
+const glow=document.createElement('canvas');glow.width=glow.height=128;
+const brush=glow.getContext('2d'),fade=brush.createRadialGradient(64,64,0,64,64,64);
+fade.addColorStop(0,'#ffffffff');fade.addColorStop(.36,'#ffffff9d');fade.addColorStop(1,'#ffffff00');brush.fillStyle=fade;brush.fillRect(0,0,128,128);
+const halo=new T.CanvasTexture(glow);
+function sprite(color,opacity=1){
+ const m=new T.Sprite(new T.SpriteMaterial({map:halo,color,transparent:true,opacity,depthWrite:false}));scene.add(m);return m
+}
+const lamp=sprite(0xffe282);lamp.scale.setScalar(1.55);lamp.material.blending=T.AdditiveBlending;
+
 function sign(g,n){
- const c=document.createElement('canvas');c.width=c.height=128;const p=c.getContext('2d');
- p.fillStyle='#ffdb84';p.fillRect(0,0,128,128);p.fillStyle='#173b35';p.font='bold 112px sans-serif';p.textAlign='center';p.fillText(n,64,105);
+ const c=document.createElement('canvas');c.width=c.height=192;const p=c.getContext('2d');
+ p.fillStyle='#173831';p.strokeStyle='#ffe1a0';p.lineWidth=10;p.beginPath();p.arc(96,96,87,0,PI*2);p.fill();p.stroke();
+ p.fillStyle='#fff4db';p.font='bold 132px system-ui';p.textAlign='center';p.fillText(n,96,143);
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
- const label=new T.Sprite(new T.SpriteMaterial({map:tex}));label.renderOrder=3;label.material.depthTest=false;label.position.set(19.6,10.1,0);label.scale.set(3.5,3.5,1);g.add(label)
+ const label=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true}));
+ label.position.set(19.15,8.45,0);label.material.depthTest=false;label.renderOrder=2;label.scale.setScalar(3.45);labels.push(label);g.add(label)
 }
-const buildings=[];
+
 for(const z of [-17,17]){
  for(let i=-7;i<=7;i++){
   const x=-25+i*2;
@@ -66,7 +124,7 @@ for(const x of [-25,-22,-19]){
 }
 
 angles.forEach((angle,i)=>{
- const line=group(scene,angle),g=group(line);buildings.push(g);track(line,12.5,44);
+ const line=group(scene,angle),g=group(line);track(line,12.5,44);
  part(line,0x797367,32,-.34,0,23,.17,8.4);
  part(line,red,43,.52,0,.5,1,3);
  for(const side of [-1,1]){
@@ -91,44 +149,150 @@ angles.forEach((angle,i)=>{
  part(g,red,21,6.03,0,1,1.73,8);part(g,cream,20.4,5.2,0,.22,.32,8.4);
  part(g,roof,32,7.98,0,25,.24,.45);
  for(let j=0;j<8;j++)part(g,red,21,6.9+j*.13,0,.9,.14,6.4-j*.8);
- for(const z of [-3.35,3.35])part(g,0xffcf61,20.35,4.45,z,.48,.7,.42);
+ for(const z of [-3.35,3.35])part(g,0xffcf61,20.14,4.45,z,.48,.7,.42);
+ const gate=group(g);doors.push(gate);
+ for(let k=0;k<15;k++)part(gate,k%2?roof:0x416469,20.89,-.08+k*.36,0,.18,.35,5.17);
+ for(const z of [-2.35,0,2.35])part(gate,iron,20.75,2.44,z,.14,5.41,.14);
+ for(const z of [-1.19,1.19]){
+  part(gate,cream,20.69,3.4,z,.12,1.24,1.97);
+  part(gate,0x375663,20.6,3.4,z,.1,1.06,1.76);
+  part(gate,cream,20.54,3.4,z,.07,1.09,.08)
+ }
+ part(gate,gold,20.72,.12,0,.24,.24,5.12);
+ for(const z of [-3.32,3.32]){
+  for(let k=0;k<14;k++)part(g,0xc06a47,20.54,k*.41,z,.11,.055,1.46);
+  part(g,cream,20.42,.25,z,.42,1.05,1.61);
+  part(g,iron,20.17,4.92,z,.78,.18,.82);
+  part(g,iron,20.2,4.04,z,.57,.1,.57)
+ }
+ for(let x=22;x<44;x+=4){
+  part(g,iron,x,5.81,0,.22,.21,7.7);
+  part(g,0xffe8a0,x,5.59,0,.6,.17,2.2);
+  for(const z of [-3.57,3.57])part(g,iron,x,2.71,z,.23,6.27,.24)
+ }
+ for(const x of [25,35]){
+  part(g,iron,x,8,0,5,1.1,1.52);
+  part(g,roof,x,8.65,0,5.5,.25,2.2);
+  for(const z of [-.8,.8])for(let k=-2;k<=2;k++)part(g,0x9fc2bc,x+k*.91,8.23,z,.76,.51,.09);
+ }
+ for(const z of [-3.32,3.32]){
+ const light=sprite(0xffc15c,.62);g.add(light);light.position.set(19.85,4.45,z);light.scale.setScalar(2.1)
+}
+// 庫内の採光窓と手すり
+ for(const z of [-3.73,3.73]){
+  for(let j=0;j<5;j++){
+   const x=23.4+j*4.5;
+   part(g,cream,x,3.35,z,3,2.5,.08);
+   part(g,0x92bbca,x,3.35,z*.986,2.78,2.3,.07);
+   part(g,iron,x,3.35,z*.97,2.84,.09,.08);
+   part(g,iron,x,3.35,z*.97,.1,2.37,.08)
+  }
+  for(let x=22;x<=42;x+=2)part(g,gold,x,.4,z*.72,.08,1.18,.08);
+  part(g,gold,32,.96,z*.72,20,.09,.09);
+ }
  sign(g,i+1);
 });
 let seed=27;function random(){seed=48271*seed%2147483647;return seed/2147483647}
-for(let j=0;j<230;j++){
- const a=random()*PI*2,r=52+random()*26,x=r*cos(a),z=r*sin(a),h=3+random()*6;
+for(let j=0;j<320;j++){
+ const a=random()*PI*2,r=48+random()*25,x=r*cos(a),z=r*sin(a),h=3+random()*6;
  if(Math.abs(z)<5)continue;
  part(scene,wood,x,1,z,.6,3,.6);
  for(let i=0;i<3;i++)part(scene,[0x326652,0x487e54,0x639455][i],x,h*(.42+i*.23),z,h*(.38-.06*i),h*.7,h*(.38-.06*i),pine)
 }
-for(let i=0;i<36;i++)part(scene,0x799d89,110*cos(i),3,110*sin(i),32,30+random()*48,32,pine);
-for(let i=0;i<550;i++){
+const bush=new T.DodecahedronGeometry(1,0);
+for(let i=0;i<48;i++)part(scene,i%2?0x72938a:0x527975,115*cos(i),-6,115*sin(i),34,18+random()*27,34,bush);
+for(let i=0;i<190;i++){
  const x=random()*100-50,z=random()*100-50;if(Math.hypot(x,z)<15||Math.hypot(x,z)>51)continue;
- part(scene,i%2?0xb8a17f:0xd1b996,x,-.446,z,.35+random(),.015,.24)
+ part(scene,i%2?0xaa957a:0xc1ac92,x,-.446,z,.35+random(),.015,.24)
 }
 // 給水塔
 for(const x of [-20,-16])for(const z of [-11,-7])part(scene,wood,x,3,z,.45,7,.45);
 disk(scene,roof,-18,8,-9,3.5,4);for(const y of [6,9.85])disk(scene,iron,-18,y,-9,3.63,.28);
 part(scene,red,-18,11,-9,4,2,4,pine);
+// 水槽の帯、点検はしご、給水管
+for(let i=0;i<16;i++)part(scene,iron,-18,i*.57,-5.36,1.14,.08,.12);
+for(const x of [-18.55,-17.45])part(scene,iron,x,4.5,-5.36,.09,10,.09);
+for(const y of [6.8,8,9.2])disk(scene,iron,-18,y,-9,3.54,.115);
+disk(scene,iron,-16,2.67,-3.7,.27,6.27);part(scene,iron,-16,5.67,-6.3,.55,.55,5.8);
+for(let i=0;i<125;i++){
+ const a=noise()*PI*2,r=31+noise()*20,x=r*cos(a),z=r*sin(a);
+ if(Math.abs(z)<6 || x>0&&Math.abs(z)<x*.52+6)continue;
+ const h=1+noise()*2.6;
+ for(let k=0;k<3;k++)part(scene,[0x496c36,0x729643,0x92a748][k],x+k*.58,h*.2,z,h*.62,h*(1-.15*k),h*.64,bush)
+}
 for(const {g,geo,color,list} of batches.values()){
  const m=new T.InstancedMesh(geo,new T.MeshStandardMaterial({color}),list.length);
+ m.castShadow=color!==0xffe8a0;m.receiveShadow=true;
+ if(color===0x92bbca)m.material.emissive.setHex(0x466978);
+ if(color===0xffe8a0||color===0xffcf61)m.material.emissive.setHex(0xffae41);
  list.forEach((matrix,i)=>m.setMatrixAt(i,matrix));g.add(m)
 }
 batches.clear();
 const hint=$('#hint'),bar=$('progress'),nav=$('nav');
 let stage=0,bay=1,elapsed=0,train,motion,near=false,yaw=-1.23,pitch=.74,drag,sound=false,last=0,frame=0;
+// 減速機の低い振動を橋の回転に合わせて変える。停止時は発音を止める。
+let audio,motor;
+function drive(on){
+ if(!on){
+  if(motor){motor.stop();motor=null}
+  return
+ }
+ if(!sound||!audio||motor)return;
+ const src=audio.createOscillator(),gain=audio.createGain();
+ const gravel=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
+ const samples=gravel.getChannelData(0);
+ for(let i=0;i<samples.length;i++)samples[i]=(noise()*2-1)*(.46+.54*Math.pow(Math.cos(i*PI*12/audio.sampleRate),10));
+ const roll=audio.createBufferSource(),filter=audio.createBiquadFilter(),level=audio.createGain();
+ roll.buffer=gravel;roll.loop=true;filter.type='bandpass';filter.frequency.value=485;filter.Q.value=1.15;
+ level.gain.value=0;roll.connect(filter).connect(level).connect(audio.destination);roll.start();
+ src.type='triangle';src.frequency.value=50;gain.gain.value=0;
+ src.connect(gain).connect(audio.destination);src.start();
+ motor={src,gain,level,roll,stop(){
+  level.gain.setTargetAtTime(0,audio.currentTime,.025);roll.stop(audio.currentTime+.16);
+  gain.gain.setTargetAtTime(0,audio.currentTime,.025);src.stop(audio.currentTime+.16)
+ }}
+}
+function lockBridge(){
+ if(!sound||!audio)return;
+ for(const delay of [0,.085]){
+  const t=audio.currentTime+delay;
+  for(const hz of [146,453,1182]){
+   const node=audio.createOscillator(),gain=audio.createGain();
+   node.type='triangle';node.frequency.value=hz*(delay ? .86 : 1);
+   gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(15/hz,t+.003);
+   gain.gain.exponentialRampToValueAtTime(.0001,t+.17);
+   node.connect(gain).connect(audio.destination);node.start(t);node.stop(t+.18)
+  }
+ }
+}
 const whistle=new Audio(),puff=new Audio();whistle.volume=.32;puff.volume=.28;
 function play(audio){if(sound){audio.currentTime=0;audio.play().catch(()=>{})}}
 $('#sound').onclick=e=>{
  sound=!sound;e.target.textContent=sound?'音 ON':'音 OFF';
- if(sound){whistle.src='assets/audio/steam-whistle.mp3';puff.src='assets/audio/steam-puff.wav';play(whistle)}
- else{whistle.pause();puff.pause()}
+ if(sound){
+  try{audio??=new AudioContext();audio.resume().catch(()=>{});if(stage===3||stage===7)drive(true)}catch{}
+  whistle.src='assets/audio/steam-whistle.mp3';puff.src='assets/audio/steam-puff.wav';play(whistle)}
+ else{drive(false);audio?.suspend().catch(()=>{});whistle.pause();puff.pause()}
 };
 function refresh(){if(!frame)frame=requestAnimationFrame(update)}
 $('#view').onclick=e=>{near=!near;e.target.textContent=near?'全体を見る':'近くで見る';refresh()};
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]};
 canvas.onpointermove=e=>{if(!drag)return;yaw=drag[2]-(e.clientX-drag[0])*.008;pitch=T.MathUtils.clamp(drag[3]+(e.clientY-drag[1])*.006,.12,1.48);refresh()};
-canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
+canvas.onpointercancel=()=>drag=null;
+canvas.onpointerup=e=>{
+ const tap=drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<9;drag=null;
+ if(!tap||stage!==2)return;
+ const r=canvas.getBoundingClientRect();
+ let index=-1,best=32;
+ labels.forEach((m,i)=>{
+  if(!m.visible)return;
+  const v=m.getWorldPosition(new T.Vector3()).project(cam);
+  const d=Math.hypot((1+v.x)*r.width/2+r.left-e.clientX,(1-v.y)*r.height/2+r.top-e.clientY);
+  if(d<best){index=i;best=d}
+ });
+ if(index!==-1)nav.children[index]?.click()
+};
+$('#reset').onclick=()=>{yaw=-1.23;pitch=.74;near=false;refresh()};
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
  renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();refresh()
@@ -136,61 +300,96 @@ function resize(){
 new ResizeObserver(resize).observe(canvas);
 function action(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;nav.append(b)}
 function start(k){
+ if(stage===3||stage===7){drive(false);lockBridge()}
+ if(k===3||k===7)drive(true);
  stage=k;elapsed=0;last=0;nav.replaceChildren();bar.hidden=!times[k];bar.value=0;
  const n=bay+1;
  hint.textContent=['まるい転車台に機関車をのせよう','転車台のまん中まで進むよ','どの車庫に入れる？',n+'番の線路に向けて回るよ',n+'番の車庫にバックで入るよ',n+'番の車庫に入ったよ！','車庫から出るよ','出口の線路に合わせるよ','出発進行！'][k];
+ if(k===0){near=false;yaw=-1.23;pitch=.74}
  if(k===0)action('転車台にのる',()=>{play(whistle);start(1)});
  if(k===2)angles.forEach((_,i)=>action(i+1+'番',()=>{bay=i;start(3)}));
  if(k===5)action('車庫から出す',()=>{play(whistle);start(6)});
  refresh()
 }
-const smoke=[];
-for(let i=0;i<9;i++){
- const m=new T.Mesh(new T.IcosahedronGeometry(1,1),new T.MeshBasicMaterial({color:0xfff9eb,transparent:true,depthWrite:false}));
- scene.add(m);smoke.push(m)
+const smoke=Array.from({length:22},()=>sprite(0xfefcf3,0));
+function steam(p,moving,u){
+ const a=p.bridge;
+ lamp.position.set(p.x+8.84*cos(a),3.49,p.z-8.84*sin(a));
+ const lift=doorLift(stage,u,bay);
+ fill.position.set(19*cos(angles[bay]),4,-19*sin(angles[bay]));fill.intensity=lift*78;
+ smoke.forEach((m,i)=>{
+  const age=(elapsed+i*.082)%1.804;
+  m.visible=moving&&age<elapsed&&u<1;
+  if(!m.visible)return;
+  const q=pose(stage,Math.max(0,(elapsed-age)/times[stage]),bay);
+  const rise=age/1.804;
+  m.position.set(q.x+7.65*cos(a)+age*.74,3.86+age*3.6,q.z-7.65*sin(a)+age*.37+.23*sin(i)*rise);
+  m.scale.setScalar(1.12+rise*3.5);m.material.opacity=.74*(1-rise)**2*Math.min(1,(1-u)*9)
+ })
 }
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){drive(false);puff.pause();whistle.pause()}
+ else{last=0;if(stage===3||stage===7)drive(true);refresh()}
+});
 function update(now){
  frame=0;
  const dt=last?Math.min(.12,(now-last)/1000):0;last=now;
- if(!train)return;
+ if(!train||document.hidden)return;
  const duration=times[stage];elapsed+=dt;
  const u=duration?Math.min(1,elapsed/duration):0;
  bar.value=u;
+ if(motor){
+  const speed=4*u*(1-u);
+  motor.src.frequency.setTargetAtTime(57+speed*57,audio.currentTime,.04);
+  motor.roll.playbackRate.setTargetAtTime(.32+.65*speed,audio.currentTime,.04);
+  motor.level.gain.setTargetAtTime(.24*speed,audio.currentTime,.04);
+  motor.gain.gain.setTargetAtTime(.045*speed,audio.currentTime,.04)
+ }
  const p=pose(stage,u,bay);
  bridge.rotation.y=train.rotation.y=p.bridge;
+ doors.forEach((gate,i)=>{const lift=doorLift(stage,u,i,bay);gate.scale.y=1-lift*.97;gate.position.y=5.12*lift});
  train.position.set(p.x,0,p.z);
  const moving=[1,4,6,8].includes(stage);
  if(moving){
   const d=stage===1?p.distance:-p.distance;
   const old=motion?.previous?.[0]??d;
-  if(Math.floor(d/3)!==Math.floor(old/3))play(puff);
+  if(Math.floor((d+1.5)/3)!==Math.floor((old+1.5)/3))play(puff);
   animateSteamMotion(motion,[d,0,0])
  }else if(motion)motion.previous=null;
- smoke.forEach((m,i)=>{
-  m.visible=moving&&u<.99;if(!m.visible)return;
-  const t=(elapsed*.72+i/smoke.length)%1;
-  m.position.set(p.x+7.65*cos(p.bridge)-t*1.4,3.9+t*4,p.z-7.65*sin(p.bridge)+t*.4);
-  m.scale.setScalar(.32+t*1.25);m.material.opacity=(1-t)*.52*Math.min(1,elapsed*2,(1-u)*9)
- });
- const focus=near?1:.57,dist=near?Math.max(30,32/cam.aspect):Math.max(76,54/cam.aspect);
+ steam(p,moving,u);
+ // 入庫時は線路の正面へ回り込み、扉越しに機関車の顔を追う。
+ const into=T.MathUtils.smoothstep(p.distance,1,21);
+ const close=near?into:0;
+ const portrait=Math.min(1,cam.aspect);
+ const wide=T.MathUtils.smoothstep(cam.aspect,1.05,2.1);
+ const focus=near?1:.57;
+ const distance=near?Math.max(31,32/portrait):Math.max(74-15*wide,55/portrait);
+ const heading=yaw+(near ? .82 : wide*.76);
+ const elev=near?Math.max(.13,pitch-.4):pitch;
+ const axis=angles[bay];
  const x=p.x*focus+(near?0:3),z=p.z*focus;
- const heading=yaw+(near ? .82 : 0),elev=near?Math.max(.13,pitch-.4):pitch;
- cam.position.set(x+dist*cos(elev)*sin(heading),2+dist*sin(elev),z+dist*cos(elev)*cos(heading));
- cam.lookAt(x,2,z);
- // 近くでは屋根と壁を外し、隣の車庫に隠れず車輪まで見えるようにする。
- const inside=near&&p.distance>10;
- buildings.forEach(b=>{b.visible=!inside});
- const caption=inside?'車庫を外から見る':near?'全体を見る':'近くで見る';
+ cam.position.set(x+distance*cos(elev)*sin(heading),2+distance*sin(elev),z+distance*cos(elev)*cos(heading));
+ const side=T.MathUtils.clamp((yaw+1.23)*3,-1.35,1.35);
+ const eye=p.distance-10-Math.max(7.9,5.9/portrait);
+ cam.position.lerp(new T.Vector3(eye*cos(axis)+side*sin(axis),T.MathUtils.clamp(2.38+(pitch-.74)*4,1.1,4),-eye*sin(axis)+side*cos(axis)),close);
+ cam.lookAt(x-close*8*cos(axis),2,z+close*8*sin(axis));
+ labels.forEach((label,i)=>{
+  label.visible=!near||p.distance<5;
+  label.scale.setScalar(stage===2||stage>=3&&stage<=6&&bay===i?4.35:3.45);
+  label.material.opacity=stage>=3&&stage<=6&&bay!==i ? .64 : 1;
+ });
+ $('#reset').hidden=yaw===-1.23&&pitch===.74;
+ const caption=near?'全体を見る':into>.9?'正面から見る':'近くで見る';
  if($('#view').textContent!==caption)$('#view').textContent=caption;
  renderer.render(scene,cam);
  if(duration&&!nav.childElementCount){
   if(u<1)refresh();
   else if(stage===8){action('もう一度あそぶ',()=>start(0));bar.hidden=true;hint.textContent='いってらっしゃい！'}
-  else start(stage+1)
+  else start(nextStage(stage,bay))
  }
 }
 new GLTFLoader().load('assets/steam-cab.glb',g=>{
- train=g.scene;motion=prepareSteamMotion(train);scene.add(train);
+ train=g.scene;train.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});motion=prepareSteamMotion(train);scene.add(train);
  partShadow(train);start(0)
 },undefined,()=>{bar.hidden=true;hint.textContent='機関車を読み込めませんでした';action('もう一度',()=>location.reload())});
 function partShadow(root){

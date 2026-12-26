@@ -8,9 +8,20 @@ header a,header button{font-size:13px;padding:11px 9px}main{min-height:0;positio
 footer{flex-direction:column;padding:12px 4px max(14px,env(safe-area-inset-bottom));text-align:center}nav button{background:#185345;color:white;box-shadow:0 3px #0a382e;padding:10px clamp(14px,5vw,44px)}
 nav button:hover{background:#246858}nav:empty{display:none}#hint{font-size:clamp(14px,4vw,18px)}progress{accent-color:#bc602c;width:min(70vw,340px);height:18px}footer{min-height:105px}
 @media(max-height:500px){footer{min-height:62px;flex-direction:row;padding:6px}header{padding:2px 10px}nav button{padding:6px 14px}}
+header{background:#163d36;color:#fff7df;border-bottom:3px solid #d6ab63}
+header a,header button{color:inherit;background:#ffffff14;border:1px solid #f9e0ad50}
+#reset{position:absolute;left:10px;bottom:10px;background:#fffde9ef;font-size:14px}
+#view,#reset{box-shadow:0 2px 6px #20170242}
+footer{border-top:3px solid #d6ab63;background:linear-gradient(#fffbee,#f4edda)}
+nav button{min-width:76px;letter-spacing:.04em}
+progress{height:9px;border:0;border-radius:10px;overflow:hidden}
+progress::-webkit-progress-bar{background:#ded8c5}
+progress::-webkit-progress-value{background:#b0582a}
+@media(max-height:500px){nav button{min-width:60px}progress{width:30vw}footer{gap:16px}}
+@media(max-width:350px){header{padding:5px;gap:3px}header a,header button{padding:11px 5px}}
 </style>
 <header><a href="./">‹ 街を選ぶ</a><h1>蒸気機関車の転車台</h1><button id="sound">音 OFF</button></header>
-<main><canvas aria-label="蒸気機関車と３つの車庫。指で動かすと見る方向が変わるよ"></canvas><button id="view">近くで見る</button></main>
+<main><canvas aria-label="蒸気機関車と３つの車庫。指で動かすと見る方向が変わるよ"></canvas><button id="reset" hidden>向きをもどす</button><button id="view">近くで見る</button></main>
 <footer><div id="hint" aria-live="polite">機関車をよんでいるよ…</div><nav></nav><progress aria-label="進みぐあい"></progress></footer>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-<script type="module" src="sl-yard.mjs"></script></html>
+<script type="module" src="sl-yard.mjs?v=depot2"></script></html>
