@@ -19,9 +19,13 @@ progress::-webkit-progress-bar{background:#ded8c5}
 progress::-webkit-progress-value{background:#b0582a}
 @media(max-height:500px){nav button{min-width:60px}progress{width:30vw}footer{gap:16px}}
 @media(max-width:350px){header{padding:5px;gap:3px}header a,header button{padding:11px 5px}}
+#engines{position:absolute;top:10px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:3px;background:#fff9eefa;border-radius:15px;box-shadow:0 2px 6px #182f3433}
+#engines button{font-size:14px;padding:9px 14px;background:transparent}
+#engines button[aria-pressed=true]{color:#fff2ce;background:#223334}
+@media(max-height:500px){#engines{top:4px}#engines button{padding:4px 10px;min-height:36px}}
 </style>
 <header><a href="./">‹ 街を選ぶ</a><h1>蒸気機関車の転車台</h1><button id="sound">音 OFF</button></header>
-<main><canvas aria-label="蒸気機関車と３つの車庫。指で動かすと見る方向が変わるよ"></canvas><button id="reset" hidden>向きをもどす</button><button id="view">近くで見る</button></main>
+<main><canvas aria-label="蒸気機関車と３つの車庫。指で動かすと見る方向が変わるよ"></canvas><div id="engines" role="group" aria-label="機関車を選ぶ"><button id="black">夜岳 01</button><button id="green">森の蒸気号</button></div><button id="reset" hidden>向きをもどす</button><button id="view">近くで見る</button></main>
 <footer><div id="hint" aria-live="polite">機関車をよんでいるよ…</div><nav></nav><progress aria-label="進みぐあい"></progress></footer>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-<script type="module" src="sl-yard.mjs?v=depot2"></script></html>
+<script type="module" src="sl-yard.mjs?v=coal1"></script></html>

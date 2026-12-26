@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
+import {createExpress,dimensions} from './night-steam.mjs?v=coal1';
 import {prepareSteamMotion,animateSteamMotion} from './steam-motion.mjs';
 import {angles,pose,times,doorLift,nextStage} from './sl-route.mjs?v=depot2';
 const $=s=>document.querySelector(s),canvas=$('canvas'),scene=new T.Scene(),cam=new T.PerspectiveCamera(42,1,.2,400);
@@ -117,10 +117,10 @@ for(const z of [-17,17]){
   part(scene,0x568050,x,3,z*1.25,2,5,2,pine)
  }
 }
-for(const x of [-25,-22,-19]){
- part(scene,wood,x,.39,8,2.8,1.7,4);
- for(const z of [6.1,9.9])for(const dx of [-1,0,1])part(scene,iron,x+dx,.4,z,.14,1.78,.18)
- part(scene,iron,x,1.35,8,1.4,1,1.9,pine)
+for(const x of [-15,-12,-9]){
+ part(scene,wood,x,.39,15,2.8,1.7,4);
+ for(const z of [13.1,16.9])for(const dx of [-1,0,1])part(scene,iron,x+dx,.4,z,.14,1.78,.18)
+ part(scene,iron,x,1.35,15,1.4,1,1.9,pine)
 }
 
 angles.forEach((angle,i)=>{
@@ -305,8 +305,9 @@ function start(k){
  stage=k;elapsed=0;last=0;nav.replaceChildren();bar.hidden=!times[k];bar.value=0;
  const n=bay+1;
  hint.textContent=['まるい転車台に機関車をのせよう','転車台のまん中まで進むよ','どの車庫に入れる？',n+'番の線路に向けて回るよ',n+'番の車庫にバックで入るよ',n+'番の車庫に入ったよ！','車庫から出るよ','出口の線路に合わせるよ','出発進行！'][k];
- if(k===0){near=false;yaw=-1.23;pitch=.74}
- if(k===0)action('転車台にのる',()=>{play(whistle);start(1)});
+ $('#engines').hidden=k!==0;
+ if(k===0){near=true;yaw=-1.23;pitch=.74}
+ if(k===0)action('転車台にのる',()=>{near=false;yaw=-1.23;pitch=.74;play(whistle);start(1)});
  if(k===2)angles.forEach((_,i)=>action(i+1+'番',()=>{bay=i;start(3)}));
  if(k===5)action('車庫から出す',()=>{play(whistle);start(6)});
  refresh()
@@ -314,7 +315,9 @@ function start(k){
 const smoke=Array.from({length:22},()=>sprite(0xfefcf3,0));
 function steam(p,moving,u){
  const a=p.bridge;
- lamp.position.set(p.x+8.84*cos(a),3.49,p.z-8.84*sin(a));
+ const [lightX,lightY]=active.lamp,[chimneyX,chimneyY]=active.stack;
+ lamp.position.set(p.x+lightX*cos(a),lightY,p.z-lightX*sin(a));
+ lamp.scale.setScalar(active===express ? .86:1.55);
  const lift=doorLift(stage,u,bay);
  fill.position.set(19*cos(angles[bay]),4,-19*sin(angles[bay]));fill.intensity=lift*78;
  smoke.forEach((m,i)=>{
@@ -323,7 +326,7 @@ function steam(p,moving,u){
   if(!m.visible)return;
   const q=pose(stage,Math.max(0,(elapsed-age)/times[stage]),bay);
   const rise=age/1.804;
-  m.position.set(q.x+7.65*cos(a)+age*.74,3.86+age*3.6,q.z-7.65*sin(a)+age*.37+.23*sin(i)*rise);
+  m.position.set(q.x+chimneyX*cos(a)+age*.74,chimneyY+age*3.6,q.z-chimneyX*sin(a)+age*.37+.23*sin(i)*rise);
   m.scale.setScalar(1.12+rise*3.5);m.material.opacity=.74*(1-rise)**2*Math.min(1,(1-u)*9)
  })
 }
@@ -352,10 +355,10 @@ function update(now){
  const moving=[1,4,6,8].includes(stage);
  if(moving){
   const d=stage===1?p.distance:-p.distance;
-  const old=motion?.previous?.[0]??d;
+  const old=previous??d;previous=d;
   if(Math.floor((d+1.5)/3)!==Math.floor((old+1.5)/3))play(puff);
-  animateSteamMotion(motion,[d,0,0])
- }else if(motion)motion.previous=null;
+  if(active===express)express.move(d);else animateSteamMotion(motion,[d,0,0])
+ }else{previous=null;if(motion)motion.previous=null;if(stage===0&&active===express)express.move(p.distance)}
  steam(p,moving,u);
  // 入庫時は線路の正面へ回り込み、扉越しに機関車の顔を追う。
  const into=T.MathUtils.smoothstep(p.distance,1,21);
@@ -363,14 +366,15 @@ function update(now){
  const portrait=Math.min(1,cam.aspect);
  const wide=T.MathUtils.smoothstep(cam.aspect,1.05,2.1);
  const focus=near?1:.57;
- const distance=near?Math.max(31,32/portrait):Math.max(74-15*wide,55/portrait);
- const heading=yaw+(near ? .82 : wide*.76);
- const elev=near?Math.max(.13,pitch-.4):pitch;
+ const intro=near&&stage===0;
+ const distance=intro?Math.max(17,22.9/Math.min(cam.aspect,1.65)):near?Math.max(31,34/portrait):Math.max(74-15*wide,55/portrait);
+ const heading=yaw+(intro?2.16:near ? .82 : wide*.76);
+ const elev=intro?Math.max(.09,pitch-.55):near?Math.max(.13,pitch-.4):pitch;
  const axis=angles[bay];
- const x=p.x*focus+(near?0:3),z=p.z*focus;
+ const x=p.x*focus+(intro?2.18:near?0:3),z=p.z*focus;
  cam.position.set(x+distance*cos(elev)*sin(heading),2+distance*sin(elev),z+distance*cos(elev)*cos(heading));
  const side=T.MathUtils.clamp((yaw+1.23)*3,-1.35,1.35);
- const eye=p.distance-10-Math.max(7.9,5.9/portrait);
+ const eye=p.distance-active.half-Math.max(7.9,5.9/portrait);
  cam.position.lerp(new T.Vector3(eye*cos(axis)+side*sin(axis),T.MathUtils.clamp(2.38+(pitch-.74)*4,1.1,4),-eye*sin(axis)+side*cos(axis)),close);
  cam.lookAt(x-close*8*cos(axis),2,z+close*8*sin(axis));
  labels.forEach((label,i)=>{
@@ -388,11 +392,35 @@ function update(now){
   else start(nextStage(stage,bay))
  }
 }
-new GLTFLoader().load('assets/steam-cab.glb',g=>{
- train=g.scene;train.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});motion=prepareSteamMotion(train);scene.add(train);
- partShadow(train);start(0)
-},undefined,()=>{bar.hidden=true;hint.textContent='機関車を読み込めませんでした';action('もう一度',()=>location.reload())});
+const express={...createExpress(T),...dimensions};
+let previous,active,green;
+function install(engine){
+ if(train)scene.remove(train);
+ active=engine;train=engine.root;
+ if(!engine.ready){
+  train.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});
+  partShadow(train);engine.ready=true
+ }
+ motion=engine.motion;scene.add(train);
+ $('#black').setAttribute('aria-pressed',String(active===express));
+ $('#green').setAttribute('aria-pressed',String(active===green));
+ start(0)
+}
+$('#black').onclick=()=>install(express);
+$('#green').onclick=async()=>{
+ if(green)return install(green);
+ $('#black').disabled=$('#green').disabled=true;
+ nav.replaceChildren();hint.textContent='森の蒸気号をよんでいるよ…';
+ try{
+  const {GLTFLoader}=await import('./vendor/loaders/GLTFLoader.js');
+  const {scene:root}=await new GLTFLoader().loadAsync('assets/steam-cab.glb');
+  green={root,half:10,stack:[7.65,3.86],lamp:[8.84,3.49],motion:prepareSteamMotion(root)};
+  install(green)
+ }catch{install(express);hint.textContent='読み込めませんでした。もう一度選んでね'}
+ finally{$('#black').disabled=$('#green').disabled=false}
+};
+install(express);
 function partShadow(root){
- const mesh=new T.Mesh(new T.PlaneGeometry(20,3.3),new T.MeshBasicMaterial({color:0x281c14,transparent:true,opacity:.38,depthWrite:false}));
+ const mesh=new T.Mesh(new T.PlaneGeometry(active.half*2-.6,3.3),new T.MeshBasicMaterial({color:0x281c14,transparent:true,opacity:.38,depthWrite:false}));
  mesh.rotation.x=-PI/2;mesh.position.y=.016;root.add(mesh)
 }
