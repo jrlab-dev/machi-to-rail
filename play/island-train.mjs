@@ -1,4 +1,4 @@
-import {createSuspendedTrain,linkGangways} from './suspended-train.mjs?v=train-lamps-1';
+import {createSuspendedTrain,linkGangways} from './suspended-train.mjs?v=joint-1';
 import {islandCarLength} from './island-route.mjs?v=rail-90';
 import * as T from 'three';
 
@@ -46,8 +46,9 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
     const m=material(key);m.userData.farTint=m.color.clone();m.map=map;m.color.set('#ecfafa');
   }
   pane('#153d49',true);pane('#193f4b',false);
+  const endX=7.60; // 15.75 m pitch, 0.55 m clear between end walls.
   function shell(body,cab){
-    const rings=[[-7.50,1.18,1.12,3.12],[-7.15,1.43,.92,3.47],[5.35,1.43,.92,3.47],cab?[6.78,1.31,.98,3.21]:[7.15,1.43,.92,3.47],cab?[7.63,1.08,1.15,2.38]:[7.5,1.18,1.12,3.12]];
+    const rings=[[-endX,1.34,1,3.36],[-7.15,1.43,.92,3.47],[5.35,1.43,.92,3.47],cab?[6.78,1.31,.98,3.21]:[7.15,1.43,.92,3.47],cab?[7.63,1.08,1.15,2.38]:[endX,1.34,1,3.36]];
     const points=[],indices=[],g=new T.BufferGeometry();
     for(const [x,w,b,t] of rings)for(const [y,z] of [[b,-w*.82],[b+.27,-w],[t-.31,-w],[t,-w*.77],[t,w*.77],[t-.31,w],[b+.27,w],[b,w*.82]])points.push(x,y,z);
     for(let j=0;j<4;j++)for(let k=0;k<8;k++){if(j===1&&(k===1||k===5))continue;const a=j*8+k,b=j*8+(k+1)%8;indices.push(a,a+8,b,b,a+8,b+8);}
@@ -98,7 +99,7 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
     }
     return {parts,doors,doorTargets:[],bogieOffsets:[4.7,-4.7],bogieOffset:4.7,tail:formation.count>1&&i===formation.count-1};
   });
-  linkGangways(cars,resources,7.46);
+  linkGangways(cars,resources,endX-.02);
   function apply(d){
     for(const [color,key] of [['#e5e8dd','body'],[stripe,'stripe'],['#e4a553','stripe2'],['#bacdcb','door'],['#9aa9a8','roof']])materials.get(color)?.color.set(d[key]);
   }
