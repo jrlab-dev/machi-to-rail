@@ -15,9 +15,11 @@ export function createExpress(T,street=false){
  function group(x,y,z){const g=new T.Group();g.position.set(x,y,z);carrier(x,y).add(g);return g}
  function add(c,x,y,z,w,h,d,geo=boxGeo,rx=0,ry=0,rz=0,parent=root){
   if(parent===root)parent=carrier(x,y);
-  const key=[parent.id,c,geo.id].join(':');
-  if(!parts.has(key))parts.set(key,{parent,geo,c,matrices:[]});
-  const o=new T.Object3D();o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.scale.set(w,h,d);o.updateMatrix();parts.get(key).matrices.push(o.matrix)
+  // 同じ台車内で形と表面仕上げを共有。色だけをインスタンスごとに持たせる。
+  const base=parent.parent||parent,finish=c===steel?'steel':c===0xffffe2?'lamp':'body';
+  const key=[base.id,finish,geo.id,parent!==base].join(':');
+  if(!parts.has(key))parts.set(key,{base,geo,finish,items:[]});
+  const o=new T.Object3D();o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.scale.set(w,h,d);o.updateMatrix();parts.get(key).items.push({matrix:o.matrix,c,parent})
  }
  const X=(c,x,y,z,l,r)=>add(c,x,y,z,r,l,r,r<.055?bolt:tube,0,0,PI/2);
  const Y=(c,x,y,z,l,r)=>add(c,x,y,z,r,l,r,r<.055?bolt:tube);
@@ -156,19 +158,51 @@ export function createExpress(T,street=false){
   beam(rim,0,0,0,.315,.245,.196,0,slider);beam(steel,.569,0,0,1.112,.074,.083,0,slider);
   beam(iron,5.866,1.234,s*1.118,1.428,.048,.108)
  });
- for(const {geo,c,parent,matrices} of parts.values()){
-  if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:c===steel ? .31 : .55,metalness:.18,emissive:c===0xffffe2?0xffda86:0}));
-  const mesh=new T.InstancedMesh(geo,materials.get(c),matrices.length);
-  matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));parent.add(mesh)
+ const moving=[],matrix=new T.Matrix4(),color=new T.Color();
+ for(const {geo,finish,base,items} of parts.values()){
+  if(!materials.has(finish))materials.set(finish,new T.MeshStandardMaterial({
+   roughness:finish==='steel' ? .31 : .55,metalness:.18,emissive:finish==='lamp'?0xffda86:0
+  }));
+  const mesh=new T.InstancedMesh(geo,materials.get(finish),items.length);
+  items.forEach(({matrix,c},i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color.setHex(c))});
+  if(items[0].parent!==base){
+   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   moving.push({mesh,items})
+  }
+  base.add(mesh)
  }
+ let lastDistance;
  function move(distance){
+  if(distance===lastDistance)return;
+  lastDistance=distance;
   for(const {g,r} of wheels)g.rotation.z=-distance/r;
   for(const {s,tie,rod,slider} of links){
    const {dx,y,angle,slide}=crank(distance/.875,s);
    tie.position.set(3.14+dx,y,s*.999);rod.position.set(3.14+dx,y,s*1.135);rod.rotation.z=angle;slider.position.x=slide
   }
+  // 可動部分だけ、もとの車軸・リンクのローカル変換を反映する。
+  for(const {g} of wheels)g.updateMatrix();
+  for(const {tie,rod,slider} of links){tie.updateMatrix();rod.updateMatrix();slider.updateMatrix()}
+  for(const {mesh,items} of moving){
+   for(let i=0;i<items.length;i++){
+    const item=items[i];
+    mesh.setMatrixAt(i,matrix.multiplyMatrices(item.parent.matrix,item.matrix))
+   }
+   mesh.instanceMatrix.needsUpdate=true
+  }
  }
  move(0);
+ // 長い配管や車輪を個々の球で包むと、運転席の後ろまで描画される。
+ // 初期姿勢の箱から一度だけ球を求め、可動部には最大変位分の余裕を取る。
+ for(const base of [root,front,rear])for(const mesh of base.children){
+  if(!mesh.isInstancedMesh)continue;
+  mesh.computeBoundingBox();
+  mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new T.Sphere());
+  if(mesh.instanceMatrix.usage===T.DynamicDrawUsage){
+   mesh.boundingSphere.radius+=2;
+   mesh.boundingBox.expandByScalar(2)
+  }
+ }
  const groups=[root,front,rear];
  function dispose(){
   const resources=new Set();

@@ -55,7 +55,7 @@ export function createTrainPreview(canvas,loadAsset,onRotationChange=()=>{}){
   async show(type,design,spec){const own=++ticket;clear();paused=false;onRotationChange();
    let root;
    if(type==='steam'&&design.engine==='night-01'){
-     const {createExpress}=await import('./night-steam.mjs?v=city1');
+     const {createExpress}=await import('./night-steam.mjs?v=city2');
      if(own!==ticket||!active)return false;
      const machine=createExpress(T);root=machine.root;paint={dispose:machine.dispose};
    }else if(isLimitedExpress(type)){
