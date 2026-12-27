@@ -12,14 +12,15 @@ for(const k of ['collection','nocount'])if(query.has(k))back.searchParams.set(k,
 const loading=document.querySelector('#trip-loading'),menu=document.querySelector('#ferry-menu');
 loading.querySelector('a').href=back;
 const entry=query.get('ride')==='farm'?'farm':'moon';
+const viaGuide=query.get('ride')==='moon'&&query.get('from')==='guide';
 const leave=()=>location.replace(back.href);
 async function start(){
- const {discoveries}=await import('./discoveries.mjs?v=discover-1');
- if(!discoveries()[entry])return leave();
+ const {discoveries,found}=await import('./discoveries.mjs?v=discover-2');
+ if(!viaGuide&&!discoveries()[entry])return leave();
  document.title=(entry==='farm'?'月面農園':'月の探索編')+'｜まちとレール';
  loading.querySelector('span').textContent=document.title.split('｜')[0]+'を準備中…';
  const [T,{toMoon}]=await Promise.all([import('three'),import('./moon-trip.mjs')]);
- if(!discoveries()[entry])return leave();
+ if(!viaGuide&&!discoveries()[entry])return leave();
  const renderer=new T.WebGLRenderer({canvas:document.querySelector('#world'),antialias:true});
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -29,13 +30,18 @@ async function start(){
  soundButton.setAttribute('aria-pressed','false');
  soundButton.onclick=()=>soundButton.setAttribute('aria-pressed',String(soundButton.getAttribute('aria-pressed')!=='true'));
  menu.showModal();
+ if(viaGuide&&!discoveries().space)found('moon-guide');
  const trip=toMoon({menu,renderer,planet:null,soundButton,entry,leave});
  let last=performance.now();
  function tick(now){
   try{if(!document.hidden)trip.draw(Math.max(0,Math.min(.06,(now-last)/1000)));last=now;requestAnimationFrame(tick);}catch(e){fail(e);}
  }
- trip.draw(.001);loading.hidden=true;requestAnimationFrame(tick);
- addEventListener('pageshow',e=>{if(e.persisted&&!discoveries()[entry])leave();});
+ trip.draw(.001);
+ if(viaGuide&&discoveries().moon){
+  const url=new URL(location.href);url.searchParams.delete('from');history.replaceState(null,'',url);
+ }
+ loading.hidden=true;requestAnimationFrame(tick);
+ addEventListener('pageshow',e=>{if(e.persisted&&!viaGuide&&!discoveries()[entry])leave();});
 }
 function fail(err){console.error(err);menu.close();loading.hidden=false;loading.querySelector('span').textContent='読み込めませんでした。街を選ぶ画面からもう一度お試しください。';}
 start().catch(fail);

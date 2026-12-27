@@ -1,7 +1,7 @@
 // 章やスタンプを書き換えず、初めて訪れたことだけを記録する。
 const key=id=>'rail-discovered-v1:'+id;
 export function found(id,host=globalThis){
- if(!['space','moon'].includes(id))return;
+ if(!['space','moon','moon-guide'].includes(id))return;
  for(const name of ['localStorage','sessionStorage']){
   try{const s=host[name];if(s.getItem(key(id))===null)s.setItem(key(id),'1');if(s.getItem(key(id))==='1')return;}catch{}
  }
@@ -15,7 +15,7 @@ export function discoveries(host=globalThis){
  const farm=saved&&done.includes('line')&&done.includes('ice');
  const works=['rail-moon-way-v1','rail-moon-own-v1'].some(k=>{const a=row(k)?.lines;return Array.isArray(a)&&a.length===3&&a.some(l=>l&&typeof l==='object');});
  const moon=seen('moon')||!!(saved&&done.length)||works;
- const space=moon||seen('space')||read('rail-adventure-v1:stamp:hoshimi')==='1'||['1','2'].includes(read('rail-hoshimi-return-v1'));
+ const space=(moon&&!seen('moon-guide'))||seen('space')||read('rail-adventure-v1:stamp:hoshimi')==='1'||['1','2'].includes(read('rail-hoshimi-return-v1'));
  return {space,moon,farm};
 }
 
