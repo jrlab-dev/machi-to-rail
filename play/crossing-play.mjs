@@ -2,12 +2,13 @@ import {visitChild} from './child-visits.mjs?v=child-visits-1';
 import {detailGate} from './crossing-lens.mjs?v=field-1';
 import * as T from 'three';
 import {makeGate,presets,options,sounds,strike} from './crossing-kit.mjs?v=field-1';
-import {consist,landscape,motor,traffic,setTrainWindowLights} from './crossing-scene.mjs?v=field-1';
-import {layout,service} from './crossing-run.mjs?v=field-1';
+import {consist,landscape,motor,traffic,setTrainWindowLights} from './crossing-scene.mjs?v=depart-1';
+import {layout,service} from './crossing-run.mjs?v=depart-1';
 import {readLibrary} from './train-library.mjs?v=rail-90';
 import {designFor,normalizeDesign,DESIGN_PRESETS} from './train-design.mjs?v=rail-90';
 import {TRAIN_TYPES,isMonorail} from './train-types.mjs?v=rail-90';
 import {crossingAudibility} from './crossing-audibility.mjs?v=rail-90';
+import {startHorn} from './cab-horn.mjs?v=steam-sound-1';
 import {setupAdventure} from './adventure.mjs?v=adventure-1';
 import {destinationURL} from './adventure-record.mjs?v=adventure-1';
 import {createCrossingWatch} from './adventure-watch.mjs?v=adventure-1';
@@ -62,6 +63,28 @@ function refreshChoices(i){
 }
 let shortWait=false,trainChosen=false;
 try{shortWait=read('rail-crossing-wait-v1','normal')==='short';}catch{}
+// The child sends the train. While one is on its way, a press books the next one.
+const departButton=$('#depart');
+let queued=false;
+departButton.onclick=()=>{
+ if(!run||manual||work)return;
+ if(run.depart())departed();
+ else{queued=true;say('つぎの でんしゃも よんだよ',1300);}
+};
+function departed(){
+ send('depart');say('🚃 しゅっぱつ しんこう！',1500);
+ if(audible&&ac?.state==='running'){
+   const far=ac.createGain();far.gain.value=.5;far.connect(gain);
+   const release=startHorn(ac,far,train.type);
+   setTimeout(()=>{release();setTimeout(()=>far.disconnect(),600);},480);
+ }
+}
+function departLabel(s){
+ departButton.hidden=manual||work;
+ const text=queued?'つぎも くるよ':s.far||s.over?'はっしゃ！':'もう １ぽん！';
+ if(departButton.lastElementChild.textContent!==text)departButton.lastElementChild.textContent=text;
+ departButton.disabled=queued;departButton.classList.toggle('go',s.far||s.over);
+}
 const skipButton=$('#skip-wait');
 skipButton.onclick=()=>{if(run?.skip())skipButton.hidden=true;};
 let index=0,config,gate,place=0,day=0,view=0,manual=false,streak=0,round=0,speed=16,gap=3;
@@ -141,7 +164,7 @@ function scenery(){
 function restart(){
  if(!train)return;
  passing=createCrossingWatch();
- skipButton.hidden=true;
+ skipButton.hidden=true;queued=false;
  run=service({kind:config.kind,barrier:config.barrier,short:shortWait,speed,gap,length:train.length,round,manual});
 }
 function choose(i){
@@ -379,13 +402,17 @@ function frame(now){
    if(!work&&passing({closed:s.blocked&&s.open<=.05,train:s.pass>0,open:!s.blocked}))adventure.award('crossing');
    if(s.pass){book.total+=s.pass;collect('train',train.type);write(recordKey,book);}
    const dir=['','→','←','⇄'][s.dir],status=work?'こうぼう':manual?({warn:'♪ ならそう',lower:config.barrier===3?'みちを とめよう':'ぼうを おろそう',wait:'まってね '+dir,raise:config.barrier===3?'とおそう！':'あげよう！',done:'つぎも がんばろう'})[s.step]:s.alarm?(dir?'でんしゃ '+dir:'ひらくよ'):'つうか '+book.total+' かい';
-   skipButton.hidden=work||!s.skip;
+   skipButton.hidden=work||!manual||!s.skip;departLabel(s);
    const message=(!work&&!manual&&config.kind>=8&&s.alarm&&s.remaining>0)
      ?'あと '+s.remaining+'びょう '+dir:s.blocked&&!s.alarm&&!work?'ひらくよ':status;
    if(s.alarm!==($('#status').dataset.signal==="on"))$('#status').dataset.signal=s.alarm?"on":"off";
    if($('#status').textContent!==message)$('#status').textContent=message;
    if(manual)for(const id of ['warn','lower','raise'])$('#'+id).classList.toggle('go',s.step===id);
-   if(!work&&s.done){if(s.assist)streak=0;round++;restart();}
+   if(!work&&(s.done||queued&&s.over)){
+     const called=queued;
+     if(s.assist)streak=0;round++;restart();
+     if(called){run.depart();departed();}
+   }
  }else point({trains:[{front:-100,sign:1}],time:0},layout(config.kind));
  gate.illuminate(day,camera);renderer.render(scene,camera);
 }

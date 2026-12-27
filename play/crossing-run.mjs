@@ -20,14 +20,14 @@ export function service({kind,barrier,speed=15,gap=3,length=38,round=0,manual=fa
  const {width,single}=layout(kind),sign=round%2?-1:1;
  const field=kind>=8;
  const {lead,wait,fall,rise,hold}=crossingTiming(kind,barrier,short);
- const first=.75+lead;
+ let first=.75+lead;
  const trains=[{at:first,sign}];
  if(!single&&(gap===1||round%3===0))trains.push({at:first+2.8,sign:-sign});
  for(const tr of trains)tr.out=tr.at+(length+width)/speed;
- const clear=trains.at(-1).out+hold;
+ let clear=trains.at(-1).out+hold,sent=false;
  let time=0,warn=null,lower=null,raise=null,assist=false,passed=0;
  const warnBy=manual?2.35:.75;
- const lowerBy=field?warnBy+wait:manual?4.8:3.1;
+ let lowerBy=field?warnBy+wait:manual?4.8:3.1;
  function press(action){
    if(!manual)return false;
    if(action==='warn'&&warn===null)warn=time;
@@ -41,6 +41,21 @@ export function service({kind,barrier,speed=15,gap=3,length=38,round=0,manual=fa
  function skip(){
    if(!canSkip())return false;
    time=first-4;
+   return true;
+ }
+ // The dispatched train starts beyond the drawn track, and never arrives before the gates are down.
+ const canDepart=()=>!manual&&!sent&&time<first-110/speed;
+ function depart(){
+   if(!canDepart())return false;
+   sent=true;
+   if(field){
+     if(lower===null)lowerBy=Math.min(lowerBy,Math.max(time,(warn??warnBy)+3));
+     const early=first-Math.max((lower??lowerBy)+fall+1,time+110/speed);
+     if(early>0){
+       first-=early;clear-=early;
+       for(const tr of trains){tr.at-=early;tr.out-=early;}
+     }
+   }
    return true;
  }
  function tick(dt){
@@ -59,10 +74,10 @@ export function service({kind,barrier,speed=15,gap=3,length=38,round=0,manual=fa
    const blocked=warn!==null&&(raise===null||open<1);
    const alarm=blocked&&(!field||raise===null);
    const result={trains,dir,step,alarm,blocked,open,time,assist,pass:count-passed,done:raise!==null&&time>raise+rise+gap,
-     skip:canSkip(),remaining:Math.max(0,Math.ceil(first-time))};
+     over:raise!==null&&time>raise+rise,far:canDepart(),skip:canSkip(),remaining:Math.max(0,Math.ceil(first-time))};
    passed=count;return result;
  }
- return {press,tick,skip};
+ return {press,tick,skip,depart};
 }
 // Distance of each front bumper from the crossing centre decreases on both approaches.
 // Nothing inside the stop line can be held. Allow up to (14 + 1.4 + 8 + .39) / 11 seconds until the rear bumper exits.

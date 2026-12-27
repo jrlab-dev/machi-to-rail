@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ふみきりであそぶ｜無料の踏切ゲーム｜まちとレール</title>
 <meta name="description" content="カンカン鳴る踏切で電車を待とう。16種類の踏切と20種類の警報音を選べて、遮断機の操作や踏切づくりもできる無料ゲーム。登録不要で、スマホのブラウザですぐ遊べます。">
-<link rel="canonical" href="https://rail.jr-genius.jp/play/crossing.html"><link rel="stylesheet" href="crossing.css?v=field-1"><link rel="stylesheet" href="adventure.css?v=adventure-1">
+<link rel="canonical" href="https://rail.jr-genius.jp/play/crossing.html"><link rel="stylesheet" href="crossing.css?v=depart-1"><link rel="stylesheet" href="adventure.css?v=adventure-1">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=r169-min"}}</script>
 <body>
 <main>
@@ -14,6 +14,7 @@
 <button id="skip-wait" class="gold" hidden>▶▶ すぐ よぶ</button>
 <div id="play">
 <div id="job" hidden><button id="warn">① ならす</button><button id="lower">② おろす</button><button id="raise">③ あげる</button></div>
+<button id="depart" disabled><span aria-hidden="true">🚃</span><span>はっしゃ！</span></button>
 <div id="choose"><button id="prev" aria-label="まえのふみきり"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 5 8 12 15 19"/></svg></button><select id="kind" aria-label="ふみきり"></select><button id="next" aria-label="つぎのふみきり"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 5 16 12 9 19"/></svg></button></div>
 </div>
 </div>
@@ -27,6 +28,6 @@
 <aside hidden><div id="title"><strong></strong><button id="close">とじる ×</button></div><section></section></aside>
 </main>
 <div id="error" hidden>よみこめませんでした。<a href="">もういちど</a> <a href="./">まちへ</a></div>
-<script type="module" src="../rail-analytics.mjs?v=arcade-6"></script>
-<script type="module" src="crossing-play.mjs?v=child-visits-1" onerror="document.querySelector('#error').hidden=false"></script>
+<script type="module" src="../rail-analytics.mjs?v=depart-1"></script>
+<script type="module" src="crossing-play.mjs?v=depart-1" onerror="document.querySelector('#error').hidden=false"></script>
 </body></html>

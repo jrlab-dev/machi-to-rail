@@ -78,9 +78,16 @@ function watchCrossing() {
   const actions = new Set(['start', 'kind', 'sound', 'workshop', 'save', 'keeper', 'guide']);
   const limits = { kind: 16, sound: 20 };
   const sent = new Set();
+  let departs = 0;
   const fromGuide = new URLSearchParams(location.search).get('from') === 'guide';
   window.addEventListener('rail-crossing', event => {
     const { action, value } = event.detail || {};
+    // 「はっしゃ！」で電車が出た回数。自動で来た電車は含まない。街の発車（depart）とは別に数える。
+    if (action === 'depart' && crossingGame) {
+      departs++;
+      if (departs <= 50) send('crossing_depart', { nth: band(departs) });
+      return;
+    }
     if (!actions.has(action)) return;
     const limit = limits[action];
     if (limit && (!Number.isInteger(value) || value < 0 || value >= limit)) return;

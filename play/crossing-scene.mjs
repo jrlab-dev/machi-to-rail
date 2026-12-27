@@ -7,7 +7,7 @@ import {preparePaint} from './train-paint.mjs?v=rail-90';
 import {decoratePaint} from './train-decorated-paint.mjs?v=train-lamps-1';
 import {isLimitedExpress,hasNamedParts} from './train-types.mjs?v=rail-90';
 import {setTrainWindowLights} from './train-lighting.mjs?v=rail-90';
-import {layout,roadStep} from './crossing-run.mjs?v=field-1';
+import {layout,roadStep} from './crossing-run.mjs?v=depart-1';
 
 const redTail=new T.Color(0xff3024),headlamp=new T.Color(0xffefcd);
 

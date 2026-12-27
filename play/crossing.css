@@ -89,3 +89,7 @@ nav button:hover,#choose button:hover{filter:brightness(1.06)}
 #skip-wait{position:absolute;right:10px;top:calc(65px + env(safe-area-inset-top));padding:6px 13px;border:2px solid #fff7ca;border-radius:24px;font-size:14px;min-height:44px}
 .panel #skip-wait{display:none}
 @media(max-height:450px){#skip-wait{top:55px}}
+#depart{display:flex;align-items:center;justify-content:center;gap:9px;width:min(100%,250px);min-height:58px;margin:0 auto 10px;border-radius:30px;border:3px solid #fff;background:#e9f6ef;font-size:21px;white-space:nowrap}
+#depart.go{background:linear-gradient(#ff8a5c,#e8472f);color:#fff;outline:none;text-shadow:0 1px 3px #7d1c0c;box-shadow:0 4px 0 #a92d1a,0 5px 14px #07172966}
+#depart:disabled{opacity:.78;cursor:default}
+@media(max-height:500px){#depart{width:auto;min-height:50px;margin:0;padding:4px 16px;font-size:17px}}
