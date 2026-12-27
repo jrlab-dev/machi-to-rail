@@ -23,7 +23,39 @@
 #trip-tip:hover{text-decoration:underline}
 #trip-tip img{width:70px;border-radius:9px;aspect-ratio:16/9;object-fit:cover}
 @media(max-width:560px){#resume:not([hidden]){gap:10px;padding:9px}#resume img{width:29%;aspect-ratio:1.12}#resume strong{font-size:1rem}#resume small{font-size:12px}#resume::after{display:none}}
-</style><link rel="stylesheet" href="town-preview.css" media="print" onload="this.media='all'" onerror="this.dataset.failed='1'"><script type="module" src="town-preview.mjs"></script></head><body><header><div><a href="../">まちとレール</a><a href="../move/">作品の引っ越し</a></div></header><main><h1>どの街で遊ぶ？</h1><a id="resume" hidden href="game.html?town=resume">つづきから</a><a class="crossing-entry" href="crossing.html"><img src="../guide/crossing/main.webp" width="160" height="90" alt=""><span><strong>ふみきりであそぶ</strong><small>ふみきりは 16しゅるい。<br>20の おとから えらぼう！</small></span><span class="crossing-entry-arrow" aria-hidden="true">→</span></a><a class="crossing-entry" style="background:#e5efe6;border-color:#94af9b" href="sl-yard.html?v=coal1"><img loading="lazy" src="night-steam.webp" width="160" height="90" alt=""><span><strong>蒸気機関車の車庫</strong><small>転車台でくるっと回して<br>車庫に入れよう！</small></span><span class="crossing-entry-arrow" aria-hidden="true">→</span></a><details id="make"><summary>自分の街をつくる<span>線路・モノレール・船のコースをつくろう</span></summary>
+</style><link rel="stylesheet" href="town-preview.css" media="print" onload="this.media='all'" onerror="this.dataset.failed='1'"><script type="module" src="town-preview.mjs"></script></head><body><header><div><a href="../">まちとレール</a><a href="../move/">作品の引っ越し</a></div></header><main><h1>どの街で遊ぶ？</h1><a id="resume" hidden href="game.html?town=resume">つづきから</a><section id="found-trips" hidden aria-label="見つけた旅"></section>
+<style>
+#found-trips:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:9px;margin:0 0 16px}
+#found-trips a{display:flex;align-items:center;gap:12px;border-radius:16px;background:radial-gradient(ellipse at bottom right,#335f84,transparent 85%),#10243f;padding:12px 15px;color:white;text-decoration:none;box-shadow:0 2px 3px #153b3012}
+#found-trips a[data-trip=farm]{background:linear-gradient(110deg,#103c37,#20664e)}
+#found-trips a[data-trip=moon]{background:linear-gradient(110deg,#202445,#434b79)}
+#found-trips a:hover,#found-trips a:focus-visible{outline:3px solid #e8af41;outline-offset:2px}
+#found-trips .orb{display:grid;place-items:center;width:46px;height:46px;font-size:28px;background:#ffffff16;border:1px solid #ffffff42;border-radius:50%}
+#found-trips small{display:block;color:#d4e9f2;font-size:13px}
+#found-trips strong{font-size:17px}#found-trips a::after{content:'→';margin-left:auto;font-size:22px;color:#ffda8a}
+</style>
+<script type="module">
+import {discoveries,destinations} from './discoveries.mjs?v=discover-1';
+const area=document.querySelector('#found-trips');
+function refresh(){
+ const unlocked=discoveries(),fragment=document.createDocumentFragment();
+ for(const [id,icon,title,detail] of destinations){
+  if(!unlocked[id])continue;
+  const url=new URL(id==='space'?'game.html':'moon.html',location.href);
+  const params=new URLSearchParams(location.search);
+  for(const k of ['collection','nocount'])if(params.has(k))url.searchParams.set(k,params.get(k));
+  if(id==='space')url.searchParams.set('town','island');
+  url.searchParams.set('ride',id);
+  const a=document.createElement('a');a.href=url;a.dataset.trip=id;
+  const badge=document.createElement('span');badge.className='orb';badge.setAttribute('aria-hidden','true');badge.textContent=icon;
+  const copy=document.createElement('span'),head=document.createElement('strong'),text=document.createElement('small');
+  head.textContent=title;text.textContent=detail;copy.append(head,text);a.append(badge,copy);fragment.append(a);
+ }
+ area.hidden=!fragment.childElementCount;area.replaceChildren(fragment);
+}
+refresh();addEventListener('pageshow',refresh);addEventListener('storage',e=>{if(!e.key||/^rail-/.test(e.key))refresh();});
+</script>
+<a class="crossing-entry" href="crossing.html"><img src="../guide/crossing/main.webp" width="160" height="90" alt=""><span><strong>ふみきりであそぶ</strong><small>ふみきりは 16しゅるい。<br>20の おとから えらぼう！</small></span><span class="crossing-entry-arrow" aria-hidden="true">→</span></a><a class="crossing-entry" style="background:#e5efe6;border-color:#94af9b" href="sl-yard.html?v=coal1"><img loading="lazy" src="night-steam.webp" width="160" height="90" alt=""><span><strong>蒸気機関車の車庫</strong><small>転車台でくるっと回して<br>車庫に入れよう！</small></span><span class="crossing-entry-arrow" aria-hidden="true">→</span></a><details id="make"><summary>自分の街をつくる<span>線路・モノレール・船のコースをつくろう</span></summary>
 <button class="town-example" type="button" hidden aria-haspopup="dialog"><img loading="lazy" width="960" height="540" src="../top/build-town.webp" alt="2つの駅を結ぶ線路と、駅前にビルや住宅が並ぶ街"><span><strong>こんな街がつくれるよ</strong><span class="watch-example"><span class="example-play" aria-hidden="true">▶</span>作り方を見る（2分）</span></span></button><p>平地・川・海辺で駅から街をつくろう！<br>作った街は続きから遊べるよ。</p>
 <div><a href="game.html?town=field-plain" data-build="field-plain">平地</a><a href="game.html?town=field-river" data-build="field-river">川のある平地</a><a href="game.html?town=field-coast" data-build="field-coast">海辺</a><a href="game.html?town=empty" data-build="empty">空の土地</a></div></details><nav aria-label="街を選ぶ"><a class="card" href="game.html?town=district" data-town="district"><img src="assets/towns/entry-district.webp" width="320" height="150" alt=""><strong>駅のある街</strong><small>駅とふみきり</small></a>
 <a class="card" href="game.html?town=intercity" data-town="intercity"><img src="assets/towns/entry-intercity.webp" width="320" height="150" alt=""><strong>都市間のこうか</strong><small>海と富士山</small></a>
