@@ -88,9 +88,14 @@ function material(T) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
       vec2 tile = vec2(mod(urbanUv.z, 4.0), 1.0-floor(urbanUv.z/4.0));
       vec2 atlasSize = vec2(4.0, 2.0);
-      vec2 withinTile = clamp(fract(urbanUv.xy), 0.004, 0.996);
+      // Keep the footprint inside the facade tile at smaller mip levels.
+      vec2 dx=dFdx(urbanUv.xy), dy=dFdy(urbanUv.xy);
+      float widthPx=max(length(dx),length(dy));
+      float spread=1.0+0.48*smoothstep(0.024,0.13,widthPx);
+      float edge=clamp(0.60*max(0.0,widthPx-0.018)*spread,0.004,0.085);
+      vec2 withinTile = clamp(fract(urbanUv.xy), edge, 1.0-edge);
       vec3 paint = textureGrad(map, (tile+withinTile)/atlasSize,
-        dFdx(urbanUv.xy)/atlasSize, dFdy(urbanUv.xy)/atlasSize).rgb;
+        dx*spread/atlasSize, dy*spread/atlasSize).rgb;
       diffuseColor.rgb *= paint;
     `);
     // Only warm interior panes contribute a little light after dark.

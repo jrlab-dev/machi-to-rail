@@ -1,3 +1,4 @@
+import {stableWindows} from './street-view.mjs?v=1';
 import * as T from 'three';
 import {isMidori,sampleItem,sampleRoute,ROAD_TYPES,STREET_ITEMS} from './core.mjs?v=town-edit-1';
 import {STATION} from './district.mjs?v=rail-97';
@@ -58,7 +59,7 @@ export function createDistrictRenderer(){
       }
       if(!lights){ctx.fillStyle='rgba(30,40,40,.2)';for(let y=0;y<rows;y++)ctx.fillRect(0,y*rh-2,w,3);}
     };
-    mat('facade'+variant,'#ffffff',{map:canvasTexture(256,512,(c,w,h)=>paint(c,w,h,false)),emissiveMap:canvasTexture(256,512,(c,w,h)=>paint(c,w,h,true)),emissive:'#ffffff',emissiveIntensity:0,roughness:variant===2||variant===6?.4:.88});
+    stableWindows(mat('facade'+variant,'#ffffff',{map:canvasTexture(256,512,(c,w,h)=>paint(c,w,h,false)),emissiveMap:canvasTexture(256,512,(c,w,h)=>paint(c,w,h,true)),emissive:'#ffffff',emissiveIntensity:0,roughness:variant===2||variant===6?.4:.88}));
   }
   const signCache=new Map();
   function sign(text,sub='MIDORI CENTRAL',color='#276452'){

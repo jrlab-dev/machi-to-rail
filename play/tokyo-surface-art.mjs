@@ -1,3 +1,4 @@
+import {stableWindows} from './street-view.mjs?v=1';
 import * as T from 'three';
 
 // Each tile spans this many metres along its two axes.
@@ -133,5 +134,6 @@ export function createSurfaceArt(kind,textures){
       ${track ? 'vMapUv=normal.y>.5 ? vec2(uv.x*floor(size.x/.62+.5)/4.,(uv.y-.5)*size.z/5.+.5) : vec2(vMapUv.x,.07+fract(vMapUv.y)*.10);' : ''}`);
   };
   mat.customProgramCacheKey=()=>kind;
+  if(offices)stableWindows(mat);
   return mat;
 }

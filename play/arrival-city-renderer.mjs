@@ -1,3 +1,4 @@
+import {stableWindows} from './street-view.mjs?v=1';
 import * as T from 'three';
 import {mergeGeometries} from './vendor/utils/BufferGeometryUtils.js';
 import {cityPlan,cityFootprint,arrivalTrees} from './arrival-city-layout.mjs?v=rail-93';
@@ -22,7 +23,7 @@ export function createArrivalCity(blockers=[]){
   const e=document.createElement('canvas');e.width=e.height=128;const ec=e.getContext('2d');ec.fillStyle='#000';ec.fillRect(0,0,128,128);
   for(let row=0;row<4;row++)for(let col=0;col<4;col++)if((row*3+col*7+k)%5<2){ec.fillStyle=(row+col)%2?'#ffda91':'#c8e6ed';ec.fillRect(col*32+3,row*32+3,25,24);}
   const et=new T.CanvasTexture(e);et.colorSpace=T.SRGBColorSpace;et.wrapS=et.wrapT=T.RepeatWrapping;textures.push(et);
-  glass.push(material('#ffffff',{map:t,emissive:'#ffffff',emissiveMap:et,emissiveIntensity:0,metalness:.3,roughness:.35}));
+  glass.push(stableWindows(material('#ffffff',{map:t,emissive:'#ffffff',emissiveMap:et,emissiveIntensity:0,metalness:.3,roughness:.35})));
  }
  function box(x,y,z,w,h,d,color='#ffffff',windows=false){
   const g=new T.BoxGeometry(w,h,d),uv=g.attributes.uv;
