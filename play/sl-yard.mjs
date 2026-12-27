@@ -17,22 +17,18 @@ sun.shadow.camera.updateProjectionMatrix();
 const resolution=innerWidth<700?1024:2048;
 sun.shadow.mapSize.set(resolution,resolution);sun.shadow.normalBias=.045;sun.shadow.bias=-.00032;
 // 撮影素材は Poly Haven (CC0) の Overcast Industrial Courtyard、Gravel Floor 02、Dirty Concrete。
-// 画像が使えない場合にも地色と従来の手続き模様で運転を続ける。
-const loader=new T.TextureLoader();
-function load(name){
- return loader.loadAsync('assets/sl-yard/'+name+'.jpg').catch(()=>null)
+// 小さな環境画像はHTMLで先読み。失敗しても既存の空と照明で運転できる。
+const loader=new T.ImageLoader();
+function loadSurface(name,apply){
+ loader.load('assets/sl-yard/'+name+'-1.webp',image=>{apply(image);refresh()},undefined,()=>{})
 }
-const [sky,rock,relief,stains]=await Promise.all(['overcast_industrial_courtyard_2k','gravel_floor_02_diff_1k','gravel_floor_02_nor_gl_1k','dirty_concrete_diff_1k'].map(load));
-if(sky){
+loadSurface('light',image=>{
+ const sky=new T.Texture(image);
  sky.mapping=T.EquirectangularReflectionMapping;sky.colorSpace=T.SRGBColorSpace;
+ sky.needsUpdate=true;
  scene.environment=sky;scene.environmentIntensity=.82;
- scene.environmentRotation.y=1.48;
-
-}
-for(const t of [rock,relief,stains])if(t){
- t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
- if(t!==relief)t.colorSpace=T.SRGBColorSpace;
-}
+ scene.environmentRotation.y=1.48
+});
 const trainPose=new T.Vector4(-29,0,1,0);
 // ワールド座標で扇形庫の奥行きと橋下の陰を計算。機関車直下の接地影は移動・回転に追従。
 function finish(mat,type){
@@ -41,7 +37,7 @@ function finish(mat,type){
  mat.customProgramCacheKey=()=> 'yard-'+type;
  mat.onBeforeCompile=shader=>{
   shader.uniforms.yardPose={value:trainPose};
-  shader.uniforms.weather={value:stains||grit};
+  shader.uniforms.weather={value:stains};
   shader.vertexShader='varying vec3 yardPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',`
    vec4 yp=vec4(transformed,1.);
    #ifdef USE_INSTANCING
@@ -234,14 +230,42 @@ for(let i=0;i<750;i++){
  ctx.fillStyle=spot;ctx.fillRect(x-r,y-r,2*r,2*r)
 }
 const grit=new T.CanvasTexture(stone);grit.wrapS=grit.wrapT=T.RepeatWrapping;grit.repeat.set(13,13);grit.colorSpace=T.SRGBColorSpace;grit.anisotropy=4;
+// 砂利と汚れは手元の模様、法線は平面で開始。画像が届いた面だけを更新する。
+// マテリアルとテクスチャを作り直さず、走行中のシェーダー再コンパイルを避ける。
+function surface(name,initial){
+ const texture=new T.Texture(initial);
+ texture.wrapS=texture.wrapT=T.RepeatWrapping;
+ texture.anisotropy=4;
+ if(name!=='normal')texture.colorSpace=T.SRGBColorSpace;
+ texture.needsUpdate=true;
+ loadSurface(name,image=>{
+  // 初回描画で確保した小さなGPU領域は画像の寸法変更前に解放する。
+  texture.dispose();
+  texture.image=image;
+  texture.needsUpdate=true
+ });
+ return texture
+}
+const flat=document.createElement('canvas');
+flat.width=flat.height=1;
+const flatCtx=flat.getContext('2d');
+flatCtx.fillStyle='#8080ff';flatCtx.fillRect(0,0,1,1);
+// 詳細画像の到着で敷地の明るさが急変しないよう、地色を合わせる。
+const base=document.createElement('canvas');
+base.width=base.height=128;
+const ground=base.getContext('2d');
+ground.drawImage(stone,0,0,128,128);
+ground.fillStyle='rgba(54,57,64,.27)';ground.fillRect(0,0,128,128);
+const rock=surface('gravel',base),relief=surface('normal',flat);
+const stains=surface('weather',base);
 function ring(inner,outer,y,color,map=null){
  const m=new T.Mesh(new T.RingGeometry(inner,outer,128),new T.MeshStandardMaterial({color,map}));
- if(map&&map===rock&&relief){m.material.normalMap=relief;m.material.normalScale.set(.75,.75)}
+ if(map===rock){m.material.normalMap=relief;m.material.normalScale.set(.75,.75)}
  m.rotation.x=-PI/2;m.position.y=y;m.receiveShadow=true;scene.add(m)
 }
-for(const t of [rock,relief])if(t)t.repeat.set(8,8);
+for(const t of [rock,relief])t.repeat.set(8,8);
 ring(48,195,-.29,0x78797b);
-ring(13.35,48.05,-.196,0xbebcbf,rock||grit);
+ring(13.35,48.05,-.196,0xbebcbf,rock);
 ring(12.54,13.4,-.199,0xc0bbb0);
 const wall=new T.Mesh(new T.CylinderGeometry(12.55,12.55,2,128,1,true),new T.MeshStandardMaterial({side:T.BackSide,color:0x9c8d7b}));
 wall.position.y=-1.32;wall.receiveShadow=true;scene.add(wall);
@@ -884,6 +908,8 @@ function update(now){
  frame=0;
  const dt=last?Math.min(.12,(now-last)/1000):0;last=now;
  if(!train||document.hidden)return;
+ // 先読みした反射マップの復号待ちなら少しだけ猶予を設け、初回の二重コンパイルを防ぐ。
+ if(!scene.environment&&performance.now()<lightingDeadline){refresh();return}
  const duration=times[stage];elapsed+=dt;
  const u=duration?Math.min(1,elapsed/duration):0;
  bar.value=u;
@@ -986,4 +1012,5 @@ $('#green').onclick=async()=>{
  }catch{install(express);hint.textContent='読み込めませんでした。もう一度選んでね'}
  finally{$('#black').disabled=$('#green').disabled=false}
 };
+const lightingDeadline=performance.now()+64;
 install(express);

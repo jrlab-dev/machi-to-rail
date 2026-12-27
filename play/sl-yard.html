@@ -1,4 +1,9 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>蒸気機関車の転車台｜まちとレール</title>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<link rel="modulepreload" href="./vendor/three.module.js">
+<link rel="modulepreload" href="./sl-yard.mjs?v=quick1">
+<link rel="preload" as="image" href="assets/sl-yard/light-1.webp" crossorigin="anonymous">
+<link rel="preload" as="image" href="assets/sl-yard/weather-1.webp" crossorigin="anonymous">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7f3e7;color:#193d36;font: bold 16px system-ui;display:grid;height:100dvh;grid-template-rows:auto 1fr auto}
 header,footer,nav{display:flex;align-items:center;justify-content:center;gap:8px}
@@ -33,5 +38,4 @@ progress::-webkit-progress-value{background:#b0582a}
 <header><a href="./">‹ 街を選ぶ</a><h1>蒸気機関車の転車台</h1><button id="sound">音 OFF</button></header>
 <main><canvas aria-label="蒸気機関車と３つの車庫。指で動かすと見る方向が変わるよ"></canvas><div id="engines" role="group" aria-label="機関車を選ぶ"><button id="black">夜岳 01</button><button id="green">森の蒸気号</button></div><button id="auto-camera" aria-pressed="false">オート視点 OFF</button><button id="loop" aria-pressed="false">くり返し OFF</button><button id="reset" hidden>向きをもどす</button><button id="view">近くで見る</button></main>
 <footer><div id="hint" aria-live="polite">機関車をよんでいるよ…</div><nav></nav><progress aria-label="進みぐあい"></progress></footer>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-<script type="module" src="sl-yard.mjs?v=cinema1"></script></html>
+<script type="module" src="sl-yard.mjs?v=quick1"></script></html>
