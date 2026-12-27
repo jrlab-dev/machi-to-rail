@@ -1,3 +1,4 @@
+import {yardShot} from './sl-cinema.mjs?v=cinema1';
 import * as T from 'three';
 import {createExpress,dimensions} from './night-steam.mjs?v=coal1';
 import {prepareSteamMotion,animateSteamMotion} from './steam-motion.mjs';
@@ -760,9 +761,25 @@ $('#sound').onclick=e=>{
  else{drive(false);audio?.suspend().catch(()=>{});whistle.pause();puff.pause()}
 };
 function refresh(){if(!frame)frame=requestAnimationFrame(update)}
-$('#view').onclick=e=>{near=!near;e.target.textContent=near?'全体を見る':'近くで見る';refresh()};
+const autoButton=$('#auto-camera');
+let cinema=false;
+function setCinema(on){
+ cinema=on;
+ autoButton.setAttribute('aria-pressed',String(on));
+ autoButton.textContent='オート視点 '+(on?'ON':'OFF');
+ if(on){yaw=-1.23;pitch=.74;near=stage===0||stage===ALIGN}
+ refresh()
+}
+setCinema(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+autoButton.onclick=()=>setCinema(!cinema);
+$('#view').onclick=e=>{setCinema(false);near=!near;e.target.textContent=near?'全体を見る':'近くで見る';refresh()};
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]};
-canvas.onpointermove=e=>{if(!drag)return;yaw=drag[2]-(e.clientX-drag[0])*.008;pitch=T.MathUtils.clamp(drag[3]+(e.clientY-drag[1])*.006,.12,1.48);refresh()};
+canvas.onpointermove=e=>{if(!drag)return;
+ if(cinema){
+  if(Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<9)return;
+  setCinema(false)
+ }
+ yaw=drag[2]-(e.clientX-drag[0])*.008;pitch=T.MathUtils.clamp(drag[3]+(e.clientY-drag[1])*.006,.12,1.48);refresh()};
 canvas.onpointercancel=()=>drag=null;
 canvas.onpointerup=e=>{
  const tap=drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<9;drag=null;
@@ -777,7 +794,7 @@ canvas.onpointerup=e=>{
  });
  if(index!==-1)nav.children[index]?.click()
 };
-$('#reset').onclick=()=>{yaw=-1.23;pitch=.74;near=false;refresh()};
+$('#reset').onclick=()=>{setCinema(false);yaw=-1.23;pitch=.74;near=false;refresh()};
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
  if(!w||!h)return;
@@ -889,36 +906,45 @@ function update(now){
   if(active===express)express.move(d);else animateSteamMotion(motion,[d,0,0])
  }else{previous=null;if(motion)motion.previous=null;if(stage===0&&active===express)express.move(p.distance)}
  steam(p,moving,u);
- // 入庫時は線路の正面へ回り込み、扉越しに機関車の顔を追う。
  const into=T.MathUtils.smoothstep(p.distance,1,21);
- const close=near?into:0;
- const portrait=Math.min(1,cam.aspect);
- const wide=T.MathUtils.smoothstep(cam.aspect,1.05,2.1);
- // 空の橋の後半でカメラを引き、発車前に全体を収める。
- const intro=near&&(stage===0||stage===ALIGN);
- const pull=intro&&stage===ALIGN?T.MathUtils.smoothstep(u,.36,1):0;
- const focus=near?1-.43*pull:.57;
- const distance=intro?Math.max(35.7,41.4/portrait-5.7):near?Math.max(31,34/portrait):Math.max(74-15*wide,55/portrait);
- // 縦画面では画角を広げて、後方の工場棟までカメラが下がらないようにする。
- const range=intro?T.MathUtils.lerp(Math.min(41,distance),Math.max(74-15*wide,55/portrait),pull):distance;
- cam.fov=intro?T.MathUtils.lerp(2*Math.atan(Math.tan(13.55*PI/180)*distance/Math.min(41,distance))*180/PI,42,pull):42;
- cam.updateProjectionMatrix();
- const haze=Math.max(0,range-50);
- scene.fog.near=81+haze;scene.fog.far=195+haze;
- const heading=yaw+(intro ? T.MathUtils.lerp(.25-.22*(1-portrait),wide*.24,pull):near ? .53 : wide*.24);
- const elev=intro?T.MathUtils.lerp(Math.max(.09,pitch-.504+.19*(1-portrait)),pitch,pull):near?Math.max(.13,pitch-.4):pitch;
- const axis=angles[bay];
- const x=p.x*focus+(intro ? T.MathUtils.lerp(3.3*portrait-2.2*(1-portrait),3,pull):near?0:3),z=p.z*focus+(intro?(1.18*portrait**3-1.24*(1-portrait))*(1-pull):0);
- cam.position.set(x+range*cos(elev)*sin(heading),2+range*sin(elev),z+range*cos(elev)*cos(heading));
- const side=T.MathUtils.clamp((yaw+1.23)*3,-1.35,1.35);
- const eye=p.distance-active.half-Math.max(7.9,5.9/portrait);
- cam.position.lerp(new T.Vector3(eye*cos(axis)+side*sin(axis),T.MathUtils.clamp(2.38+(pitch-.74)*4,1.1,4),-eye*sin(axis)+side*cos(axis)),close);
- cam.lookAt(x-close*8*cos(axis),intro?2.63-.63*pull:2,z+close*8*sin(axis));
+ const shot=cinema?yardShot(stage,u,bay,p,cam.aspect,active.half):null;
+ if(shot){
+  cam.fov=shot.fov;
+  cam.updateProjectionMatrix();
+  cam.position.set(...shot.eye);
+  cam.lookAt(...shot.aim);
+  scene.fog.near=81;scene.fog.far=195
+ }else{
+  // 入庫時は線路の正面へ回り込み、扉越しに機関車の顔を追う。
+  const close=near?into:0;
+  const portrait=Math.min(1,cam.aspect);
+  const wide=T.MathUtils.smoothstep(cam.aspect,1.05,2.1);
+  // 空の橋の後半でカメラを引き、発車前に全体を収める。
+  const intro=near&&(stage===0||stage===ALIGN);
+  const pull=intro&&stage===ALIGN?T.MathUtils.smoothstep(u,.36,1):0;
+  const focus=near?1-.43*pull:.57;
+  const distance=intro?Math.max(35.7,41.4/portrait-5.7):near?Math.max(31,34/portrait):Math.max(74-15*wide,55/portrait);
+  // 縦画面では画角を広げて、後方の工場棟までカメラが下がらないようにする。
+  const range=intro?T.MathUtils.lerp(Math.min(41,distance),Math.max(74-15*wide,55/portrait),pull):distance;
+  cam.fov=intro?T.MathUtils.lerp(2*Math.atan(Math.tan(13.55*PI/180)*distance/Math.min(41,distance))*180/PI,42,pull):42;
+  cam.updateProjectionMatrix();
+  const haze=Math.max(0,range-50);
+  scene.fog.near=81+haze;scene.fog.far=195+haze;
+  const heading=yaw+(intro ? T.MathUtils.lerp(.25-.22*(1-portrait),wide*.24,pull):near ? .53 : wide*.24);
+  const elev=intro?T.MathUtils.lerp(Math.max(.09,pitch-.504+.19*(1-portrait)),pitch,pull):near?Math.max(.13,pitch-.4):pitch;
+  const axis=angles[bay];
+  const x=p.x*focus+(intro ? T.MathUtils.lerp(3.3*portrait-2.2*(1-portrait),3,pull):near?0:3),z=p.z*focus+(intro?(1.18*portrait**3-1.24*(1-portrait))*(1-pull):0);
+  cam.position.set(x+range*cos(elev)*sin(heading),2+range*sin(elev),z+range*cos(elev)*cos(heading));
+  const side=T.MathUtils.clamp((yaw+1.23)*3,-1.35,1.35);
+  const eye=p.distance-active.half-Math.max(7.9,5.9/portrait);
+  cam.position.lerp(new T.Vector3(eye*cos(axis)+side*sin(axis),T.MathUtils.clamp(2.38+(pitch-.74)*4,1.1,4),-eye*sin(axis)+side*cos(axis)),close);
+  cam.lookAt(x-close*8*cos(axis),intro?2.63-.63*pull:2,z+close*8*sin(axis));
+ }
  // 光源を背面から見た場合、煙室の向こうには光芒が出ない。
  const towards=(cam.position.x-p.x)*cos(p.heading)-(cam.position.z-p.z)*sin(p.heading);
  lamp.material.opacity=T.MathUtils.smoothstep(towards,active.half-1,active.half+5);
  labels.forEach((label,i)=>{
-  label.visible=stage>=2&&stage<=6&&(!near||p.distance<5);
+  label.visible=cinema?stage===2:stage>=2&&stage<=6&&(!near||p.distance<5);
   label.scale.setScalar(stage===2||stage>=3&&stage<=6&&bay===i?4.35:3.45);
   label.material.opacity=stage>=3&&stage<=6&&bay!==i ? .64 : 1;
  });
