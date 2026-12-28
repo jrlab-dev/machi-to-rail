@@ -49,8 +49,24 @@ if (remote) {
   bridge.connect(render);
 } else {
   el('#help').onclick=()=>dialog.showModal();
+  const audio=el('audio');
+  el('#listen').onclick=async()=>{
+    try {
+      audio.currentTime=0;
+      await audio.play();
+      el('#result').textContent='聞こえなければ、テレビの消音と音量を確認してね。';
+    } catch { el('#result').textContent='警笛を再生できませんでした。もう一度押してね。'; }
+  };
+  dialog.onclose=()=>{
+    audio.pause();
+    if(!frame.isConnected) startCab();
+  };
   el('#start').onclick=()=>dialog.close();
   if (!bridge) dialog.showModal();
+  else startCab();
+}
+function startCab() {
+  el('#start').textContent='運転台に戻る';
   frame.title='駅のある街の運転席';
   frame.src='./game.html?town=district';
   el('footer').before(frame);

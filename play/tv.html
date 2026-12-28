@@ -33,6 +33,11 @@ body.remote main{justify-content:center}body.remote nav{position:static}body.rem
 <header><span id="speed"><b>0</b> <small>km/h</small></span><span id="state" role="status">準備中</span><button id="sound">音 OFF</button><button id="pause">停止</button></header>
 <section><button id="brake">ブレーキ</button><button id="coast">そのまま</button><button id="horn">警笛</button><button id="go">加速</button></section>
 </footer></main>
-<dialog><h1>テレビで運転しよう</h1><p>iPhoneとテレビを同じWi-Fiにつなぎます。レグザの「入力切換」で「AirPlay」を選びます。</p><p>iPhoneのコントロールセンターで「画面ミラーリング」からテレビを選び、横向きにしてね。両方に同じ画面が映るよ。</p><p>iPhoneだけでも遊べます。「加速」で出発、「ブレーキ」でゆっくり止まります。</p><button id="start">運転台へ</button></dialog>
-<script type="module" src="./tv-cab.mjs"></script>
+<dialog><h1>テレビでまちとレール</h1>
+<p style="margin:8px 0">ミラーリングしたまま、いつもの街や電車を選んで遊べます。本編でも「音 ON」にしてね。</p>
+<a href="./" style="display:grid;background:#006855;font-size:18px;min-height:54px">本編を開く（街を選ぶ）</a>
+<button id="listen" style="width:100%;margin:10px 0">警笛で音を確認</button>
+<audio preload="none" src="./assets/audio/train-horn1.mp3"></audio><span id="result" role="status"></span>
+<details><summary style="padding:10px 0">iPhoneのつなぎ方</summary><p>iPhoneとテレビを同じWi-Fiにつなぎます。レグザの「入力切換」で「AirPlay」を選びます。</p><p>iPhoneのコントロールセンターで「画面ミラーリング」からテレビを選び、横向きにしてね。両方に同じ画面が映るよ。</p></details><button id="start" style="background:#234656">駅のある街だけで試運転</button></dialog>
+<script type="module" src="./tv-cab.mjs?v=air2"></script>
 </html>
