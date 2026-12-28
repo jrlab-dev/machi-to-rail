@@ -1,3 +1,4 @@
+import {speakerOutput,routeMedia} from './speaker-output.mjs';
 import {yardShot} from './sl-cinema.mjs?v=cinema1';
 import * as T from 'three';
 import {createExpress,dimensions} from './night-steam.mjs?v=coal1';
@@ -754,9 +755,9 @@ function drive(on){
  for(let i=0;i<samples.length;i++)samples[i]=(noise()*2-1)*(.46+.54*Math.pow(Math.cos(i*PI*12/audio.sampleRate),10));
  const roll=audio.createBufferSource(),filter=audio.createBiquadFilter(),level=audio.createGain();
  roll.buffer=gravel;roll.loop=true;filter.type='bandpass';filter.frequency.value=485;filter.Q.value=1.15;
- level.gain.value=0;roll.connect(filter).connect(level).connect(audio.destination);roll.start();
+ level.gain.value=0;roll.connect(filter).connect(level).connect(speakerOutput(audio));roll.start();
  src.type='triangle';src.frequency.value=50;gain.gain.value=0;
- src.connect(gain).connect(audio.destination);src.start();
+ src.connect(gain).connect(speakerOutput(audio));src.start();
  motor={src,gain,level,roll,stop(){
   level.gain.setTargetAtTime(0,audio.currentTime,.025);roll.stop(audio.currentTime+.16);
   gain.gain.setTargetAtTime(0,audio.currentTime,.025);src.stop(audio.currentTime+.16)
@@ -771,14 +772,17 @@ function lockBridge(){
    node.type='triangle';node.frequency.value=hz*(delay ? .86 : 1);
    gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(15/hz,t+.003);
    gain.gain.exponentialRampToValueAtTime(.0001,t+.17);
-   node.connect(gain).connect(audio.destination);node.start(t);node.stop(t+.18)
+   node.connect(gain).connect(speakerOutput(audio));node.start(t);node.stop(t+.18)
   }
  }
 }
 const whistle=new Audio(),puff=new Audio();whistle.volume=.32;puff.volume=.28;
-function play(audio){if(sound){audio.currentTime=0;audio.play().catch(()=>{})}}
+function play(clip){
+ if(!sound||!audio||!routeMedia(clip,audio))return;
+ clip.muted=false;clip.currentTime=0;clip.play().catch(()=>{});
+}
 $('#sound').onclick=e=>{
- sound=!sound;e.target.textContent=sound?'音 ON':'音 OFF';
+ sound=!sound;e.currentTarget.setAttribute('aria-pressed',String(sound));
  if(sound){
   try{audio??=new AudioContext();audio.resume().catch(()=>{});if(rotating(stage))drive(true)}catch{}
   whistle.src='assets/audio/steam-whistle.mp3';puff.src='assets/audio/steam-puff.wav';play(whistle)}

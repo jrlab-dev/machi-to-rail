@@ -1,3 +1,4 @@
+import {speakerOutput} from './speaker-output.mjs';
 import {visitChild} from './child-visits.mjs?v=child-visits-1';
 import {detailGate} from './crossing-lens.mjs?v=field-1';
 import * as T from 'three';
@@ -101,7 +102,7 @@ let ac,gain,audible=false,next=0,beat=0,preview=0;
 function enable(on=true){
  try{
    ac??=new (window.AudioContext||window.webkitAudioContext)();
-   if(!gain){gain=ac.createGain();gain.connect(ac.destination);}
+   if(!gain){gain=ac.createGain();gain.connect(speakerOutput(ac));}
    if(on)ac.resume().catch(()=>{enable(false);say('もういちど ♪ をおしてね');});
    audible=on;gain.gain.setTargetAtTime(on?.8:0,ac.currentTime,.012);
    $('#mute').textContent=on?'♪ おと あり':'♪ おとをだす';$('#mute').setAttribute('aria-pressed',on);

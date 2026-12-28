@@ -798,3 +798,30 @@ main:has(#cameras [data-camera="ropeway-up"].active) #stage #lakeway-transfer{le
  #town-crossing-dialog .town-crossing-tone button{margin-bottom:3px}
 }
 #editor #edit-crossing-settings{width:100%;min-height:42px;border:1px solid #e3b34a;background:#ffdf83;color:#173e32;font-weight:750;margin:4px 0 8px;border-radius:12px}
+
+/* 横向きでは、車窓切替のタップ範囲と低い画面でのレバーの行程を確保する。 */
+@media (orientation:landscape) and (max-height:500px){
+ #cameras #window-view{appearance:none;-webkit-appearance:none;height:44px;padding:0 16px 0 5px;
+   background:#fffdf8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23244b3e' stroke-width='2'/%3E%3C/svg%3E") right 5px center/10px 7px no-repeat}
+}
+@media (orientation:landscape) and (max-height:355px){
+ /* 縦一列にすると一番上の拡大ボタンがヘッダーの裏に入る。 */
+ body:not(.editing,.customizing) #stage:not(:has(#flight-controls.in-flight,.ship-deck,#road-controls:not([hidden]))) .zoom{
+   grid-template-columns:repeat(2,36px);gap:3px;right:5px;bottom:4px}
+ body:not(.editing,.customizing) #stage:not(:has(#flight-controls.in-flight,.ship-deck,#road-controls:not([hidden]))) .zoom button{
+   width:36px;height:36px;min-height:36px}
+ #stage #cab-horn{right:85px;bottom:4px}
+ #stage #cab-control{bottom:3px;height:min(145px,calc(100% - 40px));min-height:0;padding-block:1px;gap:1px}
+ #cab-control output,#cab-control>span:last-child{line-height:1.1}
+ #cab-lever::-webkit-slider-thumb{height:20px}
+ #stage:has(#cab-control:not([hidden])) #crossing-alert{top:6px;left:39%}
+ #stage:has(#cab-control:not([hidden]))>#ferry-open{right:85px;top:4px}
+ #stage:has(#cab-control:not([hidden])) #summit-walk{right:205px;top:4px}
+ #stage:has(#cab-control:not([hidden])):has(#ferry-open:not([hidden])) :is(#cable-transfer,#ropeway-transfer){right:151px;top:auto;bottom:4px}
+ #stage:has(#cab-control[hidden]):has(#road-controls[hidden]):has(#ferry-open:not([hidden])) #crossing-alert{top:42px;left:auto;right:90px}
+}
+@media (orientation:landscape) and (max-height:340px){
+ #stage:has(#flight-controls.in-flight) .zoom{grid-template-columns:repeat(2,36px)}
+ #stage:has(#flight-controls.in-flight) .zoom button{width:36px;height:36px}
+ #stage:has(#flight-controls.in-flight) #service-info{right:84px}
+}

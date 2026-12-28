@@ -1,3 +1,4 @@
+import {previewSound} from './speaker-output.mjs';
 import {bindTownCaptions} from './town-captions.mjs';
 
 // 街の切り替えは、既存の「平地」ボタン（または入口のリンク）に任せる。
@@ -51,6 +52,7 @@ for (const button of document.querySelectorAll('.town-example')) {
     build.textContent = plain.textContent.includes('つづき') ? '平地のつづきから →' : '平地でつくる →';
     preview.showModal();
     movie.src = new URL('build-town.mp4?v=20261214', photo).href;
+    previewSound(movie);
     movie.play().catch(error => {
       if (error.name === 'NotAllowedError' && preview.open) caption.textContent = '動画の再生ボタンを押してね。';
     });
