@@ -14,7 +14,7 @@ function render(status) {
   if (remote) el('#speed').style.setProperty('--level', Math.min(100,status.speed/54*100)+'%');
   el('#state').textContent = status.label;
   el('#pause').textContent = status.running ? '停止' : '発車';
-  el('#sound').textContent = status.sound ? '音 ON' : '音 OFF';
+  el('#sound').setAttribute('aria-pressed', String(status.sound));
 }
 function command(key) {
   if (!ready || !controls.includes(key)) return;
