@@ -84,12 +84,14 @@ function enamel(shader){
     float piping = 1.-smoothstep(.0,.055,abs(railHeight-1.10));
     float softbox = 1.-smoothstep(.0,.12,abs(ray.y-.53));
     float bright = 1.-smoothstep(.0,.050+min(.05,.4*fwidth(ray.y)),abs(ray.y-.54));
+    float rim = 1.-smoothstep(.012,.070+min(.07,fwidth(railHeight)),abs(railHeight-3.17));
+    outgoingLight += skyLight*rim*vec3(.085,.103,.125);
     float value = dot(diffuseColor.rgb, vec3(.25,.63,.12));
     vec3 chroma = diffuseColor.rgb-vec3(value);
     outgoingLight *= (.88+.27*waist)*(.91+.18*crown);
     outgoingLight = max(outgoingLight*.70, outgoingLight+skyLight*(.18*chroma-.008));
-    outgoingLight += skyLight*(.27*diffuseColor.rgb+.032)*shoulder;
-    outgoingLight += skyLight*(.19*softbox+.25*bright+.065*piping)*vec3(.96,.99,1.);
+    outgoingLight += skyLight*(.32*diffuseColor.rgb+.054)*shoulder;
+    outgoingLight += skyLight*(.23*softbox+.34*bright+.095*piping)*vec3(.96,.99,1.);
     outgoingLight += skyLight*(.15*diffuseColor.rgb*top+vec3(.028,.052,.085)*crown*edge);
     outgoingLight += diffuseColor.rgb*(.10+.18*crown)*(1.-skyLight);
     #include <opaque_fragment>`);
@@ -102,7 +104,14 @@ export function finishTrain(root,type=''){
     const a=o.geometry?.attributes,uv=a?.uv1;
     if(type&&uv?.array instanceof Float32Array&&o.material?.name?.startsWith('Paint_')&&o.material.name!=='Paint_roof'&&!uv.isInterleavedBufferAttribute&&uv.itemSize===2){
       const values=uv.array;
-      if(values.every(v=>v>=0&&v<=1))o.geometry.setAttribute('uv1',new BufferAttribute(Uint16Array.from(values,v=>Math.round(v*65535)),2,true));
+      const packed=new Uint16Array(values.length);
+      let i=0;
+      for(;i<values.length;i++){
+        const v=values[i];
+        if(!(v>=0&&v<=1))break;
+        packed[i]=Math.round(v*65535);
+      }
+      if(i===values.length)o.geometry.setAttribute('uv1',new BufferAttribute(packed,2,true));
     }
     if(type.startsWith('limited-')&&a?.uv&&!o.material.map&&!o.material.userData.decorationSurface)o.geometry.deleteAttribute('uv');
     if(type.startsWith('limited-')&&a?.normal?.array instanceof Float32Array&&!a.normal.isInterleavedBufferAttribute){
