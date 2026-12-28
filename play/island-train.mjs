@@ -46,6 +46,19 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
     const m=material(key);m.userData.farTint=m.color.clone();m.map=map;m.color.set('#ecfafa');
   }
   pane('#153d49',true);pane('#193f4b',false);
+  function batchBlocks(parent){
+    const byMaterial=new Map();
+    for(const child of [...parent.children])if(child.geometry===cube&&!child.material.userData.stockLamp&&!child.material.userData.windscreen&&child.material.name!=='TintGlass'){
+      const list=byMaterial.get(child.material)||[];list.push(child);byMaterial.set(child.material,list);
+    }
+    for(const [mat,list]of byMaterial){if(list.length<2)continue;const positions=[],normals=[],uvs=[],indices=[];
+      for(const child of list){child.updateMatrix();const geometry=cube.clone().applyMatrix4(child.matrix),offset=positions.length/3;
+        positions.push(...geometry.attributes.position.array);normals.push(...geometry.attributes.normal.array);uvs.push(...geometry.attributes.uv.array);indices.push(...Array.from(geometry.index.array,i=>i+offset));geometry.dispose();parent.remove(child);
+      }
+      const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);resources.push(geometry);parent.add(new T.Mesh(geometry,mat));
+    }
+    for(const child of parent.children)if(child.isGroup)batchBlocks(child);
+  }
   const endX=7.60; // 15.75 m pitch, 0.55 m clear between end walls.
   function shell(body,cab){
     const rings=[[-endX,1.34,1,3.36],[-7.15,1.43,.92,3.47],[5.35,1.43,.92,3.47],cab?[6.78,1.31,.98,3.21]:[7.15,1.43,.92,3.47],cab?[7.63,1.08,1.15,2.38]:[endX,1.34,1,3.36]];
@@ -92,6 +105,15 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
       }
     }
     block(body,-1,3.55,0,5,.24,1.3,'#9aa9a8');
+    // Recessed ventilation slots and raised rims give the roof unit a readable profile.
+    for(const z of[-.61,.61])block(body,-1,3.684,z,4.84,.028,.045,'#d2dcda');
+    for(let j=0;j<9;j++)block(body,-3.12+j*.53,3.679,0,.28,.018,1.08,'#596c70');
+    for(const side of[-1,1]){
+      block(body,-.3,.992,side*1.143,13.35,.055,.034,'#789196');
+      for(const x of[-4.65,4.52])block(body,x,3.186,side*1.445,1.45,.055,.045,'#a9b9b7');
+    }
+    // Panel breaks below the stripe avoid the windows and the sliding door travel.
+    for(const side of[-1,1])for(const x of[-2.2,.8,2.7])block(body,x,1.19,side*1.442,.018,.19,.016,'#a0aaa2');
     const parts={body};
     for(const [name,x] of [['bogieFront',4.7],['bogieBack',-4.7]]){
       const group=new T.Group();root.add(group);parts[name]=group;
@@ -99,6 +121,7 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
     }
     return {parts,doors,doorTargets:[],bogieOffsets:[4.7,-4.7],bogieOffset:4.7,tail:formation.count>1&&i===formation.count-1};
   });
+  for(const car of cars)for(const part of Object.values(car.parts))batchBlocks(part);
   linkGangways(cars,resources,endX-.02);
   function apply(d){
     for(const [color,key] of [['#e5e8dd','body'],[stripe,'stripe'],['#e4a553','stripe2'],['#bacdcb','door'],['#9aa9a8','roof']])materials.get(color)?.color.set(d[key]);

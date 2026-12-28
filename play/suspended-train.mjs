@@ -3,7 +3,7 @@ import {islandCarLength} from './island-route.mjs?v=rail-90';
 import {suspendedLivery} from './suspended-livery.mjs?v=train-lamps-1';
 
 export function createSuspendedTrain(formation,other,design=null){
-  const root=new T.Group(),resources=[],colors=new Map(),cube=new T.BoxGeometry(),wheel=new T.CylinderGeometry(1,1,1,16);
+  const root=new T.Group(),resources=[],colors=new Map(),cube=new T.BoxGeometry(),wheel=new T.CylinderGeometry(1,1,1,12);
   resources.push(cube,wheel);
   const skin=suspendedLivery(other,resources,design);
   function metal(color){
@@ -141,6 +141,13 @@ export function createSuspendedTrain(formation,other,design=null){
       for(let j=0;j<8;j++)box(body,x-.88+j*.25,3.804,0,.13,.025,.99,'#66777d');
       box(body,x,.75,0,1.91,.27,1.42,'#5e7179');
     }
+    // Roof seams and drain lips retain the existing rounded silhouette.
+    for(const side of[-1,1]){
+      box(body,-.25,3.517,side*.975,13.38,.026,.045,'#e0e6df');
+      for(const x of[-1.9,1.6])box(body,x,3.815,side*.62,2.32,.026,.045,'#c4d0cb');
+    }
+    // Warm metal fixing shoes make the pale roof equipment distinct without extra textures.
+    for(const x of[-1.9,1.6])for(const side of[-1,1])box(body,x,3.54,side*.60,2.28,.033,.12,'#889da0');
     batchHardware(body);
     return {setDestination(seaward){if(sign)sign.material=skin.destinations[Number(seaward)];},parts:{body,bogieFront:bogie(4.7),bogieBack:bogie(-4.7)},doors,doorTargets:[],bogieOffsets:[4.7,-4.7],bogieOffset:4.7,tail};
   });

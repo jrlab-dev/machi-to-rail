@@ -15,7 +15,9 @@ export function decoratePaint(model,design){
   if(next)clear=attachDecorations(model,d);
  }
  update(design);
- finishTrain(model.root);
+ const type=model.train;
+ const stock=['original','tram','express-short','express-long','express-retro','maglev','limited-classic','limited-stream','limited-panorama','freight'].includes(type);
+ finishTrain(model.root,stock?type:'');
  model.paint={...original,apply(d){original?.apply(d);update(d);},
   dispose(){clear?.();clear=null;shape?.dispose();original?.dispose();}};
  return model;

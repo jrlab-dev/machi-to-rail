@@ -118,9 +118,10 @@ export function createAirport(root,box,round,resources){
   // A landside shuttle loops in front of the terminal, beneath the elevated link.
   box(1180,1.36,43,192,.12,9,'#828889');
   const shuttleGeo=new T.BoxGeometry(),shuttleMat=new T.MeshStandardMaterial();
-  const shuttle=new T.InstancedMesh(shuttleGeo,shuttleMat,9),part=new T.Object3D();
-  const blocks=[[0,1.25,0,7.8,1.5,2.3,'#dedecb'],[0,2.43,0,7.45,1.12,2.18,'#335766'],[0,3.05,0,7.7,.15,2.32,'#e9e6cf'],[0,1.15,0,7.86,.28,2.34,'#287c83'],[3.93,1.02,0,.05,.17,1.64,'#eee7c1']];
-  for(const x of [-2.55,2.55])for(const z of [-1.04,1.04])blocks.push([x,.49,z,.85,.82,.28,'#374149']);
+  const shuttle=new T.InstancedMesh(shuttleGeo,shuttleMat,8),part=new T.Object3D();
+  const blocks=[[0,1.25,0,7.8,1.5,2.3,'#f2ecdb'],[0,2.43,0,7.45,1.12,2.18,'#234a62'],[0,3.09,0,7.87,.23,2.4,'#e7ad4c'],[0,1.15,0,7.86,.28,2.34,'#147573'],[3.93,1.30,0,.06,.19,1.91,'#fff4c7']];
+  for(const x of [-2.55,2.55])blocks.push([x,.49,0,.85,.82,2.36,'#374149']);
+  blocks.push([2.08,2.44,0,.16,1.16,2.24,'#f3dfac']);
   blocks.forEach(([x,y,z,w,h,d,color],i)=>{part.position.set(x,y,z);part.scale.set(w,h,d);part.updateMatrix();shuttle.setMatrixAt(i,part.matrix);shuttle.setColorAt(i,new T.Color(color));});
   shuttle.name='未来島・空港連絡車';root.add(shuttle);resources.push(shuttle,shuttleGeo,shuttleMat);
   const emitters=[...helicopters.aircraft.map(c=>({kind:'heli',position:c.position})),{kind:'jet',position:flyer.position,level:0},

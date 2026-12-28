@@ -1,3 +1,4 @@
+import {BufferAttribute} from 'three';
 const original=new WeakMap();
 export function isTrainWindow(material){
   return material?.userData?.cab_material==='TintGlass'||/^(TintGlass|GlassLook)(\.\d+)?$/.test(material?.name||'');
@@ -56,17 +57,45 @@ function clearcoat(shader){
     outgoingLight += (vec3(0.016,0.026,0.032)+0.046*sheen)*(0.26+edge*edge)*skyLight;
     #include <opaque_fragment>`);
 }
-export function finishTrain(root){
+// Separate the roof reflection, waist and lower sill without changing the livery.
+function laminated(shader){
+  glazing(shader);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+    float skyline = smoothstep(-.14,.29,ray.y);
+    float glint = 1.0-smoothstep(.015,.075,abs(ray.y-.18+.12*ray.x));
+    outgoingLight += (vec3(.016,.086,.135)*skyline + vec3(.10,.16,.19)*glint)*skyLight;
+    #include <opaque_fragment>`);
+}
+function enamel(shader){
+  clearcoat(shader);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+    float crown = smoothstep(-.24,.45,ray.y);
+    float rim = 1.0-smoothstep(.0,.125,abs(ray.y-.13));
+    outgoingLight *= .76+.24*crown;
+    outgoingLight += diffuseColor.rgb*(.13+.19*crown)*(1.-skyLight);
+    outgoingLight += (vec3(.032,.065,.099)*crown+vec3(.115,.104,.085)*rim)*(.24+edge)*skyLight;
+    #include <opaque_fragment>`);
+}
+export function finishTrain(root,type=''){
   const seen=new Set();
   root.traverse(o=>{
     if(!o.isMesh)return;
+    // Paint surfaces are owned by this consist. Keep the cached source meshes intact.
+    const a=o.geometry?.attributes,uv=a?.uv1;
+    if(type&&uv?.array instanceof Float32Array&&o.material?.name?.startsWith('Paint_')&&o.material.name!=='Paint_roof'&&!uv.isInterleavedBufferAttribute&&uv.itemSize===2){
+      const values=uv.array;
+      if(values.every(v=>v>=0&&v<=1))o.geometry.setAttribute('uv1',new BufferAttribute(Uint16Array.from(values,v=>Math.round(v*65535)),2,true));
+    }
+    if(type.startsWith('limited-')&&a?.normal?.array instanceof Float32Array&&!a.normal.isInterleavedBufferAttribute){
+      o.geometry.setAttribute('normal',new BufferAttribute(Int16Array.from(a.normal.array,v=>Math.round(Math.max(-1,Math.min(1,v))*32767)),3,true));
+    }
     for(const m of Array.isArray(o.material)?o.material:[o.material]){
       if(!m.isMeshStandardMaterial||seen.has(m))continue;
       seen.add(m);
       if(isTrainWindow(m)||/^CabGlass/.test(m.name)||m.userData.windscreen){
-        m.roughness=.25;m.onBeforeCompile=glazing;
+        m.roughness=.25;m.onBeforeCompile=type?laminated:glazing;
       }else if(/^Paint_(body|stripe|face|door|mask)|^(Iron|Brass|WheelSteel|RodSteel)/.test(m.name)||m.userData.decorationSurface){
-        m.roughness=Math.min(m.roughness,.42);m.onBeforeCompile=clearcoat;
+        m.roughness=Math.min(m.roughness,.42);m.onBeforeCompile=type&&(/^Paint_/.test(m.name)||m.userData.decorationSurface)?enamel:clearcoat;
       }
     }
   });
