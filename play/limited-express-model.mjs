@@ -31,13 +31,13 @@ function drawWindow(ctx,x,y,w,h){
   const frame=(dx,dy,width,height,radius,color)=>{
     ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(dx,dy,width,height,radius);ctx.fill();
   };
-  frame(x-2,y-2,w+4,h+4,9,'#b4c1c0');frame(x,y,w,h,8,'#23333b');
+  frame(x-3,y-3,w+6,h+6,10,'#c1cac8');frame(x,y,w,h,8,'#101e28');
   const g=ctx.createLinearGradient(0,y,0,y+h);
-  g.addColorStop(0,'#244554');g.addColorStop(.45,'#53717b');g.addColorStop(.56,'#628188');g.addColorStop(1,'#2d4954');
-  frame(x+4,y+4,w-8,h-8,5,g);
+  g.addColorStop(0,'#244554');g.addColorStop(.45,'#497ba2');g.addColorStop(.56,'#669bbc');g.addColorStop(1,'#2d4954');
+  frame(x+6,y+6,w-12,h-12,5,g);
   ctx.save();ctx.beginPath();ctx.roundRect(x+4,y+4,w-8,h-8,5);ctx.clip();
-  for(let i=x+11;i<x+w-7;i+=29){
-    frame(i,y+h-25,18,26,4,'#38525e');frame(i+2,y+h-25,13,5,2,'#b1b4a2');
+  if(w>95)for(let i=x+10;i<x+w-7;i+=31){
+    frame(i,y+h*.42,27,h*.61,5,'#497d9d');frame(i+2,y+h*.44,21,11,3,'#b4dbea');frame(i+3,y+h*.44+14,19,h*.44,3,'#264863');
   }
   ctx.fillStyle='#dce8de31';ctx.beginPath();ctx.moveTo(x+w*.37,y);ctx.lineTo(x+w*.65,y);
   ctx.lineTo(x+w*.24,y+h);ctx.lineTo(x-w*.05,y+h);ctx.fill();
@@ -139,10 +139,10 @@ export function createLimitedExpress(type,formation,design){
   const side=canvasSkin(1536,192),badge=canvasSkin(384,128),headmark=canvasSkin(384,224);
   const palette={body:'#dddcca',stripe:'#a2524b',stripe2:'#bd9854',roof:'#777d7b',door:'#dbd9c7',face:'#dddcca',
     skirt:'#49565b',hardware:'#334047',wheel:'#263136',rim:'#839393',vent:'#697878',window:'#395b68',sill:'#b7c1bc',
-    lounge:'#85604a',cushion:'#9f6954',linen:'#e9d9ad',lamp:'#fff2c5',red:'#bb3d30',observationGlass:'#7fa6b1'};
+    lounge:'#85604a',cushion:'#c56145',linen:'#e9d9ad',lamp:'#fff2c5',red:'#bb3d30',observationGlass:'#7fa6b1'};
   for(const [key,color] of Object.entries(palette)){
     const m=new T.MeshStandardMaterial({color,roughness:key==='windshield'?.24:.61,metalness:.11,side:T.DoubleSide});
-    if(key==='observationGlass'){m.transparent=true;m.opacity=.19;m.depthWrite=false;}
+    if(key==='observationGlass'){m.transparent=true;m.opacity=.26;m.depthWrite=false;m.userData.windscreen=true;}
     if(key==='lamp'||key==='red'){m.userData.stockLamp=true;m.emissive.set(color);m.emissiveIntensity=.35;}
     if(['body','face','stripe','stripe2'].includes(key))m.userData.decorationSurface=true;
     resources.push(m);materials[key]=m;
@@ -156,6 +156,21 @@ export function createLimitedExpress(type,formation,design){
     for(const skin of [side,doorSkin,badge,headmark])skin.map.needsUpdate=true;
   }
   apply(design);
+  // The saloon glazing is part of a continuous painted panel. Map the glow
+  // only onto its fixed window cutouts, never onto the passenger's livery.
+  for(const m of [materials.side,materials.doorSkin]){
+    const source=m.map.image;
+    const mask=canvasSkin(source.width/4,source.height/4);
+    const c=mask.ctx;
+    c.scale(.25,.25);
+    c.fillStyle='#000';c.fillRect(0,0,source.width,source.height);
+    for(const [x,y,w,h]of source.decorationExclusions){
+      const g=c.createLinearGradient(0,y,0,y+h);
+      g.addColorStop(0,'#987b51');g.addColorStop(.30,'#ffe3ad');g.addColorStop(.46,'#f3c78a');g.addColorStop(.52,'#ac8251');g.addColorStop(1,'#674737');
+      c.beginPath();c.roundRect(x+8,y+8,w-16,h-16,5);c.fillStyle=g;c.fill();
+    }
+    mask.map.needsUpdate=true;m.emissiveMap=mask.map;m.userData.coachLamp=true;resources.push(mask.map);
+  }
   const template=(key,build)=>{
     if(!templates.has(key)){const p=new Panels(materials,resources);build(p);templates.set(key,p.finish());}
     return templates.get(key).clone();
