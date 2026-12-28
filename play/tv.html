@@ -28,20 +28,20 @@ body.remote main{justify-content:center}body.remote nav{position:static}body.rem
 }
 </style>
 <style>
-body #sound[aria-pressed]{display:inline-flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;line-height:1.1;font-size:11px;font-weight:700;white-space:nowrap;color:#344758;background:#f4f7fa;border:1px solid #8595a2;box-shadow:none}
+body #sound[aria-pressed]{min-width:48px;display:inline-flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;line-height:1.1;font-size:11px;font-weight:700;white-space:nowrap;color:#344758;background:#f4f7fa;border:1px solid #8595a2;box-shadow:none}
 body #sound[aria-pressed=true]{background:#076749;color:white;border-color:#07593e}
 #sound[aria-pressed=true] .muted,#sound[aria-pressed=false] .waves{display:none}
-#sound svg{flex:none}
+#sound svg{flex:none;width:30px;height:27px}
 body #transport #sound[aria-pressed]{padding:2px;min-width:50px}
-@media(max-width:600px){#transport #sound svg{height:18px}}
+@media(max-width:600px){#transport #sound svg{height:25px}}
 </style><main>
 <nav><a href="./" id="exit">戻る</a><strong>駅のある街　<span id="info">試運転</span></strong><button id="help">つなぎ方</button></nav>
 <footer>
-<header><span id="speed"><b>0</b> <small>km/h</small></span><span id="state" role="status">準備中</span><button id="sound" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 28 26" width="24" height="22" fill="currentColor"><path d="M2 9h5l6-5q1-.7 1 .6v16.8q0 1.3-1 .6l-6-5H2z"/><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"><path class="waves" d="M18 8q5 5 0 10M22 4q9 9 0 18"/><path class="muted" d="M18 9l8 8m0-8-8 8"/></g></svg><span class="muted">音を出す</span><span class="waves">音を消す</span></button><button id="pause">停止</button></header>
+<header><span id="speed"><b>0</b> <small>km/h</small></span><span id="state" role="status">準備中</span><button id="sound" aria-label="ゲームの音" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 28 26" width="24" height="22" fill="currentColor"><path d="M2 9h5l6-5q1-.7 1 .6v16.8q0 1.3-1 .6l-6-5H2z"/><g stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"><path class="waves" d="M18 8q5 5 0 10M22 4q9 9 0 18"/><path class="muted" d="M18 9l8 8m0-8-8 8"/></g></svg></button><button id="pause">停止</button></header>
 <section><button id="brake">ブレーキ</button><button id="coast">そのまま</button><button id="horn">警笛</button><button id="go">加速</button></section>
 </footer></main>
 <dialog><h1>テレビでまちとレール</h1>
-<p style="margin:8px 0">ミラーリングしたまま、いつもの街や電車を選んで遊べます。本編で「音を出す」を押すと、スピーカーに音の波がつくよ。</p>
+<p style="margin:8px 0">ミラーリングしたまま、いつもの街や電車を選んで遊べます。音はスピーカーの絵を押して切り替えます。</p>
 <a href="./" style="display:grid;background:#006855;font-size:18px;min-height:54px">本編を開く（街を選ぶ）</a>
 <button id="listen" style="width:100%;margin:10px 0">警笛で音を確認</button>
 <audio preload="none" src="./assets/audio/train-horn1.mp3"></audio><span id="result" role="status"></span>
