@@ -65,7 +65,7 @@ refresh();addEventListener('pageshow',refresh);addEventListener('storage',e=>{if
 <a class="card" href="game.html?town=suspended" data-town="suspended"><img src="assets/towns/entry-suspended.webp" width="320" height="150" alt=""><strong>潮見けんすい線</strong><small>ビルから海へ</small></a>
 <a class="card" href="game.html?town=san-kai" data-town="san-kai"><img src="assets/towns/entry-san-kai.webp" width="320" height="150" alt=""><strong>特急の旅</strong><small>山と海をめぐる20駅</small></a>
 </nav><a id="trip-tip" href="../guide/transfer/"><img src="../guide/transfer/heli.webp" alt="" loading="lazy">次の旅は？　駅から飛行機・ヘリ・船へ →</a><details class="tv-options" style="margin-top:12px"><summary style="cursor:pointer;width:fit-content;padding:8px 0">表示オプション</summary>
-<button type="button" aria-haspopup="dialog" style="min-height:44px;padding:6px 14px;font:inherit" onclick="import('./tv-guide.mjs').then(m => m.openGuide(this)).catch(() => { this.nextElementSibling.hidden = false; })">テレビで遊ぶ（テスト）</button>
+<button type="button" aria-haspopup="dialog" style="min-height:44px;padding:6px 14px;font:inherit" onclick="import('./tv-guide.mjs?v=quiet1').then(m => m.openGuide(this)).catch(() => { this.nextElementSibling.hidden = false; })">テレビで遊ぶ（テスト）</button>
 <span role="status" hidden>案内を読み込めませんでした。もう一度押してください。</span></details></main><script>const params=new URLSearchParams(location.search),collection=params.get('collection');
 const cards=[...document.querySelectorAll('[data-town]')],titles=Object.fromEntries(cards.map(a=>[a.dataset.town,a.querySelector('strong').textContent]));
 function game(id){const url=new URL('game.html',location.href);url.search=params;url.searchParams.delete('start');url.searchParams.delete('ride');url.searchParams.set('town',id);return url.href;}

@@ -43,8 +43,7 @@ body #transport #sound[aria-pressed]{padding:2px;min-width:50px}
 <dialog><h1>テレビでまちとレール</h1>
 <p style="margin:8px 0">ミラーリングしたまま、いつもの街や電車を選んで遊べます。音はスピーカーの絵を押して切り替えます。</p>
 <a href="./" style="display:grid;background:#006855;font-size:18px;min-height:54px">本編を開く（街を選ぶ）</a>
-<button id="listen" style="width:100%;margin:10px 0">警笛で音を確認</button>
-<audio preload="none" src="./assets/audio/train-horn1.mp3"></audio><span id="result" role="status"></span>
+<p style="color:#923313;background:#fff2dc;padding:10px;border-radius:10px">テレビの音量が急に上がったら、すぐに消音して接続を切ってください。ゲームからテレビの音量は下げられません。</p>
 <details><summary style="padding:10px 0">iPhoneのつなぎ方</summary><p>iPhoneとテレビを同じWi-Fiにつなぎます。レグザの「入力切換」で「AirPlay」を選びます。</p><p>iPhoneのコントロールセンターで「画面ミラーリング」からテレビを選び、横向きにしてね。両方に同じ画面が映るよ。</p></details><button id="start" style="background:#234656">駅のある街だけで試運転</button></dialog>
-<script type="module" src="./tv-cab.mjs?v=speaker1"></script>
+<script type="module" src="./tv-cab.mjs?v=quiet1"></script>
 </html>
