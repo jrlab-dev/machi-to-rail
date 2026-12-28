@@ -64,9 +64,10 @@ function clearcoat(shader){
 function laminated(shader){
   glazing(shader);
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+    outgoingLight = max(vec3(0.),outgoingLight*1.10-.011*skyLight);
     float skyline = smoothstep(-.14,.29,ray.y);
     float glint = 1.0-smoothstep(.015,.075,abs(ray.y-.18+.12*ray.x));
-    outgoingLight += (vec3(.025,.116,.198)*skyline + vec3(.13,.19,.24)*glint)*skyLight;
+    outgoingLight += (vec3(.017,.097,.187)*skyline + vec3(.17,.25,.31)*glint)*skyLight;
     #include <opaque_fragment>`);
 }
 function enamel(shader){
@@ -76,17 +77,21 @@ function enamel(shader){
     #include <project_vertex>`);
   shader.fragmentShader='varying float railHeight;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
-    float crown = smoothstep(-.24,.45,ray.y);
-    float rim = 1.0-smoothstep(.0,.125,abs(ray.y-.13));
-    float top = smoothstep(.0,.9,inverseTransformDirection(normal,viewMatrix).y);
-    float seam = smoothstep(3.05,3.37,railHeight)*(1.-smoothstep(3.37,3.51,railHeight));
-    float fade = smoothstep(.88,2.93,railHeight);
-    outgoingLight *= (.81+.35*crown)*(.84+.23*fade);
-    outgoingLight += skyLight*(.018+.20*diffuseColor.rgb)*seam;
-    outgoingLight += skyLight*vec3(.135,.15,.17)*(1.-smoothstep(.0,.135,abs(ray.y-.54)));
-    outgoingLight += skyLight*(.065*diffuseColor.rgb*top+.027*pow(1.-abs(ray.y-.04)*.5,10.));
-    outgoingLight += diffuseColor.rgb*(.13+.19*crown)*(1.-skyLight);
-    outgoingLight += (vec3(.032,.065,.099)*crown+vec3(.115,.104,.085)*rim)*(.24+edge)*skyLight;
+    float crown = smoothstep(-.23,.48,ray.y);
+    float top = smoothstep(.0,.88,inverseTransformDirection(normal,viewMatrix).y);
+    float waist = smoothstep(.82,2.92,railHeight);
+    float shoulder = 1.-smoothstep(.0,.15,abs(railHeight-3.29));
+    float piping = 1.-smoothstep(.0,.055,abs(railHeight-1.10));
+    float softbox = 1.-smoothstep(.0,.12,abs(ray.y-.53));
+    float bright = 1.-smoothstep(.0,.050+min(.05,.4*fwidth(ray.y)),abs(ray.y-.54));
+    float value = dot(diffuseColor.rgb, vec3(.25,.63,.12));
+    vec3 chroma = diffuseColor.rgb-vec3(value);
+    outgoingLight *= (.88+.27*waist)*(.91+.18*crown);
+    outgoingLight = max(outgoingLight*.70, outgoingLight+skyLight*(.18*chroma-.008));
+    outgoingLight += skyLight*(.27*diffuseColor.rgb+.032)*shoulder;
+    outgoingLight += skyLight*(.19*softbox+.25*bright+.065*piping)*vec3(.96,.99,1.);
+    outgoingLight += skyLight*(.15*diffuseColor.rgb*top+vec3(.028,.052,.085)*crown*edge);
+    outgoingLight += diffuseColor.rgb*(.10+.18*crown)*(1.-skyLight);
     #include <opaque_fragment>`);
 }
 export function finishTrain(root,type=''){
