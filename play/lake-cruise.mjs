@@ -1,4 +1,4 @@
-import {createHelm} from './lake-cruise-helm.mjs?v=helm-5';
+import {createHelm} from './lake-cruise-helm.mjs?v=helm-1229';
 import {cruiseWater} from './lake-cruise-water.mjs?v=recovery-3';
 import * as T from 'three';
 import {LAKEWAY_YAWS} from './lakeway-data.mjs';

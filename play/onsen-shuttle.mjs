@@ -1,4 +1,4 @@
-import {roadShade} from './road-cabin.mjs';
+import {roadShade} from './road-cabin.mjs?v=helm-1229';
 import * as T from 'three';
 import {roadSample} from './mountain-road.mjs?v=drive-view-2';
 import {center} from './san-kai-service.mjs';
