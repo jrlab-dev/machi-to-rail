@@ -31,11 +31,18 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
     if(cab){
       c.fillRect(0,254,512,66);c.fillRect(252,0,8,320);
       for(const x of [53,305]){
-        c.fillRect(x,232,154,6);c.beginPath();c.moveTo(x,302);c.lineTo(x+83,234);
-        c.lineWidth=6;c.strokeStyle='#14242a';c.stroke();
+        c.fillStyle='#0c1820';c.fillRect(x,226,167,10);c.beginPath();c.moveTo(x,302);c.lineTo(x+83,234);
+        c.lineWidth=9;c.strokeStyle='#14242a';c.stroke();
       }
     }else{
       c.fillRect(16,213,480,90);
+      for(let x=0;x<512;x+=112){
+        c.fillStyle='#16303a';c.beginPath();c.roundRect(x+13,142,112,157,16);c.fill();
+        c.fillStyle='#43818a';c.beginPath();c.roundRect(x+19,150,99,146,14);c.fill();
+        c.fillStyle='#afbdaf';c.fillRect(x+24,153,89,17);
+        c.fillStyle='#225867';c.fillRect(x+25,180,84,103);
+      }
+      c.fillStyle='#bccac1';c.fillRect(15,22,480,8);c.fillRect(339,27,7,271);
       for(let x=26;x<500;x+=77){
         c.fillStyle='#d9d6bd';c.fillRect(x,30,4,32);c.strokeStyle=c.fillStyle;c.lineWidth=5;
         c.beginPath();c.arc(x+2,73,11,0,2*Math.PI);c.stroke();
@@ -48,14 +55,16 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
   pane('#153d49',true);pane('#193f4b',false);
   function batchBlocks(parent){
     const byMaterial=new Map();
-    for(const child of [...parent.children])if(child.geometry===cube&&!child.material.userData.stockLamp&&!child.material.userData.windscreen&&child.material.name!=='TintGlass'){
+    for(const child of [...parent.children])if(child.geometry===cube&&child.material.name!=='TintGlass'){
       const list=byMaterial.get(child.material)||[];list.push(child);byMaterial.set(child.material,list);
     }
     for(const [mat,list]of byMaterial){if(list.length<2)continue;const positions=[],normals=[],uvs=[],indices=[];
       for(const child of list){child.updateMatrix();const geometry=cube.clone().applyMatrix4(child.matrix),offset=positions.length/3;
-        positions.push(...geometry.attributes.position.array);normals.push(...geometry.attributes.normal.array);uvs.push(...geometry.attributes.uv.array);indices.push(...Array.from(geometry.index.array,i=>i+offset));geometry.dispose();parent.remove(child);
+        positions.push(...geometry.attributes.position.array);normals.push(...geometry.attributes.normal.array);uvs.push(...geometry.attributes.uv.array);// Narrow skirt seams only show on the outside.
+        const ix=child.userData.skirtSeam?geometry.index.array.subarray(child.position.z>0?24:30,child.position.z>0?30:36):geometry.index.array;
+        indices.push(...Array.from(ix,i=>i+offset));geometry.dispose();parent.remove(child);
       }
-      const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);resources.push(geometry);parent.add(new T.Mesh(geometry,mat));
+      const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('normal',new T.Int8BufferAttribute(normals.map(v=>Math.round(v*127)),3,true));geometry.setAttribute('uv',new T.Uint8BufferAttribute(uvs.map(v=>v*255),2,true));geometry.setIndex(indices);resources.push(geometry);parent.add(new T.Mesh(geometry,mat));
     }
     for(const child of parent.children)if(child.isGroup)batchBlocks(child);
   }
@@ -76,7 +85,10 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
       block(body,7.648,1.962,0,.043,.084,1.91,stripe);
       block(body,7.647,1.538,0,.04,.06,1.92,'#e4a553');
       block(body,7.64,1.348,0,.05,.15,.89,'#34474b');
-      for(const side of [-1,1])block(body,7.65,1.78,side*.73,.08,.15,.49,'#fff2b0');}
+      for(const side of [-1,1]){
+        block(body,7.651,1.78,side*.73,.064,.235,.576,'#34474b');
+        block(body,7.65,1.78,side*.73,.08,.136,.447,'#fff2b0');
+      }}
   }
   const cars=formation.cars.map((car,i)=>{
     const body=new T.Group(),doors=[];root.add(body);shell(body,car.kind==='cab');
@@ -88,7 +100,8 @@ export function createIslandTrain(formation,suspended=false,other=false,design=n
         block(body,(start+end)/2,1.63,side*1.436,end-start,.29,.035,stripe);
         block(body,(start+end)/2,1.40,side*1.439,end-start,.085,.04,'#e4a553');
       }
-      block(body,-.3,.61,side*.92,13.5,.85,.42,'#43606a');
+      block(body,-.3,.61,side*.92,13.5,.85,.42,'#34474b');
+      for(const x of [-5.24,-3.59,-1.94,-.29,1.36,3.01,4.66])block(body,x,.6,side*1.133,.032,.8,.011,'#789196').userData.skirtSeam=true;
       for(const x of [-6.35,-2.7,-1.32,.05,1.42,2.79,6.04])block(body,x,2.58,side*1.44,1.19,.94,.044,'#193f4b');
       if(car.kind==='cab')for(const x of [-4.65,4.52])block(body,x,2.08,side*.34,1.6,2.14,.025,'#34474b');
       for(const x of [-4.65,4.52])for(const half of [-1,1]){

@@ -3,7 +3,7 @@ import {islandCarLength} from './island-route.mjs?v=rail-90';
 import {suspendedLivery} from './suspended-livery.mjs?v=train-lamps-1';
 
 export function createSuspendedTrain(formation,other,design=null){
-  const root=new T.Group(),resources=[],colors=new Map(),cube=new T.BoxGeometry(),wheel=new T.CylinderGeometry(1,1,1,12);
+  const root=new T.Group(),resources=[],colors=new Map(),cube=new T.BoxGeometry(),wheel=new T.CylinderGeometry(1,1,1,8);
   resources.push(cube,wheel);
   const skin=suspendedLivery(other,resources,design);
   function metal(color){
@@ -42,6 +42,8 @@ export function createSuspendedTrain(formation,other,design=null){
       indices.push(i,i+1,i+2,i,i+2,i+3);
     }
     build(quad);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
+    const normals=g.getAttribute('normal');
+    g.setAttribute('normal',new T.Int16BufferAttribute(normals.array.map(v=>Math.round(v*32767)),3,true));
     parent.add(new T.Mesh(g,material));resources.push(g);
   }
   // Belt, shoulder and roof profiles in metres. The nose leans back above the waist.
@@ -83,7 +85,11 @@ export function createSuspendedTrain(formation,other,design=null){
   function bogie(x){
     const group=new T.Group();root.add(group);
     box(group,x,5.22,0,2.05,.38,.38,'#374954');
-    for(const dx of [-.70,.70])for(const sign of [-1,1])axle(group,x+dx,5.10,sign*.41,.23,.24,'#273239');
+    for(const dx of [-.70,.70])for(const sign of [-1,1]){
+      axle(group,x+dx,5.10,sign*.41,.23,.24,'#172129');
+      axle(group,x+dx,5.10,sign*.535,.114,.024,'#b8bfbc');
+
+    }
     box(group,x,4.53,0,.39,1.18,.26,'#495d67');
     box(group,x,3.85,0,2.03,.22,1.62,'#627883');
     for(const sign of [-1,1]){

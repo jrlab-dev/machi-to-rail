@@ -24,6 +24,10 @@ export function suspendedLivery(other,resources,design=null){
     rect(x,y,w,h,grad(y,y+h,[[0,'#344f61'],[.36,'#798e92'],[.57,'#889c9a'],[1,'#304951']]));
     if(!cab){
       rect(x+6,y+9,w-12,6,'#c8c5aa');rect(x+9,y+h*.64,w-18,h*.20,'#5c777a');
+      for(let k=0;k<w;k+=47){
+        round(x+k,y+h*.6,46,80,7,'#19343d');round(x+k+2,y+h*.61,42,74,6,'#307285');
+        round(x+k+5,y+h*.63,36,9,2,'#c6cabb');rect(x+k+6,y+h*.71,33,49,'#205362');
+      }
       for(let k=16;k<w-10;k+=29){rect(x+k,y+11,1,13,'#ced0bf');g.strokeStyle='#e5dfca';g.lineWidth=2;g.beginPath();g.ellipse(x+k,y+26,4,5,0,0,7);g.stroke();}
       rect(x+w*.72,y+9,2,h*.83,'#cad1c4');
     }
