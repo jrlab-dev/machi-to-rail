@@ -346,7 +346,11 @@ export function createTokyoRenderer(loader,onError){
     undergroundPlatforms.visible=interior.root.visible=view.interior;
     if(view.interior)interior.update(body);
     interior.outdoor.visible=!!surface?.root.parent&&surface.platformsReady&&view.show;
-    if(interior.outdoor.visible)interior.updateOutdoor(body,phase);
+    if(interior.outdoor.visible){
+      // The station tour can be above ground while the train is underground.
+      const visitor=view.overview&&camera;
+      interior.updateOutdoor(visitor?(camera.y<45&&Math.abs(camera.z+6.1)<45?[camera.x,-camera.z]:null):body,phase);
+    }
     for(const section of sections){
       const state=tokyoSectionState(section.center,body,view.overview);
       if(state==='show'){
