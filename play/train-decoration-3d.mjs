@@ -6,7 +6,7 @@ const profiles={
   original:[20,3,1,3.75],tram:[12.4,2.34,.8,3.3],
   'express-short':[27,3.35,.65,3.65],'express-long':[27,3.35,.65,3.65],'express-retro':[27,3.35,.39,3.68],
   maglev:[27,2.9,.65,3.10],steam:[20,2.9,1.03,3.93],freight:[20,2.9,1.05,3.70],
-  'limited-classic':[20.4,2.94,.67,3.59],'limited-stream':[20.4,2.94,.64,3.58],'limited-panorama':[20.4,2.94,.72,4.45],
+  'limited-classic':[20.4,2.94,.67,3.59],'limited-aero':[20.4,2.94,.64,4.13],'limited-stream':[20.4,2.94,.64,3.58],'limited-panorama':[20.4,2.94,.72,4.45],
   monorail:[15.3,2.86,.92,3.47],'suspended-monorail':[15.12,2.92,.85,3.58]
 };
 const previous=new WeakMap(),picking=new WeakMap();

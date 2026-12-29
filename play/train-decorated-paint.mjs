@@ -19,7 +19,7 @@ export function decoratePaint(model,design){
  }
  update(design);
  const type=model.train;
- const stock=['original','tram','express-short','express-long','express-retro','maglev','limited-classic','limited-stream','limited-panorama','freight'].includes(type);
+ const stock=['original','tram','express-short','express-long','express-retro','maglev','limited-classic','limited-stream','limited-aero','limited-panorama','freight'].includes(type);
  finishTrain(model.root,stock?type:'');
  release=stock?trimTrain(model,design):null;
  model.paint={...original,apply(d){original?.apply(d);update(d);},

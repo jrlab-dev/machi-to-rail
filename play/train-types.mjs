@@ -1,5 +1,5 @@
-export const TRAIN_TYPES={original:'ふつうの電車',tram:'路面電車', 'express-short':'新幹線（短い先頭）','express-long':'新幹線（長い先頭）','express-retro':'新幹線（丸い先頭・旧型）','limited-classic':'王道の特急','limited-stream':'流線形の特急','limited-panorama':'展望特急',steam:'蒸気機関車',maglev:'リニアモーターカー',monorail:'こざしきモノレール','suspended-monorail':'けんすいしきモノレール',freight:'貨物列車'};
-export const limitedExpressTypes=['limited-classic','limited-stream','limited-panorama'];
+export const TRAIN_TYPES={original:'ふつうの電車',tram:'路面電車', 'express-short':'新幹線（短い先頭）','express-long':'新幹線（長い先頭）','express-retro':'新幹線（丸い先頭・旧型）','limited-aero':'未来特急 そらまゆ','limited-classic':'王道の特急','limited-stream':'流線形の特急','limited-panorama':'展望特急',steam:'蒸気機関車',maglev:'リニアモーターカー',monorail:'こざしきモノレール','suspended-monorail':'けんすいしきモノレール',freight:'貨物列車'};
+export const limitedExpressTypes=['limited-classic','limited-stream','limited-panorama','limited-aero'];
 export const isLimitedExpress=type=>limitedExpressTypes.includes(type);
 export const isMonorail=type=>type==='monorail'||type==='suspended-monorail';
 export const isLocomotive=type=>type==='steam'||type==='freight';
@@ -11,9 +11,10 @@ export const hasNamedParts=type=>isExpress(type)||type==='maglev'||isLocomotive(
 export const soundKind=type=>type==='tram'?'tram':type==='freight'?'freight':type==='steam'?'steam':type==='maglev'?'maglev':isExpress(type)?'express':'electric';
 export const trainType=type=>Object.hasOwn(TRAIN_TYPES,type)?type:'original';
 export const typeName=type=>TRAIN_TYPES[trainType(type)];
-export const designKey=(type,other=false)=>({'limited-classic':other?'oppositeLimitedClassicDesign':'limitedClassicDesign','limited-stream':other?'oppositeLimitedStreamDesign':'limitedStreamDesign','limited-panorama':other?'oppositeLimitedPanoramaDesign':'limitedPanoramaDesign',monorail:other?'oppositeMonorailDesign':'monorailDesign','suspended-monorail':other?'oppositeSuspendedDesign':'suspendedDesign',tram:other?'oppositeTramDesign':'tramDesign','express-short':other?'oppositeExpressShortDesign':'expressShortDesign','express-long':other?'oppositeExpressLongDesign':'expressLongDesign','express-retro':other?'oppositeExpressRetroDesign':'expressRetroDesign',steam:other?'oppositeSteamDesign':'steamDesign',maglev:other?'oppositeMaglevDesign':'maglevDesign',freight:other?'oppositeFreightDesign':'freightDesign'}[type]||(other?'oppositeTrainDesign':'trainDesign'));
+export const designKey=(type,other=false)=>({'limited-aero':other?'oppositeLimitedAeroDesign':'limitedAeroDesign','limited-classic':other?'oppositeLimitedClassicDesign':'limitedClassicDesign','limited-stream':other?'oppositeLimitedStreamDesign':'limitedStreamDesign','limited-panorama':other?'oppositeLimitedPanoramaDesign':'limitedPanoramaDesign',monorail:other?'oppositeMonorailDesign':'monorailDesign','suspended-monorail':other?'oppositeSuspendedDesign':'suspendedDesign',tram:other?'oppositeTramDesign':'tramDesign','express-short':other?'oppositeExpressShortDesign':'expressShortDesign','express-long':other?'oppositeExpressLongDesign':'expressLongDesign','express-retro':other?'oppositeExpressRetroDesign':'expressRetroDesign',steam:other?'oppositeSteamDesign':'steamDesign',maglev:other?'oppositeMaglevDesign':'maglevDesign',freight:other?'oppositeFreightDesign':'freightDesign'}[type]||(other?'oppositeTrainDesign':'trainDesign'));
 export const DESIGN_KEYS=Object.keys(TRAIN_TYPES).flatMap(type=>[designKey(type),designKey(type,true)]);
 export const EXPRESS_DESIGNS={
+ 'limited-aero':{name:'そらまゆ',body:'#ecf6fc',face:'#102a46',stripe:'#00a9be',stripe2:'#ff994a',roof:'#d3e5f2',door:'#edf7fc'},
  'limited-classic':{name:'やまなみ',body:'#eee0bb',face:'#efe3c6',stripe:'#a34442',stripe2:'#bc9452',roof:'#646562',door:'#ecdfc6'},
  'limited-stream':{name:'あおしお',body:'#dee9e7',face:'#254b58',stripe:'#147e88',stripe2:'#ccad62',roof:'#4b646a',door:'#d7e2df'},
  'limited-panorama':{name:'あかつき展望号',body:'#b34b3f',face:'#ac4037',stripe:'#f5deb1',stripe2:'#9e8449',roof:'#5e5956',door:'#b34b3f'},

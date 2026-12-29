@@ -14,7 +14,7 @@ export function drawTrainThumbnail(canvas,type,d,image=null){
  c.fillStyle='#edf3ef';c.fillRect(0,0,240,100);
  c.fillStyle='#cedbd3';c.beginPath();c.ellipse(120,83,105,5,0,0,Math.PI*2);c.fill();
  if(type.startsWith('limited-')){
-  const raised=type==='limited-panorama',sloped=type==='limited-stream';
+  const raised=type==='limited-panorama',sloped=type==='limited-stream'||type==='limited-aero';
   c.save();c.beginPath();c.moveTo(14,72);c.lineTo(14,34);c.quadraticCurveTo(16,28,24,28);
   if(raised){c.lineTo(158,28);c.lineTo(166,18);c.lineTo(179,18);c.lineTo(190,34);c.lineTo(208,39);c.lineTo(225,56);}
   else if(sloped){c.lineTo(171,28);c.bezierCurveTo(188,28,213,48,226,60);}

@@ -7,6 +7,7 @@ const profiles={
   steam:{name:'蒸気機関車',limit:80,rake:0,sill:.42,panel:'brass',finish:'#897861'},
   freight:{name:'電気機関車',limit:140,rake:.025,sill:.62,panel:'dial',finish:'#a8b7a5'},
   'limited-classic':{name:'特急',limit:140,rake:.052,sill:.56,panel:'dial',finish:'#cbbda6'},
+  'limited-aero':{name:'未来特急',limit:140,rake:.18,sill:.44,panel:'digital',finish:'#93cfde'},
   'limited-stream':{name:'流線形特急',limit:140,rake:.14,sill:.50,panel:'combined',finish:'#a9bec1'},
   'limited-panorama':{name:'展望特急',limit:140,rake:.095,sill:.39,panel:'combined',finish:'#c1aba1'},
   maglev:{name:'リニア',limit:500,rake:.19,sill:.49,panel:'digital',finish:'#b5c7cb'},

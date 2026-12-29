@@ -1,3 +1,4 @@
+import {aeroShell} from './aero-shell.mjs?v=aero-1';
 import * as T from 'three';
 
 // Each row traces the cab from skirt to roof: height, nose X, half-width, finish.
@@ -109,6 +110,7 @@ class Panels{
   quad(key,a,b,c,d,u0=0,v0=0,u1=1,v1=1){
     if(!this.rows.has(key))this.rows.set(key,{p:[],uv:[],i:[]});
     const row=this.rows.get(key),n=row.p.length/3;
+    if(a.smooth&&b.smooth&&c.smooth&&d.smooth)(row.smooth??=[]).push([n,a.smooth,b.smooth,c.smooth,d.smooth]);
     row.p.push(...a,...b,...c,...d);row.uv.push(u0,v0,u1,v0,u1,v1,u0,v1);
     row.i.push(n,n+1,n+2,n,n+2,n+3);
   }
@@ -126,6 +128,7 @@ class Panels{
     for(const [key,row] of this.rows){
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(row.p,3));
       g.setAttribute('uv',new T.Float32BufferAttribute(row.uv,2));g.setIndex(row.i);g.computeVertexNormals();
+      if(row.smooth)for(const [n,...normals] of row.smooth)normals.forEach((v,i)=>g.attributes.normal.setXYZ(n+i,...v));
       this.resources.push(g);group.add(new T.Mesh(g,this.materials[key]));
     }
     return group;
@@ -133,7 +136,7 @@ class Panels{
 }
 
 export function createLimitedExpress(type,formation,design){
-  const profile=noses[type];if(!profile)throw Error('特急模型の形式を確認してください。');
+  const aero=type==='limited-aero',profile=noses[type];if(!aero&&!profile)throw Error('特急模型の形式を確認してください。');
   const resources=[],materials={},root=new T.Group(),templates=new Map();
   const doorSkin=canvasSkin(256,256),glassSkin=canvasSkin(512,256);paintWindshield(glassSkin.ctx);
   const side=canvasSkin(1536,192),badge=canvasSkin(384,128),headmark=canvasSkin(384,224);
@@ -154,6 +157,11 @@ export function createLimitedExpress(type,formation,design){
     for(const key of ['body','stripe','stripe2','door','roof','face'])materials[key].color.set(d[key]);
     paintSide(side.ctx,d);paintDoor(doorSkin.ctx,d);paintSign(badge.ctx,d.name,false,d.stripe);paintSign(headmark.ctx,d.name,true,d.stripe);
     for(const skin of [side,doorSkin,badge,headmark])skin.map.needsUpdate=true;
+  }
+  if(aero){
+    materials.skirt.color.set('#18304a');
+    materials.lamp.color.set('#b6faff');materials.lamp.emissive.set('#adffff');
+    materials.windshield.color.set('#6599bc');materials.roof.roughness=.34;
   }
   apply(design);
   // The saloon glazing is part of a continuous painted panel. Map the glow
@@ -239,6 +247,7 @@ export function createLimitedExpress(type,formation,design){
     }
   }
   function shell(p,cab,tail){
+    if(aero)return aeroShell(p,cab,tail);
     const end=cab?cabJoint:9.84,start=-9.84;
     for(const s of [-1,1]){
       for(const [a,b] of [[start,-8.01],[-6.75,3.58],[4.84,end]]){
@@ -274,8 +283,9 @@ export function createLimitedExpress(type,formation,design){
     p.box('hardware',cx,.53,0,2.56,.46,1.84);
     for(const x of [cx-.91,cx+.91])for(const s of [-1,1]){
       // Wheel discs run on a common axle. Faces are polygon fans in the X/Y plane.
-      for(let i=0;i<12;i++){
-        const a=i*Math.PI/6,b=(i+1)*Math.PI/6,point=(t,z)=>[x+.40*Math.cos(t),.40+.40*Math.sin(t),s*z];
+      const segments=aero?8:12;
+      for(let i=0;i<segments;i++){
+        const a=i*2*Math.PI/segments,b=(i+1)*2*Math.PI/segments,point=(t,z)=>[x+.40*Math.cos(t),.40+.40*Math.sin(t),s*z];
         p.quad('wheel',point(a,.93),point(b,.93),point(b,1.14),point(a,1.14));
         p.quad('rim',[x,.40,s*1.14],point(a,1.14),point(b,1.14),point(b,1.14));
       }
@@ -288,10 +298,10 @@ export function createLimitedExpress(type,formation,design){
     const body=template(cab?'cab-'+tail:'middle',p=>shell(p,cab,tail)),doors=[];
     for(const side of [-1,1])for(const x of [-7.38,4.21])for(const half of [-1,1]){
       const leaf=template('door-'+side,p=>{
-        const z=0; // Recess the sliding leaves behind the exterior side panel.
-        p.quad('doorSkin',[-.315,1.02,z],[.315,1.02,z],[.315,3.4,z],[-.315,3.4,z],0,0,.5,1);
+        const top=aero?2.84:3.4,z=0; // Recess the sliding leaves behind the exterior side panel.
+        p.quad('doorSkin',[-.315,1.02,z],[.315,1.02,z],[.315,top,z],[-.315,top,z],0,0,.5,1);
         const inside=-side*.025;
-        p.quad('doorSkin',[-.315,1.02,inside],[.315,1.02,inside],[.315,3.4,inside],[-.315,3.4,inside],.5,0,1,1);
+        p.quad('doorSkin',[-.315,1.02,inside],[.315,1.02,inside],[.315,top,inside],[-.315,top,inside],.5,0,1,1);
       });
       const baseX=x+half*.315,baseZ=side*1.445;
       leaf.position.set(baseX,0,baseZ);leaf.userData={side,half,baseX,baseZ,travel:.65,depthTravel:0};
