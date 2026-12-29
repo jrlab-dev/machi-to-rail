@@ -1,4 +1,4 @@
-import {aeroShell} from './aero-shell.mjs?v=aero-1';
+import {aeroShell} from './aero-shell.mjs?v=aero-2';
 import * as T from 'three';
 
 // Each row traces the cab from skirt to roof: height, nose X, half-width, finish.
@@ -45,7 +45,7 @@ function drawWindow(ctx,x,y,w,h){
   ctx.fillStyle='#d2d7ca';ctx.fillRect(x+6,y+6,w-12,2);ctx.restore();
 }
 
-function paintSide(ctx,d){
+function paintSide(ctx,d,aero){
   ctx.canvas.decorationExclusions=[];
   const w=ctx.canvas.width,h=ctx.canvas.height,toX=x=>(x+10)/20*w;
   ctx.fillStyle=d.body;ctx.fillRect(0,0,w,h);
@@ -56,16 +56,17 @@ function paintSide(ctx,d){
   ctx.fillStyle=d.stripe2;ctx.fillRect(0,h*.809,w,h*.025);
   for(let i=0;i<3;i++){ctx.fillStyle='#ffffff40';ctx.fillRect(0,h*.90+i*4,w,1);ctx.fillStyle='#25363a27';ctx.fillRect(0,h*.9+i*4+1,w,1);}
   for(const [x,span] of [[-9.17,.85],[-5.99,1.30],[-4.28,1.60],[-2.48,1.60],[-.68,1.60],[1.12,1.60],[2.82,1.35],[5.78,1.30],[7.56,1.60],[9.11,1.0]])
-    drawWindow(ctx,toX(x-span/2),h*.17,span*w/20,h*.435);
+    drawWindow(ctx,toX(x-span/2),h*(aero?.047:.17),span*w/20,h*(aero?.557:.435));
+  if(aero)return;
   ctx.fillStyle='#202f35';ctx.fillRect(toX(2.3),h*.058,w*.049,h*.087);
   ctx.fillStyle='#f5c883';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px sans-serif';
   ctx.fillText('特 急',toX(2.79),h*.102,w*.045);
 }
 
-function paintDoor(ctx,d){
+function paintDoor(ctx,d,aero){
   ctx.canvas.decorationExclusions=[];
   ctx.fillStyle=d.door;ctx.fillRect(0,0,128,256);
-  drawWindow(ctx,19,20,90,87);
+  drawWindow(ctx,19,aero?13:20,90,aero?131:87);
   ctx.fillStyle=d.stripe;ctx.fillRect(0,172,128,34);
   ctx.fillStyle=d.stripe2;ctx.fillRect(0,210,128,7);
   ctx.fillStyle='#505c60';ctx.fillRect(0,0,3,256);ctx.fillRect(125,0,3,256);
@@ -155,13 +156,38 @@ export function createLimitedExpress(type,formation,design){
   }
   function apply(d){
     for(const key of ['body','stripe','stripe2','door','roof','face'])materials[key].color.set(d[key]);
-    paintSide(side.ctx,d);paintDoor(doorSkin.ctx,d);paintSign(badge.ctx,d.name,false,d.stripe);paintSign(headmark.ctx,d.name,true,d.stripe);
+    paintSide(side.ctx,d,aero);paintDoor(doorSkin.ctx,d,aero);paintSign(badge.ctx,d.name,false,d.stripe);paintSign(headmark.ctx,d.name,true,d.stripe);
     for(const skin of [side,doorSkin,badge,headmark])skin.map.needsUpdate=true;
   }
   if(aero){
     materials.skirt.color.set('#18304a');
-    materials.lamp.color.set('#b6faff');materials.lamp.emissive.set('#adffff');
-    materials.windshield.color.set('#6599bc');materials.roof.roughness=.34;
+    // 左右の灯具と尾灯に共通の小さなレンズ模様。発光色は前後で分ける。
+    const beam=canvasSkin(256,96),c=beam.ctx;
+    c.fillStyle='#020510';c.fillRect(0,0,256,96);
+    c.fillStyle='#263c55';c.beginPath();c.roundRect(5,5,246,86,17);c.fill();
+    c.fillStyle='#0c1c32';c.beginPath();c.roundRect(9,9,238,78,13);c.fill();
+    c.fillStyle='#ceffff';c.shadowColor='#57cfff';c.shadowBlur=10;
+    c.beginPath();c.roundRect(15,13,226,13,6);c.fill();c.shadowBlur=0;
+    for(const x of [42,99,157,214]){
+     const g=c.createRadialGradient(x,54,1,x,56,25);
+     for(const [t,color] of [[0,'#ffffff'],[.34,'#d6f9ff'],[.63,'#53bdff'],[.74,'#12345d'],[.86,'#b7dcfa'],[1,'#132442']])g.addColorStop(t,color);
+     c.fillStyle=g;c.fillRect(x-25,31,50,50);
+    }
+    resources.push(beam.map);
+    for(const m of [materials.lamp,materials.red]){m.map=m.emissiveMap=beam.map;m.emissiveIntensity=.55;}
+    materials.lamp.color.set('#adbfd9');materials.lamp.emissive.set('#adffff');
+    const glass=glassSkin.ctx;
+    glass.fillStyle='#071c32';glass.fillRect(0,0,512,10);glass.fillRect(0,241,512,15);
+    glass.fillRect(0,0,12,256);glass.fillRect(500,0,12,256);
+    // 座席の肩と運転台をガラスの内側に薄く見せる。
+    for(const x of [192,278]){
+      glass.fillStyle='#142739bc';glass.beginPath();glass.roundRect(x,102,46,116,12);glass.fill();
+      glass.fillStyle='#7fb6d341';glass.beginPath();glass.roundRect(x+4,106,38,37,8);glass.fill();
+    }
+    glass.fillStyle='#172b3c';glass.fillRect(168,204,176,44);
+    glass.fillStyle='#86cada';glass.fillRect(232,205,45,5);
+    glassSkin.map.needsUpdate=true;
+    materials.windshield.color.set('#526a89');materials.roof.roughness=.34;
   }
   apply(design);
   // The saloon glazing is part of a continuous painted panel. Map the glow

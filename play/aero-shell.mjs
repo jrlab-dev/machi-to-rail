@@ -32,22 +32,40 @@ export function aeroShell(p,cab,tail){
   p.box('window',Math.sign(x)*10.07,2.47,0,.025,.74,.78);
  }
  if(!cab)return;
- // X, 半幅, 窓下端の高さ, 丸屋根の高さ。キャノピーの外縁も同じ断面を使う。
- const rows=[[end,R,H,R],[5.55,R,2.82,1.46],[5.83,1.469,2.77,1.43],
- [6.32,1.46,2.64,1.36],[6.94,1.45,2.4,1.21],[7.53,1.42,2.13,1.02],
- [8.05,1.37,1.94,.86],[8.31,1.33,1.85,.79],[8.40,1.31,1.82,.77],
- [8.85,1.21,1.67,.65],[9.21,1.10,1.55,.56],[9.32,1.056,1.51,.54],
- [9.45,.99,1.47,.51],[9.50,.96,1.46,.49],[9.74,.8,1.38,.42],
+ // ガラスの上・下端に沿った断面。端ほど後ろに回り込ませ、前から見た窓尻を下げる。
+ const rows=[[end,R,H,R],[5.22,1.47,2.79,1.51],[5.32,1.47,2.71,1.56],
+ [5.39,1.47,2.62,1.61],[5.46,1.47,2.52,1.66],[5.56,1.47,2.43,1.67],
+ [5.72,1.47,2.36,1.59],[6.07,1.46,2.29,1.43],[7.32,1.43,2.05,1.15],
+ [8.63,1.28,1.76,.67],[8.92,1.22,1.65,.61],[9.16,1.14,1.56,.56],
+ [9.42,1.015,1.46,.49],[9.57,.93,1.42,.45],[9.76,.8,1.36,.39],
  [9.94,.59,1.31,.33],[10.07,.38,1.26,.23],[10.14,.19,1.23,.13],[10.16,.02,1.22,.023]];
- const caps=rows.map(([x,w,h,r],i)=>arch(x,h,w,r,[15,12,10,8,7,9,15,24,27,22][i]));
- // Across all finishes use the same surface normals, including along the glass seal.
+ const caps=rows.map(([x,w,h,r])=>arch(x,h,w,r));
+ // 曲面上の窓枠を同じ頂点で共有。中央を高く保ち、両端を丸く閉じる。
+ for(let j=0;j<=18;j++){
+  const t=Math.abs(j-9)/9,s=Math.sign(j-9),z=Math.sin(t*Math.PI/2);
+  const top=[7.56-2.23*t**2.6,3.19-.77*t**3.4,s*1.47*z];
+  const sill=[8.46-2.93*t**2.8,2.55-.27*t**2,s*z*(1.32+.15*t)];
+  const mix=(a,b,u)=>a.map((v,k)=>v+(b[k]-v)*u);
+  const start=caps[0][j],finish=caps[9][j];
+  const rise=start[1]-top[1];
+  for(let i=1;i<=3;i++){
+   const u=[0,.32,.68,1][i];
+   caps[i][j]=mix(start,top,u);caps[i][j][1]+=rise*(1-.45*t)*u*(1-u);
+  }
+  for(let i=4;i<=6;i++){
+   caps[i][j]=mix(top,sill,(i-3)/3);
+   if(t===1&&i<6)caps[i][j][0]=i===4?5.35:5.40;
+  }
+  for(let i=7;i<=8;i++)caps[i][j]=mix(sill,finish,i===7?.17:.60);
+ }
  for(let i=0;i<caps.length;i++)for(let j=0;j<=18;j++){
   const a=caps[Math.max(i-1,0)][j],b=caps[Math.min(i+1,caps.length-1)][j];
-  const [,w,h,r]=rows[i],v=caps[i][j],ny=(v[1]-h)/(r*r),nz=v[2]/(w*w);
-  const nx=-((b[1]-a[1])*ny+(b[2]-a[2])*nz)/(b[0]-a[0]);
-  const len=Math.hypot(nx,ny,nz);
-  v.smooth=[nx/len,ny/len,nz/len];
+  const c=caps[i][Math.max(0,j-1)],d=caps[i][Math.min(18,j+1)];
+  const [x,y,z]=b.map((v,k)=>v-a[k]),[u,v,w]=d.map((n,k)=>n-c[k]);
+  const normal=[v*z-w*y,w*x-u*z,u*y-v*x],len=Math.hypot(...normal);
+  caps[i][j].smooth=i===0?roofB[j].smooth:normal.map(n=>n/len);
  }
+ for(let i=0;i<rows.length;i++)rows[i]=[caps[i][0][0],-caps[i][0][2],caps[i][0][1]];
  const lower=rows.map(([x,w,h],i)=>{
   const f=Math.max(0,(i-12)/6),floor=.64+.56*f*f;
   return [[x,h,w],[x,1.02+(floor-.64)*.33,w],[x,.78+(floor-.64)*.76,w*.94],[x,floor,w*.77],[x,floor,-w*.77],[x,.78+(floor-.64)*.76,-w*.94],[x,1.02+(floor-.64)*.33,-w],[x,h,-w]];
@@ -55,21 +73,27 @@ export function aeroShell(p,cab,tail){
  for(let i=0;i<rows.length-1;i++){
   for(let j=0;j<18;j++){
    const edge=Math.min(j,17-j),a=caps[i],b=caps[i+1];
-   let key=i<2?'roof':'body';
-   if(i>=2&&i<8&&edge>=2)key=i===7?'face':'windshield';
-   if(i>=2&&i<=7&&edge===1)key='face';
-   if(i>=10&&i<=12&&edge>=1&&edge<=7)key=i===11&&edge>1&&edge<7?(tail?'red':'lamp'):'face';
-   p.quad(key,a[j],a[j+1],b[j+1],b[j],j/18,1-(i-2)/5,(j+1)/18,1-(i-1)/5);
+   let key=i<3?'roof':'body',u=j/18,v=1-(i-3)/3,du=1/18,dv=1/3;
+   if(i>=3&&i<6)key='windshield';
+   if(i>=10&&i<13&&edge>=1&&edge<=7){
+    key=tail?'red':'lamp';u=(j<9?8-edge:7-edge)/7;du=(j<9?-1:1)/7;
+    v=1-(i-10)/3;
+   }
+   p.quad(key,a[j],a[j+1],b[j+1],b[j],u,v,u+du,v-dv);
   }
   const a=lower[i],b=lower[i+1];
   for(let j=0;j<7;j++)p.quad(j===0||j===6?'body':'skirt',a[j],a[j+1],b[j+1],b[j]);
  }
  for(const s of [-1,1]){
-  const pt=(i,t)=>{const [x,w,h]=rows[i];return [x,1.02+(h-1.02)*t,s*(w+.006)]};
+  const pt=(i,y)=>[rows[i][0],y,s*(rows[i][1]+.006)];
+  const band=k=>{
+    const t=(rows[k][0]-end)/(rows[12][0]-end);
+    return [1.395-.14*t,1.632-.377*t];
+   };
   for(let i=0;i<12;i++){
-   const a=.21+i*.032,b=a+.13*(1-i/12),c=.21+(i+1)*.032,d=c+.13*(1-(i+1)/12);
+   const [a,b]=band(i),[c,d]=band(i+1);
    p.quad('stripe',pt(i,a),pt(i,b),pt(i+1,d),pt(i+1,c));
   }
  }
- p.box('skirt',10.155,1.215,0,.025,.071,.045);
+ p.box('body',10.155,1.215,0,.025,.071,.045);
 }
