@@ -1,5 +1,5 @@
 import {northing} from './suspended-route.mjs?v=rail-90';
-import {addUrbanBuildings} from './urban-buildings.mjs?v=rail-93';
+import {addUrbanBuildings} from './urban-buildings.mjs?v=glow-1229';
 import {tokyoLots,suspendedLots,intercityLots,departureGround,suspendedStreets} from './urban-route-lots.mjs?v=rail-93';
 
 export function dressTokyo(three,surface,existing){

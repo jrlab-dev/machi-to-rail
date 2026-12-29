@@ -6,26 +6,59 @@ const metres={ballast:[2.48,5],standardBallast:[2.48,5],tactile:[.60,.30],coping
 // A five-metre-wide track bed. Both gauges use the same deterministic stone mix.
 function trackBed(c,g,gauge){
   c.width=128;c.height=256;
-  let seed=195;
-  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
-  g.fillStyle='#68635c';g.fillRect(0,0,c.width,c.height);
-  const gravel=['#77736d','#898680','#55534f','#6c6761','#96928b','#605e59'];
-  for(let i=0;i<8200;i++){
-    const x=random()*128,y=random()*256,r=1+random()*2.3;
-    g.fillStyle=gravel[Math.floor(random()*gravel.length)];
-    g.beginPath();g.moveTo(x-r,y);g.lineTo(x,y-r*.8);g.lineTo(x+r,y+.5);g.lineTo(x+.2,y+r);g.fill();
-  }
-  const halfTie=gauge>1.2?65:57;
-  for(let x=16;x<128;x+=32){
-    g.fillStyle='#514e488f';g.fillRect(x-6,128-halfTie+2,14,halfTie*2);
-    g.fillStyle='#a49e91';g.fillRect(x-6,128-halfTie,11,halfTie*2);
-    g.fillStyle='#c2bbac';g.fillRect(x-6,128-halfTie,2,halfTie*2);
-    for(const sign of [-1,1]){
-      const rail=128+sign*gauge*256/10;
-      g.fillStyle='#665646';g.fillRect(x-5,rail-7,10,14);
-      g.fillStyle='#444541';g.fillRect(x-4,rail-7,6,3);g.fillRect(x-3,rail+4,6,3);
+  // Tokyo Flight 10's ballast, tie bevels and paired clips, rotated onto
+  // the original 2.48 x 5 m tile. Retain the old texel budget and UV pitch.
+  let seed=1818;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
+  const gravel=['#8b8278','#534f4c','#696764','#817b76','#4a4947','#a19a91'];
+  const layer=g.createImageData(128,256),pixels=layer.data;
+  for(let y=0;y<256;y++){
+    const band=14*Math.sin(y*.23);
+    for(let x=0;x<128;x++){
+      const i=4*(128*y+x),shade=85+36*random()-band*Math.cos(x*Math.PI/16);
+      pixels[i]=shade;pixels[i+1]=shade*.957;pixels[i+2]=shade*.917;pixels[i+3]=255;
     }
   }
+  g.putImageData(layer,0,0);
+  for(let i=0;i<3400;i++){
+    const x=random()*128,y=random()*256,w=1+random()*2,h=1+random()*2.5;
+    rect(x,y+.8,w,h,'#332b2955');
+    rect(x,y,w,h,gravel[Math.floor(random()*gravel.length)]);
+  }
+  const halfTie=gauge>1.2?65:57,offset=gauge*256/10;
+  for(let x=16;x<128;x+=32){
+    rect(x-7,126-halfTie,16,halfTie*2+4,'#211d1d95');
+    rect(x-6,128-halfTie,13,halfTie*2,'#524c46');
+    rect(x-6,128-halfTie,11,halfTie*2,'#b4aba0');
+    rect(x-6,128-halfTie,1.2,halfTie*2,'#dfd8c9');
+    rect(x+4,128-halfTie,1,halfTie*2,'#837b73');
+    rect(x-4,139-offset,8,2*offset-22,'#a09a8f');
+    for(const sign of [-1,1]){
+      const rail=128+sign*offset;
+      rect(x-5.5,rail-11,11,22,'#524339');
+      rect(x-5,rail-10,9,20,'#736053');
+      for(const side of [-1,1]){
+        const clip=rail+side*7;
+        rect(x-3,clip-2.5,7,5,'#362e29');
+        rect(x-3,clip-2,6,4,'#9b7656');
+        rect(x-3,clip-2,1,4,'#ecbb8d');
+        rect(x-1,clip-1,2.5,2.5,'#353635');
+        rect(x-1,clip-1,1,2,'#b4af9e');
+      }
+    }
+  }
+  for(const rail of [128-offset,128+offset]){
+    const shadow=g.createLinearGradient(0,rail-10,0,rail+13);
+    shadow.addColorStop(0,'#24191400');shadow.addColorStop(.5,'#201411bf');shadow.addColorStop(1,'#2b1b1200');
+    rect(0,rail-10,128,23,shadow);
+  }
+  // Central grease trace and rusty runoff near the clips.
+  const wear=g.createLinearGradient(0,128-offset-22,0,128+offset+22);
+  const edge=22/(offset*2+44);
+  for(const [t,c] of [[0,'#79381700'],[edge,'#8c452c61'],[.41,'#50342521'],[.5,'#281e196d'],[.59,'#50342521'],[1-edge,'#8c452c61'],[1,'#79381700']])wear.addColorStop(t,c);
+  rect(0,0,128,256,wear);
+  for(let i=0;i<1600;i++)rect(random()*128,random()*256,1,1,random()<.5?'#ffffff33':'#15131644');
 }
 // A single pattern per facade type. Floors and groups of rooms have
 // different light levels, with a stable offset for each building.
@@ -115,6 +148,10 @@ export function createSurfaceArt(kind,textures){
   const [u,v]=metres[kind];
   // Use the instance's metre dimensions instead of stretching one tile across a building.
   mat.onBeforeCompile=shader=>{
+    if(track){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.167,.147,.133),.86*smoothstep(38.,135.,vViewPosition.z));`);
+    }
     if(offices){
       const varying='varying vec3 officeTint;\n';
       shader.vertexShader=varying+shader.vertexShader;

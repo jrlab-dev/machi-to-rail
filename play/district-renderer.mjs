@@ -192,7 +192,33 @@ export function createDistrictRenderer(){
     setPhase(phase);return group;
   }
   function setPhase(next){phase=next;for(const m of emissive)m.emissiveIntensity=phase==='night'?1.35:phase==='sunset'?.35:0;mats.get('pool').visible=phase!=='day';mats.get('pool').opacity=phase==='night'?.8:phase==='sunset'?.2:0;}
-  return{build,setPhase};
+  // The main line is assembled from kit parts. The parallel track uses boxes.
+  // Both use local face normals so curves and switch blades keep their profile.
+  function polishRail(m){
+    m.color.set('#e0ded9');m.roughness=.46;m.metalness=.24;
+    m.onBeforeCompile=shader=>{
+      shader.fragmentShader='varying float polishedHead;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(.32,.20,.135),vec3(1.),polishedHead);');
+      shader.vertexShader='varying float polishedHead;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n polishedHead=smoothstep(.45,.94,normal.y);');
+    };
+  }
+  polishRail(mats.get('rail'));
+  function finishRails(parts){
+    for(const {m} of parts){
+      if(m.name==='SilverRail')polishRail(m);
+      if(m.name==='CharcoalBallast'){
+        // Share the existing noise tile and generate UVs after template merging.
+        m.map=mats.get('ballast').map;m.color.set('#e7ded5');
+        m.onBeforeCompile=shader=>{
+          shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',
+            '#include <uv_vertex>\n vMapUv=position.xz/5.+position.yy*.13;');
+        };
+      }
+    }
+    return parts;
+  }
+  return{build,setPhase,finishRails};
 }
 
 // Use the same instanced shapes as the sample town. All dimensions are in map metres.

@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {createSurfaceArt} from './tokyo-surface-art.mjs?v=metro-night-1';
+import {createSurfaceArt} from './tokyo-surface-art.mjs?v=glow-1229';
 import {platformSlab} from './tokyo-surface-platform.mjs?v=rail-90';
-import {createPlatformInteriors} from './tokyo-platform-interior.mjs?v=rail-97';
+import {createPlatformInteriors} from './tokyo-platform-interior.mjs?v=glow-1229';
 import {tokyoStations,tokyoLength,tokyoTrackSpacing,tokyoInnerDistance,tokyoPose} from './tokyo-route.mjs?v=rail-90';
 import {tokyoTrainVisible,tokyoVisibility,tokyoSectionState,tokyoHoldMs} from './tokyo-visibility.mjs?v=metro-load-1';
 
@@ -43,6 +43,41 @@ function createParts(root){
     if(materials.has(kind))return materials.get(kind);
     if(kind==='plain'||kind==='lawn'||kind==='plaza'||kind==='steel'||kind==='lamp'){
       const m=kind==='lamp'?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.83});
+      // Rails stay in the existing plain batch. Negative red tags their
+      // instances only; decode it before the standard lighting pass.
+      if(kind==='plain')m.onBeforeCompile=shader=>{
+        // Fold the canopy penumbra into the paving. The stair opening splits
+        // the island into four pieces, so measure from the station axis.
+        const floor='varying vec4 canopy;\n';
+        shader.fragmentShader=floor+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+          if(canopy.z>0.0){
+            float shade=smoothstep(-.55,1.25,canopy.z-abs(canopy.x))*
+              smoothstep(.32,2.5,canopy.w-abs(canopy.y));
+            // Keep the joints continuous across the opening and fade before
+            // their width becomes subpixel on the approach.
+            vec2 grid=abs(fract(canopy.xy*vec2(1.,2.)+.5)-.5);
+            float seam=1.-smoothstep(.006,.024,min(grid.x,grid.y*.5));
+            float post=length(vec2(canopy.x,mod(canopy.y+canopy.w-3.+7.5,15.)-7.5));
+            float contact=1.-smoothstep(.13,1.16,post);
+            float fade=1.-smoothstep(7.,32.,vViewPosition.z);
+            diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.57,.65),shade);
+            diffuseColor.rgb*=1.-fade*(.19*seam+.32*contact);
+          }`);
+        shader.vertexShader=floor+shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+          #ifdef USE_INSTANCING_COLOR
+            canopy=vec4(0.);
+            if(instanceColor.r< -2.5){
+              float range=length(cameraPosition-instanceMatrix[3].xyz);
+              vColor.rgb=mix(vec3(.07,.08,.08),vec3(.45,.49,.51),smoothstep(32.,175.,range));
+            }else if(instanceColor.r< -1.5){
+              vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
+              canopy=vec4(p.z+instanceColor.g,p.x-(p.x>400.?760.:0.),instanceColor.b>180.?4.5:4.,instanceColor.b);
+              vColor.rgb=vec3(.535,.527,.477);
+            }else if(instanceColor.r<0.0){
+              vColor.rgb=normal.y>.5 ? vec3(.75,.77,.78) : vec3(.25,.16,.115);
+            }
+          #endif`);
+      };
       materials.set(kind,m);instanceTints.set(m,[]);return m;
     }
     const key=kind+'/'+color;
@@ -56,17 +91,18 @@ function createParts(root){
     return materials.get(key);
   }
   function box(x,y,z,length,width,height,color,angle=0,pitch=0,kind='plain',roll=0){
-    const m=material(color,kind);
+    const rail=kind==='runningRail';
+    const m=material(color,rail||kind==='wire'?'plain':kind);
     if(!batches.has(m))batches.set(m,[]);
     dummy.position.set(x,z,-y);dummy.rotation.set(roll,angle,pitch,'YXZ');dummy.scale.set(length,height,width);dummy.updateMatrix();
     batches.get(m).push(dummy.matrix.clone());
-    instanceTints.get(m)?.push(color);
+    instanceTints.get(m)?.push(rail?null:kind==='wire'?new T.Color(-3,0,0):color);
   }
   function flush(){
     for(const [m,list] of batches){
       const mesh=new T.InstancedMesh(cube,m,list.length);
       const tints=instanceTints.get(m);
-      if(tints){const tint=new T.Color();tints.forEach((color,i)=>mesh.setColorAt(i,tint.set(color)));tints.length=0;}
+      if(tints){const tint=new T.Color();tints.forEach((color,i)=>mesh.setColorAt(i,color===null?tint.setRGB(-1,0,0):tint.set(color)));tints.length=0;}
       list.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));mesh.computeBoundingSphere();group.add(mesh);
     }
     batches.clear();
@@ -77,11 +113,12 @@ function createParts(root){
   }
   function stationPlatform(x,y,z,length,width,name,angle=0,underground=false,roof='#79918d',tokyoIsland=false){
     function part(u,v,h,l,w,b,color,kind){box(x+u*Math.cos(angle)-v*Math.sin(angle),y+u*Math.sin(angle)+v*Math.cos(angle),z+h,l,w,b,color,angle,0,kind);}
+    const paving=underground?'#c1c0b5':new T.Color(-2,y,length/2-6);
     if(tokyoIsland){
       platformSlab(box,y,z+.43,length,width,1.2,'#aaa9a1');
-      platformSlab(box,y,z+1.09,length,width,.16,'#c1c0b5');
+      platformSlab(box,y,z+1.09,length,width,.16,paving);
     }else{
-      part(0,0,.43,length,width,1.20,'#aaa9a1');part(0,0,1.09,length,width,.16,'#c1c0b5');
+      part(0,0,.43,length,width,1.20,'#aaa9a1');part(0,0,1.09,length,width,.16,paving);
     }
     for(const side of [-1,1])part(0,side*(width/2-.45),1.18,length,.31,.035,tokyoIsland?'#ffffff':'#f1c444',tokyoIsland?'tactile':'plain');
     if(!underground)part(0,0,5.55,length-12,width-.4,.25,roof);
@@ -188,7 +225,7 @@ export function createTokyoRenderer(loader,onError){
         const span=offset?tokyoInnerDistance(s+stride/2)-tokyoInnerDistance(s-stride/2):stride;
         if(h>=12)at(s,offset,-.39,span+.08,5,.58,'#ffffff','ballast');
         else at(s,offset,-.42,span+.08,5,.58,'#595755');
-        for(const v of [-.565,.565])at(s,offset+v,-.065,span+.055,.10,.13,'#b5bec1');
+        for(const v of [-.565,.565])at(s,offset+v,-.065,span+.055,.10,.13,'#b5bec1','runningRail');
         if(h<12)for(let k=-2;k<=2;k++)at(s+k*stride/5,offset,-.15,.22,2.25,.14,'#93928a');
       }
       if(h<12){
@@ -224,11 +261,11 @@ export function createTokyoRenderer(loader,onError){
         const phase=i%6,start=sag((phase+5.5)%6),end=sag((phase+.5)%6);
         for(const v of [0,tokyoTrackSpacing]){
           const run=v?tokyoInnerDistance(s+stride/2)-tokyoInnerDistance(s-stride/2):stride;
-          at(s,v,5.75,run+.035,.04,.05,'#485050');
+          at(s,v,5.75,run+.035,.04,.05,'#485050','wire');
           box(x-v*Math.sin(heading),y+v*Math.cos(heading),h+(start+end)/2,
-            run+.04,.042,.042,'#485050',heading,grade+Math.atan2(end-start,run));
+            run+.04,.042,.042,'#485050',heading,grade+Math.atan2(end-start,run),'wire');
           const rise=(start+end)/2-5.75;
-          at(s,v,5.75+rise/2,.034,.034,rise,'#485050');
+          at(s,v,5.75+rise/2,.034,.034,rise,'#485050','wire');
           if(phase===0)at(s,v,6.23,.10,.12,.51,'#566667');
         }
       }
@@ -242,13 +279,13 @@ export function createTokyoRenderer(loader,onError){
     stationPlatform(x-mid*Math.sin(a),y+mid*Math.cos(a),z,245,9,station.name,a,true);
   }
   flush();
-  const interior=createPlatformInteriors(box,flush,setGroup);root.add(interior.root);
+  const interior=createPlatformInteriors(box,flush,setGroup);root.add(interior.root,interior.outdoor);
   let surface=null,pending=null,disposed=false,unusedSince=null,retryAt=0;
   function requestSurface(now){
     if(surface||pending||now<retryAt)return;
     const ticket={};
     pending=ticket;
-    import('./tokyo-city.mjs?v=metro-load-1').then(({createTokyoCity})=>{
+    import('./tokyo-city.mjs?v=glow-1229').then(({createTokyoCity})=>{
       if(disposed||pending!==ticket)return;
       surface=createTokyoCity(loader,onError,createParts);
     }).catch(error=>{
@@ -269,7 +306,27 @@ export function createTokyoRenderer(loader,onError){
     section.mesh=null;
   }
   let railPhase=null;
-  return {root,trainVisible:tokyoTrainVisible,update(body,mode,hidden,phase='day',tour=false,camera){
+  // The cab passes from a covered cutting onto the elevated line.
+  // Apply the light only to this draw, never to editor/other town frames.
+  function draw(renderer,scene,camera,phase){
+    const {x,y,z}=camera.position, fog=scene.fog;
+    const old=renderer.toneMappingExposure,near=fog.near,far=fog.far;
+    const close=1-T.MathUtils.smoothstep(y,48,170);
+    fog.near+=(155-near)*close;fog.far+=(1730-far)*close;
+    if(phase!=='night'&&y<29){
+      const open=T.MathUtils.smoothstep(y,6,15);
+      const roof=(1-T.MathUtils.smoothstep(Math.min(Math.abs(x),Math.abs(x-760)),106,127))*
+        (1-T.MathUtils.smoothstep(Math.abs(z+6.1),7,10))*T.MathUtils.smoothstep(y,15,18)*(1-T.MathUtils.smoothstep(y,22,24));
+      // Straight elevated tracks at y=18. Fade at the slab edges, away
+      // from the portals, and only while the eye is below the deck.
+      const under=(1-T.MathUtils.smoothstep(15.,17.,y))*T.MathUtils.smoothstep(9.,11.,y)*
+        (1-T.MathUtils.smoothstep(1.9,4.1,Math.min(Math.abs(z),Math.abs(z+12.2))))*
+        T.MathUtils.smoothstep(-280,-225,x)*(1-T.MathUtils.smoothstep(1740,1750,x));
+      renderer.toneMappingExposure=old*(1-.095*roof-.18*under+.075*open*(1-open)*4);
+    }
+    try{renderer.render(scene,camera);}finally{renderer.toneMappingExposure=old;fog.near=near;fog.far=far;}
+  }
+  return {root,draw,trainVisible:tokyoTrainVisible,update(body,mode,hidden,phase='day',tour=false,camera){
     const now=performance.now(),view=tokyoVisibility(body,mode,tour);
     root.visible=!hidden;
     if(!hidden&&view.prepare){
@@ -288,6 +345,8 @@ export function createTokyoRenderer(loader,onError){
     if(hidden)return;
     undergroundPlatforms.visible=interior.root.visible=view.interior;
     if(view.interior)interior.update(body);
+    interior.outdoor.visible=!!surface?.root.parent&&surface.platformsReady&&view.show;
+    if(interior.outdoor.visible)interior.updateOutdoor(body,phase);
     for(const section of sections){
       const state=tokyoSectionState(section.center,body,view.overview);
       if(state==='show'){
@@ -311,6 +370,6 @@ export function createTokyoRenderer(loader,onError){
   },dispose(){
     disposed=true;releaseSurface();
     for(const section of sections)removeTrack(section);
-    root.remove(interior.root);interior.dispose();parts.dispose();
+    root.remove(interior.root,interior.outdoor);interior.dispose();parts.dispose();
   }};
 }

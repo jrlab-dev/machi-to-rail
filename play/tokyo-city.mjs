@@ -120,7 +120,7 @@ export function createTokyoCity(loader,onError,createParts){
         if(a===5)continue;
         const v=y+side*(width/2+(a>=14?1.72:1.6)),gauge=a>=14?1.435:1.067;
         box(0,v,z-.43,length+32,3,.65,'#ffffff',0,0,a>=14?'standardBallast':'ballast');
-        for(const r of [-1,1])box(0,v+gauge*r/2,z-.035,length+32,.095,.12,'#bcc4c4');
+        for(const r of [-1,1])box(0,v+gauge*r/2,z-.035,length+32,.095,.12,'#bcc4c4',0,0,'runningRail');
       }
       if(a===5)platformSlab(box,y,z-1.35,length+35,18.65,1.4,'#a49f94');
       else box(0,y,z-1.35,length+35,18.65,1.4,'#a49f94');
@@ -133,7 +133,7 @@ export function createTokyoCity(loader,onError,createParts){
         const x=(from+to)/2,l=to-from;
         box(x,y,16.8,l,4.4,1.55,'#98958d');
         box(x,y,17.68,l,3.1,.45,'#ffffff',0,0,'ballast');
-        for(const side of [-1,1])box(x,y+side*.565,17.96,l,.09,.12,'#bac4c6');
+        for(const side of [-1,1])box(x,y+side*.565,17.96,l,.09,.12,'#bac4c6',0,0,'runningRail');
         for(let u=from+8;u<to;u+=24)box(u,y,13.5,1.75,2.45,5.7,'#9f9b90');
       }
     }
@@ -434,7 +434,7 @@ export function createTokyoCity(loader,onError,createParts){
     for(let x=-290;x<830;x+=32){
       box(x,-201,14.2,.47,.5,6.0,'#7b6756');tree(x,-201,18.1,1.22+.13*Math.cos(x));
     }
-    import('./urban-route-scenes.mjs?v=rail-93').then(({dressTokyo})=>{
+    import('./urban-route-scenes.mjs?v=glow-1229').then(({dressTokyo})=>{
       if(!disposed)dressTokyo(T,surface,existingBlocks);
     }).catch(()=>{if(!disposed)onError('一部の建物を読みこめませんでした。');});
     viaductEdge();
@@ -467,8 +467,20 @@ export function createTokyoCity(loader,onError,createParts){
     ['ballast','#444658',.92],['standardBallast','#444658',.92]
   ];
   let requested=false;
+  const breeze={value:0};
+  function wind(shader){
+    shader.uniforms.treeTime=breeze;
+    shader.vertexShader='uniform float treeTime;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      vec3 trunk=instanceMatrix[3].xyz;
+      float local=1.-smoothstep(50.,175.,distance(cameraPosition,trunk));
+      float gust=sin(treeTime*1.54+dot(trunk.xz,vec2(.061,.048)));
+        vec4 mvPosition=instanceMatrix*vec4(transformed,1.);
+        mvPosition.xz+=vec2(.061,.027)*local*gust*clamp(.68+.35*(mvPosition.y-trunk.y),.15,1.35);
+        mvPosition=modelViewMatrix*mvPosition;
+        gl_Position=projectionMatrix*mvPosition;`);
+  }
   let lastPhase=null,wasClose=false;
-  return {root:surface,update(phase,camera){
+  return {root:surface,get platformsReady(){return stage>0&&station.visible;},update(phase,camera){
     // The simplified station keeps the silhouette when viewed from the tower.
     const range=camera?Math.hypot(camera.x,camera.z-89):0;
     const close=range<(wasClose?1350:1150);
@@ -481,6 +493,9 @@ export function createTokyoCity(loader,onError,createParts){
     parkTrees.visible=!camera||Math.hypot(camera.x-tokyoTower.x,camera.z+tokyoTower.y)<1250;
     station.visible=close;
     skyline.visible=!close||!landmark;
+    const crowns=materials.get('plaza-leaves');
+    if(crowns&&crowns.onBeforeCompile!==wind)crowns.onBeforeCompile=wind;
+    breeze.value=performance.now()*.001;
     if(lastPhase===phase)return;
     lastPhase=phase;
     const aerial=materials.get('aerial');
