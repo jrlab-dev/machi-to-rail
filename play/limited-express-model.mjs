@@ -1,4 +1,4 @@
-import {aeroShell} from './aero-shell.mjs?v=aero-2';
+import {aeroShell} from './aero-shell.mjs?v=aero-3';
 import * as T from 'three';
 
 // Each row traces the cab from skirt to roof: height, nose X, half-width, finish.
@@ -56,7 +56,16 @@ function paintSide(ctx,d,aero){
   ctx.fillStyle=d.stripe2;ctx.fillRect(0,h*.809,w,h*.025);
   for(let i=0;i<3;i++){ctx.fillStyle='#ffffff40';ctx.fillRect(0,h*.90+i*4,w,1);ctx.fillStyle='#25363a27';ctx.fillRect(0,h*.9+i*4+1,w,1);}
   for(const [x,span] of [[-9.17,.85],[-5.99,1.30],[-4.28,1.60],[-2.48,1.60],[-.68,1.60],[1.12,1.60],[2.82,1.35],[5.78,1.30],[7.56,1.60],[9.11,1.0]])
-    drawWindow(ctx,toX(x-span/2),h*(aero?.047:.17),span*w/20,h*(aero?.557:.435));
+  {
+    const left=toX(x-span/2),width=span*w/20;
+    if(aero&&d.shape?.windows==='paired'){
+      for(const u of [0,.54])drawWindow(ctx,left+width*u,h*.12,width*.46,h*.43);
+    }else if(aero&&d.shape?.windows==='picture'){
+      if(x>-5&&x<2)continue;
+      if(x===2.82)drawWindow(ctx,toX(-5.08),h*.045,8.57*w/20,h*.566);
+      else drawWindow(ctx,left,h*.045,width,h*.566);
+    }else drawWindow(ctx,left,h*(aero?.047:.17),width,h*(aero?.557:.435));
+  }
   if(aero)return;
   ctx.fillStyle='#202f35';ctx.fillRect(toX(2.3),h*.058,w*.049,h*.087);
   ctx.fillStyle='#f5c883';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 13px sans-serif';
@@ -154,25 +163,71 @@ export function createLimitedExpress(type,formation,design){
   for(const [key,skin] of [['side',side],['doorSkin',doorSkin],['windshield',glassSkin],['badge',badge],['headmark',headmark]]){
     const m=new T.MeshStandardMaterial({map:skin.map,side:T.DoubleSide,roughness:.52});m.userData.decorationSurface=['side','doorSkin','badge','headmark'].includes(key);if(key==='windshield')m.userData.windscreen=true;materials[key]=m;resources.push(m,skin.map);
   }
+  let cabStyle=design.shape?.cab||'standard',windowStyle,lightStyle,redrawLamp;
+  const redrawMasks=[];
   function apply(d){
     for(const key of ['body','stripe','stripe2','door','roof','face'])materials[key].color.set(d[key]);
+    if(aero){
+      const next=d.shape?.cab||'standard',lights=d.shape?.lights||'standard';
+      if(cabStyle!==next){
+        cabStyle=next;
+        // Meshes in the scene and template clones share the same buffers.
+        for(const tail of [false,true]){
+          const template=templates.get('cab-'+tail);if(!template)continue;
+          const panels=new Panels(materials,resources);aeroShell(panels,true,tail,next);
+          let index=0;
+          for(const row of panels.rows.values()){
+            const g=template.children[index++].geometry;
+            const pos=g.attributes.position;
+            pos.array.set(row.p);pos.needsUpdate=true;
+            if(row.smooth){
+              const normals=g.attributes.normal;
+              for(const [n,...values] of row.smooth)values.forEach((v,i)=>normals.setXYZ(n+i,...v));
+              normals.needsUpdate=true;
+            }
+            g.computeBoundingBox();g.computeBoundingSphere();
+          }
+        }
+      }
+      if(lightStyle!==lights){redrawLamp(lights);lightStyle=lights;}
+    }
     paintSide(side.ctx,d,aero);paintDoor(doorSkin.ctx,d,aero);paintSign(badge.ctx,d.name,false,d.stripe);paintSign(headmark.ctx,d.name,true,d.stripe);
+    const windows=d.shape?.windows||'standard';
+    if(aero&&windows!==windowStyle){windowStyle=windows;for(const redraw of redrawMasks)redraw();}
     for(const skin of [side,doorSkin,badge,headmark])skin.map.needsUpdate=true;
   }
   if(aero){
     materials.skirt.color.set('#18304a');
     // 左右の灯具と尾灯に共通の小さなレンズ模様。発光色は前後で分ける。
     const beam=canvasSkin(256,96),c=beam.ctx;
+    redrawLamp=style=>{
+    c.save();
     c.fillStyle='#020510';c.fillRect(0,0,256,96);
     c.fillStyle='#263c55';c.beginPath();c.roundRect(5,5,246,86,17);c.fill();
     c.fillStyle='#0c1c32';c.beginPath();c.roundRect(9,9,238,78,13);c.fill();
     c.fillStyle='#ceffff';c.shadowColor='#57cfff';c.shadowBlur=10;
+    if(style==='slit'){
+      for(const y of [26,56]){c.beginPath();c.roundRect(13,y,230,13,6);c.fill();}
+    }else if(style==='upper'){
+      for(const x of [15,69,123,177]){
+        c.beginPath();c.moveTo(x,74);c.lineTo(x+27,21);c.lineTo(x+58,21);c.lineTo(x+31,74);c.fill();
+      }
+    }else if(style==='round'){
+      for(const x of [70,186]){
+        c.beginPath();c.arc(x,48,33,0,Math.PI*2);c.fill();c.fillStyle='#123458';
+        c.beginPath();c.arc(x,48,23,0,Math.PI*2);c.fill();c.fillStyle='#ceffff';
+        c.beginPath();c.arc(x,48,13,0,Math.PI*2);c.fill();
+      }
+    }else{
     c.beginPath();c.roundRect(15,13,226,13,6);c.fill();c.shadowBlur=0;
     for(const x of [42,99,157,214]){
      const g=c.createRadialGradient(x,54,1,x,56,25);
      for(const [t,color] of [[0,'#ffffff'],[.34,'#d6f9ff'],[.63,'#53bdff'],[.74,'#12345d'],[.86,'#b7dcfa'],[1,'#132442']])g.addColorStop(t,color);
      c.fillStyle=g;c.fillRect(x-25,31,50,50);
     }
+    }
+    c.restore();beam.map.needsUpdate=true;
+    };
     resources.push(beam.map);
     for(const m of [materials.lamp,materials.red]){m.map=m.emissiveMap=beam.map;m.emissiveIntensity=.55;}
     materials.lamp.color.set('#adbfd9');materials.lamp.emissive.set('#adffff');
@@ -197,13 +252,17 @@ export function createLimitedExpress(type,formation,design){
     const mask=canvasSkin(source.width/4,source.height/4);
     const c=mask.ctx;
     c.scale(.25,.25);
+    const redraw=()=>{
     c.fillStyle='#000';c.fillRect(0,0,source.width,source.height);
     for(const [x,y,w,h]of source.decorationExclusions){
       const g=c.createLinearGradient(0,y,0,y+h);
       g.addColorStop(0,'#987b51');g.addColorStop(.30,'#ffe3ad');g.addColorStop(.46,'#f3c78a');g.addColorStop(.52,'#ac8251');g.addColorStop(1,'#674737');
       c.beginPath();c.roundRect(x+8,y+8,w-16,h-16,5);c.fillStyle=g;c.fill();
     }
-    mask.map.needsUpdate=true;m.emissiveMap=mask.map;m.userData.coachLamp=true;resources.push(mask.map);
+    mask.map.needsUpdate=true;
+    };
+    redraw();if(aero&&m===materials.side)redrawMasks.push(redraw);
+    m.emissiveMap=mask.map;m.userData.coachLamp=true;resources.push(mask.map);
   }
   const template=(key,build)=>{
     if(!templates.has(key)){const p=new Panels(materials,resources);build(p);templates.set(key,p.finish());}
@@ -273,7 +332,7 @@ export function createLimitedExpress(type,formation,design){
     }
   }
   function shell(p,cab,tail){
-    if(aero)return aeroShell(p,cab,tail);
+    if(aero)return aeroShell(p,cab,tail,cabStyle);
     const end=cab?cabJoint:9.84,start=-9.84;
     for(const s of [-1,1]){
       for(const [a,b] of [[start,-8.01],[-6.75,3.58],[4.84,end]]){

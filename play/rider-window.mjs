@@ -67,6 +67,8 @@ export function seatPanes(train,meshes,inverse,side){
   function painted(xs,bottom,top){
     return xs.map(([x,w])=>({left:x-w/2,right:x+w/2,bottom,top}));
   }
+  // そらまゆの屋根は2.84mから。乗客用の開口が可変屋根に触れないよう側窓の内側だけを抜く。
+  if(train==='limited-aero')return painted([[-5.99,1.30],[-4.28,1.60],[-2.48,1.60],[-.68,1.60],[1.12,1.60],[2.82,1.35]],1.83,2.64);
   if(train.startsWith('limited-'))return painted([[-5.99,1.30],[-4.28,1.60],[-2.48,1.60],[-.68,1.60],[1.12,1.60],[2.82,1.35]],1.98,2.98);
   if(train==='monorail')return painted([-6.35,-2.7,-1.32,.05,1.42,2.79,6.04].map(x=>[x,1.19]),2.11,3.05);
   if(train==='suspended-monorail')return painted([[-6.05,1.64],[-2.46,1.56],[-.80,1.53],[.86,1.55],[2.49,1.53]],2.18,3.18);

@@ -13,8 +13,35 @@ export function drawTrainThumbnail(canvas,type,d,image=null){
  canvas.width=240;canvas.height=100;const c=canvas.getContext('2d');
  c.fillStyle='#edf3ef';c.fillRect(0,0,240,100);
  c.fillStyle='#cedbd3';c.beginPath();c.ellipse(120,83,105,5,0,0,Math.PI*2);c.fill();
+ if(type==='limited-aero'){
+  const {cab,windows,lights}=d.shape||{};
+  const end=cab==='flat'?190:cab==='swept'?147:171;
+  c.save();c.beginPath();c.moveTo(13,71);c.lineTo(13,35);c.quadraticCurveTo(13,24,24,24);c.lineTo(end,24);
+  c.bezierCurveTo(end+19,24,221,56,228,63);c.quadraticCurveTo(235,73,215,73);c.closePath();c.clip();
+  c.fillStyle=d.body;c.fillRect(10,20,224,56);c.fillStyle=d.roof;c.fillRect(10,20,220,13);
+  c.fillStyle=d.stripe;c.beginPath();c.moveTo(10,55);c.lineTo(158,55);c.lineTo(217,65);c.lineTo(10,63);c.fill();
+  c.fillStyle=d.stripe2;c.fillRect(12,35,138,2);
+  c.fillStyle=d.door;for(const x of [25,138])c.fillRect(x,37,11,32);
+  c.fillStyle='#1b3d55';for(const x of [27,140])c.fillRect(x,39,7,13);
+  if(windows==='picture')c.fillRect(39,38,95,15);
+  else for(let x=39;x<134;x+=16){
+   if(windows==='paired'){c.fillRect(x,40,6,11);c.fillRect(x+8,40,6,11);}
+   else c.fillRect(x,38,13,15);
+  }
+  c.beginPath();c.moveTo(155,50);
+  c.quadraticCurveTo(164,cab==='gangway'?17:38,end+8,cab==='gangway'?23:38);
+  c.lineTo(230,35);c.lineTo(228,51);c.quadraticCurveTo(164,55,155,50);c.fill();
+  c.fillStyle='#18304a';c.fillRect(12,68,221,6);c.fillRect(201,54,22,10);
+  c.fillStyle='#98f7ff';
+  if(lights==='slit')c.fillRect(203,58,18,3);
+  else if(lights==='upper')for(let i=0;i<4;i++)c.fillRect(204+i*4,56,2,6);
+  else for(const x of lights==='round'?[207,216]:[205,209,213,217]){c.beginPath();c.arc(x,59,lights==='round'?3:1.6,0,2*Math.PI);c.fill();}
+  drawSideDecorations(c,d,14,28,212,45);c.restore();
+  c.fillStyle='#334451';for(const x of [36,49,182,195]){c.beginPath();c.arc(x,76,5,0,2*Math.PI);c.fill();}
+  canvas.dataset.type=type;canvas.dataset.wrap='none';return;
+ }
  if(type.startsWith('limited-')){
-  const raised=type==='limited-panorama',sloped=type==='limited-stream'||type==='limited-aero';
+  const raised=type==='limited-panorama',sloped=type==='limited-stream';
   c.save();c.beginPath();c.moveTo(14,72);c.lineTo(14,34);c.quadraticCurveTo(16,28,24,28);
   if(raised){c.lineTo(158,28);c.lineTo(166,18);c.lineTo(179,18);c.lineTo(190,34);c.lineTo(208,39);c.lineTo(225,56);}
   else if(sloped){c.lineTo(171,28);c.bezierCurveTo(188,28,213,48,226,60);}

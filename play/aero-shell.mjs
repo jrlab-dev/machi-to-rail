@@ -1,6 +1,6 @@
 // 車体断面を前へ送りながら、上半円の中心と半径を滑らかに絞る。
 // 上半分は直径2.94mのかまぼこ形。各断面は左右対称、X正方向が先頭。
-export function aeroShell(p,cab,tail){
+export function aeroShell(p,cab,tail,style="standard"){
  const end=cab?5.07:9.84,start=-9.84,R=1.47,H=2.84;
  const strip=(key,a,b,u,v)=>{for(let j=0;j<a.length-1;j++)p.quad(key,a[j],a[j+1],b[j+1],b[j],j/(a.length-1),u,(j+1)/(a.length-1),v)};
  const arch=(x,h=H,r=R,b=R,edge=15)=>Array.from({length:19},(_,i)=>{
@@ -44,6 +44,11 @@ export function aeroShell(p,cab,tail){
  for(let j=0;j<=18;j++){
   const t=Math.abs(j-9)/9,s=Math.sign(j-9),z=Math.sin(t*Math.PI/2);
   const top=[7.56-2.23*t**2.6,3.19-.77*t**3.4,s*1.47*z];
+  if(style==='gangway'){
+   top[0]=5.84-.51*t;top[1]=4.08-1.66*(1-Math.cos(t*Math.PI/2));
+  }
+  if(style==='flat'){top[1]+=.44*(1-t*t);top[0]-=.25*(1-t);}
+  if(style==='swept'){top[1]-=.24*(1-t);top[0]+=.10*(1-t);}
   const sill=[8.46-2.93*t**2.8,2.55-.27*t**2,s*z*(1.32+.15*t)];
   const mix=(a,b,u)=>a.map((v,k)=>v+(b[k]-v)*u);
   const start=caps[0][j],finish=caps[9][j];
@@ -57,6 +62,15 @@ export function aeroShell(p,cab,tail){
    if(t===1&&i<6)caps[i][j][0]=i===4?5.35:5.40;
   }
   for(let i=7;i<=8;i++)caps[i][j]=mix(sill,finish,i===7?.17:.60);
+ }
+ // 連結面と先端を固定し、長手方向の配分だけを変える。
+ if(style==='flat'||style==='swept'){
+  const short=style==='flat';
+  for(const line of caps)for(const point of line){
+   const f=(point[0]-end)/(10.16-end);
+   point[0]+=(short?3.8:-3.25)*f*(1-f);
+   point[1]+=(short?.50:-.69)*f*(1-f);
+  }
  }
  for(let i=0;i<caps.length;i++)for(let j=0;j<=18;j++){
   const a=caps[Math.max(i-1,0)][j],b=caps[Math.min(i+1,caps.length-1)][j];

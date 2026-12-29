@@ -1,3 +1,4 @@
+import {typeName} from './train-types.mjs?v=rail-90';
 import {syncColorButtons} from './color-picker.mjs?v=rail-90';
 import {setupTextControls} from './train-text-controls.mjs?v=rail-90';
 import {setupFaceControls} from './train-face-controls.mjs?v=rail-90';
@@ -6,6 +7,7 @@ import {drawLivery,readWrapFile} from './train-livery.mjs?v=rail-90';
 
 export function setupPaintControls({getDraft,onChange,onPreset,onView}){
  const $=s=>document.querySelector(s);
+ const showAero=aeroControls(getDraft,onChange);
  const letters=setupTextControls({getDraft,onChange,onView});
  const face=setupFaceControls({getDraft,onChange});
  let image=null,source='',ticket=0,busy=false;
@@ -50,7 +52,7 @@ export function setupPaintControls({getDraft,onChange,onPreset,onView}){
  }
  function sync(){
   const d=getDraft();if(!d)return;
-  letters.sync();face.sync();$('#paint-face').value=d.face;$('#hex-face').value=d.face;pattern.value=d.pattern;$('#band-position').value=d.bandPosition;$('#band-width').value=d.bandWidth;$('#band-position-value').textContent=d.bandPosition+'%';$('#band-width-value').textContent=d.bandWidth+'%';$('#door-separate').checked=d.doorSeparate;
+  showAero(d);letters.sync();face.sync();$('#paint-face').value=d.face;$('#hex-face').value=d.face;pattern.value=d.pattern;$('#band-position').value=d.bandPosition;$('#band-width').value=d.bandWidth;$('#band-position-value').textContent=d.bandPosition+'%';$('#band-width-value').textContent=d.bandWidth+'%';$('#door-separate').checked=d.doorSeparate;
   for(const id of ['band-position','band-width'])$('#'+id).disabled=['legacy','plain'].includes(d.pattern);
   $('#wrap-options').hidden=!d.wrap;$('#wrap-empty').hidden=!!d.wrap;
   if(d.wrap){$('#wrap-mode').value=d.wrap.mode;$('#wrap-scale').value=d.wrap.scale;$('#wrap-y').value=d.wrap.y;$('#wrap-repeat').value=d.wrap.repeat;$('#wrap-front').checked=d.wrap.front;$('#wrap-repeat-row').hidden=d.wrap.mode!=='repeat';$('#wrap-scale-value').textContent=Math.round(d.wrap.scale*100)+'%';$('#wrap-repeat-value').textContent=d.wrap.repeat+'個';}
@@ -59,4 +61,50 @@ export function setupPaintControls({getDraft,onChange,onPreset,onView}){
   preview();syncColorButtons();
  }
  return {sync,get busy(){return busy||letters.composing;},cancel(){ticket++;busy=false;source='';image=null;$('#wrap-status').textContent='写真はこのスマホ・パソコンの中で処理します。';}};
+}
+
+// Reuse the three shape fields already stored in the train library.
+function aeroControls(getDraft,onChange){
+ const existing=document.getElementById('commuter-shape');
+ const field=document.createElement('fieldset');
+ field.id='aero-shape';field.hidden=true;
+ field.innerHTML='<legend>そらまゆの形　全48通り</legend><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px"></div>';
+ const group=field.querySelector('div'),inputs={},buttons=[];
+ const choices={
+  cab:['先頭',{standard:'丸いアーチ',flat:'短い先頭',gangway:'ドーム窓',swept:'長い流線形'}],
+  windows:['側面の窓',{standard:'大きな窓',picture:'パノラマ窓',paired:'二連の窓'}],
+  lights:['ライト',{standard:'四連ライト',round:'丸い二灯',upper:'流れ星',slit:'光のライン'}]
+ };
+ const parts=Object.keys(choices);
+ function change(shape){
+  const d=getDraft();if(!d||field.hidden)return;
+  d.shape=shape;onChange();
+ }
+ for(const [name,...values] of [['基本','standard','standard','standard'],['こまる','flat','paired','round'],['星空','gangway','picture','upper'],['つばさ','swept','standard','slit']]){
+  const button=document.createElement('button');button.type='button';button.textContent=name;
+  button.style.cssText='font:inherit;font-size:13px;font-weight:700;padding:4px 0;min-height:42px;min-width:0;border-radius:10px';
+  const shape=Object.fromEntries(parts.map((k,i)=>[k,values[i]]));
+  button.onclick=()=>change({...shape});group.append(button);buttons.push({shape,button});
+ }
+ for(const [k,[label,styles]] of Object.entries(choices)){
+  const row=document.createElement('label');row.className='paint-row';
+  const select=inputs[k]=document.createElement('select');select.id='aero-'+k;
+  for(const [id,name] of Object.entries(styles))select.add(new Option(name,id));
+  select.onchange=()=>change(Object.fromEntries(parts.map(key=>[key,inputs[key].value])));
+  row.append(label,select);field.append(row);
+ }
+ existing.after(field);
+ return d=>{
+  const active=document.getElementById('paint-kind').textContent===typeName('limited-aero');
+  field.hidden=!active;
+  if(!active)return;
+  existing.hidden=true;
+  for(const k of parts)inputs[k].value=d.shape?.[k]||'standard';
+  for(const {shape,button} of buttons){
+   const selected=parts.every(k=>inputs[k].value===shape[k]);
+   button.setAttribute('aria-pressed',String(selected));
+   button.style.background=selected?'#175442':'#eff5ee';
+   button.style.color=selected?'white':'#204b40';
+  }
+ };
 }
