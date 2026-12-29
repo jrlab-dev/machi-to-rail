@@ -1,4 +1,4 @@
-import {installHelm} from './driver-controls.mjs?v=pilot-1';
+import {installHelm} from './driver-controls.mjs?v=return-1';
 import {createHelm} from './lake-cruise-helm.mjs?v=pilot-1';
 import {cruiseWater} from './lake-cruise-water.mjs?v=recovery-3';
 import * as T from 'three';
@@ -192,7 +192,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     }
     const p=clock.progress,local=localPhases.has(phase)||!sea;
     const pose=local?lakePose(phase,p):sea.pose(phase,p,seconds);
-    const rudder=manual.fit(phase,p,dt*pace,onBridge()&&motoring.has(phase)&&!busy,paused||busy);
+    const rudder=manual.fit(phase,p,pace?dt:0,onBridge()&&motoring.has(phase)&&!busy,paused||busy);
     if(local)shore.setGate(phase==='gate'?1-smooth(p):phase==='lakeGateHome'?smooth(p):1);
     const parent=local?root:sea.scene;
     const switched=boat.parent!==parent;
@@ -239,7 +239,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
         if(status.textContent!==info)status.textContent=info;
       }
       helm.update(seconds,lastPosition,angle,kmh,pose.frame,reverseLegs.has(phase),onBridge()?manual.slow:slow,phase,
-        underway?Math.max(-2.6,Math.min(2.6,correction*7+rudder.yaw*10)):0,elapsed,fromSeats?1:camera.aspect,lighting==='night',route,underway?p:null,paused||!pace);
+        underway?Math.max(-2.6,Math.min(2.6,correction*7-rudder.steering*1.55)):0,elapsed,fromSeats?1:camera.aspect,lighting==='night',route,underway?p:null,paused||!pace);
     }
     if(onBridge()){
       const portrait=camera.aspect<1;

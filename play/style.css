@@ -870,3 +870,25 @@ main:has(#cameras [data-camera="ropeway-up"].active) #stage #lakeway-transfer{le
  #jet-lift,#heli-hold{right:10px}
  #driver-door{bottom:32%;right:12px}
 }
+#pilot-air #air-stick{right:max(62px,env(safe-area-inset-right));bottom:10px;width:94px;height:94px;padding:0;border:2px solid #d8f3e3ab;border-radius:50%;background:radial-gradient(circle,#061c25dc,#193d44f2);box-shadow:inset 0 0 0 5px #09252c88,0 3px 8px #0004;color:#fcf7dc;cursor:grab;-webkit-touch-callout:none}
+#air-stick span,#air-stick i{position:absolute;pointer-events:none;font-size:11px}
+#air-stick span:nth-child(1){top:3px;left:44%}
+#air-stick span:nth-child(2){left:4px;top:42%}
+#air-stick span:nth-child(3){right:4px;top:42%}
+#air-stick span:nth-child(4){bottom:3px;left:44%}
+#air-stick i{inset:50% auto auto 50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fff7c6,#e7ad47 62%,#956928);box-shadow:0 3px 6px #0009;transition:transform .22s}
+#air-stick:active i{transition:none}
+#pilot-air #heli-hold{right:166px}
+@media(max-width:650px){
+ #pilot-air #air-stick{right:8px;bottom:132px}
+ #pilot-air #heli-hold{left:10px;right:auto;bottom:235px}
+}
+@media(max-width:650px) and (min-height:650px){
+ #pilot-air #air-stick{top:21%;bottom:auto}
+ #pilot-air #heli-hold{top:calc(21% + 103px);bottom:auto}
+}
+@media(max-width:650px) and (orientation:landscape){
+ #pilot-air #air-stick{bottom:4px;right:50px;width:84px;height:84px}
+ #pilot-air #heli-hold{top:auto;bottom:5px;left:90px}
+ #pilot-air #heli-alt,#pilot-air #jet-power,#pilot-air #jet-lift{bottom:5px;top:auto}
+}

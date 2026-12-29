@@ -2,6 +2,53 @@
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const fade=x=>{const t=clamp(x,0,1);return t*t*(3-2*t)};
 const approach=(x,y,rate,dt)=>x+clamp(y-x,-rate*dt,rate*dt);
+// Approach an offset with continuous velocity, even when the user reverses direction.
+export function settle(s,key,target,dt,k=1.85){
+ const v=key+'Velocity',d=s[key]-target,j=(s[v]||0)+k*d,e=Math.exp(-k*dt);
+ s[key]=target+(d+j*dt)*e;s[v]=((s[v]||0)-k*j*dt)*e;
+ if(Math.abs(s[key]-target)+Math.abs(s[v])<.003)s[key]=target,s[v]=0;
+}
+export function bindCab(lever,reset){
+ let timer,held=null;
+ function release(){
+   held=null;clearTimeout(timer);
+   timer=setTimeout(()=>{if(held===null)reset()},100);
+ }
+ lever.addEventListener('pointerdown',e=>{held=e.pointerId;clearTimeout(timer)});
+ for(const e of ['pointerup','pointercancel'])window.addEventListener(e,e=>{if(held===e.pointerId)release()},true);
+ for(const e of ['blur','keyup'])lever.addEventListener(e,release);
+ window.addEventListener('keyup',e=>{if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code))release()});
+ window.addEventListener('blur',release);document.addEventListener('visibilitychange',release);
+ lever.addEventListener('input',()=>{if(held===null)release()});
+}
+export function bindWheel(controls,canvas,drive,front){
+ let id=null,start=0,timer;
+ function turn(x){clearTimeout(timer);if(drive.driver)drive.driver.lane=.75*clamp(x,-1,1)}
+ function release(){id=null;turn(0)}
+ for(const b of controls.querySelectorAll('[data-steer]')){
+  const dir=Math.sign(+b.dataset.steer);
+  let pressed=0;
+  momentary(b,on=>{
+    if(on){pressed=performance.now();turn(dir)}
+    else timer=setTimeout(release,Math.max(0,220-performance.now()+pressed));
+  });
+  b.onclick=e=>{if(!e.detail){turn(dir);timer=setTimeout(release,300)}};
+ }
+ function handle(e){
+  if(e.type==='pointerdown'){
+   if(!drive.driver||!front()||id!==null||e.button)return;
+   const r=canvas.getBoundingClientRect();
+   if(Math.abs(e.clientX-r.left-r.width/2)>Math.min(95,r.width*.22)||e.clientY<r.top+r.height*.68)return;
+   clearTimeout(timer);start=e.clientX;id=e.pointerId;canvas.setPointerCapture(id);
+  }
+  if(id!==e.pointerId)return;
+  e.stopImmediatePropagation();e.preventDefault();
+  if(e.type==='pointermove')turn((e.clientX-start)/55);
+  else if(e.type!=='pointerdown')release();
+ }
+ for(const e of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(e,handle,true);
+ window.addEventListener('blur',release);document.addEventListener('visibilitychange',release);
+}
 export function pedalHold(button,step){
  let timer,pointer=null;
  const stop=()=>{clearTimeout(timer);pointer=null};
@@ -22,7 +69,7 @@ export function doorStep(open,goal,left,dt){
  return Math.min(approach(open,goal&&left>1.45?1:0,2.4,dt),fade((left-.55)/.9));
 }
 export function flightState(){
- return {clock:0,rate:1,thrust:1,pull:false,lift:0,height:0,vertical:0,hover:false};
+ return {safe:0,x:0,y:0,roll:0,rise:0,side:0,forward:0,clock:0,rate:1,thrust:1,pull:false,lift:0,height:0,vertical:0,hover:false};
 }
 export function flightStep(s,kind,t,dt,back,ship,end){
  const plane=kind==='plane',runway=back?11:9;
@@ -38,27 +85,44 @@ export function flightStep(s,kind,t,dt,back,ship,end){
    // A pull requests rotation. Lift is inhibited until the high speed part of the roll.
    const u=next-runway;
    s.lift=s.pull?fade((u+1.65)/2.8)*fade((6-u)/4.85):0;
- }else{
-   if(!control)s.hover=false;
-   const safe=fade((next-3)/4)*weight;
-   s.height=clamp(s.height+s.vertical*dt*11,-10*safe,38*safe);
-   if(!s.vertical&&!s.hover)s.height=approach(s.height,0,3.5,dt);
  }
+ const safe=(plane?fade((next-(back?13:11))/4):fade((next-2)/2))*fade((limit-next)/5);
+ const x=s.x,y=s.y;
+ // Route-relative motion leaves the timetable, approach and landing points intact.
+ settle(s,'side',x*(plane?46:22),dt,x?2.2:1.85);
+ settle(s,'forward',plane?0:-y*25,dt,y?2.2:1.85);
+ settle(s,'rise',plane?y*(y>0?32:16):0,dt,y?2:1.85);
+ settle(s,'roll',x*(plane?.3:.18),dt,4);
+ if(!plane){
+   if(!control)s.hover=false;
+   settle(s,'height',s.vertical*(s.vertical>0?38:10),dt,s.vertical?1.35:2.4);
+   if(s.vertical&&Math.abs(s.height-s.vertical*(s.vertical>0?38:10))<.5){
+     s.height=s.vertical*(s.vertical>0?38:10);s.heightVelocity=0;
+   }
+ }
+ s.safe=safe;
  return next;
 }
 export function flightOffset(s,pose){
  if(s.lift){pose.y+=s.lift*9;pose.pitch=(pose.pitch||0)+s.lift*.095}
- pose.y+=s.height;
- if(s.hover)pose.bank*=s.rate;
+ const a=pose.yaw||0,f=s.safe;
+ const right=s.side*f,ahead=s.forward*f;
+ pose.x=(pose.x||0)+right*Math.sin(a)+ahead*Math.cos(a);
+ pose.z=(pose.z||0)+right*Math.cos(a)-ahead*Math.sin(a);
+ pose.y+=(s.rise+s.height)*f;
+ pose.bank=(pose.bank||0)*(Math.min(1,s.rate))+s.roll*f;
+ pose.pitch=(pose.pitch||0)+clamp(s.riseVelocity/125,-.11,.11)*f;
+ pose.yaw=a-clamp(s.sideVelocity/190,-.14,.14)*f;
  return pose;
 }
 export function helmStep(s,phase,p,dt){
  const width=phase==='crossing'||phase==='lakeHome'?12:phase==='ocean'||phase==='oceanHome'?20:0;
  const envelope=fade((p-.025)/.12)*fade((.975-p)/.12);
- s.turn=approach(s.turn,s.command,2.6,dt);
- s.offset=clamp(s.offset+dt*s.turn*4,-width,width);
- if(!s.command)s.offset=approach(s.offset,0,2.6,dt);
- return {shift:s.offset*envelope,yaw:-s.turn*.16*envelope,enabled:width>0&&envelope>0};
+ const input=width&&envelope?s.command:0;
+ settle(s,'turn',input,dt,5);
+ settle(s,'offset',width*input,dt,input?1.7:1.85);
+ if(!width){s.offset=s.turn=s.offsetVelocity=s.turnVelocity=0}
+ return {shift:s.offset*envelope,yaw:-clamp(s.offsetVelocity/55,-.16,.16)*envelope,steering:s.turn*envelope,enabled:width>0&&envelope>0};
 }
 function element(parent,tag,id,html){
  const node=document.createElement(tag);node.id=id;node.innerHTML=html;parent.append(node);return node;
@@ -88,6 +152,30 @@ export function installPilot(stage){
  const [power,lift,alt,hold]=air.children;
  const lever=power.querySelector('input'),value=power.querySelector('output');
  let s=flightState(),doorState=null,lastTime=0,previousKind,previousT=0;
+ const stick=element(air,'button','air-stick','<span>▲</span><span>◀</span><span>▶</span><span>▼</span><i></i>');
+ stick.hidden=true;
+ let finger=null;
+ function command(x,y){
+   const m=Math.max(1,Math.hypot(x,y));s.x=x/m;s.y=y/m;
+   stick.lastChild.style.transform='translate('+s.x*28+'px,'+s.y*28+'px)';
+ }
+ function centre(){finger=null;command(0,0)}
+ function drag(e){
+   if(e.pointerId!==finger)return;
+   const r=stick.getBoundingClientRect();
+   command((e.clientX-r.left-r.width/2)/30,(e.clientY-r.top-r.height/2)/30);
+ }
+ stick.onpointerdown=e=>{
+   if(finger!==null||e.button)return;
+   finger=e.pointerId;stick.setPointerCapture(finger);drag(e);
+ };
+ stick.onpointermove=drag;
+ stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=stick.onblur=centre;
+ stick.onkeydown=e=>{
+   const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+   if(d){e.preventDefault();e.stopPropagation();command(...d)}
+ };
+ stick.onkeyup=centre;
  const resetLever=()=>{s.thrust=1;lever.value='100';setText(value,'自動')};
  lever.oninput=()=>{s.thrust=+lever.value/100;setText(value,lever.value+'%')};
  lever.onpointerup=lever.onchange=lever.onpointercancel=lever.onlostpointercapture=lever.onblur=resetLever;
@@ -100,7 +188,7 @@ export function installPilot(stage){
  const stops=[...alt.children].map((button,i)=>momentary(button,active=>{s.vertical=active?(i?-1:1):0}));
  hold.onclick=()=>{s.hover=!s.hover};
  function release(){
-   stops.forEach(stop=>stop());s.vertical=0;s.hover=false;pullY=null;resetLever();
+   centre();stops.forEach(stop=>stop());s.vertical=0;s.hover=false;pullY=null;resetLever();
  }
  window.addEventListener('blur',release);
  document.addEventListener('visibilitychange',release);
@@ -139,6 +227,11 @@ export function installPilot(stage){
      if(!visible){if(!air.hidden)release();air.hidden=true;return}
      air.hidden=false;power.hidden=!plane;lift.hidden=!plane||t>(back?12:10);
      alt.hidden=hold.hidden=plane;
+     const active=t>=(plane?(back?13:11):4);
+     if(!active&&!stick.hidden)centre();
+     stick.hidden=!active;
+     const hint=plane?'左右に旋回・引いて上昇・押して下降':'前後左右に移動';
+     if(stick.title!==hint){stick.title=hint;stick.setAttribute('aria-label',hint)}
      if(!plane){
        hold.disabled=t<4;
        setText(hold,s.hover?'飛行再開':'空中停止');
@@ -191,7 +284,7 @@ export function installHelm(panel,canvas){
  return {
   get rate(){return [0,.18,.42,1][level]},
   get slow(){return level===1?'微速':level<3},
-  reset(){set(3);centre();s.offset=s.turn=0;node.hidden=true},
+  reset(){set(3);centre();s.offset=s.turn=s.offsetVelocity=s.turnVelocity=0;node.hidden=true},
   speed(pace,dt){
    const v=pace+(this.rate-pace)*(1-Math.exp(-2.8*dt));
    return Math.abs(v-this.rate)<.008?this.rate:v;
