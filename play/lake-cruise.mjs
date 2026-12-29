@@ -1,4 +1,5 @@
-import {createHelm} from './lake-cruise-helm.mjs?v=helm-1229';
+import {installHelm} from './driver-controls.mjs?v=pilot-1';
+import {createHelm} from './lake-cruise-helm.mjs?v=pilot-1';
 import {cruiseWater} from './lake-cruise-water.mjs?v=recovery-3';
 import * as T from 'three';
 import {LAKEWAY_YAWS} from './lakeway-data.mjs';
@@ -54,6 +55,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
   let lastSeconds=seaTime,power=0;
   const helm=createHelm(boat,kit);
   const reverseLegs=new Set(['lakeHome','canalHome','harbourHome','oceanHome','depart','raising','seaGateHome','lakeGateHome']);
+  const manual=installHelm(panel,canvas);
   let preference='helm',slow=false,pace=1,kmh=0;
   const touring=()=>motoring.has(clock.phase)||['boarding','gate','seaGate','lakeGateHome','seaGateHome'].includes(clock.phase);
   const view=()=>viewOverride??(exteriorDefault.has(clock.phase)?'outside':touring()?preference:'cabin');
@@ -113,7 +115,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
       button(paused?'再開する':'一時停止',()=>{paused=!paused;ui();});
     }
     if(!walk&&!['lakeArrival'].includes(phase)){
-      if(motoring.has(phase)){
+      if(motoring.has(phase)&&!onBridge()){
         button(slow?'巡航に戻す':'徐行する',()=>{slow=!slow;ui();},true);
       }
       const menu=document.createElement('select');
@@ -132,7 +134,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     }
     if(phase!=='lakeArrival')button('遊覧を終了',()=>onExit());
   }
-  function changed(){cameraReset=viewOverride!==null||['seaGate','raising','cradle','canalHome','depart'].includes(clock.phase);message='';viewOverride=null;ui();}
+  function changed(){manual.reset();cameraReset=viewOverride!==null||['seaGate','raising','cradle','canalHome','depart'].includes(clock.phase);message='';viewOverride=null;ui();}
   function advance(){clock.next();changed();}
   async function prepare(){
     if(sea)return;
@@ -158,7 +160,9 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     const target={crossing:'湖の町',lakeHome:'湖駅',canal:'水上エレベーター',canalHome:'湖の町',
       harbour:'港の出口',harbourHome:'海側水門',ocean:'接近航路',oceanHome:'港の入口',approach:'海上都市船',depart:'沖の航路'}[phase];
     if(!target)return label[phase];
-    const remaining=Math.ceil(clock.duration*(1-p)/(slow?.42:1));
+    const rate=onBridge()?manual.rate:slow?.42:1;
+    if(!rate)return '停船中';
+    const remaining=Math.ceil(clock.duration*(1-p)/rate);
     return target+'まで約'+remaining+'秒';
   }
   function lakePose(phase,p){
@@ -175,7 +179,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     let phase=clock.phase;
     if(!originalNear.camera){originalNear.camera=camera;originalNear.value=camera.near;}
     if(!paused&&!busy&&!walk){
-      pace=motoring.has(phase)?cruisePace(pace,slow,dt):1;
+      pace=motoring.has(phase)?(onBridge()?manual.speed(pace,dt):cruisePace(pace,slow,dt)):1;
       const step=dt*pace;
       seconds+=step;if(clock.update(step))changed();
     }
@@ -188,24 +192,26 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     }
     const p=clock.progress,local=localPhases.has(phase)||!sea;
     const pose=local?lakePose(phase,p):sea.pose(phase,p,seconds);
+    const rudder=manual.fit(phase,p,dt*pace,onBridge()&&motoring.has(phase)&&!busy,paused||busy);
     if(local)shore.setGate(phase==='gate'?1-smooth(p):phase==='lakeGateHome'?smooth(p):1);
     const parent=local?root:sea.scene;
     const switched=boat.parent!==parent;
     if(switched){parent.add(boat,wake.root);wake.clear();cameraReset=true;}
     boat.position.fromArray(pose.p);
+    boat.position.x-=Math.cos(pose.yaw)*rudder.shift;boat.position.z+=Math.sin(pose.yaw)*rudder.shift;
     if(phase==='lowering'||phase==='raising'){
       const info=label[phase]+' · 海面から '+Math.round(boat.position.y)+' m';
       if(status.textContent!==info)status.textContent=info;
     }
     angle??=pose.yaw;
-    const turn=pose.yaw-angle;
+    const turn=pose.yaw+rudder.yaw-angle;
     const correction=Math.atan2(Math.sin(turn),Math.cos(turn));
     angle+=correction*(switched?1:1-Math.exp(-Math.max(0,seconds-lastSeconds)*2));
     boat.rotation.y=angle;
     const elapsed=seconds-lastSeconds;
     const underway=motoring.has(phase);
     const speed=elapsed>0&&underway&&!switched?Math.hypot(boat.position.x-lastPosition.x,boat.position.z-lastPosition.z)/dt:0;
-    if(elapsed>0)kmh=underway?speed*3.6:0;
+    if(!pace)kmh=0;else if(elapsed>0)kmh=underway?speed*3.6:0;
     if(elapsed>0)power+=(smooth(speed/14)-power)*(1-Math.exp(-elapsed*3.4));
     lastSeconds=seconds;lastPosition.copy(boat.position);
     const lifting=phase==='raising'||phase==='lowering';
@@ -232,8 +238,8 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
         const info=paused?'一時停止中':portrait?label[phase]:route;
         if(status.textContent!==info)status.textContent=info;
       }
-      helm.update(seconds,lastPosition,angle,kmh,pose.frame,reverseLegs.has(phase),slow,phase,
-        underway?Math.max(-2.6,Math.min(2.6,correction*7)):0,elapsed,fromSeats?1:camera.aspect,lighting==='night',route,underway?p:null,paused);
+      helm.update(seconds,lastPosition,angle,kmh,pose.frame,reverseLegs.has(phase),onBridge()?manual.slow:slow,phase,
+        underway?Math.max(-2.6,Math.min(2.6,correction*7+rudder.yaw*10)):0,elapsed,fromSeats?1:camera.aspect,lighting==='night',route,underway?p:null,paused||!pace);
     }
     if(onBridge()){
       const portrait=camera.aspect<1;
@@ -301,7 +307,7 @@ export function createLakeCruise({root,panel,canvas,reverse=false,seaTime=0,onEx
     curtain.style.opacity=String(shade);
     return local?null:sea.scene;
   }
-  function dispose(){
+  function dispose(){manual.dispose();
     live=false;panel.hidden=true;delete canvas.dataset.lakeCruise;curtain.style.opacity='0';
     window.removeEventListener('keydown',press);window.removeEventListener('keyup',release);window.removeEventListener('blur',clearWalk);
     panel.classList.remove('bridge');

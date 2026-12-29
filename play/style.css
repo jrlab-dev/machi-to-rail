@@ -825,3 +825,48 @@ main:has(#cameras [data-camera="ropeway-up"].active) #stage #lakeway-transfer{le
  #stage:has(#flight-controls.in-flight) .zoom button{width:36px;height:36px}
  #stage:has(#flight-controls.in-flight) #service-info{right:84px}
 }
+
+/* Controls stay on the window edges, clear of the centre instruments. */
+#pilot-air,#driver-door,#driver-helm{position:absolute;z-index:8;touch-action:none;user-select:none;-webkit-user-select:none}
+#pilot-air{inset:0;pointer-events:none;touch-action:auto}
+#pilot-air>*{position:absolute;bottom:12px;pointer-events:auto}
+#driver-door,#pilot-air button,#jet-power,#driver-helm label{
+ background:#10333af2;color:#f6fff9;border:1px solid #daeae78c;border-radius:12px;
+ box-shadow:0 2px 6px #071e2838;font:bold 13px/1.25 system-ui;touch-action:none}
+#driver-door,#pilot-air button{min-height:43px;padding:7px 12px}
+#driver-door{right:clamp(55px,7%,100px);bottom:calc(1% + 70px)}
+#pilot-air button:active,#heli-hold[aria-pressed=true],#driver-door:active{background:#ffda86;color:#142d34}
+#jet-power,#heli-alt{left:max(10px,env(safe-area-inset-left))}
+#jet-lift,#heli-hold{right:90px}
+#jet-lift{cursor:ns-resize;border-bottom:5px solid #edb858!important}
+#jet-power,#driver-helm label{display:grid;grid-template-columns:1fr auto;align-items:center;padding:6px 10px}
+#jet-power output,#driver-helm output{color:#ffdb83}
+#jet-power input,#driver-helm input{grid-column:1/-1;margin:0;width:130px;height:32px;accent-color:#ffce6b;touch-action:none}
+#heli-alt{display:flex;gap:5px}
+#pilot-air button:disabled{opacity:.63}
+#driver-helm{display:flex;justify-content:space-between;align-items:end;position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);width:min(calc(100vw - 34px),1080px);pointer-events:none}
+#driver-helm label{pointer-events:auto}
+#driver-helm .rudder{grid-template-columns:auto 1fr auto;gap:4px}
+#driver-helm .rudder input{grid-column:auto;accent-color:#67e1cd;width:115px}
+#pilot-air[hidden],#pilot-air [hidden],#driver-door[hidden],#driver-helm[hidden],#driver-helm [hidden]{display:none!important}
+#road-pedals button{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+@media(max-width:650px){
+ #pilot-air>*{bottom:132px}
+ #jet-lift,#heli-hold{right:55px}
+ #heli-alt{flex-direction:column}
+ #jet-power input,#driver-helm input{width:108px}
+ #driver-helm .rudder input{width:94px}
+ #driver-door{bottom:calc(1% + 64px);padding:5px 8px}
+}
+@media(max-height:500px) and (min-width:601px){
+ #pilot-air>*{bottom:6px}
+ #jet-power input{width:114px}
+ #driver-door{bottom:60px;right:85px;min-height:36px}
+ #driver-helm{top:calc(100% + 3px)}
+ #driver-helm label{font-size:11px;padding:2px 7px}
+}
+@media(max-width:650px) and (min-height:650px){
+ #pilot-air>*{top:21%;bottom:auto}
+ #jet-lift,#heli-hold{right:10px}
+ #driver-door{bottom:32%;right:12px}
+}

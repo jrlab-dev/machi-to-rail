@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {doorOpening} from './service-presentation.mjs?v=rail-90';
+import {doorOpening} from './service-presentation.mjs?v=pilot-1';
 const cache=new WeakMap();
 const floors=new Map(),floorMaterial=new T.MeshStandardMaterial({color:'#555d60',roughness:.95});
 // Clip each triangle, retaining all vertex attributes and the original paint UVs.

@@ -45,7 +45,7 @@ function indexBatch(o){
   box.radius+=.1;spheres.push(box)
  }
  const attrs=[o.instanceMatrix,o.instanceColor].filter(Boolean);
- return {geometry:g,n,step,spheres,attrs,source:attrs.map(a=>a.array),buffers:attrs.map(a=>new Float32Array(a.array.length)),versions:attrs.map(a=>a.version),
+ return {geometry:g,n,step,spheres,attrs,source:attrs.map(a=>a.array),buffers:attrs.map(a=>new a.array.constructor(a.array.length)),versions:attrs.map(a=>a.version),
   mask:new Uint8Array(spheres.length),partial:false,frame:0}
 }
 

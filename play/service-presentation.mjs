@@ -15,6 +15,7 @@ export function trainView(visual,other=false){
 export function doorOpening(service,speed=0){
   if(service?.stationPhase!=='dwell'||!Number.isFinite(service.dwell)||Math.abs(speed)>.01)return 0;
   const d=service.dwell;
+  if(Number.isFinite(service.manualDoor))return clamp(service.manualDoor);
   const x=Math.min(clamp(((service.dwellDuration??8)-d-.3)/1),clamp((d-.8)/1.7));
   return x*x*(3-2*x);
 }
