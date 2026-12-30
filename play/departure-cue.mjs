@@ -10,21 +10,38 @@ export function quicken(state,wait){
 }
 // 次の駅ではふつうにドアが開くよう、短くした印を走りだしたら消す。
 export function settle(state){if(state?.dwellDuration<4&&state.stationPhase!=='dwell')delete state.dwellDuration;}
-let box=null,timer=0,hinted=false;
-export function hideDeparture(){clearTimeout(timer);box?.remove();box=null;}
-export function showDeparture(stage,{wait,muted,soundButton}){
+// 小窓の絵。線路・レール1本・つり下げ・蒸気の4種類。押した瞬間に出せるよう、先に読んでおく。
+export const cabKind=({hanging,island,train})=>hanging?'hang':island||train==='monorail'||train==='maglev'?'beam':train==='steam'?'steam':'rail';
+const pictures=new Map();
+let picture=null;
+export function readyDeparture(kind){
+ if(picture?.kind===kind)return;
+ if(!pictures.has(kind)){const image=new Image();image.kind=kind;image.fetchPriority='low';image.src='assets/views/departure-'+kind+'.webp';pictures.set(kind,image);}
+ picture=pictures.get(kind);
+}
+let box=null,timer=0,hinted=false,release=null;
+export function hideDeparture(){clearTimeout(timer);box?.remove();box=null;release?.();release=null;}
+// 運転席にいる時は小窓を出さず、目の前のレバーを動かして見せ、走りだしたら「自動」の位置へ戻す。人が触ったら手を離す。
+function pushLever(lever,wait){
+ const timers=[1,2,3].map((v,i)=>setTimeout(()=>{lever.value=String(v);},wait*1000*(.3+i*.2)));
+ const drop=()=>{timers.forEach(clearTimeout);lever.removeEventListener('pointerdown',touch);lever.removeEventListener('input',touch);};
+ const touch=()=>{drop();release=null;};
+ lever.addEventListener('pointerdown',touch);lever.addEventListener('input',touch);
+ release=()=>{drop();lever.value='0';};
+}
+export function showDeparture(stage,{wait,lever=null,muted,soundButton}){
  hideDeparture();
  if(!(wait>.4))return;
- box=document.createElement('div');box.className='departure-cue';box.setAttribute('aria-hidden','true');
- box.style.setProperty('--wait',wait+'s');
- const word=document.createElement('strong'),bar=document.createElement('i');
- word.textContent='しゅっぱつ しんこう！';box.append(word,bar);
  // 音は勝手に出さない。初めての発車だけ、音のボタンを光らせて教える。
  if(muted&&!hinted&&soundButton){
   hinted=true;
-  const hint=document.createElement('small');hint.textContent='スピーカーの 絵を おすと 音が 出るよ';box.append(hint);
   soundButton.classList.add('sound-hint');setTimeout(()=>soundButton.classList.remove('sound-hint'),7000);
  }
- stage.append(box);
- timer=setTimeout(hideDeparture,(wait+1.6)*1000);
+ if(lever)pushLever(lever,wait);
+ else if(picture?.complete&&picture.naturalWidth){
+  box=document.createElement('div');box.className='departure-cue';box.setAttribute('aria-hidden','true');
+  box.style.setProperty('--wait',wait+'s');box.style.backgroundImage='url("'+picture.src+'")';
+  stage.append(box);
+ }
+ timer=setTimeout(hideDeparture,(wait+1.2)*1000);
 }
