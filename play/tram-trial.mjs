@@ -1,10 +1,17 @@
-// 検索から来た人の路面電車の試遊。保存した街・車庫を読まず、書かず、この画面の中だけで走らせる。
+// 検索から来た人の路面電車と新幹線の試遊。保存した街・車庫を読まず、書かず、この画面の中だけで走らせる。
 export const TRIAL_OPEN=true;
-const towns=['district','mountain'];
-export function isTramTrial(search){
- const query=new URLSearchParams(search);
- return TRIAL_OPEN&&query.get('ride')==='tram'&&towns.includes(query.get('town'));
+const rides={
+ tram:{train:'tram',towns:['district','mountain'],hello:'路面電車「こもれび」'},
+ shinkansen:{train:'express-long',towns:['intercity'],hello:'新幹線「すみれのかぜ」'},
+ 'shinkansen-short':{train:'express-short',towns:['intercity'],hello:'新幹線「あかねのつばさ」'},
+ 'shinkansen-retro':{train:'express-retro',towns:['intercity'],hello:'新幹線「あおぞらひかり」'}
+};
+// おためしで走らせる車種。ふつうの起動なら null。
+export function trialTrain(search){
+ const query=new URLSearchParams(search),id=query.get('ride');
+ return TRIAL_OPEN&&Object.hasOwn(rides,id)&&rides[id].towns.includes(query.get('town'))?rides[id].train:null;
 }
+export const trialHello=train=>'おためしの '+Object.values(rides).find(r=>r.train===train).hello+'だよ。「▶ 発車」で はしるよ。';
 // localStorage と同じ形の入れ物。閉じると消える。
 export function trialStorage(){
  const values=new Map();
