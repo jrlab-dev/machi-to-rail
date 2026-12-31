@@ -127,12 +127,12 @@ function tour(s){
  }
  const [x,y,z,label,,eye,aim]=landmarks[s];
  const absolute=([a,b,c])=>[x+a,y+b,z+c];
- sceneView(s,label,absolute(eye),absolute(aim),s===5?67:74);
+ sceneView(s,label,absolute(eye),absolute(aim),s===5?65:74);
  if(s===5){
   const initial=shot;
   const viewButton=button('女神に近づく',()=>{
    const full=shot===initial;
-   shot=full?[new T.Vector3(1496,55,720),new T.Vector3(1489,56,686),50]:initial;
+   shot=full?[new T.Vector3(1494,58,715),new T.Vector3(1489,59,686),44]:initial;
    orbit=pitch=0;zoom=1;viewButton.textContent=full?'全身を見る':'女神に近づく';
   },bar,'gold');
  }
