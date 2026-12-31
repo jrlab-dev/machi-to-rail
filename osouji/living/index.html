@@ -131,6 +131,23 @@ dialog p{font-size:14px;margin:6px 0 16px}
 #toy{white-space:nowrap}
 @media(max-width:405px){#toy{flex-direction:column;font-size:9px;gap:0}header .row{gap:3px}header button{padding-inline:4px}h1{font-size:clamp(12px,4.3vw,17px)}}
 @media(min-aspect-ratio:6/5){#flash canvas{margin-inline:-2%}#flash b,#flash em{font-size:min(4.6vw,7dvh,45px)}#flash .buddy{left:45%}#flash i{left:14%}#toy{font-size:11px}header .row{gap:4px}header button{padding-inline:6px}}
+
+#flash b{line-height:1.24}
+#flash b span{-webkit-text-stroke:2px #18112c;text-shadow:1px 2px #171031}
+.machine{white-space:nowrap}
+@media(max-aspect-ratio:6/5){
+ #tools .machine{display:grid;align-content:center;min-height:2.3em;line-height:1.15}
+ #tools button{font-size:clamp(10px,2.85vw,15px)}
+}
+@media(min-aspect-ratio:6/5){
+ #tools .machine br{display:none}
+ #tools .machine{font-size:clamp(12px,1.34vw,16px)}
+}
+@media(min-aspect-ratio:6/5) and (max-height:465px){
+ #tools .machine{font-size:11px;letter-spacing:-.04em}
+ #tools small{font-size:9px;margin-left:3px}
+}
+dialog #challenge,dialog #again{font-size:14px;padding-inline:9px}
 </style>
 <header>
 <div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ハムちゃん</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
@@ -141,12 +158,12 @@ dialog p{font-size:14px;margin:6px 0 16px}
 <dialog><button data-sound class="dialog-audio">音を出す</button>
 <small>3600 / 3600　リビング クリア！</small>
 <section><b>すみずみまで</b><img alt="黒いボス掃除機" id="secret"><strong>ピカピカ！</strong></section>
-<p>クロガネは すごい吸引力。<br>ハムちゃんまで すいこむから 気をつけて！</p>
-<button id="challenge">クロガネで遊ぶ</button>
+<p>ブラックホールは すごい吸引力。<br>ハムちゃんまで すいこむから 気をつけて！</p>
+<button id="challenge">ブラックホールで遊ぶ</button>
 <button id="again">もういちど</button></dialog>
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
 import './vacuum-audio.mjs?v=suit1'
-import('./living.mjs?v=suit3').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import('./living.mjs?v=names1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

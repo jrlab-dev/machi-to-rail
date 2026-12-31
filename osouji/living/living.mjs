@@ -1,4 +1,4 @@
-import {transformation} from './transform.mjs?v=suit3'
+import {transformation} from './transform.mjs?v=names1'
 import * as fx from './vacuum-audio.mjs?v=suit1'
 import {scatter} from './dust.mjs?v=poco1'
 import {cordless,robot} from './duo.mjs?v=suit3'
@@ -51,7 +51,7 @@ function resize(){
 }
 const white='#fff4db',dark='#1b2b39',silver='#a7c2c7'
 const machines=[
- {name:'紙パック',tag:'たっぷり入る',tone:'#1559ed',power:80,cap:1200,width:.32,speed:3.8,rest:3},
+ {name:'パワーフィルター',tag:'たっぷり入る',tone:'#1559ed',power:80,cap:1200,width:.32,speed:3.8,rest:3},
  {name:'サイクロン',tag:'吸う力が強い',tone:'#ea4b31',power:91,cap:850,width:.39,speed:3.24,rest:3.8}
 ]
 const pos=new V(),body=new V(),route=[],keys=new Set()
@@ -96,7 +96,7 @@ const rigs=machines.map(({tone,cap,name,tag},i)=>{
  for(let s of [-1,1])h.box(dark,.051,.046,.096,s*(w/2-.044),.119,.042,.016)
  const head=model(h,.22,.31);head.castShadow=false
  const button=document.createElement('button')
- button.innerHTML='<img alt=""><b>'+name+'<small>'+tag+'</small><meter min="0" max="'+cap+'" value="0"></meter></b>'
+ button.innerHTML='<img alt=""><b><span class="machine">'+name.replace(/^(パワー|ブラック|スティック)/,'$1<br>')+'</span><small>'+tag+'</small><meter min="0" max="'+cap+'" value="0"></meter></b>'
  button.firstChild.src=portrait(renderer,cart,.27,.406,-.71)
  button.onclick=()=>choose(i);$('#tools').append(button)
  return {button,cart,head,load:0,ready:0}
@@ -110,14 +110,14 @@ const bossPic=portrait(renderer,boss.cart,.436,.61,-.46)
 toy.querySelector('img').src=smallPic
 $('#secret').src=bossPic
 machines.push(
- {name:'クロガネ',tag:'業務用',power:100,cap:1800,width:.59,speed:2.54,rest:4},
- {name:'スティック',tag:'超速・小型',power:76,cap:620,width:.29,speed:5.6,rest:3},
- {name:'ロボ',tag:'自動そうじ',power:80,cap:750,width:.34,speed:1.94,rest:3})
+ {name:'ブラックホール',tag:'業務用',power:100,cap:1800,width:.59,speed:2.54,rest:4},
+ {name:'スティックコードレス',tag:'超速・小型',power:76,cap:620,width:.29,speed:5.6,rest:3},
+ {name:'オートロボ',tag:'自動そうじ',power:80,cap:750,width:.34,speed:1.94,rest:3})
 bossKey.id='black'
 for(const unit of [boss,cordless(),robot()]){
  const i=rigs.length,button=i===2?bossKey:document.createElement('button')
  const {name,cap}=machines[i]
- button.innerHTML='<img alt=""><b>'+name+'<small></small><meter min="0" max="'+cap+'" value="0"></meter></b>'
+ button.innerHTML='<img alt=""><b><span class="machine">'+name.replace(/^(パワー|ブラック|スティック)/,'$1<br>')+'</span><small></small><meter min="0" max="'+cap+'" value="0"></meter></b>'
  button.firstChild.src=i===2?bossPic:portrait(renderer,unit.head,i===3?.56:.15,i===3?.61:.38,i===3?1.03:.2)
  button.onclick=()=>choose(i);$('#tools').append(button)
  rigs.push({...unit,button,load:0,ready:0})
@@ -233,7 +233,7 @@ function echoLater(hz){
 }
 const changeSuit=transformation(renderer,$('#flash'))
 function showHero(i){
- changeSuit.show(i??5,i!==undefined&&elapsed<palEnd)
+ changeSuit.show(i??5,machines[i]?.name??'ハムちゃん',i!==undefined&&elapsed<palEnd)
 }
 function choose(i,silent=false){
  if(rigs[i].ready>elapsed||finished)return
@@ -489,7 +489,7 @@ function paint(dt){
   }
  })
  let tip=dust.left===dust.total?'床をなぞって すいこもう！':'のこった粒は 往復でピカピカ！'
- if(selected===4)tip='ロボが 自分でおそうじ中！'
+ if(selected===4)tip='オートロボが 自分でおそうじ中！'
  else if(guide){
   const dx=guide.x-pos.x,dz=guide.z-pos.z
   tip='あと '+dust.left+' 粒　'+(Math.hypot(dx,dz)<.49?'少し はなれて もう一度！':Math.abs(dx)>Math.abs(dz)?dx>0?'右へ →':'← 左へ':dz>0?'下へ ↓':'上へ ↑')

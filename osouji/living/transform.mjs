@@ -198,7 +198,7 @@ export function transformation(renderer,flash){
   if(actor)space.remove(actor.root)
   actor=sequence=null
  }
- function show(id,pair){
+ function show(id,name,pair){
   stop()
   actor=figures[id]??=suit(id)
   space.add(actor.root)
@@ -206,7 +206,7 @@ export function transformation(renderer,flash){
   flash.querySelector('.buddy').hidden=!pair
   flash.style.setProperty('--hue',['#144ece','#fc2723','#240c26','#508398','#ffa515','#ff7416'][id])
   const label=flash.querySelector('b'),sub=document.createElement('span')
-  label.textContent=['パック！','サイクロン！','クロガネ！','スティック！','ロボまる！','ハムちゃん！'][id]
+  label.innerHTML=name.replace(/^(パワー|ブラック|スティック)/,'$1<br>')+'！'
   sub.textContent=['青い力持ち','赤い竜巻','掃除のプロフェッショナル','白いスピードスター','全自動の相棒','小さな助っ人'][id]
   label.prepend(sub)
   reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
