@@ -1,4 +1,4 @@
-import * as fx from './vacuum-audio.mjs?v=poco1'
+import * as fx from './vacuum-audio.mjs?v=heroes1'
 import {scatter} from './dust.mjs?v=poco1'
 import {cordless,robot} from './duo.mjs'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
@@ -230,24 +230,34 @@ function autoAim(){
 function echoLater(hz){
  if(elapsed<palEnd&&echoes.length<4)echoes.push({time:elapsed+.235,hz,play:fx.isOn()})
 }
+const portraits=['bear','red','boss','rabbit','bot'].map(id=>{
+ const img=new Image()
+ img.src='./hero-'+id+'.svg'
+ return img
+})
 function showHero(i){
- const solo=i===undefined,flash=$('#flash'),label=flash.querySelector('b')
+ const solo=i===undefined,flash=$('#flash'),label=flash.querySelector('b'),art=flash.firstChild
+ const pair=!solo&&elapsed<palEnd
+ flash.getAnimations({subtree:true}).forEach(a=>a.cancel())
  flash.classList.toggle('solo',solo)
- flash.querySelector('img').src=solo?smallPic:rigs[i].button.firstChild.src
- flash.querySelector('.buddy').hidden=solo||elapsed>=palEnd
+ flash.dataset.id=solo?'poco':i
+ art.src=solo?smallPic:portraits[i].src
+ flash.querySelector('.buddy').hidden=!pair
  label.textContent=solo?'ポコ':machines[i].name
- if(solo||elapsed<palEnd){
-  const sub=document.createElement('span')
-  sub.textContent=solo?'ハムスター掃除機':'＋ ポコ'
-  label.prepend(sub)
+ const sub=document.createElement('span')
+ sub.textContent=solo?'ハムスター掃除機':['怪力ベア','旋風レッド','最強の業務用','電光うさ忍','空飛ぶロボ丸'][i]+(pair?' ＋ ポコ':'')
+ label.prepend(sub)
+ flash.style.setProperty('--hue',solo?'#ff7812':['#008c80','#f7351a','#310f22','#782ac7','#007cdc'][i])
+ const stay='translateX(0) skewX(-9deg)',duration=i===2?1110:970
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches){
+  flash.animate([{transform:stay},{transform:stay}],{duration})
+  return
  }
- flash.style.setProperty('--hue',solo?'#ff7812':['#047d80','#e94b31','#181728','#6940cc','#0076bb'][i])
- flash.getAnimations().forEach(a=>a.cancel())
- const stay='translateX(0) skewX(-9deg)'
- const frames=matchMedia('(prefers-reduced-motion:reduce)').matches?
-  [{transform:stay},{transform:stay}]:
-  [{transform:'translateX(-110%) skewX(-9deg)'},{transform:stay,offset:.17},{transform:stay,offset:.78},{transform:'translateX(110%) skewX(-9deg)'}]
- flash.animate(frames,{duration:solo?1020:720})
+ flash.animate([{transform:'translateX(-110%) skewX(-9deg)'},{transform:stay,offset:.14},{transform:stay,offset:.82},{transform:'translateX(110%) skewX(-9deg)'}],{duration})
+ const pose='skewX(9deg) ',entry=solo?'translateY(30%) scale(.5)':[
+  'translateX(-40%) rotate(-20deg)','rotate(-115deg) scale(.3)','translateY(-32%) scale(1.7)','translate(-60%,25%) rotate(-22deg)','translateY(48%) scale(.45)'][i]
+ art.animate([{transform:pose+entry,opacity:0,offset:.05},{transform:pose+'scale(1.12)',opacity:1,offset:.23},{transform:pose+'scale(.98)',offset:.33},{transform:pose+'scale(1.05)'}],{duration})
+ label.animate([{transform:'translateX(130%)',opacity:0,offset:.1},{transform:'translateX(-6%) scale(1.09)',opacity:1,offset:.26},{transform:'none',offset:.35},{transform:'none'}],{duration})
 }
 function choose(i,silent=false){
  if(rigs[i].ready>elapsed||finished)return
@@ -264,7 +274,7 @@ function choose(i,silent=false){
 }
 function restart(){
  fx.stop()
- $('#flash').getAnimations().forEach(a=>a.cancel())
+ $('#flash').getAnimations({subtree:true}).forEach(a=>a.cancel())
  collected=0;palEnd=callReady=0;stuck=-10;reply=-1;echoes.length=0
  lastSound=-1;heading=trailAt=0;trail.length=0
  dlg.close();elapsed=0;finished=false;until=0;route.length=0;keys.clear();pointId=null

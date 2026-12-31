@@ -102,6 +102,11 @@ export function cue(type,n=0){
  switch(type){
  case 'switch':
   click();click(.068)
+  // Impact lands with the portrait.
+  puff(2350,310,.17,.31,.145)
+  tone([169,218,118,340,270][n],68,.18,.12,.19,'sine',.004)
+  if(n===3)puff(900,4050,.23,.28,.08)
+  if(n===4)tone(1090,1580,.085,.048,.27,'triangle',.01)
   if(n===2)turbine()
   else{puff(420,1250+n*520,.32,.46,.065);tone(145+n*85,382+n*207,.25,.067,.078,'triangle',.046)}
   break

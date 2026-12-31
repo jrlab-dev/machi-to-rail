@@ -114,6 +114,17 @@ dialog p{font-size:14px;margin:6px 0 16px}
 #flash.solo img:first-child{width:min(39vw,35dvh,206px);margin-block:-3%;transform:skewX(9deg);filter:drop-shadow(2px 3px white) drop-shadow(-2px -2px white) drop-shadow(0 5px #4b2035)}
 #flash .buddy{width:min(17vw,16dvh,98px);margin-left:-9%;align-self:flex-end;transform:skewX(9deg)}
 #flash.solo b{font-size:1.63em}
+
+#flash{top:32%;height:min(35vw,35dvh,218px);gap:1vw;isolation:isolate;box-shadow:0 5px #201733,0 -5px #211734,0 12px 20px #1d10395c;background-image:repeating-conic-gradient(from 7deg at 31% 53%,#fff3 0deg 4deg,transparent 4.5deg 12deg),linear-gradient(111deg,#ffed782e 32%,#130a4099 70%);}
+#flash::before,#flash::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(154deg,transparent 20%,#fff8 20.3% 21%,transparent 21.3% 75%,#fff6 75.2% 76%,transparent 76.3%),linear-gradient(176deg,transparent 49%,#fff4 50%,transparent 51%);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+#flash::after{background:radial-gradient(#fff4 1.1px, transparent 1.7px) 0 0/7px 7px;mask-image:linear-gradient(to left,black,transparent 60%)}
+#flash img:first-child,#flash.solo img:first-child{width:min(49vw,50dvh,305px);margin:0;transform:skewX(9deg);filter:drop-shadow(2px 3px white) drop-shadow(-2px -2px white) drop-shadow(0 5px #25182e)}
+#flash b{position:relative;white-space:nowrap;font-size:min(7vw,9dvh,52px);letter-spacing:-.04em;line-height:1.2;-webkit-text-stroke:4px #18112c;text-shadow:1px 4px #171031,2px 6px var(--hue)}
+#flash b span{font-size:.52em;letter-spacing:.03em;color:#ffef73;margin:0 0 .28em}
+#flash .buddy{margin:0;position:absolute;left:42%;bottom:-9%;width:min(16vw,17dvh,102px);filter:drop-shadow(1px 2px white) drop-shadow(-1px -1px white)}
+#flash.solo b{font-size:min(10vw,11dvh,66px)}
+#flash[data-id="2"]{border-color:#ff4334;background-image:repeating-conic-gradient(from 6deg at 30% 50%,#fa17274a 0deg 4deg,transparent 5deg 13deg),linear-gradient(110deg,#10091e,#a01832 36%,#161124 68%)}
+@media(min-aspect-ratio:6/5){#flash{gap:2vw}#flash b{font-size:min(5vw,8dvh,52px)}#flash .buddy{left:44%}}
 </style>
 <header>
 <div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ポコ</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
@@ -129,7 +140,7 @@ dialog p{font-size:14px;margin:6px 0 16px}
 <button id="again">もういちど</button></dialog>
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
-import './vacuum-audio.mjs?v=poco1'
-import('./living.mjs?v=poco1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import './vacuum-audio.mjs?v=heroes1'
+import('./living.mjs?v=heroes1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>
