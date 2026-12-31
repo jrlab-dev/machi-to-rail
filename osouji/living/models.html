@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>おそうじヒーロー ｜ 立体チェック</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 44%,var(--tint,#264484),#0b1127 80%);color:white;font:bold 16px system-ui;text-align:center;min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:clamp(4px,1.5vh,16px)}
+h1{font-size:clamp(20px,5vw,32px);margin:0}
+section{display:grid;grid-template-columns:1fr 1fr;align-items:center;width:min(98vw,134dvh,calc(200dvh - 410px),1100px)}
+figure{margin:0;min-width:0}
+canvas,div{display:block;width:100%;aspect-ratio:1;filter:drop-shadow(0 10px 9px #03091c66)}
+canvas{touch-action:none;cursor:grab}
+div{background:url(./squad.webp) 0 0/300% 200%;border-radius:16px;background-color:#ffffff0b}
+small,figcaption{font-size:13px;color:#e0edff}
+nav{display:flex;gap:7px}
+button,a{padding:10px 14px;min-height:44px;border:1px solid #ffffff69;border-radius:30px;background:#0d1c3c8c;color:white;text-decoration:none;font:inherit;cursor:pointer}
+a{background:#ffe45c;color:#191938}
+@media(max-aspect-ratio:4/5){
+section{display:flex;flex-direction:column-reverse;gap:6px}
+figure:first-child{width:min(46vw,21dvh)}
+figure:last-child{width:min(96vw,45dvh,calc(79dvh - 180px))}
+}
+@media(max-height:510px){section{width:min(96dvh,calc(200dvh - 312px))}small{display:none}body{gap:3px}h1{font-size:18px}button,a{padding:6px 12px}}
+</style>
+<h1>おそうじヒーロー</h1>
+<section><figure><div></div><figcaption>お手本のイラスト</figcaption></figure>
+<figure><canvas></canvas><figcaption>3D　左右にスワイプ</figcaption></figure></section>
+<nav><button>‹ 前へ</button><button>正面</button><button>次へ ›</button></nav>
+<a href="./?v=hero3d1">リビングで遊ぶ</a>
+<script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
+<script type="module">
+import {T,scene} from './room.mjs'
+import {suit,pose} from './hero-models.mjs?v=hero3d1'
+const canvas=document.querySelector('canvas')
+const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+const camera=new T.OrthographicCamera(-2.23,2.23,2.23,-2.23,.1,20)
+camera.position.set(0,2.53,8);camera.lookAt(0,1.86,0)
+const space=new T.Scene(),key=new T.DirectionalLight(0xfff1de,2.12),edge=new T.DirectionalLight(0xc9eeff,3.2)
+space.environment=scene.environment;space.environmentIntensity=.52
+key.position.set(3,5,4);edge.position.set(-2,3,-3)
+space.add(key,edge,new T.HemisphereLight(0xfffaff,0xe1b29a,1.37))
+const names=['パワーフィルター','サイクロン','ブラックホール','スティックコードレス','オートロボ','ハムちゃん']
+const actors=[]
+let id=0,actor,x,angle
+function draw(){renderer.render(space,camera)}
+function show(step){
+ if(actor)space.remove(actor.root)
+ id=(id+step+6)%6
+ actor=actors[id]??=suit(id)
+ pose(actor,.25,0);actor.root.rotation.y=0
+ space.add(actor.root)
+ document.querySelector('h1').textContent=(id+1)+' / 6　'+names[id]
+ document.querySelector('div').style.backgroundPosition=(id%3)*50+'% '+(id<3?0:100)+'%'
+ document.body.style.setProperty('--tint',['#275bb3','#a52f4a','#742e50','#456a93','#936421','#b55221'][id])
+ draw()
+}
+new ResizeObserver(()=>{
+ const n=Math.min(1100,Math.round(canvas.clientWidth*devicePixelRatio))
+ renderer.setSize(n,n,false);draw()
+}).observe(canvas)
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);x=e.clientX;angle=actor.root.rotation.y}
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){actor.root.rotation.y=angle+(e.clientX-x)*5/canvas.clientWidth;draw()}}
+document.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>show(i-1))
+onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')show(e.key==='ArrowLeft'?-1:1)}
+show(0)
+</script>
+</html>
