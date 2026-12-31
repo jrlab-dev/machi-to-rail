@@ -48,16 +48,48 @@ footer .row{display:grid;grid-template-columns:1fr}
 #hint{font-size:14px}footer button{padding:6px}
 }
 @media(max-height:480px){header,footer{padding:3px 10px}footer svg{width:38px}footer button{font-size:13px;padding:3px 8px}h1{margin-bottom:0}#hint{font-size:12px;margin-bottom:3px}}
+
+[hidden]{display:none!important}
+#toy{display:flex;align-items:center;background:#ffe1a3;gap:3px;padding:2px 6px;color:#753410}
+#toy img{width:34px}
+#toy:disabled{color:#80401c}
+#black{background:#18202c;color:white}
+#black[aria-pressed=true]{border-color:#f24b3c;box-shadow:0 3px #b82030}
+#black img{width:44px}
+dialog{background:#121723;color:#fff;padding:18px;width:min(364px,94vw);border:2px solid #636f83}
+dialog section{background:radial-gradient(ellipse,#c02335,#4b1e33 45%,#121723 73%);padding:10px 0}
+dialog section b{display:block;color:#ffbd68;letter-spacing:.25em}
+dialog strong{display:block;letter-spacing:.15em;line-height:1}
+#secret{display:block;width:100%;height:min(32dvh,242px);object-fit:contain;margin:auto;animation:arrival .62s ease-out}
+dialog p{font-size:14px;margin:6px 0 16px}
+#challenge{background:#d43038}
+#again{background:#344458}
+@keyframes arrival{from{transform:translateY(-36px) scale(.5);opacity:.15}70%{transform:scale(1.13)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){#secret{animation:none}}
+@media(max-aspect-ratio:6/5){
+ .trio button{padding:5px 3px;gap:1px;font-size:12px;display:grid;justify-items:center;text-align:center}
+ .trio small{font-size:10px}
+ .trio b{width:100%}
+ .trio svg,.trio #black img{width:32px;height:30px}
+}
+@media(max-width:435px){header .row{gap:4px}header button{font-size:11px;padding:4px 6px}h1{font-size:clamp(15px,4.7vw,21px)}#toy img{width:26px}}
+@media(max-width:355px){#toy{flex-direction:column;font-size:9px;gap:0}header button{font-size:10px}}
+@media(max-height:485px){dialog{padding:6px}dialog section{padding:2px}dialog strong{font-size:21px}dialog p{margin:5px;font-size:12px}#secret{height:27dvh}header button{font-size:11px;padding:4px 6px}header .row{gap:4px}#tools.trio button{min-height:34px}#black img{width:30px}}
 </style>
 <header>
-<div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="sound">音 OFF</button><button id="reset">やり直す</button></div>
+<div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ポコ</span></button><button id="sound">音 OFF</button><button id="reset">やり直す</button></div>
 <div class="row" style="margin-top:10px"><small>01　朝のリビング</small><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
 </header>
 <main id="stage"><div id="load">リビングを準備中…</div></main>
 <footer><div id="hint" role="status">床をなぞって おそうじしよう</div><div class="row" id="tools"></div></footer>
-<dialog><strong>ピカピカ！</strong><p>家具の下まで きれいになったよ</p><button id="again">もういちど</button></dialog>
+<dialog>
+<small>18 / 18　リビング クリア！</small>
+<section><b>隠しボス 出現</b><img alt="黒いボス掃除機" id="secret"><strong>クロガネ</strong></section>
+<p>業務用の すごい吸引力。<br>ポコまで すいこむから 気をつけて！</p>
+<button id="challenge">ボスで あそぶ</button>
+<button id="again">もういちど</button></dialog>
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
-import('./living.mjs').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import('./living.mjs?v=iron1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

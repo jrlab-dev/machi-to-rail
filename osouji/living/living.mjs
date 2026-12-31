@@ -1,3 +1,4 @@
+import {hamster,titan,portrait} from './friends.mjs'
 import {T,kit,scene,legs,covers,model,shadow,rnd} from './room.mjs'
 const $=s=>document.querySelector(s),stage=$('#stage'),dlg=$('dialog')
 const V=T.Vector3,pi=Math.PI,clamp=T.MathUtils.clamp
@@ -83,6 +84,75 @@ const rigs=machines.map(({tone,cap,name,tag},i)=>{
  button.onclick=()=>choose(i);$('#tools').append(button)
  return {button,cart,head,load:0,ready:0}
 })
+const pal=hamster(),boss=titan()
+let unlocked=false,palEnd=0,callReady=0,stuck=-10,reply=-1
+const echoes=[],palPos=new V(),toy=$('#toy'),bossKey=document.createElement('button')
+const smallPic=portrait(renderer,pal.root,.256,.268,.06)
+const bossPic=portrait(renderer,boss.cart,.436,.61,-.46)
+toy.querySelector('img').src=smallPic
+$('#secret').src=bossPic
+bossKey.hidden=true;bossKey.id='black'
+bossKey.innerHTML='<img alt=""><b>クロガネ<small></small><meter min="0" max="16" value="0"></meter></b>'
+bossKey.querySelector('img').src=bossPic
+bossKey.onclick=()=>choose(2)
+$('#tools').append(bossKey)
+machines.push({name:'クロガネ',tag:'業務用',cap:16,width:.63,speed:2.54,rest:4})
+rigs.push({...boss,button:bossKey,load:0,ready:0})
+function rumble(){
+ if(!sound||!ac)return
+ const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter()
+ o.type='sawtooth';o.frequency.setValueAtTime(119,t);o.frequency.exponentialRampToValueAtTime(42,t+.77)
+ f.type='lowpass';f.frequency.setValueAtTime(680,t);f.frequency.exponentialRampToValueAtTime(118,t+.8)
+ g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.115,t+.075);g.gain.exponentialRampToValueAtTime(.0001,t+.88)
+ o.connect(f);f.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.9)
+}
+toy.onclick=()=>{
+ if(finished||elapsed<callReady)return
+ const origin=under(covers[0],pos.x,pos.z,.09)?body:pos
+ palPos.copy(origin)
+ for(const dx of [-.74,.74,-.59,.59]){
+  if(free(origin.x+dx,origin.z)&&!under(covers[0],origin.x+dx,origin.z,.09)&&Math.hypot(origin.x+dx-body.x,origin.z-body.z)>.48){
+   palPos.x+=dx;break
+  }
+ }
+ palEnd=elapsed+8;callReady=elapsed+14
+ advice=selected===2?'ポコを すいこまないで！':'ポコが 音をまねするよ！'
+ until=elapsed+2;beep(635)
+}
+function follow(dt){
+ if(elapsed>=palEnd||finished)return
+ const distance=pos.distanceTo(palPos)
+ if(selected===2&&distance<.51&&rigs[2].ready<=elapsed){
+  stuck=elapsed;rigs[2].ready=elapsed+5;palEnd=elapsed;callReady=elapsed+6
+  route.length=echoes.length=0;rumble();return
+ }
+ if(distance>.81){
+  const f=Math.min(dt*3.5,distance-.81)/distance
+  const x=palPos.x+(pos.x-palPos.x)*f,z=palPos.z+(pos.z-palPos.z)*f
+  if(free(x,palPos.z)&&!under(covers[0],x,palPos.z,.09))palPos.x=x
+  if(free(palPos.x,z)&&!under(covers[0],palPos.x,z,.09))palPos.z=z
+ }
+}
+function animatePal(){
+ const dt=elapsed-stuck,active=elapsed<palEnd,spit=dt<1.1
+ pal.root.visible=pal.shade.visible=!finished&&(active||spit)
+ if(echoes.length&&echoes[0].time<=elapsed){
+  const e=echoes.shift()
+  if(active&&!finished){reply=elapsed;if(e.play)beep(Math.min(1510,e.hz*1.85),true)}
+ }
+ toy.disabled=finished||elapsed<callReady
+ const label=active?Math.ceil(palEnd-elapsed)+'秒':toy.disabled&&!finished?'あと'+Math.ceil(callReady-elapsed):'ポコ'
+ if(toy.lastChild.textContent!==label)toy.lastChild.textContent=label
+ if(!pal.root.visible)return
+ const echo=elapsed-reply<.33
+ const t=spit?Math.sin(dt/1.1*pi):0
+ pal.root.position.copy(palPos).lerp(pos,t)
+ pal.shade.position.copy(pal.root.position);pal.shade.position.y=.009
+ pal.root.position.y=spit?.26*Math.sin(t*pi):echo?.067*Math.abs(Math.sin((elapsed-reply)*20)):0
+ pal.root.scale.setScalar(.79*(1-.93*t))
+ pal.root.rotation.y=.27*Math.sin(elapsed*4)
+ pal.head.rotation.z=(echo?.26:.07)*Math.sin(elapsed*(echo?28:6))
+}
 const cartShadow=shadow(0,0,1.02,1.17,.56),headShadow=shadow(0,0,.81,.48,.62)
 const lamp=new T.PointLight(0xfff4d4,.22,1.03,1.4)
 scene.add(lamp)
@@ -137,24 +207,30 @@ function add(x,z,kind,area){
 ;[[-1.37,-1.92,1],[-.64,-2.23,0],[.1,-1.96,1]].forEach(a=>add(...a,'sofa'))
 ;[[-.29,.14,0],[.25,-.12,1],[.61,.29,0]].forEach(a=>add(...a,'table'))
 
-function beep(hz){
+function beep(hz,echo=false){
+ if(!echo&&elapsed<palEnd&&echoes.length<4)echoes.push({time:elapsed+.235,hz,play:sound})
  if(!sound||!ac)return
  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime
+ if(echo)o.type="triangle"
  o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(hz*1.7,t+.11)
  g.gain.setValueAtTime(.041,t);g.gain.exponentialRampToValueAtTime(.0001,t+.14)
  o.connect(g);g.connect(ac.destination);o.start();o.stop(t+.15)
 }
 $('#sound').onclick=()=>{ac??=new AudioContext();ac.resume();sound=!sound;$('#sound').textContent=sound?'音 ON':'音 OFF';beep(510)}
 function choose(i){
- if(rigs[i].ready>elapsed||finished)return
+ if(rigs[i].ready>elapsed||finished||i===2&&!unlocked)return
  selected=i
  rigs.forEach(({cart,head,button},j)=>{
   head.visible=cart.visible=i===j
   button.setAttribute('aria-pressed',String(i===j))
  })
- beep(310+i*110);until=0
+ if(i===2){rumble();advice='業務用！ ポコの近くは 気をつけて';until=elapsed+3}
+ else{beep(310+i*110);until=0}
 }
 function restart(){
+ palEnd=callReady=0;stuck=-10;reply=-1;echoes.length=0
+ bossKey.hidden=!unlocked
+ $('#tools').classList.toggle('trio',unlocked)
  dlg.close();elapsed=0;finished=false;until=0;route.length=0;keys.clear();pointId=null
  pos.set(0,0,1.81);body.set(.49,0,2.65)
  for(const r of rigs){r.ready=r.load=0;r.head.rotation.y=0}
@@ -168,6 +244,7 @@ function restart(){
 }
 $('#reset').onclick=()=>{if(!finished)restart()}
 $('#again').onclick=restart
+$('#challenge').onclick=()=>{restart();choose(2)}
 dlg.oncancel=e=>e.preventDefault()
 const blocks=[...legs.map(b=>({...b,r:b.r+.15})),{x:-2.55,z:-1.73,r:.61}]
 function free(x,z){
@@ -231,7 +308,7 @@ canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>pointI
 window.onkeydown=e=>{
  if(finished)return
  if(e.key.startsWith('Arrow')){keys.add(e.key);route.length=0;e.preventDefault()}
- if(['1','2'].includes(e.key))choose(+e.key-1)
+ if(['1','2','3'].includes(e.key))choose(+e.key-1)
 }
 window.onkeyup=e=>keys.delete(e.key)
 window.onblur=()=>{keys.clear();pointId=null;route.length=0}
@@ -266,6 +343,7 @@ function detour(goal){
 }
 const push=new V(),lastPos=new V()
 function step(dt){
+ follow(dt)
  const rig=rigs[selected],spec=machines[selected]
  const dx=keys.has('ArrowRight')-keys.has('ArrowLeft'),dz=keys.has('ArrowDown')-keys.has('ArrowUp')
  const stride=spec.speed*dt
@@ -325,6 +403,7 @@ for(let i=0;i<20;i++)sparkle.add(new T.Mesh(new T.OctahedronGeometry(.045),glint
 const targetRing=new T.Mesh(new T.RingGeometry(.117,.146,40),new T.MeshBasicMaterial({color:0xffffe1,side:T.DoubleSide}))
 scene.add(targetRing);targetRing.rotation.x=-pi/2
 function paint(dt){
+ animatePal()
  const {head,cart}=rigs[selected]
  head.position.copy(pos);cart.position.copy(body)
  headShadow.position.set(pos.x,.007,pos.z);cartShadow.position.set(body.x,.007,body.z)
@@ -362,7 +441,7 @@ function paint(dt){
  rigs.forEach((r,i)=>{
   const time=Math.ceil(r.ready-elapsed)
   if(r.ready&&time<=0){r.ready=0;r.load=0}
-  const tag=time>0?'満杯　あと'+time+'秒':machines[i].tag+'　'+r.load+'/'+machines[i].cap
+  const tag=time>0?(i===2&&elapsed-stuck<5?'つまり ':'満杯 ')+time+'秒':machines[i].tag+'　'+r.load+'/'+machines[i].cap
   r.button.disabled=time>0
   if(r.button.querySelector('small').textContent!==tag){
    r.button.querySelector('small').textContent=tag;r.button.querySelector('meter').value=r.load
@@ -373,9 +452,12 @@ function paint(dt){
  if(remaining.length&&remaining.every(d=>d.area!=='floor'))tip=remaining.some(d=>d.area==='sofa')?'ソファの下に まだあるよ':'テーブルの下に まだあるよ'
  if(elapsed<until)tip=advice
  if(rigs[selected].ready>elapsed)tip='いっぱい！ もう一台に かえよう'
+ if(selected===2&&elapsed-stuck<5)tip='ポコが つまった！ あと'+Math.ceil(5-elapsed+stuck)+'秒'
  if(finished)tip='すみずみまで ピカピカ！'
  if($('#hint').textContent!==tip)$('#hint').textContent=tip
- if(finished&&elapsed>=dialogAt&&!dlg.open)dlg.showModal()
+ if(finished&&elapsed>=dialogAt&&!dlg.open){
+  unlocked=true;dlg.showModal();rumble()
+ }
  const w=stage.clientWidth,h=stage.clientHeight
  renderer.setViewport(0,h-mainH,w,mainH)
  renderer.render(scene,camera)
@@ -410,7 +492,13 @@ function paint(dt){
     best=quality;low.position.set(eyeX,zone===0?.185:zone===1?.36:.47,eyeZ)
    }
   }
-  low.lookAt(x,.096,z-.08)
+  if(zone===-1&&pal.root.visible&&palPos.distanceTo(pos)<1.45){
+   const mid=pos.clone().lerp(pal.root.position,.46)
+   low.fov=41;low.updateProjectionMatrix()
+   low.position.set(clamp(mid.x+dir*.38,-2.91,2.91),.57,Math.min(3.13,mid.z+1.36))
+   if(low.position.z-mid.z<.83)low.position.x=mid.x+(mid.x>0?-1.17:1.17)
+   low.lookAt(mid.x,.16,mid.z)
+  }else low.lookAt(x,.096,z-.08)
   renderer.setScissor(left,bottom,iw,ih);renderer.setScissorTest(true);renderer.setViewport(left,bottom,iw,ih)
   for(const c of covers){c.m.material.opacity=1;c.m.material.depthWrite=true}
   scene.background=new T.Color('#f7eace')
