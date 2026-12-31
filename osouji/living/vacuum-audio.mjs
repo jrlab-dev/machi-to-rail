@@ -1,0 +1,193 @@
+// Airflow and rotor run on the audio clock. Game events supply the load and the nozzle position.
+let ctx,bus,gate,noise,motor,enabled=false,away=false
+const active=new Set()
+const buttons=document.querySelectorAll('[data-sound]')
+const isOn=()=>enabled&&!away
+export {isOn}
+const mix=(param,v,t,s)=>{param.cancelScheduledValues(t);param.setTargetAtTime(v,t,s)}
+function gain(to,level=1){
+ const g=ctx.createGain();g.gain.value=level;g.connect(to);return g
+}
+function filter(to,type,f,q){
+ const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q;n.connect(to);return n
+}
+function air(){
+ const src=ctx.createBufferSource();src.buffer=noise;src.loop=true;return src
+}
+function engine(){
+ const bed=gain(bus,.69)
+ const power=gain(bed,0),whine=gain(power,.026),rumble=gain(power,.061)
+ const intake=filter(gain(power,.42),'bandpass',880,.85)
+ const exhaust=filter(gain(power,.14),'bandpass',3000,.98)
+ const hiss=air();hiss.connect(intake);hiss.connect(exhaust);hiss.start()
+ const rotors=[rumble,whine,gain(power,.016)].map((g,i)=>{
+  const n=ctx.createOscillator();n.type=i===0?'triangle':'sine'
+  n.frequency.value=[80,170,400][i];n.connect(g);n.start();return n
+ })
+ const wobble=ctx.createOscillator()
+ wobble.frequency.value=4.8
+ const mod=gain(rotors[2].frequency,6);wobble.connect(mod);wobble.start()
+ let last='',spin=false
+ function drive(i,running,under,load,force=false){
+  const t=ctx.currentTime,on=isOn()&&running
+  const state=on?[i,under,load].join('/'):'off'
+  if(!force&&state===last)return
+  last=state
+  const [rpm,high,mid,top,level]=[[142,568,810,2560,.7],[202,814,1210,3380,.68],[87,354,590,1850,1.03]][i]
+  const rate=(under?1.09:1)*(1-.075*load)
+  const glide=on?(spin?.065:.09):.16
+  if(on&&!spin){
+   puff(410,1360,.18,.32)
+  }
+  spin=on
+  const f=on?rate:.44
+  ;[rpm,rpm*2.016,high].forEach((hz,j)=>mix(rotors[j].frequency,hz*f,t,glide))
+  mix(intake.frequency,mid*(under?.72:1)*rate,t,glide)
+  mix(exhaust.frequency,top*rate,t,glide)
+  mix(whine.gain,i===2?.064:.024,t,.04)
+  mix(rumble.gain,i===2?.11:.067,t,.04)
+  mix(power.gain,on?level*(under?.87:1):0,t,on?.041:.082)
+ }
+ function duck(){
+  const t=ctx.currentTime
+  mix(bed.gain,.21,t,.013)
+  bed.gain.setTargetAtTime(.69,t+.185,.068)
+ }
+ return {drive,duck}
+}
+function setup(){
+ ctx=new AudioContext()
+ gate=gain(ctx.destination,0)
+ const limiter=ctx.createDynamicsCompressor()
+ limiter.threshold.value=-14;limiter.knee.value=8;limiter.ratio.value=6
+ limiter.attack.value=.003;limiter.release.value=.14;limiter.connect(gate)
+ bus=gain(limiter,1.14)
+ noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
+ const data=noise.getChannelData(0)
+ for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+ motor=engine()
+}
+function strike(source,amp,at,dur,peak,attack){
+ const g=amp.gain
+ g.setValueAtTime(0,at);g.linearRampToValueAtTime(peak,at+attack)
+ g.exponentialRampToValueAtTime(.00005,at+dur)
+ active.add(source)
+ source.onended=()=>{active.delete(source);source.disconnect();amp.disconnect()}
+ source.start(at,source.buffer?Math.random():0);source.stop(at+dur+.015)
+}
+function tone(a,b,d,level,delay=0,wave='sine',attack=.007){
+ const o=ctx.createOscillator(),g=gain(bus,0),t=ctx.currentTime+delay
+ o.type=wave;o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d*.84)
+ o.connect(g);strike(o,g,t,d,level,attack)
+}
+function puff(a,b,d,level,delay=0,q=1.3){
+ const src=air(),g=gain(bus,0),f=filter(g,'bandpass',a,q),t=ctx.currentTime+delay
+ f.frequency.setValueAtTime(a,t);f.frequency.exponentialRampToValueAtTime(b,t+d*.73)
+ src.connect(f);strike(src,g,t,d,level,d*.28)
+}
+function click(delay=0){
+ puff(3400,740,.056,.47,delay)
+ tone(420,150,.066,.09,delay,'triangle')
+}
+function turbine(){
+ puff(190,950,.53,.55);puff(810,160,.76,.65,.23)
+ tone(112,43,1.05,.23,0,'triangle',.06)
+ tone(218,81,.86,.084,.015,'triangle',.05)
+ for(let i=0;i<3;i++)tone(150,64,.25,.115,.19+i*.16)
+}
+export function drive(...args){if(ctx)motor.drive(...args)}
+export function cue(type,n=0){
+ if(!isOn()||!ctx)return
+ if(['crumb','fluff','leaf','brush','echo','jam'].includes(type))motor.duck()
+ switch(type){
+ case 'switch':
+  click();click(.068)
+  if(n===2)turbine()
+  else{puff(420,1250+n*520,.32,.46,.065);tone(145+n*85,382+n*207,.25,.067,.078,'triangle',.046)}
+  break
+ case 'crumb':
+  puff(600,2600,.135,.27)
+  for(let i=0;i<5;i++){
+   const f=570+Math.random()*820
+   tone(f,f*.53,.084,.122,.05+i*.032,'triangle',.002)
+   tone(f*.37,f*.26,.067,.071,.052+i*.032,'sine',.002)
+   puff(f*3,f,.045,.39,.045+i*.024)
+  }
+  break
+ case 'fluff':
+  puff(550,2240,.204,.54);tone(211,572,.2,.127,.01,'sine',.045)
+  tone(430,137,.125,.135,.12)
+  break
+ case 'leaf':
+  for(let i=0;i<6;i++)puff(4900-i*450,1100,.103,.38,.039*i,.87)
+  tone(296,132,.12,.094,.135,'triangle')
+  break
+ case 'brush':puff(1850,450,.22,.45,0,.65);break
+ case 'full':
+  tone(265,87,.29,.15,.1,'triangle');click(.24)
+  puff(840,270,.26,.43,.16);break
+ case 'ready':click();tone(636,867,.17,.066,.066);break
+ case 'toy':case 'echo':{
+  const f=type==='toy'?630:Math.min(1450,n*1.84)
+  const d=type==='toy'?.095:.072
+  tone(f,f*1.44,d,.079,0,'triangle',.013)
+  tone(f*1.15,f*.81,d*1.42,.078,d*.94,'triangle',.008)
+  break
+ }
+ case 'jam':
+  puff(520,2730,.25,.72);tone(480,94,.3,.14,0,'triangle')
+  tone(150,42,.4,.23,.21);click(.32)
+  puff(460,1320,.2,.47,.7);tone(328,878,.19,.11,.74)
+  tone(146,73,.18,.13,1.04);break
+ case 'clear':
+  puff(860,4200,.49,.24)
+  for(let i=0;i<9;i++){
+   const f=880+Math.random()*1620
+   tone(f,f*1.08,.34,.032,i*.049)
+  }
+  break
+ case 'boss':turbine();break
+ }
+}
+export function stop(){
+ if(!ctx)return
+ motor.drive(0,false,false,0,true)
+ for(const node of active)node.stop()
+ active.clear()
+}
+function gateAudio(){
+ if(!ctx)return
+ if(!isOn())stop()
+ mix(gate.gain,isOn()?1:0,ctx.currentTime,.006)
+}
+function update(){
+ for(const b of buttons){
+  b.textContent=enabled?'音 ON':'音を出す'
+  b.setAttribute('aria-pressed',String(enabled))
+  b.setAttribute('aria-label',enabled?'音を消す':'音を出す')
+ }
+}
+function lost(){away=true;gateAudio()}
+function back(){away=document.hidden;gateAudio()}
+window.addEventListener('blur',lost)
+window.addEventListener('focus',back)
+window.addEventListener('pagehide',lost)
+window.addEventListener('pageshow',back)
+document.addEventListener('visibilitychange',()=>document.hidden?lost():back())
+function fail(){enabled=false;gateAudio();update();for(const b of buttons)b.textContent='音を再試行'}
+for(const b of buttons)b.onclick=()=>{
+ try{
+  if(!ctx)setup()
+  enabled=!enabled;away=document.hidden
+  if(enabled)ctx.resume().catch(fail)
+  gateAudio();update()
+  if(enabled)cue('switch',0)
+ }catch{fail()}
+}
+window.addEventListener('pointerdown',()=>{
+ if(enabled&&ctx&&!document.hidden){
+  if(away)back()
+  if(ctx.state!=='running')ctx.resume().catch(fail)
+ }
+},{capture:true})
+update()

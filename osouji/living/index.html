@@ -75,14 +75,19 @@ dialog p{font-size:14px;margin:6px 0 16px}
 @media(max-width:435px){header .row{gap:4px}header button{font-size:11px;padding:4px 6px}h1{font-size:clamp(15px,4.7vw,21px)}#toy img{width:26px}}
 @media(max-width:355px){#toy{flex-direction:column;font-size:9px;gap:0}header button{font-size:10px}}
 @media(max-height:485px){dialog{padding:6px}dialog section{padding:2px}dialog strong{font-size:21px}dialog p{margin:5px;font-size:12px}#secret{height:27dvh}header button{font-size:11px;padding:4px 6px}header .row{gap:4px}#tools.trio button{min-height:34px}#black img{width:30px}}
+#sound{background:#ffcb56;color:#483010;font-weight:900}
+#sound[aria-pressed=true]{background:#086e66;color:white}
+.dialog-audio{position:absolute;right:10px;top:10px;font-size:11px;padding:3px 8px;min-height:30px}
+@media(max-width:365px){#sound{padding:4px;font-size:10px}}
+@media(max-height:485px){.dialog-audio{top:4px;right:5px}}
 </style>
 <header>
-<div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ポコ</span></button><button id="sound">音 OFF</button><button id="reset">やり直す</button></div>
+<div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ポコ</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
 <div class="row" style="margin-top:10px"><small>01　朝のリビング</small><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
 </header>
 <main id="stage"><div id="load">リビングを準備中…</div></main>
 <footer><div id="hint" role="status">床をなぞって おそうじしよう</div><div class="row" id="tools"></div></footer>
-<dialog>
+<dialog><button data-sound class="dialog-audio">音を出す</button>
 <small>18 / 18　リビング クリア！</small>
 <section><b>隠しボス 出現</b><img alt="黒いボス掃除機" id="secret"><strong>クロガネ</strong></section>
 <p>業務用の すごい吸引力。<br>ポコまで すいこむから 気をつけて！</p>
@@ -90,6 +95,7 @@ dialog p{font-size:14px;margin:6px 0 16px}
 <button id="again">もういちど</button></dialog>
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
-import('./living.mjs?v=iron1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import './vacuum-audio.mjs'
+import('./living.mjs?v=audio1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

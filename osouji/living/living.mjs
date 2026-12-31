@@ -1,3 +1,4 @@
+import * as fx from './vacuum-audio.mjs'
 import {hamster,titan,portrait} from './friends.mjs'
 import {T,kit,scene,legs,covers,model,shadow,rnd} from './room.mjs'
 const $=s=>document.querySelector(s),stage=$('#stage'),dlg=$('dialog')
@@ -39,7 +40,7 @@ const machines=[
  {name:'サイクロン',tag:'吸う力が強い',tone:'#ea4b31',cap:6,width:.39,speed:3.24,rest:3.8}
 ]
 const pos=new V(),body=new V(),route=[],keys=new Set()
-let selected=0,elapsed=0,finished=false,dialogAt=0,pointId=null,sound=false,ac,advice='',until=0
+let selected=0,elapsed=0,finished=false,dialogAt=0,pointId=null,advice='',until=0
 const rigs=machines.map(({tone,cap,name,tag},i)=>{
  const k=kit()
  for(let side of [-1,1]){
@@ -98,14 +99,6 @@ bossKey.onclick=()=>choose(2)
 $('#tools').append(bossKey)
 machines.push({name:'クロガネ',tag:'業務用',cap:16,width:.63,speed:2.54,rest:4})
 rigs.push({...boss,button:bossKey,load:0,ready:0})
-function rumble(){
- if(!sound||!ac)return
- const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter()
- o.type='sawtooth';o.frequency.setValueAtTime(119,t);o.frequency.exponentialRampToValueAtTime(42,t+.77)
- f.type='lowpass';f.frequency.setValueAtTime(680,t);f.frequency.exponentialRampToValueAtTime(118,t+.8)
- g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.115,t+.075);g.gain.exponentialRampToValueAtTime(.0001,t+.88)
- o.connect(f);f.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.9)
-}
 toy.onclick=()=>{
  if(finished||elapsed<callReady)return
  const origin=under(covers[0],pos.x,pos.z,.09)?body:pos
@@ -117,14 +110,14 @@ toy.onclick=()=>{
  }
  palEnd=elapsed+8;callReady=elapsed+14
  advice=selected===2?'ポコを すいこまないで！':'ポコが 音をまねするよ！'
- until=elapsed+2;beep(635)
+ until=elapsed+2;fx.cue('toy');echoLater(635)
 }
 function follow(dt){
  if(elapsed>=palEnd||finished)return
  const distance=pos.distanceTo(palPos)
  if(selected===2&&distance<.51&&rigs[2].ready<=elapsed){
   stuck=elapsed;rigs[2].ready=elapsed+5;palEnd=elapsed;callReady=elapsed+6
-  route.length=echoes.length=0;rumble();return
+  route.length=echoes.length=0;fx.cue('jam');return
  }
  if(distance>.81){
   const f=Math.min(dt*3.5,distance-.81)/distance
@@ -138,7 +131,7 @@ function animatePal(){
  pal.root.visible=pal.shade.visible=!finished&&(active||spit)
  if(echoes.length&&echoes[0].time<=elapsed){
   const e=echoes.shift()
-  if(active&&!finished){reply=elapsed;if(e.play)beep(Math.min(1510,e.hz*1.85),true)}
+  if(active&&!finished){reply=elapsed;if(e.play)fx.cue('echo',e.hz)}
  }
  toy.disabled=finished||elapsed<callReady
  const label=active?Math.ceil(palEnd-elapsed)+'秒':toy.disabled&&!finished?'あと'+Math.ceil(callReady-elapsed):'ポコ'
@@ -207,27 +200,22 @@ function add(x,z,kind,area){
 ;[[-1.37,-1.92,1],[-.64,-2.23,0],[.1,-1.96,1]].forEach(a=>add(...a,'sofa'))
 ;[[-.29,.14,0],[.25,-.12,1],[.61,.29,0]].forEach(a=>add(...a,'table'))
 
-function beep(hz,echo=false){
- if(!echo&&elapsed<palEnd&&echoes.length<4)echoes.push({time:elapsed+.235,hz,play:sound})
- if(!sound||!ac)return
- const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime
- if(echo)o.type="triangle"
- o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(hz*1.7,t+.11)
- g.gain.setValueAtTime(.041,t);g.gain.exponentialRampToValueAtTime(.0001,t+.14)
- o.connect(g);g.connect(ac.destination);o.start();o.stop(t+.15)
+function echoLater(hz){
+ if(elapsed<palEnd&&echoes.length<4)echoes.push({time:elapsed+.235,hz,play:fx.isOn()})
 }
-$('#sound').onclick=()=>{ac??=new AudioContext();ac.resume();sound=!sound;$('#sound').textContent=sound?'音 ON':'音 OFF';beep(510)}
-function choose(i){
+function choose(i,silent=false){
  if(rigs[i].ready>elapsed||finished||i===2&&!unlocked)return
  selected=i
  rigs.forEach(({cart,head,button},j)=>{
   head.visible=cart.visible=i===j
   button.setAttribute('aria-pressed',String(i===j))
  })
- if(i===2){rumble();advice='業務用！ ポコの近くは 気をつけて';until=elapsed+3}
- else{beep(310+i*110);until=0}
+ if(!silent){fx.cue('switch',i);echoLater(310+i*110)}
+ if(i===2){advice='業務用！ ポコの近くは 気をつけて';until=elapsed+3}
+ else until=0
 }
 function restart(){
+ fx.stop()
  palEnd=callReady=0;stuck=-10;reply=-1;echoes.length=0
  bossKey.hidden=!unlocked
  $('#tools').classList.toggle('trio',unlocked)
@@ -238,7 +226,7 @@ function restart(){
   d.inside=false;d.left=d.kind===1?2:1;d.hit=-1
   d.m.visible=d.shadow.visible=true;d.m.position.set(d.x,.01,d.z);d.m.scale.setScalar(1)
  }
- choose(0)
+ choose(0,true)
  $('#score').textContent='0 / '+piles.length;$('#fill').style.width='0%'
  for(const c of covers)c.m.material.opacity=1
 }
@@ -360,6 +348,7 @@ function step(dt){
   }
  }
  const moving=pos.distanceToSquared(lastPos)>1e-8
+ if(moving)travelled=true
  const sep=body.distanceTo(pos)
  if(moving||sep>1.46||sep<.64){
   let best=Infinity
@@ -388,13 +377,13 @@ function step(dt){
   d.inside=true
   d.left=Math.max(0,d.left-(selected?2:1))
   if(d.left){
-   d.m.scale.setScalar(.69);advice='わたぼこりは もうひと往復！';until=elapsed+1.35;beep(235)
+   d.m.scale.setScalar(.69);advice='わたぼこりは もうひと往復！';until=elapsed+1.35;fx.cue('brush');echoLater(235)
   }else{
-   d.hit=elapsed;rig.load++;beep(485+rig.load*19)
-   if(rig.load===spec.cap)rig.ready=elapsed+spec.rest
+   d.hit=elapsed;rig.load++;fx.cue(['crumb','fluff','leaf'][d.kind]);echoLater([530,389,640][d.kind])
+   if(rig.load===spec.cap){rig.ready=elapsed+spec.rest;fx.cue('full')}
   }
  }
- if(!finished&&piles.every(d=>!d.left)){finished=true;dialogAt=elapsed+1.05;route.length=0;beep(850)}
+ if(!finished&&piles.every(d=>!d.left)){finished=true;dialogAt=elapsed+1.05;route.length=0;fx.cue('clear')}
 }
 const sparkle=new T.Group()
 scene.add(sparkle)
@@ -440,7 +429,7 @@ function paint(dt){
  if($('#score').textContent!==score){$('#score').textContent=score;$('#fill').style.width=(1-remaining.length/piles.length)*100+'%'}
  rigs.forEach((r,i)=>{
   const time=Math.ceil(r.ready-elapsed)
-  if(r.ready&&time<=0){r.ready=0;r.load=0}
+  if(r.ready&&time<=0){r.ready=0;r.load=0;if(!finished)fx.cue('ready')}
   const tag=time>0?(i===2&&elapsed-stuck<5?'つまり ':'満杯 ')+time+'秒':machines[i].tag+'　'+r.load+'/'+machines[i].cap
   r.button.disabled=time>0
   if(r.button.querySelector('small').textContent!==tag){
@@ -456,7 +445,7 @@ function paint(dt){
  if(finished)tip='すみずみまで ピカピカ！'
  if($('#hint').textContent!==tip)$('#hint').textContent=tip
  if(finished&&elapsed>=dialogAt&&!dlg.open){
-  unlocked=true;dlg.showModal();rumble()
+  unlocked=true;dlg.showModal();fx.cue('boss')
  }
  const w=stage.clientWidth,h=stage.clientHeight
  renderer.setViewport(0,h-mainH,w,mainH)
@@ -508,12 +497,14 @@ function paint(dt){
   renderer.setScissorTest(false)
  }else frameBox.style.display='none'
 }
-let last=0
+let last=0,travelled=false
 function frame(ms){
  const dt=Math.min(.085,(ms-last)/1000);last=ms
  if(!dlg.open){
-  elapsed+=dt
+  elapsed+=dt;travelled=false
   for(let n=Math.ceil(dt*85);n>0;n--)step(dt/Math.ceil(dt*85))
+  const rig=rigs[selected]
+  fx.drive(selected,!finished&&rig.ready<=elapsed&&travelled,covers.some(c=>under(c,pos.x,pos.z)),rig.load/machines[selected].cap)
   paint(dt)
  }
  requestAnimationFrame(frame)
