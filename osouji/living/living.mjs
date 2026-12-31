@@ -1,5 +1,5 @@
 import {transformation} from './transform.mjs?v=names1'
-import * as fx from './vacuum-audio.mjs?v=suit1'
+import * as fx from './vacuum-audio.mjs?v=voice1'
 import {scatter} from './dust.mjs?v=poco1'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'

@@ -61,6 +61,7 @@ function setup(){
  const limiter=ctx.createDynamicsCompressor()
  limiter.threshold.value=-14;limiter.knee.value=8;limiter.ratio.value=6
  limiter.attack.value=.003;limiter.release.value=.14;limiter.connect(gate)
+ voiceBus=gain(limiter,1.28)
  bus=gain(limiter,1.14)
  noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
  const data=noise.getChannelData(0)
@@ -96,6 +97,39 @@ function turbine(){
  for(let i=0;i<3;i++)tone(150,64,.25,.115,.19+i*.16)
 }
 export function drive(...args){if(ctx)motor.drive(...args)}
+// Keep the current transformation in control even while a clip is loading.
+const calls=new Map()
+let voiceBus,speaker,sequence=0
+function prepareCalls(){
+ for(const [index,name] of [[3,'stick'],[4,'robo']]){
+  if(calls.has(index))continue
+  const path=new URL('./call-'+name+'.mp3',import.meta.url)
+  calls.set(index,fetch(path).then(response=>{
+   if(!response.ok)throw Error('voice')
+   return response.arrayBuffer()
+  }).then(data=>ctx.decodeAudioData(data)).catch(()=>{calls.delete(index);return null}))
+ }
+}
+function silenceCall(){
+ sequence++
+ if(speaker){speaker.stop();speaker=null}
+ mix(bus.gain,1.14,ctx.currentTime,.03)
+}
+async function announce(index){
+ silenceCall()
+ if(!calls.has(index))return
+ const ticket=sequence,when=ctx.currentTime+.47
+ const clip=await calls.get(index)
+ if(!clip||ticket!==sequence||!isOn()||ctx.currentTime>when+.25)return
+ const at=Math.max(ctx.currentTime,when)
+ const source=ctx.createBufferSource()
+ source.buffer=clip;source.connect(voiceBus)
+ speaker=source
+ source.onended=()=>{if(speaker===source)speaker=null;source.disconnect()}
+ bus.gain.setTargetAtTime(.31,at-.015,.024)
+ bus.gain.setTargetAtTime(1.14,at+clip.duration-.055,.066)
+ source.start(at)
+}
 function assemble(){
  click(.32);click(.52);click(.69)
  puff(420,2500,.32,.21,.38)
@@ -106,6 +140,7 @@ export function cue(type,n=0){
  if(['crumb','fluff','leaf','brush','echo','jam'].includes(type))motor.duck()
  switch(type){
  case 'switch':
+  announce(n)
   click();click(.068)
   if(n!==undefined)assemble()
   puff(2350,310,.17,.31,.145)
@@ -142,7 +177,7 @@ export function cue(type,n=0){
   tone(740,1230,.11,.049,.018,'triangle',.01)
   break
  case 'toy':case 'echo':{
-  if(type==='toy')assemble()
+  if(type==='toy'){silenceCall();assemble()}
   const f=type==='toy'?630:Math.min(1450,n*1.84)
   const d=type==='toy'?.095:.072
   tone(f,f*1.44,d,.079,0,'triangle',.013)
@@ -166,6 +201,7 @@ export function cue(type,n=0){
 }
 export function stop(){
  if(!ctx)return
+ silenceCall()
  motor.drive(0,false,false,0,true)
  for(const node of active)node.stop()
  active.clear()
@@ -196,7 +232,7 @@ for(const b of buttons)b.onclick=()=>{
   enabled=!enabled;away=document.hidden
   if(enabled)ctx.resume().catch(fail)
   gateAudio();update()
-  if(enabled)click()
+  if(enabled){prepareCalls();click()}
  }catch{fail()}
 }
 window.addEventListener('pointerdown',()=>{
