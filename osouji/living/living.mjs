@@ -1,6 +1,6 @@
 import {transformation} from './transform.mjs?v=rush1'
 import * as fx from './vacuum-audio.mjs?v=rush1'
-import {scatter} from './dust.mjs?v=poco1'
+import {scatter} from './dust.mjs?v=relay1'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
 import {T,kit,scene,legs,covers,model,shadow} from './room.mjs'
@@ -51,8 +51,8 @@ function resize(){
 }
 const white='#fff4db',dark='#1b2b39',silver='#a7c2c7'
 const machines=[
- {name:'パワーフィルター',tag:'たっぷり入る',tone:'#1559ed',power:80,cap:1200,width:.32,speed:3.8,rest:3},
- {name:'サイクロン',tag:'吸う力が強い',tone:'#ea4b31',power:91,cap:850,width:.39,speed:3.24,rest:3.8}
+ {name:'パワーフィルター',tag:'床を一気に',tone:'#1559ed',power:100,cap:1800,width:.48,speed:4.6,rest:3},
+ {name:'サイクロン',tag:'砂に強い',tone:'#ea4b31',power:85,cap:950,width:.4,speed:3.8,rest:3.8}
 ]
 const pos=new V(),body=new V(),route=[],keys=new Set()
 let selected=0,elapsed=0,finished=false,dialogAt=0,pointId=null,advice='',until=0
@@ -110,9 +110,9 @@ const bossPic=portrait(renderer,boss.cart,.436,.61,-.46)
 toy.querySelector('img').src=smallPic
 $('#secret').src=bossPic
 machines.push(
- {name:'ブラックホール',tag:'業務用',power:100,cap:1800,width:.59,speed:2.54,rest:4},
- {name:'スティックコードレス',tag:'超速・小型',power:76,cap:620,width:.29,speed:5.6,rest:3},
- {name:'オートロボ',tag:'自動そうじ',power:80,cap:750,width:.34,speed:1.94,rest:3})
+ {name:'ブラックホール',tag:'床＋砂',power:100,cap:1100,width:.64,speed:2.5,rest:6},
+ {name:'スティックコードレス',tag:'家具下・速',power:58,cap:720,width:.35,speed:5.6,rest:3},
+ {name:'オートロボ',tag:'家具下・自動',power:72,cap:750,width:.34,speed:1.8,rest:3})
 bossKey.id='black'
 for(const unit of [boss,cordless(),robot()]){
  const i=rigs.length,button=i===2?bossKey:document.createElement('button')
@@ -132,7 +132,7 @@ toy.onclick=()=>{
   }
  }
  collected=0;nextChirp=elapsed+.35
- showHero()
+ running=true;showHero()
  palEnd=elapsed+8;callReady=elapsed+14
  advice=selected===2?'ハムちゃんを すいこまないで！':'ハムちゃんも いっしょに すうよ！'
  until=elapsed+2;fx.cue('toy');echoLater(635)
@@ -158,7 +158,7 @@ function assist(){
  if(elapsed>=palEnd||finished)return
  const angle=.27*Math.sin(elapsed*4)
  intake.set(palPos.x+.16*Math.sin(angle),0,palPos.z+.16*Math.cos(angle))
- const n=dust.sweep(intake,.237,100,Infinity,elapsed,true)
+ const n=dust.sweep(intake,.237,100,Infinity,elapsed,5)
  if(!n)return
  collected+=n
  if(elapsed>=nextChirp){
@@ -220,7 +220,8 @@ function tube(){
 let lastSound=-1,heading=0,trailAt=0
 const trail=[]
 function autoAim(){
- const next=dust.closest(pos,true)
+ if(dust.remaining[1]===dust.left)return
+ const next=dust.closest(pos,true,4)
  if(next&&Math.hypot(pos.x-next.x,pos.z-next.z)>.05)aim(next.x,next.z)
  else{
   // Leave the suction radius before returning for a second pass.
@@ -237,6 +238,8 @@ function showHero(i){
 }
 function choose(i,silent=false){
  if(rigs[i].ready>elapsed||finished)return
+ if(i!==selected)dust.release()
+ if(i===4)running=true
  route.length=0;selected=i
  rigs.forEach(({cart,head,button},j)=>{
   head.visible=i===j;if(cart)cart.visible=i===j
@@ -253,6 +256,7 @@ function restart(){
  changeSuit.stop()
  collected=0;palEnd=callReady=0;stuck=-10;reply=-1;echoes.length=0
  lastSound=-1;heading=trailAt=0;trail.length=0
+ running=lost=false;seconds=limit;last=0
  dlg.close();elapsed=0;finished=false;until=0;route.length=0;keys.clear();pointId=null
  pos.set(0,0,1.81);body.set(.49,0,2.65)
  for(const r of rigs){r.ready=r.load=0;r.head.rotation.y=0}
@@ -269,7 +273,39 @@ const blocks=[...legs.map(b=>({...b,r:b.r+.11})),{x:-2.55,z:-1.73,r:.61}]
 function free(x,z){
  return Math.abs(x)<=2.735&&z<=3.005&&z>=-2.89&&!(x>1.18&&z< -2.29)&&!blocks.some(b=>(x-b.x)**2+(z-b.z)**2<b.r*b.r)
 }
-const dust=scatter(free)
+const dust=scatter(free,(x,z)=>covers.some(c=>under(c,x,z,-.04)))
+const limit=90,clock=$('#clock'),goals=[$('#sand'),$('#low')]
+let running=false,lost=false,seconds=limit
+goals.forEach((button,k)=>{
+ button.onclick=()=>{
+  if(finished||!dust.remaining[k+1])return
+  const choices=k?[3,4]:[1,2]
+  const tool=[selected,...choices].find(i=>choices.includes(i)&&rigs[i].ready<=elapsed)
+  if(tool===undefined){advice='どちらも満杯！ 先に床をそうじしよう';until=elapsed+2;return}
+  if(tool!==selected)choose(tool)
+  const d=dust.closest(pos,false,tool,k+1)
+  if(d.pile)aim(...d.pile)
+  else aim(d.x,d.z)
+ }
+})
+function updateGoals(){
+ const time=Math.ceil(seconds)+'秒'
+ if(clock.textContent!==time)clock.textContent=time
+ clock.classList.toggle('urgent',seconds<=10)
+ goals.forEach((button,k)=>{
+  const n=dust.remaining[k+1],label=button.querySelector('b'),value=n?String(n):'✓'
+  if(label.textContent!==value){label.textContent=value;button.disabled=!n}
+ })
+}
+function result(){
+ dlg.toggleAttribute('data-lost',lost)
+ dlg.querySelector('small').textContent=(dust.total-dust.left)+' / '+dust.total
+ dlg.querySelector('section b').textContent=lost?'あと '+dust.left+'粒':'残り '+Math.ceil(seconds)+'秒'
+ dlg.querySelector('strong').textContent=lost?'時間切れ！':'ピカピカ！'
+ $('#secret').hidden=$('#challenge').hidden=lost
+ dlg.querySelector('p').textContent=lost?(dust.remaining[1]?'重い砂を押すと、赤か黒が砂へ向かうよ！':dust.remaining[2]?'家具の下を押して、白かロボで吸おう！':'広い床は青、最後の粒はロボにおまかせ！'):'リビング クリア！ 黒はハムちゃんも吸うから気をつけて！'
+ dlg.showModal()
+}
 function clear(a,b){
  const n=Math.ceil(a.distanceTo(b)/.055)
  for(let j=1;j<=n;j++)if(!free(a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n))return false
@@ -292,6 +328,7 @@ function nearest(p){
  return id
 }
 function aim(x,z){
+ running=true
  let to=new V(clamp(x,-2.71,2.71),0,clamp(z,-2.87,2.98))
  if(!free(to.x,to.z))to=nodes[nearest(to)]
  route.length=0
@@ -335,7 +372,7 @@ canvas.onpointermove=e=>{if(e.pointerId===pointId&&!finished)pointer(e)}
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>pointId=null
 window.onkeydown=e=>{
  if(finished)return
- if(e.key.startsWith('Arrow')){changeSuit.stop();keys.add(e.key);route.length=0;e.preventDefault()}
+ if(e.key.startsWith('Arrow')){changeSuit.stop();running=true;keys.add(e.key);route.length=0;e.preventDefault()}
  if(!e.repeat&&['1','2','3','4','5'].includes(e.key))choose(+e.key-1)
 }
 window.onkeyup=e=>keys.delete(e.key)
@@ -416,7 +453,7 @@ function step(dt){
   }
  }
  if(!moving||finished)return
- const taken=dust.sweep(pos,spec.width,spec.power,spec.cap-rig.load,elapsed)
+ const taken=dust.sweep(pos,spec.width,spec.power,spec.cap-rig.load,elapsed,selected)
  if(!taken)return
  rig.load+=taken
  if(elapsed>=trailAt){
@@ -457,7 +494,8 @@ function paint(dt){
  hose.visible=cartShadow.visible=!!cart
  if(cart)tube()
  if(selected===3)rigs[3].wand.rotation.x=covers.some(c=>under(c,pos.x,pos.z,.3))?1.52:.61
- const guide=!route.length&&dust.left>0&&dust.left<100?dust.closest(pos):null
+ updateGoals()
+ const guide=!route.length&&dust.left>0&&dust.left<100?dust.closest(pos,false,selected):null
  targetRing.visible=selected!==4&&(route.length>0||!!guide)
  if(guide)targetRing.position.set(guide.x,.016,guide.z)
  if(route.length){targetRing.position.copy(route.at(-1));targetRing.position.y=.012}
@@ -500,10 +538,21 @@ function paint(dt){
  else if(collected&&elapsed>=palEnd&&elapsed<palEnd+1.8&&elapsed-stuck>5)tip='ハムちゃんが '+collected+'粒 すったよ！'
  if(rigs[selected].ready>elapsed)tip='いっぱい！ ほかの掃除機に かえよう'
  if(selected===2&&elapsed-stuck<5)tip='ハムちゃんが つまった！ あと'+Math.ceil(5-elapsed+stuck)+'秒'
- if(finished)tip='すみずみまで ピカピカ！'
+ if(!running)tip='床をなぞって開始！ 砂や家具の下も押せるよ'
+ else if(rigs[selected].ready===0&&selected===3&&dust.remaining[2])tip='水色の粒をねらって 家具の下をなぞろう！'
+ else if(!rigs[selected].ready&&elapsed>=until){
+  const need=dust.remaining[1]?'砂は赤か黒！「重い砂」を押そう':'家具の下は白かロボ！「家具の下」を押そう'
+  if(!dust.remaining[0]&&!dust.remaining.some((n,k)=>n&&dust.accepts(selected,k)))tip=need
+  else if(selected!==4&&dust.left>=100){
+   const near=travelled&&dust.closest(pos)
+   if(near&&!dust.accepts(selected,near.type)&&Math.hypot(near.x-pos.x,near.z-pos.z)<.5)
+    tip=near.type===1?'重い砂は 赤か黒で吸おう！':'家具の下は 白かロボで吸おう！'
+  }
+ }
+ if(finished)tip=lost?'時間切れ！':'すみずみまで ピカピカ！'
  if($('#hint').textContent!==tip)$('#hint').textContent=tip
  if(finished&&elapsed>=dialogAt&&!dlg.open){
-  dlg.showModal()
+  result()
  }
  changeSuit.render()
  const w=stage.clientWidth,h=stage.clientHeight
@@ -557,11 +606,27 @@ function paint(dt){
  }else frameBox.style.display='none'
 }
 let last=0,travelled=false
+document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden)fx.stop()})
+function advance(delta){
+ travelled=false
+ if(!running||document.hidden||$('#flash').getAnimations().length)return
+ if(finished){elapsed+=delta;return}
+ const before=Math.ceil(seconds),span=Math.min(seconds,delta),dt=Math.min(.085,span)
+ const steps=Math.ceil(dt*85)
+ for(let n=0;n<steps&&!finished;n++){
+  elapsed+=dt/steps
+  seconds=Math.max(0,seconds-span/steps)
+  step(dt/steps)
+ }
+ if(!finished&&seconds<1e-7){
+  seconds=0;lost=finished=true;route.length=0;dialogAt=elapsed
+  fx.stop();fx.cue('full')
+ }else if(!finished&&seconds<=5&&Math.ceil(seconds)<before)fx.cue('ready')
+}
 function frame(ms){
- const dt=Math.min(.085,(ms-last)/1000);last=ms
+ const delta=last?Math.max(0,(ms-last)/1000):0,dt=Math.min(.085,delta);last=ms
  if(!dlg.open){
-  elapsed+=dt;travelled=false
-  for(let n=Math.ceil(dt*85);n>0;n--)step(dt/Math.ceil(dt*85))
+  advance(delta)
   const rig=rigs[selected]
   fx.drive(selected,!finished&&rig.ready<=elapsed&&travelled,covers.some(c=>under(c,pos.x,pos.z)),rig.load/machines[selected].cap)
   paint(dt)

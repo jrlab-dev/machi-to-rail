@@ -147,10 +147,33 @@ dialog #challenge,dialog #again{font-size:14px;padding-inline:9px}
 #sound::after{content:"AI生成音声";display:block;font-size:9px;line-height:1.15;letter-spacing:0}
 #sound{min-width:54px;padding-inline:5px}
 @media(max-width:355px){#sound{min-width:47px;padding-inline:2px}#sound::after{font-size:8px}}
+#clock{color:#174d47;font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#clock.urgent{color:#bc2133}
+.goals{margin-top:6px}
+.goals button{flex:1;min-height:32px;padding:3px 0;font-size:12px;color:#923109;background:#ffddba}
+.goals #low{color:#10536e;background:#cef2ff}
+.goals button:disabled{filter:grayscale(1);opacity:.75}
+.goals b{font-variant-numeric:tabular-nums}
+dialog small{display:block;margin:12px auto 6px}
+dialog[data-lost] #again{background:#077e74}
+@media(min-aspect-ratio:6/5) and (max-height:550px){
+ h1{margin:0;font-size:16px}
+ #toy img{width:23px}
+ header button,#toy{font-size:10px;padding-inline:4px}
+ #sound{min-width:47px}
+ #sound::after{font-size:8px}
+ .goals{margin-top:2px}
+ .goals button{min-height:25px;font-size:11px}
+ #tools button{min-height:29px;padding-block:0}
+ #tools img,#tools #black img{width:24px}
+ header,footer{margin:0;padding-block:1px}
+ #hint{margin-bottom:2px;font-size:10px}
+}
 </style>
 <header>
 <div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ハムちゃん</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
-<div class="row" style="margin-top:10px"><button id="view">全体</button><small>リビング</small><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
+<div class="row" style="margin-top:10px"><button id="view">全体</button><b id="clock" role="timer">90秒</b><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
+<div class="row goals"><button id="sand">重い砂 <b></b></button><button id="low">家具の下 <b></b></button></div>
 </header>
 <main id="stage"><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">リビングを準備中…</div></main>
 <footer><div id="hint" role="status">床をなぞって おそうじしよう</div><div class="row" id="tools"></div></footer>
@@ -163,6 +186,6 @@ dialog #challenge,dialog #again{font-size:14px;padding-inline:9px}
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
 import './vacuum-audio.mjs?v=rush1'
-import('./living.mjs?v=rush1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import('./living.mjs?v=relay1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>
