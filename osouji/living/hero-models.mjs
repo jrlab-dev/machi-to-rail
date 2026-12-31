@@ -143,7 +143,7 @@ function decal(k,color,f,pts,lift,o=zero,dome=0,rings=5){
 function stroke(k,color,f,pts,w,lift,o=zero,even=false,n=14){
  const curve=new T.CatmullRomCurve3(pts.map(p=>v(...p))),p=[],q=[],x=[]
  for(let i=0;i<=n;i++){
-  const s=curve.getPoint(i/n),t=curve.getTangent(i/n),h=w*(even?1:.12+.88*Math.sin(pi*i/n)**.7)
+  const s=curve.getPoint(i/n),t=curve.getTangent(i/n),h=w*(even?1:.12+.88*Math.max(0,Math.sin(pi*i/n))**.7)
   for(const a of [1,-1]){
    const [r,u]=hug(f,s.x-t.y*h*a,s.y+t.x*h*a,lift)
    p.push(r.x,r.y,r.z);q.push(u.x,u.y,u.z)
@@ -156,7 +156,24 @@ const oval=(x,y,a,b=a,turn=0,n=22)=>Array.from({length:n},(_,i)=>{
  const s=Math.cos(i/n*2*pi)*a,t=Math.sin(i/n*2*pi)*b
  return [x+s*Math.cos(turn)-t*Math.sin(turn),y+s*Math.sin(turn)+t*Math.cos(turn)]
 })
-const ellipse=oval
+// Counter-clockwise outline between an upper and a lower curve.
+const between=(w,top,low,x=0,n=44)=>Array.from({length:n},(_,i)=>{
+ const t=i/n*2*pi,d=w*Math.cos(t)
+ return [x+d,Math.sin(t)>=0?top(d):low(d)]
+})
+// Like decal, but every vertex has its own colour, so tones blend. Collected into one mesh.
+function shade(o,f,pts,lift,colour,rings=8){
+ const m=pts.length,k=o.p.length/3
+ const cx=pts.reduce((n,p)=>n+p[0],0)/m,cy=pts.reduce((n,p)=>n+p[1],0)/m
+ const put=(x,y)=>{o.p.push(...hug(f,x,y,lift)[0].toArray());o.c.push(...colour(x,y).toArray())}
+ put(cx,cy)
+ for(let i=1;i<=rings;i++)for(const [x,y] of pts)put(cx+(x-cx)*i/rings,cy+(y-cy)*i/rings)
+ for(let j=0;j<m;j++)o.x.push(k,k+1+j,k+1+(j+1)%m)
+ for(let i=0;i<rings-1;i++)for(let j=0;j<m;j++){
+  const a=k+1+i*m+j,b=k+1+i*m+(j+1)%m
+  o.x.push(a,a+m,b,b,a+m,b+m)
+ }
+}
 const loop=(pts,n=30)=>new T.CatmullRomCurve3(pts.map(p=>v(...p)),true).getPoints(n).slice(0,-1).map(p=>[p.x,p.y])
 // Polygon with rounded corners, subdivided along its edges.
 function panel(pts,r){
@@ -285,7 +302,9 @@ function wheel(hero,p,a){
  turn(b.k('chrome'),'#8f949d',s,e,[[r*.69,.86],[r*.67,1],[r*.6,1.03],[r*.54,.98],[r*.52,.84]],30)
  turn(b.k('rubber'),'#33363f',s,e,[[r*.53,.86],[r*.4,.98],[r*.26,1.05],[0,1.07]],26)
  turn(b.k('chrome'),hero.metal,s,e,[[r*.19,1],[r*.19,1.13],[r*.13,1.18],[0,1.18]],16)
- b.into(joint(hero,hero.rig,at,v((hero.x-p[0])*.45,.35,-.1),.62,[0,a*-.9,0],[.15,.75]).g)
+ const part=joint(hero,hero.rig,at,v((hero.x-p[0])*.45,.35,-.1),.62,[0,a*-.9,0],[.15,.75])
+ b.into(part.g)
+ return {part,r,a}
 }
 function power(b,hero,y,z,r){
  const s=v(0,y,z),e=v(0,y,z+.1)
@@ -354,7 +373,7 @@ function arm(hero,j){
 }
 function nozzle(hero,parent,hand,at){
  const {c,d,metal,id}=hero,w=id?1.2:1.34,h=id?.52:.44,tilt=id?.29:.2,b=bag()
- const o=joint(hero,parent,at,v(.35,-.75,0),.45,[0,1.2,.6],[0,.55],[.06,.1,tilt])
+ const o=hero.nozzle=joint(hero,parent,at,v(.35,-.75,0),.45,[0,1.2,.6],[0,.55],[.06,.1,tilt])
  const k=b.k('paint')
  k.box(c,w,h,.28,0,0,-.06,.12,0,0,0,5)
  k.box(d,w*.8,h*.7,.2,0,0,-.16,.09)
@@ -498,6 +517,7 @@ function torso(hero){
    for(let n=0;n<3;n++)stroke(k,d,f,[[a*(.6-n*.05),-.22-n*.09],[a*(.44-n*.05),-.34-n*.07]],.022,.008)
    // Exhaust stacks, glowing through their slots.
    const p=v(a>0?.62:-.95,.72,-.3),q=v(a>0?.72:-1.15,1.52,-.24),w=.185
+   turn(dark,ink,v(a*.39,.26,-.27),p,cuff(.17,.17))
    turn(k,c,p,q,[[0,0],[w,0],[w*1.03,.03],[w,.8],[w*.8,.8]],26)
    turn(s,metal,mid(p,q,.76),q,[[w*1.02,0],[w*1.17,.08],[w*1.17,.9],[w*1.08,1],[w*.9,1],[w*.86,.3]],28)
    turn(s,metal,mid(p,q,.02),mid(p,q,.14),cuff(w*1.12,w*1.12,.2),26)
@@ -564,40 +584,61 @@ function waist(hero){
  for(const a of [-1,1])b.k('paint').box(id===3?d:metal===steel?d:'#555861',.1,.13,.05,a*(r+.1),0,z*Math.sqrt(1-((r+.1)/w)**2)+.03,.02,0,a*.35)
  power(b,hero,0,z+.0,r)
  b.into(o.g)
+ return o
 }
 
 function childFace(hero,g,b){
  const girl=hero.id===0,flat=b.k('flat'),tone=girl?'#ffd3b4':'#ffc9a2',brown=girl?'#3f241b':'#33211c'
  const f=form(.6,.6,.55,{p:.93,q:.96,w:t=>1+.075*bell(t+.34,.4)})
- g.add(skin(f,(x,y,z)=>tint(tone,'#ff8f7c',z>0?.5*(bell(x-.4,.13)+bell(x+.4,.13))*bell(y+.2,.1):0),44,32))
+ const art={p:[],c:[],x:[]},y=girl?-.03:-.06,w=.138,h=girl?.165:.151,slant=girl?.02:.07
+ // Warm shadow under the fringe, round the sockets, jaw and sides; blush melts into it.
+ g.add(skin(f,(x,t,z)=>{
+  const s=Math.abs(x)
+  const dim=.32*ramp((t-.08)/.3)+.32*ramp((-.44-t)/.16)+.2*ramp((s-.42)/.18)+.15*bell(s-.235,.16)*bell(t-y-.03,.18)
+  return tint(tone,'#e88e68',dim).lerp(new T.Color('#ff7f72'),.55*ramp(z/.25)*bell(s-.4,.12)*bell(t+.235,.085))
+ },76,56))
  for(const a of [-1,1]){
-  const x=a*.245,y=girl?-.03:-.065,k=b.k('soft'),e=girl?1:.84
-  // The boy's eyes are lower and flatter, under heavy brows.
-  const oval=(p,q,r,s,t)=>ellipse(p,y+(q-y)*e,r,(s??r)*e,t)
+  const x=a*.237,k=b.k('soft'),lash=girl?'#2a1511':'#21130f'
   k.ball(tone,a*.625,-.1,-.01,.1,.14,.075,0,0,-a*.18)
   k.ball('#f0987a',a*.645,-.1,.045,.058,.088,.035,0,0,-a*.18)
-  decal(flat,'#2b1410',f,oval(x,y+.02,.161,.175),.005)
-  decal(flat,'#ffffff',f,oval(x,y-.004,.15,.16),.010)
-  decal(flat,'#2a1108',f,oval(x-a*.012,y,.113,.132),.015)
-  decal(flat,'#74380f',f,oval(x-a*.012,y-.006,.098,.115),.019)
-  decal(flat,'#cf8130',f,oval(x-a*.012,y-.052,.074,.06),.023)
-  decal(flat,'#140705',f,oval(x-a*.012,y+.014,.058,.07),.027)
-  decal(flat,'#ffffff',f,oval(x-a*.012-.043,y+.058,.036,.043,.3),.032)
-  decal(flat,'#fff2dc',f,oval(x-a*.012+.046,y-.056,.018,.021),.032)
-  stroke(flat,'#2b1410',f,[[x-a*.145,y+.085*e],[x-a*.05,y+.18*e],[x+a*.07,y+.175*e],[x+a*.175,y+.07*e]],.024,.016)
+  // The lid covers the top of the iris, so the look is lively rather than startled.
+  const arc=d=>Math.max(0,1-(d/w)**2),lid=d=>y+h*(1+slant*a*d/w)*arc(d)**.44,low=d=>y-h*.94*arc(d)**.5
+  shade(art,f,between(w,lid,low,x),.006,(p,q)=>tint('#ffffff','#bda9b4',.75*ramp((q-y-h*.2)/(h*.8))))
+  const ix=x-a*.009,iy=y+h*.02,ir=girl?.108:.104,jr=h*.87
+  shade(art,f,oval(ix,iy,ir,jr,0,40).map(([p,q])=>[p,Math.min(q,lid(p-x)-.003)]),.012,(p,q)=>{
+   const u=(p-ix)/ir,t=(q-iy)/jr
+   return tint('#43190a','#f0a344',ramp((.4-t)/1.2)).lerp(new T.Color('#250d07'),.88*ramp((Math.hypot(u,t)-.7)/.28))
+  },12)
+  shade(art,f,oval(ix,iy+.002,.053,.066,0,28),.018,(p,q)=>tint('#120605','#35150a',ramp((iy-q)/.07)),4)
+  decal(flat,'#ffffff',f,oval(ix-.04,iy+h*.33,.033,.04*h/.165,.3),.024)
+  decal(flat,'#fff4e0',f,oval(ix+.044,iy-h*.4,.016,.019),.024)
+  decal(flat,'#ffe2ad',f,oval(ix-.03,iy-h*.55,.009),.024)
+  const line=u=>[x+a*u*w,lid(a*u*w)+.006]
+  stroke(flat,lash,f,[line(-.97),line(-.72),line(-.3),line(.2),line(.65),line(.93),[x+a*w*(girl?1.2:1.1),y+h*(girl?.42:.3)]],girl?.021:.019,.03,zero,false,26)
+  stroke(flat,'#a8694f',f,[-.6,-.2,.3,.75].map(u=>[x+a*u*w,low(a*u*w)-.002]),.006,.024)
   if(girl){
-   for(let n=0;n<3;n++)stroke(flat,'#2b1410',f,[[x+a*(.105+n*.024),y+.145-n*.036],[x+a*(.16+n*.022),y+.178-n*.04],[x+a*(.2+n*.016),y+.225-n*.054]],.0125,.017)
-   stroke(flat,brown,f,[[x-a*.11,y+.225],[x,y+.262],[x+a*.13,y+.228]],.016,.012)
-  }else stroke(flat,'#160d0b',f,[[x-a*.175,y+.135],[x-a*.03,y+.215],[x+a*.1,y+.285],[x+a*.2,y+.265]],.033,.036)
+   for(const [u,p,q] of [[.62,.155,.158],[.86,.185,.118]])stroke(flat,lash,f,[line(u),[x+a*(u*w+p)/2+a*.004,(line(u)[1]+y+q)/2-.004],[x+a*p,y+q]],.010,.031)
+   stroke(flat,brown,f,[[x-a*.1,y+.222],[x,y+.262],[x+a*.125,y+.232]],.0145,.014)
+  }else stroke(flat,'#2b1a15',f,[[x-a*.135,y+.178],[x-a*.045,y+.212],[x+a*.075,y+.243],[x+a*.185,y+.203]],.026,.034,zero,false,22)
  }
- b.k('soft').ball(girl?'#ffc2a0':'#ffb68e',0,-.165,f.surf(0,-.165),.036,.028,.03)
- const smile=loop([[.215,-.262],[.11,-.278],[0,-.284],[-.11,-.278],[-.215,-.262],[-.185,-.375],[-.1,-.465],[0,-.488],[.1,-.465],[.185,-.375]],40)
- decal(flat,'#4d1512',f,grow(smile,1.07),.005)
- decal(flat,'#8e2420',f,smile,.010)
- decal(flat,'#f7807e',f,oval(0,-.425,.108,.045),.015)
- decal(flat,'#ffffff',f,loop([[.18,-.275],[0,-.294],[-.18,-.275],[-.155,-.318],[0,-.34],[.155,-.318]],24),.015)
+ b.k('soft').ball(girl?'#ffc6a6':'#ffba94',0,-.172,f.surf(0,-.172)-.004,.032,.024,.025)
+ // Open smile: upturned corners, a curved row of upper teeth and a rounded tongue.
+ const W=girl?.184:.198,my=girl?-.24:-.25,D=girl?.242:.236
+ const lip=x=>my-.024*(1-(x/W)**2),jaw=x=>my-D*Math.max(0,1-Math.abs(x/W)**2.2)**.56
+ const smile=between(W,lip,jaw,0,56)
+ shade(art,f,grow(smile,1.055),.005,(x,q)=>tint('#6b241b','#b4573f',ramp((my-.08-q)/.16)))
+ shade(art,f,smile,.011,(x,q)=>tint('#4f0f10','#a52d2a',ramp((my-.04-q)/.17)))
+ shade(art,f,oval(0,my-D*.84,.122,.082,0,36).map(([x,q])=>[x,Math.max(q,jaw(x)+.01)]),.017,(x,q)=>
+  tint('#ff9c92','#d64f50',ramp(Math.hypot(x/.13,(q-my+D*.76)/.085))))
+ const tw=W*.9
+ shade(art,f,between(tw,x=>lip(x)-.005,x=>lip(x)-.007-.044*Math.max(0,1-(x/tw)**2)**.4,0,44),.018,(x,q)=>
+  tint('#ffffff','#d9c3bf',.8*ramp((Math.abs(x)/tw-.6)/.4)),4)
+ for(const a of [-1,1])stroke(flat,'#a14c37',f,[[a*(W-.01),my-.01],[a*(W+.006),my+.002],[a*(W+.013),my+.014]],.006,.016)
+ const paint=solid(art.p,art.x)
+ paint.setAttribute('color',new T.Float32BufferAttribute(art.c,3))
+ g.add(new T.Mesh(paint,mats.flat))
  // A fitted cap first, then separate locks over it.
- const h=form(.65,.66,.6),k=b.k('hair'),on=(x,y,l=.03)=>v(x,y,h.surf(x,y)+l)
+ const scalp=form(.65,.66,.6),k=b.k('hair'),on=(x,y,l=.03)=>v(x,y,scalp.surf(x,y)+l)
  k.add(shell(.65,.66,.62,s=>s>0?1.78-.9*s**1.3:1.78-.75*s),girl?'#2e1a13':'#1a1110',0,0,0)
  const shades=girl?['#301b14','#3b2219','#281610']:['#1e1513','#281c19','#160f0e']
  const fringe=girl?[
@@ -748,9 +789,9 @@ export function suit(id){
  const root=new T.Group(),rig=new T.Group(),hero={metal:steel,...cast[id],id,rig,folds:[],fan:null}
  root.add(rig)
  const {x}=hero
- torso(hero);waist(hero)
+ const chest=torso(hero),belt=waist(hero)
  const legs=[0,1].map(j=>leg(hero,j)),arms=[0,1].map(j=>arm(hero,j))
- hero.wheels.forEach((p,j)=>wheel(hero,p,j?1:-1))
+ const wheels=hero.wheels.map((p,j)=>wheel(hero,p,j?1:-1))
  const pipe=joint(hero,rig,v(x,1.7),v(0,.1,0),.4,[0,.8,0],[0,.6]),b=bag()
  const run=pts=>hose(b.k('rubber'),pts.map(p=>[p[0]-x,p[1]-1.7,p[2]]),id===3?.08:id>3?.115:id===2?.12:.095,28)
  run(hero.hose)
@@ -760,7 +801,7 @@ export function suit(id){
  ;[childFace,childFace,bossFace,whiteFace,yellowFace,hamsterFace][id](hero,head.g,face)
  face.into(head.g)
  const pole=id===3?stick(hero):null
- const actor={root,rig,id,head,face:head.g,arms,legs,folds:hero.folds,fan:hero.fan,pole,lift:hero.lift}
+ const actor={root,rig,id,head,chest,belt,wheels,pipe,nozzle:hero.nozzle,face:head.g,arms,legs,folds:hero.folds,fan:hero.fan,pole,lift:hero.lift}
  pose(actor,.36,0)
  return actor
 }

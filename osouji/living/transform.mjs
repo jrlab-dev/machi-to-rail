@@ -1,5 +1,5 @@
 import {T,scene} from './room.mjs'
-import {suit,pose} from './hero-models.mjs?v=hero3d1'
+import {suit,pose} from './hero-models.mjs?v=dock2'
 const pi=Math.PI
 // Build the final display from the very same geometry as the playable cleaner.
 function appliance(id,rig,pal){
@@ -24,28 +24,127 @@ function appliance(id,rig,pal){
   pivot.add(hose)
  }
  if(id===5)head.children[1].rotation.z=0
- function move(u){
-  root.visible=u>0
+ // Keep the landing points independent of the growing outer shells.
+ pivot.position.y=-height
+ root.scale.setScalar(scale)
+ root.position.y=1.85
+ root.rotation.set([.39,.39,.26,.12,.72,.25][id],[-.41,-.41,-.52,1.02,-.34,-.32][id],0)
+ if(cart){
+  cart.position.set(.26,0,-.04);cart.rotation.y=.3
+  head.position.set(-.39,0,.32);head.rotation.y=-.11
+ }else if(id===3){
+  head.position.z=-.26;head.children[0].rotation.x=.46
+ }else if(id===5)head.children[1].position.y=.335
+ root.updateMatrixWorld(true)
+ const point=(part,x,y,z)=>new T.Vector3(x,y,z).applyMatrix4(part.matrixWorld)
+ const chassis=cart||head,base=point(chassis,0,[.26,.33,.4,.65,.13,.14][id],0)
+ if(id===3)base.copy(point(head.children[0],0,.88,0))
+ const target=point(head,0,.09,0),landing=chassis.getWorldQuaternion(new T.Quaternion())
+ const aim=head.getWorldQuaternion(new T.Quaternion())
+ const axis=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z))
+ const roll=aim.clone().multiply(axis(pi/2,0,0))
+ const sockets=[-1,1].map(a=>point(chassis,a*(id===2?.337:.235),.18,id===2?.149:0))
+ const wand=point(head,0,.09,0)
+ const mask=point(head,0,.335,0)
+ const tube=hose?.geometry.attributes.position
+ const rest=tube?.array.slice()
+ const delta=new T.Vector3()
+ const worldToPivot=pivot.matrixWorld.clone().invert()
+ const inverse=new T.Matrix4(),destination=new T.Matrix4(),size=new T.Vector3()
+ const rotation=new T.Quaternion(),offset=new T.Vector3(),stretch=new T.Vector3()
+ function dock(actor,f){
+  root.visible=f>0
   if(!root.visible)return
-  const gap=1-u
-  pivot.position.y=-height
-  root.scale.setScalar(scale*(.26+.74*u+.078*Math.sin(u*pi)))
-  root.position.y=1.85+gap*.22
-  root.rotation.set([.39,.39,.26,.12,.72,.25][id],[-.41,-.41,-.52,1.02,-.34,-.32][id]+gap*1.65,0)
+  function phase(a,b){
+   const n=Math.min(1,Math.max(0,(f-a)/(b-a)))
+   return n*n*(3-2*n)
+  }
+  const shell=phase(id===2?.07:id===3?.09:.22,.86),brush=phase(id<2?.66:.32,.98)
+  // Expand about the middle of each component, keeping the wheels on axis.
+  function grow(mesh,s,y){
+   mesh.scale.setScalar(Math.max(.001,s))
+   mesh.position.y=y*(1-s)
+  }
+  grow(chassis,shell,[.26,.33,.4,.09,.13,.18][id])
+  if(id===5){
+   head.children[1].scale.setScalar(phase(.60,.81))
+   head.children[1].visible=f>.60
+  }
   if(cart){
-   cart.position.set(.26+gap*.37,gap*.39,-.04)
-   cart.rotation.y=.3+gap*pi
-   head.position.set(-.39-gap*.38,-gap*.36,.32)
-   head.rotation.y=-.11-gap*.86
-   hose.scale.setScalar(u)
-  }else if(id===3){
-   head.position.set(0,0,-.26)
-   head.children[0].rotation.x=.46+gap*1.07
-  }else if(id===5){
-   head.children[1].position.y=.335+gap*.25
-  }else head.rotation.y=gap*2*pi
+   grow(head,brush,.09)
+   if(id===2)hose.geometry.setDrawRange(0,54*Math.round(28*phase(.16,.66)))
+   else{
+    hose.visible=f>.15
+    if(f===1){tube.array.set(rest);tube.needsUpdate=true}
+   }
+  }
+  if(f===1)return
+  actor.root.updateMatrixWorld(true)
+  // Move a joint to a socket measured on the actual in-game appliance.
+  function fold(part,to,q,u,k,arc=0){
+   const g=part.g
+   inverse.copy(g.parent.matrixWorld).invert()
+   destination.compose(to,q,size.setScalar(k)).premultiply(inverse)
+   destination.decompose(offset,rotation,stretch)
+   g.position.lerp(offset,u);g.position.y+=arc*Math.sin(pi*u)
+   g.quaternion.slerp(rotation,u);g.scale.lerp(stretch,u)
+  }
+  const sink=phase(.73,1)
+  if(actor.nozzle){
+   // The nozzle is a child of the elbow. Pin it in world space as the arm retracts.
+   const nozzle=actor.nozzle.g
+   nozzle.matrixWorld.decompose(offset,rotation,stretch)
+   const u=phase(0,.83)
+   offset.lerp(target,u);offset.x-=.38*Math.sin(pi*u)
+   if(hose.visible){
+    // Bend the end of the hose with the nozzle. The opposite cuff stays on the tank.
+    delta.copy(offset).sub(target).transformDirection(worldToPivot).multiplyScalar(offset.distanceTo(target)/scale)
+    const open=phase(.15,.33)
+    for(let i=0;i<tube.count;i++){
+     const a=Math.floor(i/10)/28
+     const w=a*a*(3-2*a)
+     for(let j=0;j<3;j++){
+      const k=3*i+j
+      const c=rest[j]+(rest[k]+delta.getComponent(j)*w-rest[j])*open
+      tube.array[k]=c
+     }
+    }
+    tube.needsUpdate=true
+   }
+   rotation.slerp(roll,u)
+   stretch.lerp(size.setScalar(id?1.16:.95),u).multiplyScalar(1-.97*phase(.76,.98))
+   destination.compose(offset,rotation,stretch)
+  }
+  for(const {shoulder,elbow} of actor.arms){
+   const u=phase(.07,.69)
+   elbow.g.rotation.z+=u*(shoulder.at.x<0?1:-1)*1.37
+   shoulder.g.rotation.x+=u*1.9
+   shoulder.g.position.lerp(actor.chest.at,u)
+   shoulder.g.scale.setScalar(1-.94*u)
+  }
+  if(actor.nozzle){
+   const g=actor.nozzle.g
+   g.parent.updateWorldMatrix(true,false)
+   destination.premultiply(inverse.copy(g.parent.matrixWorld).invert()).decompose(g.position,g.quaternion,g.scale)
+  }
+  for(const leg of actor.legs)fold(leg,base,landing.clone().multiply(axis(-1.55,0,0)),phase(.02,.68),.03,-.12)
+  fold(actor.head,id===5?mask:base,landing.clone().multiply(axis(id===5?0:-1.36,0,0)),id===5?phase(.1,.59):phase(.05,.63),id===5?1-.98*phase(.55,.76):.025,.1)
+  fold(actor.pipe,base,landing,phase(.23,.58),.03)
+  fold(actor.belt,base,landing,phase(.18,.83),.1)
+  const bodyAngle=id===2?0:id===3?.46:-pi/2
+  fold(actor.chest,base,landing.clone().multiply(axis(bodyAngle,0,0)),phase(.13,id===3?.62:.75),.97-.93*phase(.57,.88),.1)
+  for(const {part,r,a} of actor.wheels){
+   const q=landing.clone().multiply(axis(0,a*.644,0))
+   fold(part,cart?sockets[a<0?0:1]:base,q,phase(.09,.74),cart?scale*.168/r*(1-.94*sink):.04,-.055)
+  }
+  if(actor.pole){
+   const tilt=aim.clone().multiply(axis(.46,0,.09))
+   const k=1-.98*phase(.55,.75)
+   const foot=new T.Vector3(.1,.29,0).multiplyScalar(k).applyQuaternion(tilt).add(wand)
+   fold(actor.pole,foot,tilt,phase(.04,.53),k)
+  }
  }
- return {root,move}
+ return {root,dock}
 }
 export function transformation(renderer,flash,rigs,pal){
  const machines=[]
@@ -84,7 +183,10 @@ export function transformation(renderer,flash,rigs,pal){
   if(!reduced){
    label.animate([{opacity:0,transform:'translateX(100%)'},{opacity:0,transform:'translateX(100%)',offset:.22},{opacity:1,transform:'scale(1.14)',offset:.37},{transform:'none',offset:.47},{transform:'none'}],{duration})
    flash.querySelector('em').animate([{opacity:0},{opacity:1,offset:.11},{opacity:1,offset:.2},{opacity:0,offset:.28},{opacity:0}],{duration})
-   flash.querySelector('i').animate([{transform:'scale(0)',opacity:0,offset:.44},{transform:'scale(.6)',opacity:.95,offset:.575},{transform:'scale(1.13)',opacity:0,offset:.73},{opacity:0}],{duration})
+   flash.querySelector('i').animate([{transform:'scale(0)',opacity:0,offset:.59},{transform:'scale(.6)',opacity:.95,offset:.72},{transform:'scale(1.13)',opacity:0,offset:.81},{opacity:0}],{duration})
+  }
+  if(!reduced&&new URLSearchParams(location.search).has('slow')){
+   for(const a of flash.getAnimations({subtree:true}))a.playbackRate=.4
   }
   start=performance.now()
  }
@@ -93,18 +195,17 @@ export function transformation(renderer,flash,rigs,pal){
   if(sequence.playState==='finished'||sequence.playState==='idle'){stop();return}
   const t=(sequence.currentTime??performance.now()-start)/(reduced?1400:1820)
   const {root}=actor
-  const collapse=reduced?Number(t>=.5):smooth((t-.4)/.2)
-  const lock=reduced?collapse:smooth((t-.534)/.201)
-  root.visible=lock<.66
+  const fold=reduced?Number(t>=.5):Math.max(0,Math.min(1,(t-.37)/.39))
+  root.visible=fold<1
   if(root.visible){
    const entrance=reduced?1:smooth(t/.175)
-   const scale=(.78+.22*entrance)*(1-collapse*.91)
-   root.rotation.y=reduced?0:-.78*(1-entrance)+.32*(t-.21)+collapse*2.52
+   const scale=.78+.22*entrance
+   root.rotation.y=reduced?0:-.78*(1-entrance)+.32*(Math.min(t,.37)-.21)
    root.position.y=1.86*(1-scale)
    root.scale.setScalar(scale)
-   pose(actor,reduced?.25:t,collapse)
+   pose(actor,reduced?.25:Math.min(t,.37),0)
   }
-  unit.move(lock)
+  unit.dock(actor,fold)
   const source=renderer.domElement
   const size=Math.min(608,source.height,source.width)
   if(panel.width!==size)panel.width=panel.height=size
@@ -116,7 +217,7 @@ export function transformation(renderer,flash,rigs,pal){
    ctx.drawImage(source,0,source.height-size,size,size,0,0,size,size)
   }
   if(reduced)return
-  const burst=Math.max(0,1-Math.abs(t-.561)/.108,.79-Math.abs(t-.423)/.072)
+  const burst=Math.max(0,.55-Math.abs(t-.724)/.083,.28-Math.abs(t-.404)/.07)
   if(burst>0){
    ctx.save()
    ctx.translate(size/2,size/2)
@@ -131,9 +232,9 @@ export function transformation(renderer,flash,rigs,pal){
    }
    ctx.restore()
   }
-  if(t>.62&&t<.86){
+  if(t>.73&&t<.91){
    ctx.save();ctx.globalCompositeOperation='source-atop'
-   const x=(t-.62)/.24*size*1.55-size*.2
+   const x=(t-.73)/.18*size*1.55-size*.2
    const shine=ctx.createLinearGradient(x,0,x-size*.28,size*.09)
    shine.addColorStop(0,'#fffc');shine.addColorStop(.38,'#fff0')
    ctx.fillStyle=shine;ctx.beginPath()
