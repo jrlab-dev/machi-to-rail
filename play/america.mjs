@@ -26,7 +26,8 @@ scene.add(sun,new T.HemisphereLight(0xf1faff,0xb5aa9b,1.52));
 const light=atmosphere(scene,sun,renderer);
 let phase=0;
 light.change(phase);
-$('#phase').onclick=()=>{phase=(phase+1)%3;light.change(phase);$('#phase').textContent=['昼','夕方','夜'][phase]};
+$('#phase').onclick=()=>setPhase((phase+1)%3);
+function setPhase(next){phase=next;light.change(phase);$('#phase').textContent=['昼','夕方','夜'][phase]};
 const models=trains();
 const rollingStock=await models;
 const tick=world(scene,aircraft,rollingStock.vehicle);
@@ -102,6 +103,28 @@ function overview(){
  const b=button('地名を隠す',()=>{labels=!labels;tags.hidden=!labels;$('#trips').hidden=!labels;b.textContent=labels?'地名を隠す':'地名を出す'});
 }
 function zoomBy(f){zoom=clamp(zoom*f,.14,1.65)}
+const cityScenes={
+ 5:['摩天楼','manhattan',
+  ['マンハッタンの摩天楼',[1450,117,874],[1332,87,656],44],
+  ['エンパイア・ステート',[1346,150,768],[1307,130,695],51],
+  ['クライスラーの尖塔',[1422,137,675],[1375,117,610],47]],
+ 7:['ハリウッド','hollywood',
+  ['ハリウッドの丘',[219,27,786],[241,32,701],36],
+  ['丘の展望台',[284,39,762],[248,34,701],46]],
+ 8:['ラスベガス夜景','las-vegas',
+  ['ラスベガス・ストリップ',[420,101,854],[499,40,727],48],
+  ['光の球体',[441,47,700],[518,32,670],48],
+  ['観覧車からの夜景',[537,85,716],[467,22,742],56]]
+};
+function cityScene(s,index=2){
+ const views=cityScenes[s];
+ if(s===8&&index!==3)setPhase(2);
+ sceneView(s,...views[index]);
+ shot.city=s;
+ shot.panorama=index===2;
+ for(let i=2;i<views.length;i++)if(i!==index)button(i===2?'パノラマ':views[i][0],()=>cityScene(s,i),bar,'gold');
+ if(s===8)button('観覧車に乗る',wheelRide);
+}
 function visit(s){
  base('town');station=s;const [,x,z]=stations[s];const focal=[[260,13,601],[213,20,421],[550,62,390],[815,16,555],[1112,36,475],[1407,35,675],[1242,13,804],[320,19,917],[517,29,738],[728,39,865],[1022,18,959],[1226,18,1100]];
  center.set(...focal[s]||[x,heights[s],z]);pitch=[.48,.49,.44,.41,.42,.37,.48,.43,.37,.46,.45,.46][s]||.58;
@@ -109,6 +132,7 @@ function visit(s){
  title.textContent=name(s);say('ドラッグで見回す　・　駅から乗り換え');
  if(s===0||s===6)button('搭乗ロビー',()=>lounge(s),bar,'gold');
  if(landmarks[s])button(landmarks[s][3],()=>tour(s),bar,'gold');
+ if(cityScenes[s])button(cityScenes[s][0],()=>cityScene(s),bar,'gold');
  if(s===1)button('金門橋',()=>scenery(1),bar,'gold');
  if(s===10)button('川下り',()=>tour(s),bar,'gold');
  if(s===8)button('観覧車に乗る',wheelRide,bar,'gold');
@@ -370,6 +394,14 @@ function camera(){
    aim=tick.boat.localToWorld(new T.Vector3(8.9,5.66,18));fov=76;
   }else [eye,aim,fov]=shot;
   // Back away on narrow screens so both bridge towers fit within the frame.
+  if(shot?.city&&aspect<1){
+   if(shot.city===7){
+    eye=new T.Vector3(...(shot.panorama?[221,62,831]:[307,57,807]));
+    fov=74;
+   }else if(shot.city===8&&shot.panorama){
+    eye=new T.Vector3(452,119,878);fov=62;
+   }else fov=60;
+  }
   if(shot?.gate&&aspect<1){
    const pull=min(2.3,1/aspect);
    eye=eye.clone().sub(aim).multiplyScalar(pull).add(aim);
@@ -517,7 +549,9 @@ function frame(now){
  }
  requestAnimationFrame(frame);
 }
-if(location.hash==='#liberty')tour(5);
+const cityId=Number(Object.keys(cityScenes).find(id=>location.hash==='#'+cityScenes[id][1]));
+if(cityId)cityScene(cityId);
+else if(location.hash==='#liberty')tour(5);
 else if(location.hash==='#golden-gate')scenery(1);
 else if(location.hash==='#grand-canyon')scenery(9);
 else overview();

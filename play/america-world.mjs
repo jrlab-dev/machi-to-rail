@@ -1,3 +1,4 @@
+import {cityIcons} from './america-icons.mjs';
 import {liberty} from './america-liberty.mjs';
 import {kit,travellers,board} from './america-detail.mjs';
 import {terminal,park,sights,landmarks} from './america-places.mjs';
@@ -211,6 +212,11 @@ export function world(scene,aircraft,vehicle){
   }
  }
  const lots=[],cars=[],parking=[];
+ const icons=cityIcons({root,box,part,light,tube,beam,ball},(x,z,r,y)=>{
+  for(let u=-r;u<=r;u+=2)for(let v=-r;v<=r;v+=2){
+   const i=idx(x+u,z+v);roofs[i]=max(roofs[i],y);
+  }
+ });
  const streets=[[1,6,5,40],[5,7,6,111],[4,5,4,68],[7,6,4,32],[8,5,4,54],[10,5,4,28],[11,4,3,36],[16,2,2,14],[3,2,1,14],[0,2,2,16],[6,2,1,17]];
  for(const [id,n,m,h] of streets){
   const [,a,b]=stations[id];
@@ -236,24 +242,25 @@ export function world(scene,aircraft,vehicle){
    if(skyline&&block%3===1)v*=.48;
    const type=skyline?pick([0,1,2,3,5,5,0]):pick([1,2,3,4,0]);
    const crown=v>42&&block%4===0,cap=crown?18:0;
-   if(crown){
-    for(let i=0;i<3;i++)box(x,10+v+i*3,z,w*(.77-.17*i),3.15,8-i*1.8,'#e4ceae');
-    part(cone,x,20+v,z,4,7,4,'#739391');
-    light(x,v+24,z,.52,.7,.52,'#ff3623');
-   }else if(v>28&&block%3===2){
-    for(let u of [-1,1])for(let t of [-1,1])box(x+u*w*.47,8+v/2,z+t*4.75,.48,v,.56,block%2?'#a65a3c':'#ebd9b9');
-   }else if(block%4===0&&v<29){
-    part(tube,x+2,v+11,z+1,2.5,3.4,2.5,'#965d44');
-    part(cone,x+2,v+13.18,z+1,3,1.2,3,'#54413a');
+   const custom=(id===5||id===8)&&icons.lot(id,x,z,v,block);
+   if(!custom){
+    if(crown){
+     for(let i=0;i<3;i++)box(x,10+v+i*3,z,w*(.77-.17*i),3.15,8-i*1.8,'#e4ceae');
+     part(cone,x,20+v,z,4,7,4,'#739391');
+     light(x,v+24,z,.52,.7,.52,'#ff3623');
+    }else if(v>28&&block%3===2){
+     for(let u of [-1,1])for(let t of [-1,1])box(x+u*w*.47,8+v/2,z+t*4.75,.48,v,.56,block%2?'#a65a3c':'#ebd9b9');
+    }else if(block%4===0&&v<29){
+     part(tube,x+2,v+11,z+1,2.5,3.4,2.5,'#965d44');
+     part(cone,x+2,v+13.18,z+1,3,1.2,3,'#54413a');
+    }
+    for(let u=-7;u<=7;u+=2)for(let t=-7;t<=7;t+=2)roofs[idx(x+u,z+t)]=max(roofs[idx(x+u,z+t)],v+12+cap);
    }
-   for(let u=-7;u<=7;u+=2)for(let t=-7;t<=7;t+=2)roofs[idx(x+u,z+t)]=v+12+cap;
-   lots.push({x,y:8,z,w,h:v,d:10,kind:type,near:true,seed:floor(rand()*10000)});
-   if(id===8){
-    for(let u of [-1,1])light(x+u*(w*.48+.06),8+v/2,z+4.88,.45,v,.48,pick(['#ff5884','#ffdc65','#24caee']));
-    light(x,8+v,z,w,.48,10,['#ffb241','#e75181','#5be1ed'][block%3]);
-    for(let n=5;n<v;n+=8)light(x,8+n,z+5,w,.28,.22,block%2?'#ffc664':'#ff5681');
-   }
-   if(!crown&&v>61&&block%2===1){box(x,v+12,z,.5,8,.5,'#dddce1');light(x,v+16,z,.55,.7,.55,'#ff3623')}
+   const lotSeed=floor(rand()*10000);
+   if(!custom)lots.push({x,y:8,z,w,h:v,d:10,kind:type,near:true,seed:lotSeed});
+   // Preserve the existing seeded sequence for trees, traffic and other towns.
+   if(id===8){rand();rand()}
+   if(!custom&&!crown&&v>61&&block%2===1){box(x,v+12,z,.5,8,.5,'#dddce1');light(x,v+16,z,.55,.7,.55,'#ff3623')}
    if((k+j)%2===0){
     box(x-6,11,z+6,.17,6,.17,'#3b4646');light(x-6,14,z+6,.8,.6,.75,'#fff2bc');
     tree(x+5,7.95,z-5,4.9,false);
@@ -281,6 +288,7 @@ export function world(scene,aircraft,vehicle){
    }
   }
  }
+ icons.finish();
  if(typeof document!=='undefined')addUrbanBuildings(T,root,lots);
  // Farm houses, barns, silos, field boundaries and lines of windbreaks
  for(let i=0;i<1550;i++){
@@ -647,6 +655,7 @@ export function world(scene,aircraft,vehicle){
  root.traverse(o=>{if(o.isMesh&&!o.parent.isScene){o.receiveShadow=true;o.castShadow=o.isInstancedMesh&&o.material!==lightMat||o.geometry===land||o===spurs}});
  function step(time,camera,air,phase=0){
   gatePaint.emissiveIntensity=phase===2?.205:phase===1?.095:0;
+  icons.update(time,phase);
   lightStatue(time,camera,phase);
   const bend=946+29*sin(time*.076);
   stroke.rotation.x=.12*sin(4*time);
