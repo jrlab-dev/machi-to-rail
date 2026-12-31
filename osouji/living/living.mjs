@@ -1,6 +1,7 @@
+import {reach,connect,outlets} from './power.mjs?v=plug1'
 import {transformation} from './transform.mjs?v=rush1'
 import * as fx from './vacuum-audio.mjs?v=rush1'
-import {scatter} from './dust.mjs?v=relay1'
+import {scatter} from './dust.mjs?v=plug1'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
 import {T,kit,scene,legs,covers,model,shadow} from './room.mjs'
@@ -240,7 +241,8 @@ function choose(i,silent=false){
  if(rigs[i].ready>elapsed||finished)return
  if(i!==selected)dust.release()
  if(i===4)running=true
- route.length=0;selected=i
+ route.length=0;selected=i;pending=null;notice=""
+ fitTool()
  rigs.forEach(({cart,head,button},j)=>{
   head.visible=i===j;if(cart)cart.visible=i===j
   button.setAttribute('aria-pressed',String(i===j))
@@ -256,7 +258,7 @@ function restart(){
  changeSuit.stop()
  collected=0;palEnd=callReady=0;stuck=-10;reply=-1;echoes.length=0
  lastSound=-1;heading=trailAt=0;trail.length=0
- running=lost=false;seconds=limit;last=0
+ side=0;running=lost=false;seconds=limit;last=0
  dlg.close();elapsed=0;finished=false;until=0;route.length=0;keys.clear();pointId=null
  pos.set(0,0,1.81);body.set(.49,0,2.65)
  for(const r of rigs){r.ready=r.load=0;r.head.rotation.y=0}
@@ -283,7 +285,7 @@ goals.forEach((button,k)=>{
   const tool=[selected,...choices].find(i=>choices.includes(i)&&rigs[i].ready<=elapsed)
   if(tool===undefined){advice='どちらも満杯！ 先に床をそうじしよう';until=elapsed+2;return}
   if(tool!==selected)choose(tool)
-  const d=dust.closest(pos,false,tool,k+1)
+  const d=(!k&&dust.closest(pos,false,tool,1,d=>reach(probe.set(d.pile[0],0,d.pile[1]),tool,side)))||dust.closest(pos,false,tool,k+1)
   if(d.pile)aim(...d.pile)
   else aim(d.x,d.z)
  }
@@ -306,9 +308,9 @@ function result(){
  dlg.querySelector('p').textContent=lost?(dust.remaining[1]?'重い砂を押すと、赤か黒が砂へ向かうよ！':dust.remaining[2]?'家具の下を押して、白かロボで吸おう！':'広い床は青、最後の粒はロボにおまかせ！'):'リビング クリア！ 黒はハムちゃんも吸うから気をつけて！'
  dlg.showModal()
 }
-function clear(a,b){
- const n=Math.ceil(a.distanceTo(b)/.055)
- for(let j=1;j<=n;j++)if(!free(a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n))return false
+function clear(a,b,test=canMove){
+ const n=Math.ceil(a.distanceTo(b)/(test===free||selected>=3?.055:.022))
+ for(let j=1;j<=n;j++)if(!test(a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n))return false
  return true
 }
 // Floor grid for short paths around furniture feet. Smooth the result before moving.
@@ -317,27 +319,74 @@ for(let x=-27;x<=27;x++)for(let z=-28;z<=30;z++)if(free(x/10,z/10))nodes.push(ne
 const index=new Map(nodes.map((p,i)=>[Math.round(p.x*10)*100+Math.round(p.z*10),i]))
 const edges=nodes.map(p=>{
  const key=Math.round(p.x*10)*100+Math.round(p.z*10)
- return [-1,1,-100,100,-99,99,101,-101].map(k=>index.get(key+k)).filter(i=>i!==undefined&&clear(p,nodes[i]))
+ return [-1,1,-100,100,-99,99,101,-101].map(k=>index.get(key+k)).filter(i=>i!==undefined&&clear(p,nodes[i],free))
 })
+const panel=$('#power'),out=$('#lead'),switches=[...panel.querySelectorAll('button:not(#lead)')]
+let side=0,pending=null,notice='',noticeUntil=0
+const probe=new V()
+function fits(x,z){
+ return selected>=3||!covers.some(c=>under(c,x,z,selected===2?.44:.19))
+}
+function canMove(x,z){
+ return free(x,z)&&(selected>=3||!!reach(probe.set(x,0,z),selected,side))
+}
 function nearest(p){
- let id=0,best=Infinity
+ let id=-1,best=Infinity
  for(let i=0;i<nodes.length;i++){
-  const d=p.distanceToSquared(nodes[i])
-  if(d<best){id=i;best=d}
+  const n=nodes[i],d=p.distanceToSquared(n)
+  if(d<best&&canMove(n.x,n.z)){id=i;best=d}
  }
  return id
 }
+function fitTool(){
+ if(!canMove(pos.x,pos.z))pos.copy(nodes[nearest(pos)])
+ connect(pos,body,selected,side)
+}
+function plug(k){
+ if(finished||selected>=3||side===k)return
+ const target=pending||route.at(-1)
+ side=k;route.length=0;notice='';pending=null
+ fitTool();fx.cue('ready')
+ if(target)aim(target.x,target.z)
+}
+switches.forEach((button,k)=>button.onclick=()=>plug(k))
+out.onclick=()=>{if(pending)plug(1-side)}
+function powerDisplay(){
+ const left=connect(pos,body,selected,side)
+ panel.classList.toggle('mobile',selected>=3)
+ panel.classList.toggle('warn',left<.28||!!pending)
+ const text=selected>=3?'コードレス ・ 家具の下もOK':pending?(side?'◀ 左にさす':'右にさす ▶'):'コード あと '+left.toFixed(1)+'m'
+ out.disabled=!pending
+ if(out.textContent!==text)out.textContent=text
+ switches.forEach((b,k)=>{
+  const state=String(k===side&&selected<3)
+  if(b.getAttribute('aria-pressed')!==state)b.setAttribute('aria-pressed',state)
+ })
+}
+function blocked(target){
+ noticeUntil=elapsed+2.5
+ if(!fits(target.x,target.z)){
+  notice=selected===2?'黒は大きいよ！ 白かロボに交代':'家具の下は 白かロボで通れるよ'
+ }else if(reach(target,selected,1-side)){
+  pending=target;notice='コードが届かない！ コンセントをかえよう'
+ }else notice='ここはコードレスで行こう！'
+}
 function aim(x,z){
- running=true
+ running=true;pending=null;notice=''
  let to=new V(clamp(x,-2.71,2.71),0,clamp(z,-2.87,2.98))
- if(!free(to.x,to.z))to=nodes[nearest(to)]
  route.length=0
+ if(!canMove(to.x,to.z)){
+  if(selected<3&&!reach(to,selected,side))blocked(to)
+  to=nodes[nearest(to)]
+ }
  if(clear(pos,to)){route.push(to);return}
- let start=nearest(pos),end=nearest(to)
+ const start=nearest(pos),end=nearest(to)
  const prev=new Int32Array(nodes.length).fill(-1),queue=[start]
  prev[start]=start
  for(let i=0;i<queue.length&&prev[end]===-1;i++){
-  for(const j of edges[queue[i]])if(prev[j]===-1){prev[j]=queue[i];queue.push(j)}
+  for(const j of edges[queue[i]])if(prev[j]===-1&&canMove(nodes[j].x,nodes[j].z)&&(selected>=3||clear(nodes[queue[i]],nodes[j]))){
+   prev[j]=queue[i];queue.push(j)
+  }
  }
  if(prev[end]===-1)return
  const path=[to]
@@ -355,6 +404,10 @@ function pointer(e){
  if(e.clientY>r.top+mainH&&inset)return
  ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/mainH},camera)
  const v=ray.ray.intersectPlane(plane,new V())
+ if(e.type==='pointerdown'&&selected<3){
+  const socket=outlets.findIndex(p=>Math.hypot(v.x-p.x,v.z-p.z+.12)<.31)
+  if(socket>=0){pointId=null;plug(socket);return}
+ }
  if(!wide){
   if(e.clientX-r.left<r.width*.08)v.x=-2.71
   if(r.right-e.clientX<r.width*.08)v.x=2.71
@@ -380,33 +433,7 @@ window.onblur=()=>{keys.clear();pointId=null;route.length=0}
 function under(c,x,z,margin=0){
  return Math.abs(x-c.x)<c.w+margin&&Math.abs(z-c.z)<c.d+margin
 }
-function cartFree(x,z){
- return Math.abs(x)<2.64&&Math.abs(z)<2.81&&!covers.some(c=>under(c,x,z,.31))&&!(x>1.1&&z< -2.1)&&Math.hypot(x+2.55,z+1.73)>.62
-}
-// The canister cannot follow the low nozzle through the coffee table.
-const corners=[]
-for(const c of covers)for(const a of [-1,1])for(const b of [-1,1]){
- const x=c.x+a*(c.w+.37),z=c.z+b*(c.d+.37)
- if(cartFree(x,z))corners.push(new V(x,0,z))
-}
-function cartLine(a,b){
- const n=Math.ceil(a.distanceTo(b)/.055)
- for(let j=1;j<n;j++)if(!cartFree(a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n))return false
- return true
-}
-function detour(goal){
- if(cartLine(body,goal))return goal
- let best=Infinity,first=null
- for(const p of corners){
-  if(!cartLine(body,p))continue
-  for(const q of corners){
-   const length=body.distanceTo(p)+p.distanceTo(q)+q.distanceTo(goal)
-   if(length<best&&cartLine(p,q)&&cartLine(q,goal)){first=p;best=length}
-  }
- }
- return first||goal
-}
-const push=new V(),lastPos=new V()
+const lastPos=new V()
 function step(dt){
  follow(dt)
  assist()
@@ -422,36 +449,19 @@ function step(dt){
   if(selected===4&&!route.length&&!pointId&&!dx&&!dz)autoAim()
   if(dx||dz){
    const d=stride/Math.hypot(dx,dz)
-   if(free(pos.x+d*dx,pos.z))pos.x+=d*dx
-   if(free(pos.x,pos.z+d*dz))pos.z+=d*dz
+   pending=null
+   if(canMove(pos.x+d*dx,pos.z))pos.x+=d*dx
+   if(canMove(pos.x,pos.z+d*dz))pos.z+=d*dz
+   if(selected<3&&pos.equals(lastPos))blocked(new V(pos.x+d*dx,0,pos.z+d*dz))
   }else if(route.length){
    const v=route[0],gap=pos.distanceTo(v)
    if(gap<=stride){pos.copy(v);route.shift()}
    else pos.lerp(v,stride/gap)
   }
  }
+ if(selected<3&&!canMove(pos.x,pos.z)){pos.copy(lastPos);route.length=0}
  const moving=pos.distanceToSquared(lastPos)>1e-8
  if(moving){travelled=true;heading=Math.atan2(lastPos.x-pos.x,lastPos.z-pos.z)}
- const sep=body.distanceTo(pos)
- if(moving||sep>1.46||sep<.64){
-  let best=Infinity
-  for(let j=0;j<32;j++){
-   const a=j*pi/16
-   for(const r of [.84,1.17,1.55,1.92]){
-    const x=pos.x+Math.sin(a)*r,z=pos.z+Math.cos(a)*r
-    if(!cartFree(x,z))continue
-    const cost=(x-body.x)**2+(z-body.z)**2+(r-.88)**2*2.6+(1-Math.cos(a))*.055
-    if(cost<best){best=cost;push.set(x,0,z)}
-   }
-  }
-  if(best<Infinity){
-   if(sep>1.35)push.copy(detour(push))
-   const f=1-Math.exp(-dt*9)
-   const x=body.x+(push.x-body.x)*f,z=body.z+(push.z-body.z)*f
-   if(cartFree(x,body.z))body.x=x
-   if(cartFree(body.x,z))body.z=z
-  }
- }
  if(!moving||finished)return
  const taken=dust.sweep(pos,spec.width,spec.power,spec.cap-rig.load,elapsed,selected)
  if(!taken)return
@@ -483,7 +493,7 @@ for(let i=0;i<12;i++){
 const targetRing=new T.Mesh(new T.RingGeometry(.117,.146,40),new T.MeshBasicMaterial({color:0xffffe1,side:T.DoubleSide}))
 scene.add(targetRing);targetRing.rotation.x=-pi/2
 function paint(dt){
- track();animatePal()
+ powerDisplay();track();animatePal()
  const {head,cart}=rigs[selected]
  head.position.copy(pos);if(cart)cart.position.copy(body)
  headShadow.position.set(pos.x,.007,pos.z);cartShadow.position.set(body.x,.007,body.z)
@@ -538,7 +548,7 @@ function paint(dt){
  else if(collected&&elapsed>=palEnd&&elapsed<palEnd+1.8&&elapsed-stuck>5)tip='ハムちゃんが '+collected+'粒 すったよ！'
  if(rigs[selected].ready>elapsed)tip='いっぱい！ ほかの掃除機に かえよう'
  if(selected===2&&elapsed-stuck<5)tip='ハムちゃんが つまった！ あと'+Math.ceil(5-elapsed+stuck)+'秒'
- if(!running)tip='床をなぞって開始！ 砂や家具の下も押せるよ'
+ if(!running)tip=selected<3?'コードが届かないときは 左右で差し替え！':'床をなぞってスタート！'
  else if(rigs[selected].ready===0&&selected===3&&dust.remaining[2])tip='水色の粒をねらって 家具の下をなぞろう！'
  else if(!rigs[selected].ready&&elapsed>=until){
   const need=dust.remaining[1]?'砂は赤か黒！「重い砂」を押そう':'家具の下は白かロボ！「家具の下」を押そう'
@@ -549,6 +559,7 @@ function paint(dt){
     tip=near.type===1?'重い砂は 赤か黒で吸おう！':'家具の下は 白かロボで吸おう！'
   }
  }
+ if(!rigs[selected].ready&&(pending||notice&&elapsed<noticeUntil))tip=notice
  if(finished)tip=lost?'時間切れ！':'すみずみまで ピカピカ！'
  if($('#hint').textContent!==tip)$('#hint').textContent=tip
  if(finished&&elapsed>=dialogAt&&!dlg.open){

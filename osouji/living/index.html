@@ -169,13 +169,22 @@ dialog[data-lost] #again{background:#077e74}
  header,footer{margin:0;padding-block:1px}
  #hint{margin-bottom:2px;font-size:10px}
 }
+#power{position:absolute;z-index:1;top:5px;left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:3px;border-radius:24px;background:#153a3df2;color:white;white-space:nowrap;font-size:12px;box-shadow:0 2px 5px #0003}
+#power button{border-radius:18px;min-height:33px;padding:3px 10px;background:transparent;color:white;font-size:12px;box-shadow:none}
+#power button[aria-pressed=true]{background:#ffcd58;color:#382911}
+#power #lead{padding:3px 8px;font-size:12px;color:white;background:transparent;min-height:28px;box-shadow:none;font-variant-numeric:tabular-nums}
+#power.warn{background:#a52b16}
+#power.mobile button:not(#lead){display:none}
+#power.mobile{background:#126459ea;pointer-events:none}
+#flash{z-index:2}
+@media(max-height:420px){#power{top:2px}#power button{min-height:28px}}
 </style>
 <header>
 <div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ハムちゃん</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
 <div class="row" style="margin-top:10px"><button id="view">全体</button><b id="clock" role="timer">90秒</b><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
 <div class="row goals"><button id="sand">重い砂 <b></b></button><button id="low">家具の下 <b></b></button></div>
 </header>
-<main id="stage"><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">リビングを準備中…</div></main>
+<main id="stage"><div id="power"><button aria-label="左のコンセント">◀ 左</button><button id="lead" aria-live="off"></button><button aria-label="右のコンセント">右 ▶</button></div><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">リビングを準備中…</div></main>
 <footer><div id="hint" role="status">床をなぞって おそうじしよう</div><div class="row" id="tools"></div></footer>
 <dialog><button data-sound class="dialog-audio">音を出す</button>
 <small>3600 / 3600　リビング クリア！</small>
@@ -186,6 +195,6 @@ dialog[data-lost] #again{background:#077e74}
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
 import './vacuum-audio.mjs?v=rush1'
-import('./living.mjs?v=relay1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import('./living.mjs?v=plug1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

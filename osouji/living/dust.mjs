@@ -75,10 +75,11 @@ export function scatter(free,underFurniture){
   }
   grains.instanceMatrix.needsUpdate=true
  }
- function closest(p,outside=false,tool=null,type=null){
+ function closest(p,outside=false,tool=null,type=null,filter=null){
   let best=Infinity,target
   for(const d of live){
    if(type!==null&&d.type!==type||tool!==null&&!accepts(tool,d.type))continue
+   if(filter&&!filter(d))continue
    if(outside&&d.inside)continue
    const dist=(d.x-p.x)**2+(d.z-p.z)**2
    if(dist<best){best=dist;target=d}
