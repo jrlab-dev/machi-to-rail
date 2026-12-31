@@ -148,6 +148,9 @@ dialog p{font-size:14px;margin:6px 0 16px}
  #tools small{font-size:9px;margin-left:3px}
 }
 dialog #challenge,dialog #again{font-size:14px;padding-inline:9px}
+#sound::after{content:"AI生成音声";display:block;font-size:9px;line-height:1.15;letter-spacing:0}
+#sound{min-width:54px;padding-inline:5px}
+@media(max-width:355px){#sound{min-width:47px;padding-inline:2px}#sound::after{font-size:8px}}
 </style>
 <header>
 <div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ハムちゃん</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
@@ -163,7 +166,7 @@ dialog #challenge,dialog #again{font-size:14px;padding-inline:9px}
 <button id="again">もういちど</button></dialog>
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
-import './vacuum-audio.mjs?v=voice1'
-import('./living.mjs?v=voice1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import './vacuum-audio.mjs?v=calls6'
+import('./living.mjs?v=calls6').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

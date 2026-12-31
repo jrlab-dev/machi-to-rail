@@ -101,7 +101,7 @@ export function drive(...args){if(ctx)motor.drive(...args)}
 const calls=new Map()
 let voiceBus,speaker,sequence=0
 function prepareCalls(){
- for(const [index,name] of [[3,'stick'],[4,'robo']]){
+ for(const [index,name] of ['filter','cyclone','hole','stick','robo','ham'].entries()){
   if(calls.has(index))continue
   const path=new URL('./call-'+name+'.mp3',import.meta.url)
   calls.set(index,fetch(path).then(response=>{
@@ -117,8 +117,8 @@ function silenceCall(){
 }
 async function announce(index){
  silenceCall()
- if(!calls.has(index))return
- const ticket=sequence,when=ctx.currentTime+.47
+ if(!calls.has(index))prepareCalls()
+ const ticket=sequence,when=ctx.currentTime+.38
  const clip=await calls.get(index)
  if(!clip||ticket!==sequence||!isOn()||ctx.currentTime>when+.25)return
  const at=Math.max(ctx.currentTime,when)
@@ -126,7 +126,7 @@ async function announce(index){
  source.buffer=clip;source.connect(voiceBus)
  speaker=source
  source.onended=()=>{if(speaker===source)speaker=null;source.disconnect()}
- bus.gain.setTargetAtTime(.31,at-.015,.024)
+ bus.gain.setTargetAtTime(.31,Math.max(0,at-.015),.024)
  bus.gain.setTargetAtTime(1.14,at+clip.duration-.055,.066)
  source.start(at)
 }
@@ -177,7 +177,7 @@ export function cue(type,n=0){
   tone(740,1230,.11,.049,.018,'triangle',.01)
   break
  case 'toy':case 'echo':{
-  if(type==='toy'){silenceCall();assemble()}
+  if(type==='toy'){announce(5);assemble()}
   const f=type==='toy'?630:Math.min(1450,n*1.84)
   const d=type==='toy'?.095:.072
   tone(f,f*1.44,d,.079,0,'triangle',.013)
@@ -215,7 +215,7 @@ function update(){
  for(const b of buttons){
   b.textContent=enabled?'音 ON':'音を出す'
   b.setAttribute('aria-pressed',String(enabled))
-  b.setAttribute('aria-label',enabled?'音を消す':'音を出す')
+  b.setAttribute('aria-label',enabled?'音を消す':'音を出す（AI生成音声）')
  }
 }
 function lost(){away=true;gateAudio()}
