@@ -1,5 +1,5 @@
 import {T,kit,scene} from './room.mjs'
-const shades=['#fffdf5','#f31630','#222435','#1855ed','#ffbb09','#ff7316']
+const shades=['#1855ed','#f31630','#222435','#fffdf5','#ffbb09','#ff7316']
 const steel='#bacde3',ink='#191829',light='#fff8ec',pi=Math.PI
 const enamel=new T.MeshStandardMaterial({vertexColors:true,roughness:.22,metalness:.37})
 const matte=new T.MeshStandardMaterial({vertexColors:true,roughness:.76})
@@ -9,7 +9,7 @@ function piece(parent,k,material=enamel){
  parent.add(o);return o
 }
 function head(root,i){
- const k=kit(),c=shades[i],child=i===1||i===3,ham=i===5,boss=i===2
+ const k=kit(),c=shades[i],child=i===1||i===0,ham=i===5,boss=i===2
  const skin=child?'#ffbe8b':ham?'#ffab45':c
  const hair=i===1?'#471f22':'#1d1a2c'
  k.ball(skin,0,0,0,.558,.518,.51,0,0,0,32)
@@ -26,7 +26,7 @@ function head(root,i){
    k.ball(hair,a*.204,.126,.476,.083,.015,.017,0,0,-a*.12)
   }
   k.ball(skin,0,-.112,.507,.044,.038,.031)
-  if(i===3)for(const a of [-1,1]){
+  if(i===0)for(const a of [-1,1]){
    k.ball(hair,a*.66,-.024,-.248,.239,.406,.21,0,0,a*.29)
    k.ball('#ffb615',a*.539,.217,-.115,.113,.105,.145)
    k.ball('#ffd35a',a*.531,.254,.015,.071,.068,.045)
@@ -60,7 +60,7 @@ function head(root,i){
   }
   const z=ham?.526:.479
   if(child)k.ring(ink,.117,.024,0,-.121,.498,0,0,pi,pi)
-  else if(i===0)k.ring(ink,.085,.017,0,-.103,z,0,0,pi,pi)
+  else if(i===3)k.ring(ink,.085,.017,0,-.103,z,0,0,pi,pi)
   else{
    const w=ham?.092:i===4?.207:.127
    k.ball('#54152c',0,-.219,z,w,w*.78,.039)
@@ -80,7 +80,7 @@ function suit(i){
   pieces.push({m,start,x,y,z})
  }
  const body=kit(),chest=kit(),led=kit(),belt=kit()
- body.ball(i===0?steel:c,0,1.955,0,.47,.611,.322)
+ body.ball(i===3?steel:c,0,1.955,0,.47,.611,.322)
  body.box(ink,.73,.445,.55,0,1.435,0,.19)
  body.tube(ink,.233,.254,.242,0,2.443,0)
  chest.box(c,1.076,1.09,.84,0,1.943,0,.328,0,0,0,7)
@@ -125,11 +125,11 @@ function suit(i){
   boot.box(c,.493,.252,.746,a*.59,.19,.116,.12,0,-a*.18,0,5)
   boot.box(steel,.407,.078,.085,a*.532,.146,.47,.029)
   add(root,boot,.14,a*1.1,-1.1,.26)
-  for(const [color,r,w] of [[ink,.366,.183],[steel,.292,.197],['#344150',.239,.212],[c,.129,.233]]){
+  if(i!==3)for(const [color,r,w] of [[ink,.366,.183],[steel,.292,.197],['#344150',.239,.212],[c,.129,.233]]){
    wheel.tube(color,r,r,w,a*.546,1.774,.019,0,0,pi/2,28)
   }
   if(i===2)wheel.tube(c,.143,.156,1.07,a*.497,2.254,-.42)
-  if(a===-1&&i!==4){
+  if(a===-1&&i!==4&&i!==3){
    const hose=new T.CatmullRomCurve3([
     new T.Vector3(-.42,1.79,-.18),new T.Vector3(-1,1.95,-.33),
     new T.Vector3(-1.44,2.18,-.36),new T.Vector3(-1.45,2.65,-.12),
@@ -140,7 +140,7 @@ function suit(i){
     wheel.ball('#444658',p.x,p.y,p.z,.081)
    }
   }
-  add(root,wheel,.32,1.61*a,0,0)
+  if(i!==3)add(root,wheel,.32,1.61*a,0,0)
   const shoulder=new T.Group()
   shoulder.position.set(a*.593,2.264,0);root.add(shoulder);arms.push(shoulder)
   const limb=kit(),plate=kit()
@@ -155,7 +155,7 @@ function suit(i){
   for(let n=-1;n<=1;n++)plate.ball(c,a*.796+n*.097,.574,.211,.074,.11,.091)
   plate.ball(c,a*.648,.513,.224,.09,.08,.108)
   piece(shoulder,limb,matte);add(shoulder,plate,.37,a*.93,.87,0)
-  if(a===-1&&i!==4){
+  if(a===-1&&i!==4&&i!==3){
    const nozzle=kit()
    nozzle.tube(steel,.071,.077,.611,-.779,.706,.14)
    nozzle.box(ink,.855,.227,.277,-.779,1.045,.141,.066)
@@ -164,11 +164,23 @@ function suit(i){
    add(shoulder,nozzle,.49,-.24,1.27,.2)
   }
  }
+ if(i===3){
+  const stick=kit()
+  stick.tube(steel,.06,.069,2.04,-1.59,1.205,.486,0,0,-.142)
+  stick.tube(c,.085,.085,1.1,-1.62,.99,.486,0,0,-.142)
+  stick.tube(ink,.118,.119,.44,-1.493,1.849,.486,0,0,-.142)
+  stick.tube(c,.151,.122,.31,-1.418,2.282,.486,0,0,-.142)
+  stick.tube('#45e0e7',.152,.154,.056,-1.408,2.345,.486,0,0,-.142)
+  stick.box(ink,.836,.141,.39,-1.719,.124,.495,.062)
+  stick.box(c,.808,.151,.36,-1.719,.209,.495,.068)
+  stick.box(trim,.641,.043,.034,-1.719,.136,.69,.016)
+  add(root,stick,.485,-1,.6,.2)
+ }
  piece(root,body,matte)
  add(root,belt,.205,0,-1.4,.4)
  add(root,chest,.235,0,0,3.4)
  add(root,led,.518,0,0,.62,glow)
- return {root,face,pieces,arms}
+ return {root,face,pieces,arms,id:i}
 }
 // Draw the transforming figure into the room renderer before the room pass.
 export function transformation(renderer,flash){
@@ -192,10 +204,10 @@ export function transformation(renderer,flash){
   space.add(actor.root)
   flash.dataset.id=id
   flash.querySelector('.buddy').hidden=!pair
-  flash.style.setProperty('--hue',['#469995','#fc2723','#240c26','#164eda','#ffa515','#ff7416'][id])
+  flash.style.setProperty('--hue',['#144ece','#fc2723','#240c26','#508398','#ffa515','#ff7416'][id])
   const label=flash.querySelector('b'),sub=document.createElement('span')
   label.textContent=['パック！','サイクロン！','クロガネ！','スティック！','ロボまる！','ハムちゃん！'][id]
-  sub.textContent=['白い力持ち','赤い竜巻','掃除のプロフェッショナル','青いスピードスター','全自動の相棒','小さな助っ人'][id]
+  sub.textContent=['青い力持ち','赤い竜巻','掃除のプロフェッショナル','白いスピードスター','全自動の相棒','小さな助っ人'][id]
   label.prepend(sub)
   reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
   const duration=reduced?890:1490
@@ -221,7 +233,7 @@ export function transformation(renderer,flash){
   face.rotation.y=-root.rotation.y*.68
   for(const [j,arm] of arms.entries()){
    const a=j?1:-1
-   arm.rotation.z=a*(-1.5+pose*(j?1.8:1.63))
+   arm.rotation.z=a*(-1.5+pose*(j?1.8:actor.id===3?.7:1.63))
    arm.rotation.y=-a*(.2+.24*pose)
   }
   for(const {m,start,x,y,z} of pieces){

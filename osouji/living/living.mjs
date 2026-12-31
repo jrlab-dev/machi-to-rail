@@ -1,7 +1,7 @@
-import {transformation} from './transform.mjs?v=suit2'
+import {transformation} from './transform.mjs?v=suit3'
 import * as fx from './vacuum-audio.mjs?v=suit1'
 import {scatter} from './dust.mjs?v=poco1'
-import {cordless,robot} from './duo.mjs'
+import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
 import {T,kit,scene,legs,covers,model,shadow} from './room.mjs'
 const $=s=>document.querySelector(s),stage=$('#stage'),dlg=$('dialog')
@@ -51,7 +51,7 @@ function resize(){
 }
 const white='#fff4db',dark='#1b2b39',silver='#a7c2c7'
 const machines=[
- {name:'紙パック',tag:'たっぷり入る',tone:'#087f80',power:80,cap:1200,width:.32,speed:3.8,rest:3},
+ {name:'紙パック',tag:'たっぷり入る',tone:'#1559ed',power:80,cap:1200,width:.32,speed:3.8,rest:3},
  {name:'サイクロン',tag:'吸う力が強い',tone:'#ea4b31',power:91,cap:850,width:.39,speed:3.24,rest:3.8}
 ]
 const pos=new V(),body=new V(),route=[],keys=new Set()
