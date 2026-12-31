@@ -1,4 +1,4 @@
-import {transformation} from './transform.mjs?v=names1'
+import {transformation} from './transform.mjs?v=fold1'
 import * as fx from './vacuum-audio.mjs?v=calls6'
 import {scatter} from './dust.mjs?v=poco1'
 import {cordless,robot} from './duo.mjs?v=suit3'
@@ -231,7 +231,7 @@ function autoAim(){
 function echoLater(hz){
  if(elapsed<palEnd&&echoes.length<4)echoes.push({time:elapsed+.235,hz,play:fx.isOn()})
 }
-const changeSuit=transformation(renderer,$('#flash'))
+const changeSuit=transformation(renderer,$('#flash'),rigs,pal)
 function showHero(i){
  changeSuit.show(i??5,machines[i]?.name??'ハムちゃん',i!==undefined&&elapsed<palEnd)
 }
