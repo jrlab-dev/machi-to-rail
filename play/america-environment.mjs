@@ -26,6 +26,25 @@ export function terrainMaterial(){
   float red=smoothstep(.07,.32,diffuseColor.r-diffuseColor.g);
   float strata=sin(vPos.y*1.75+tex*2.)*.07+sin(vPos.y*.63+field)*.16;
   diffuseColor.rgb*=1.+red*strata;
+  // Distinct ledges share a bedding plane across the valley, even on steep slopes.
+  float canyon=1.-smoothstep(.79,1.04,length((p-vec2(706.,872.))/vec2(249.,192.)));
+  if(canyon>0. && vPos.y>2.){
+   float h=vPos.y+2.*sin(p.x*.028+p.y*.019)+tex*1.25+grain*.35;
+   float band=.5-.5*cos(h*.25+1.2*sin(.11*h)+field*.7);
+   vec3 sandstone=mix(vec3(.27,.076,.057),vec3(.65,.21,.096),smoothstep(.07,.68,band));
+   sandstone=mix(sandstone,vec3(.84,.47,.245),smoothstep(.73,.98,band)*(.68+.24*field));
+   sandstone=mix(sandstone,vec3(.172,.087,.104),1.-smoothstep(8.,31.,h));
+   sandstone=mix(sandstone,vec3(.78,.43,.23),smoothstep(75.,107.,h));
+   sandstone=mix(sandstone,vec3(.29,.135,.18),.35*(1.-smoothstep(20.,58.,h)));
+   float wash=n(vec2((p.x+p.y*.73)*.42,h*.041))-.5;
+   float seams=sin(h*3.2+tex*2.)*.1+sin(h*1.4)*.095;
+   float fissure=fbm(vec2((p.x+.64*p.y)*.47,h*.023));
+   sandstone*=.72+.52*fissure+.22*smoothstep(.28,.39,fissure);
+   float shelf=smoothstep(.65,.94,abs(normalize(cross(dFdx(vPos),dFdy(vPos))).y));
+   sandstone*=.69+.36*shelf+tex*.51+wash*.35+seams+grain*.16;
+   sandstone+=vec3(.018,.023,.052)*smoothstep(60.,370.,distance(cameraPosition,vPos));
+   diffuseColor.rgb=mix(diffuseColor.rgb,sandstone,canyon*smoothstep(2.,6.,h));
+  }
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.97,.79,.47),1.-smoothstep(.3,3.7,vPos.y+tex*.8));
  `);
  return m;
@@ -41,6 +60,8 @@ export function waterSurface(root,depth,w,h){
   float noise1=fbm(p*.07+uTime*.07);
   float deep=smoothstep(76.,215.,d+noise1*18.);
   vec3 ocean=mix(vec3(.108,.68,.62),vec3(.013,.21,.36),deep);
+  float colorado=1.-smoothstep(.77,1.,length((p-vec2(700.,893.))/vec2(249.,198.)));
+  ocean=mix(ocean,mix(vec3(.096,.36,.29),vec3(.022,.15,.165),deep),colorado);
   float white=n(p*vec2(.29,1.39)+uTime*.5);
   float ripple=sin(p.y*.51+sin(p.x*.087-uTime)*1.6+noise1*5.+uTime);
   float foam=(1.-smoothstep(80.,102.,d+10.*ripple))*(.29+white*.71);

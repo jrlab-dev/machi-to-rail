@@ -109,6 +109,7 @@ function visit(s){
  title.textContent=name(s);say('ドラッグで見回す　・　駅から乗り換え');
  if(s===0||s===6)button('搭乗ロビー',()=>lounge(s),bar,'gold');
  if(landmarks[s])button(landmarks[s][3],()=>tour(s),bar,'gold');
+ if(s===1)button('金門橋',()=>scenery(1),bar,'gold');
  if(s===10)button('川下り',()=>tour(s),bar,'gold');
  if(s===8)button('観覧車に乗る',wheelRide,bar,'gold');
  button('ホーム',()=>platform(s));button('乗り換え',()=>menu(s),bar,'gold');button('ヘリ',()=>fly(true,s));if(s===0||s===6)button('飛行機',()=>fly(false,s));
@@ -120,6 +121,34 @@ function sceneView(s,label,eye,aim,fov=61){
  say('ドラッグで見回す');
  button('街に戻る',()=>visit(s));button('写真',photo);button('全景',overview);
 }
+function scenery(s){
+ const bridge=s===1;
+ const views=bridge?[
+  [[45,27,493],[136,20,396],49,'橋の上へ'],
+  [[131.36,15.98,463],[132.2,22,370],68,'上空から'],
+  [[26,108,440],[136,12,380],65,'湾から見る']
+ ]:[
+  [[581,163,1084],[709,27,900],54,'川を見下ろす'],
+  [[657,85,1012],[649,17,939],62,'展望デッキへ']
+ ];
+ let index=0;
+ sceneView(s,bridge?'ゴールデンゲートブリッジ':'グランドキャニオン',...views[0].slice(0,3));
+ if(!bridge)button('ボートを追う',()=>{
+  sceneView(9,'コロラド川のラフティング',[0,0,0],[0,0,1],65);
+  shot.raft=true;
+  button('峡谷の上空へ',()=>scenery(9),bar,'gold');
+ });
+ shot.gate=bridge;
+ const next=button(views[0][3],()=>{
+  if(++index===views.length){
+   if(!bridge)return tour(9);
+   index=0;
+  }
+  const [eye,aim,fov,label]=views[index];
+  shot=[new T.Vector3(...eye),new T.Vector3(...aim),fov];
+  shot.gate=bridge&&index!==1;orbit=pitch=0;zoom=1;next.textContent=label;
+ },bar,'gold');
+}
 function tour(s){
  if(s===10){
   sceneView(s,'ミシシッピ川の外輪船',[0,0,0],[0,0,1],72);
@@ -128,6 +157,8 @@ function tour(s){
  const [x,y,z,label,,eye,aim]=landmarks[s];
  const absolute=([a,b,c])=>[x+a,y+b,z+c];
  sceneView(s,label,absolute(eye),absolute(aim),s===5?65:74);
+ if(s===1)button('金門橋へ',()=>scenery(1),bar,'gold');
+ if(s===9)button('峡谷の上空へ',()=>scenery(9),bar,'gold');
  if(s===5){
   const initial=shot;
   const viewButton=button('女神に近づく',()=>{
@@ -331,10 +362,18 @@ function camera(){
    aim=tick.wheel.localToWorld(new T.Vector3(...framing.target));
    fov=framing.fov;say(framing.label.split('・')[0]+'　ドラッグで見回す');
    if(gondola.done){visit(8);return camera()}
+  }else if(shot.raft){
+   eye=tick.raft.localToWorld(new T.Vector3(1.3,3.15,-8.35));
+   aim=tick.raft.position.clone();aim.y+=1.91;fov=67;
   }else if(shot.ship){
    eye=tick.boat.localToWorld(new T.Vector3(4.12,7.02,6.88));
    aim=tick.boat.localToWorld(new T.Vector3(8.9,5.66,18));fov=76;
   }else [eye,aim,fov]=shot;
+  // Back away on narrow screens so both bridge towers fit within the frame.
+  if(shot?.gate&&aspect<1){
+   const pull=min(2.3,1/aspect);
+   eye=eye.clone().sub(aim).multiplyScalar(pull).add(aim);
+  }
   cam.fov=min(95,(fov+(aspect<1?9:0))*zoom);cam.near=.065;cam.updateProjectionMatrix();
   cam.position.copy(eye);cam.lookAt(aim);cam.rotateY(orbit);cam.rotateX(pitch);
  }else if(mode==='map'||mode==='town'){
@@ -478,5 +517,8 @@ function frame(now){
  }
  requestAnimationFrame(frame);
 }
-if(location.hash==='#liberty')tour(5);else overview();
+if(location.hash==='#liberty')tour(5);
+else if(location.hash==='#golden-gate')scenery(1);
+else if(location.hash==='#grand-canyon')scenery(9);
+else overview();
 requestAnimationFrame(frame);
