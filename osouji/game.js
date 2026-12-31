@@ -90,21 +90,31 @@ function floor(type){
  c.restore()
 }
 const levels=[
- ['リビング',0,0,'なぞって パンくずを すいこもう！','000000'],
- ['たたみのへや',1,1,'紙パックに かえて、たたみの すきまも！','11111100'],
- ['ふわふわ絨毯',2,2,'サイクロンで からんだ毛を とろう！','222222000'],
- ['どろんこ玄関',3,3,'業務用で おもい どろを ガーッ！','33333300'],
- ['ひろいホール',0,4,'ロボを えらぶと じどうで おそうじ！','000000000000'],
- ['おもちゃのへや',0,0,'おもちゃは タップで おかたづけ！','400040004004'],
- ['ねこのおへや',2,2,'毛と おもちゃを すっきりさせよう！','224020422024'],
- ['あめのひ',3,3,'どろと パンくずが いっぱい！','303403003303'],
- ['おとまり会',4,1,'たたみと 絨毯で つかいわけよう！','120412041234'],
+ ['リビング',0,1,'パンくずは ひとなぞり！','000000'],
+ ['たたみのへや',1,1,'のこったら はなれて もう１かい！','110011010'],
+ ['ふわふわ絨毯',2,0,'スティックは すばやく おうふく！','220020200'],
+ ['どろんこ玄関',3,2,'ポコを よぶと ８びょう ついてくるよ','30300030'],
+ ['ひろいホール',0,4,'ロボは パンくずを じどうで すうよ','000000000000'],
+ ['おもちゃのへや',0,0,'つみきは タップで おかたづけ！','400040004004'],
+ ['ねこのおへや',2,3,'業務用は つみきも すうよ！','224020422024'],
+ ['あめのひ',3,2,'どろは おうふく！ つみきに ちゅうい','303403003303'],
+ ['おとまり会',4,1,'すう力と ごみの りょうを みよう！','120412041234'],
  ['おおそうじ',4,4,'ぜんぶの ゆかを ピカピカに！','1203124312031204']
 ]
+// Sprite order stays fixed, independent of the order of acquisition.
+const order=[1,2,0,5,4,3],opens=[2,0,0,6,4,3]
+const capacity=[4,8,4,10,5],rest=[2.5,3,4,4.5,3]
+const strength=[1,2,3,5,1],radius=[39,42,43,60,36]
+const shades=['#009d99','#f16b15','#d81538','#1664dc','#efa500','#ea4a91']
+const labels=['スティック','紙パック','サイクロン','業務用','ロボ','ポコ']
+const traits=['はやさ いちばん！','たっぷり ８こ！','つよい すいこみ！','つみきに ちゅうい！','パンくず おまかせ！','８びょう いっしょ！']
+let tanks,waits,palEnd,callAgain,cut,blocked,accident,newFriend,bursts
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+
 const key='osouji.hero.v1',dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(x,l,h)=>Math.min(h,Math.max(l,x))
 let unlock=0
 try{unlock=clamp(parseInt(localStorage.getItem(key))||0,0,levels.length-1)}catch{}
-let level,items,total,tool,player,pal,target,charge,bag,fx,done,now=0,advice='',until=0,trained,angle=0,ac,sound=false,keys=new Set(),pointer=null,combo=0,lastHit=-5
+let level,items,total,tool,player,pal,target,charge,fx,done,now=0,advice='',until=0,angle=0,ac,sound=false,keys=new Set(),pointer=null,combo=0,lastHit=-5
 function beep(f,d=.09){
  if(!sound||!ac)return
  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime
@@ -114,18 +124,31 @@ function beep(f,d=.09){
 }
 $('#audio').onclick=()=>{try{ac??=new AudioContext();ac.resume();sound=!sound;$('#audio').textContent=sound?'音 ON':'音 OFF';beep(550)}catch{}}
 await ready
-const buttons=names.map((name,i)=>{
+const buttons=labels.map((name,i)=>{
  const b=document.createElement('button'),icon=document.createElement('canvas')
  icon.width=144;icon.height=116;c=icon.getContext('2d');at(72,58,0,1,()=>hero(i,115))
- b.append(icon,name);$('.tools').append(b);b.onclick=()=>select(i);return b
+ b.dataset.hero=i;b.style.setProperty('--accent',shades[i])
+ b.append(icon,name,document.createElement('small'))
+ b.onclick=()=>select(i);return b
 })
+for(const i of order)$('.tools').append(buttons[i])
 function hint(msg,d=2){advice=msg;until=now+d}
-function select(i){
- if(done||buttons[i].disabled)return
- if(tool===i&&i===1&&bag>=6){bag=0;hint('紙パックを こうかんしたよ！');beep(730);return}
- tool=i;target=null;trained||=i===levels[level][2];until=0
- buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));beep(360+i*50)
+function entrance(i){
+ cut={i,start:now,duration:reduced.matches?.23:.63}
+ beep(150+i*20,.19)
 }
+function select(i,initial=false){
+ if(done||buttons[i].hidden||buttons[i].disabled||waits[i]>now||(i===5&&callAgain>now))return
+ if(i===5){
+  palEnd=now+8+(reduced.matches?.23:.63);callAgain=palEnd+6;pal={x:player.x,y:player.y}
+  entrance(5);hint('ポコが ついてくるよ！');return
+ }
+ if(tool===i&&!initial)return
+ tool=i;target=null;until=0
+ if(!initial){entrance(i);hint(traits[i],1.65)}
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
+}
+
 function resize(){
  const w=Math.min(room.clientWidth,room.clientHeight*W/H)
  board.style.width=w+'px';board.style.height=w*H/W+'px'
@@ -135,7 +158,8 @@ function resize(){
  c=board.getContext('2d');c.scale(scale,scale);draw()
 }
 function start(n){
- dlg.close();level=n;done=false;trained=false;target=null;charge=100;bag=0;fx=[];combo=0;angle=0;lastHit=-5
+ dlg.close();level=n;done=false;target=null;charge=100;tanks=capacity.map(()=>0);waits=capacity.map(()=>0)
+ palEnd=callAgain=0;cut=accident=newFriend=null;blocked=false;bursts=[];pointer=null;keys.clear();fx=[];combo=0;angle=0;lastHit=-5
  trail.length=0;player={x:210,y:377};pal={x:260,y:413}
  const [title,type,lesson,,pattern]=levels[n]
  let counts=[0,0,0,0,0]
@@ -144,33 +168,45 @@ function start(n){
   let x=65+(j%cols)*(290/(cols-1))+Math.sin(j*9+n)*12,y=132+Math.floor(j/cols)*(pattern.length<=6?115:88)+Math.cos(j*4+n)*13
   if(type===4&&k>0){let q=k===4?0:k;x=(q>1?254:64)+(m%2)*90;y=(q===1||q===2?124:308)+Math.floor(m/2)*84}
   if(type===4&&!k){x=109+(m%2)*190;y=166+Math.floor(m/2)*184}
-  return {x,y,k,j,life:1}
+  return {x,y,k,j,life:1,hp:[1,3,4,5,0][k],inside:false}
  })
  total=items.length
- buddy.lastChild.textContent=['ぼくは ポコ！ うしろを ついていくよ','ふくろが いっぱいなら もう１回 おしてね','毛が いっぱいでも パワーが おちないよ','ゆっくりだけど ひろく すいこむよ','パンくずは ロボに おまかせ！','ほしの つみきは タップで おかたづけ','ぼくも パンくずを すいこめるよ！','どろには あおの そうじきだよ','そうじきは いつでも かえられるよ','さいごの おへや！ いっしょに がんばろう'][n]
  $('#stage').textContent=(n+1)+' / '+levels.length+'　'+title
- buttons.forEach((b,i)=>{b.disabled=i>n;b.title=b.disabled?(i+1)+'面から':''})
- select(n>0&&n<5?n-1:lesson);resize();status()
+ buttons.forEach((b,i)=>{b.hidden=opens[i]>n;b.disabled=false})
+ select(lesson,true);resize();status()
 }
 function status(){
- let p=Math.round((total-items.length)/total*100)
+ const p=Math.round((total-items.length)/total*100)
  if($('#score').textContent!==p+'%'){$('#bar').value=p;$('#score').textContent=p+'%'}
+ for(const i of order){
+  const b=buttons[i]
+  if(b.hidden)continue
+  const toy=i===5,left=Math.ceil((toy?callAgain:waits[i])-now)
+  b.disabled=left>0
+  let label=toy?(palEnd>now?'同行 '+Math.min(8,Math.ceil(palEnd-now))+'秒':'よぶ'):tanks[i]+'/'+capacity[i]
+  if(left>0&&(!toy||now>=palEnd))label='あと'+left+'秒'
+  if(b.lastChild.textContent!==label){
+   b.lastChild.textContent=label
+   b.style.setProperty('--fill',(toy?0:tanks[i]/capacity[i]*100)+'%')
+  }
+ }
  let message=levels[level][3]
- if(trained&&level<5)message=['なぞって パンくずを すいこもう！','たたみの ごみを なぞろう！','毛の かたまりを なぞろう！','どろの 足あとを なぞろう！','おまかせ中！ あいぼうも おてつだい'][level]
- if(tool===4&&trained)message=items.some(d=>d.k===0)?'じどうで パンくずを おそうじ中！':'のこった ごみに あう そうじきを えらぼう！'
- if(now<until)message=advice
- if(items.length&&items.every(d=>!d.k)&&level>0&&tool!==4)message='あとは パンくずだけ！'
+ if(tool===4)message=items.some(d=>!d.k)?'パンくずを じどうで おそうじ中！':'ロボは ひとやすみ。こうたいしよう！'
+ if(tool===3&&items.some(d=>d.k===4))message='つみきを すうと つまるよ！'
  if(items.length&&items.every(d=>d.k===4))message='ほしの つみきを タップ！'
- if(tool===0)message=(charge<20?'とまって じゅうでん！':message)+' 🔋'+Math.ceil(charge)+'%'
- if(tool===1)message=bag>=6?'紙パックを もういちど おして こうかん！':message+'  '+bag+'/6'
+ if(tool===0&&charge<20)message='とまって じゅうでん！'
+ if(now<until)message=advice
+ if(waits[tool]>now)message=(tool===3&&blocked?'つみきが つまった！':'ごみが いっぱい！')+' こうたいしよう！'
  if(done)message='ピカピカ！'
  if($('#tip').textContent!==message)$('#tip').textContent=message
 }
+
 function collect(d){
  items.splice(items.indexOf(d),1);combo=now-lastHit<1.15?combo+1:1;lastHit=now
  beep(480+Math.min(8,combo)*52)
  for(let j=0;j<10;j++)fx.push({x:d.x,y:d.y,a:j*.63,age:0})
  if(!items.length){
+  newFriend=order.find(i=>opens[i]===level+1)
   done=true;target=null;unlock=Math.max(unlock,Math.min(level+1,levels.length-1))
   try{localStorage.setItem(key,String(Math.max(unlock,parseInt(localStorage.getItem(key))||0)))}catch{}
   status()
@@ -181,6 +217,7 @@ function popup(win){
  keys.clear();pointer=null;target=null;$('#choices').replaceChildren()
  $('h2').textContent=win?(level===9?'ぜんぶ ピカピカ！':'ピカピカ！'):'おへやを えらぼう'
  $('dialog p').textContent=win?'★　★　★　 '+levels[level][0]+' クリア！':''
+ if(win&&newFriend!=null)$('dialog p').textContent+='　'+labels[newFriend]+'が なかまに！'
  if(!win)levels.forEach(([title],i)=>{
   const b=document.createElement('button');b.disabled=i>unlock;b.textContent=(i+1)+' '+(b.disabled?'？':title);if(i===level)b.className='gold';b.onclick=()=>start(i);$('#choices').append(b)
  })
@@ -194,7 +231,7 @@ $('#menu').onclick=()=>popup(done)
 function point(e,first){
  const r=board.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height
  const toy=items.find(d=>d.k===4&&dist(d,{x,y})<33)
- if(first&&toy){collect(toy);return}
+ if(first&&toy){if(!toy.jammed)collect(toy);return}
  target={x:clamp(x,39,381),y:clamp(y,105,427)}
 }
 board.onpointerdown=e=>{if(!done&&e.isPrimary){pointer=e.pointerId;board.setPointerCapture(pointer);point(e,true)}}
@@ -203,8 +240,8 @@ board.onpointerup=board.onpointercancel=()=>pointer=null
 onkeydown=e=>{
  if(dlg.open||done)return
  if(/^Arrow/.test(e.key)){e.preventDefault();keys.add(e.key);target=null}
- if(/^[1-5]$/.test(e.key))select(+e.key-1)
- if(e.key===' '&&document.activeElement===document.body){e.preventDefault();const toy=items.find(d=>d.k===4&&dist(d,player)<52);if(toy)collect(toy)}
+ if(/^[1-6]$/.test(e.key)&&!e.repeat)select(order[+e.key-1])
+ if(e.key===' '&&document.activeElement===document.body){e.preventDefault();const toy=items.find(d=>d.k===4&&!d.jammed&&dist(d,player)<52);if(toy)collect(toy)}
 }
 onkeyup=e=>keys.delete(e.key)
 onblur=()=>{keys.clear();pointer=null}
@@ -217,13 +254,27 @@ const trail=[]
 let trailTime=0
 function step(dt){
  if(done){if(now-lastHit>.62&&!dlg.open)popup(true);return}
+ if(cut){
+  if(now-cut.start<cut.duration)return
+  cut=null;beep(680,.1)
+ }
+ if(accident&&now-accident.start>.86){
+  accident.d.jammed=false;accident=null
+ }
+ for(let i=0;i<5;i++)if(waits[i]&&now>=waits[i]){
+  waits[i]=0;tanks[i]=0
+  if(i===3)blocked=false
+  if(i===tool){hint('また つかえるよ！',1)}
+ }
+ if(waits[tool]>now)return
  const dx=keys.has('ArrowRight')-keys.has('ArrowLeft'),dy=keys.has('ArrowDown')-keys.has('ArrowUp')
  if(dx||dy)target={x:clamp(player.x+dx*40,39,381),y:clamp(player.y+dy*40,105,427)}
  if(tool===4){
   const next=items.filter(d=>!d.k).sort((a,b)=>dist(a,player)-dist(b,player))[0]
-  if(next)target={x:next.x,y:next.y}
+  if(next)target=next
   else if(!pointer&&!dx&&!dy)target=null
  }
+
  let moving=target&&dist(player,target)>1
  if(tool===0&&moving)charge=Math.max(0,charge-dt*12)
  else charge=Math.min(100,charge+dt*14)
@@ -236,18 +287,35 @@ function step(dt){
   angle+=Math.atan2(Math.sin(a-angle),Math.cos(a-angle))*Math.min(1,dt*18)
   move(player,target,[charge?460:120,280,240,171,148][tool]*dt)
  }
- if(dist(pal,player)>51)move(pal,player,Math.min(360*dt,dist(pal,player)-51))
+ if(now<palEnd&&dist(pal,player)>51)move(pal,player,Math.min(360*dt,dist(pal,player)-51))
+ // Leaving the nozzle is required before the next pass counts.
  for(const d of [...items]){
-  let r=dist(player,d),buddy=!d.k&&dist(pal,d)<23
-  if(!buddy&&r>[48,47,54,62,37][tool])continue
-  if(d.k===4){hint('おもちゃを タップして しまおう！',.8);continue}
-  if(d.k&&tool!==d.k){hint(['','すきまは 紙パック！','毛は サイクロン！','どろは 業務用！'][d.k],.75);continue}
-  if(!buddy&&tool===1&&bag>=6)continue
-  const dest=buddy?pal:player
-  d.life-=dt*(d.k?5:9);move(d,dest,dt*290)
-  if(d.life<=0||dist(d,dest)<6){if(tool===1&&!buddy)bag++;collect(d)}
+  const r=dist(player,d),reach=radius[tool]
+  if(r>reach+9)d.inside=false
+  if(d.jammed||r>reach||d.inside)continue
+  if(d.k===4){
+   if(tool===3){
+    d.inside=d.jammed=true;blocked=true;waits[3]=now+5;target=null
+    accident={d,start:now,x:player.x,y:player.y};beep(65,.42)
+    break
+   }
+   continue
+  }
+  d.inside=true
+  d.hp-=strength[tool]
+  if(d.hp>0){
+   d.life*=.8;beep(230)
+   hint('いちど はなれて もう１かい！',1.3)
+   continue
+  }
+  bursts.push({d,start:now,x:player.x,y:player.y})
+  collect(d)
+  if(++tanks[tool]>=capacity[tool]){
+   waits[tool]=now+rest[tool];target=null;if(tool===3)blocked=false;break
+  }
  }
 }
+
 function dirt(d){
  const {x,y,k,j}=d
  at(x,y,j*.7,Math.sqrt(d.life),()=>{
@@ -273,6 +341,30 @@ function dirt(d){
   }
  })
 }
+function splash(){
+ const {i,start,duration}=cut,t=(now-start)/duration
+ const enter=reduced.matches?1:Math.min(1,t*5),exit=Math.max(0,(t-.76)/.24)
+ c.save()
+ c.globalAlpha=Math.max(0,Math.min(1,enter*2,1-exit))
+ c.translate(210,229);c.rotate(-.105)
+ rect(-250,-100,500,200,0,ink)
+ rect(-250,-93,500,186,0,ramp(-195,0,390,0,shades[i],ink,shades[i]))
+ for(let k=0;k<32;k++){
+  const x=((k*73+(reduced.matches?0:t*440))%650)-350,y=k*37%176-88
+  line(x,y,x+60+k*2,y,'#ffffff4a',1+k%4)
+ }
+ for(let k=0;k<18;k++)at(-83,0,k*.349,1,()=>{
+  c.beginPath();c.moveTo(0,0);c.lineTo(131,-5);c.lineTo(90,8);paint(k%2?'#ffe54c':'#fffce1',0)
+ })
+ const shift=1-Math.pow(1-enter,3)
+ at(-93-220*(1-shift)+exit*120,0,.12,1,()=>hero(i,221))
+ const x=89+230*(1-shift)
+ c.font='1000 36px system-ui,sans-serif';c.textAlign='center';c.strokeStyle=ink;c.lineWidth=8;c.lineJoin='round'
+ c.strokeText(labels[i],x,6);text(labels[i],x,6,36,'white')
+ rect(x-93,22,186,34,9,gold,3);text(traits[i],x,45,16)
+ for(let k=0;k<4;k++)star(-175+k*106,k%2?90:-90,13,gold)
+ c.restore()
+}
 function draw(){
  c.drawImage(bg,0,0,W,H)
  while(trail.length&&now-trail[0].t>.55)trail.shift()
@@ -282,17 +374,41 @@ function draw(){
   star(s.x+13*Math.sin(s.t*32),s.y+9*Math.cos(s.t*21),7,'white')
  }
  c.globalAlpha=1
- for(const d of items)dirt(d)
+ for(const d of items){
+  if(d.jammed)continue
+  dirt(d)
+  if(d.k===4&&tool===3){oval(d.x+15,d.y-14,10,10,'#e62a32',2);text('!',d.x+15,d.y-8,16,'white')}
+ }
+ bursts=bursts.filter(f=>now-f.start<.18)
+ for(const {d,x,y,start} of bursts){
+  const t=(now-start)/.18
+  dirt({...d,x:d.x+(x-d.x)*t,y:d.y+(y-d.y)*t,life:(1-t)**2})
+ }
+ if(accident){
+  const {d,x,y,start}=accident,t=(now-start)/.86,u=Math.sin(Math.PI*t)
+  dirt({...d,x:d.x+(x-d.x)*u,y:d.y+(y-d.y)*u-35*Math.sin(t*6.28)**2,life:1-.96*u})
+ }
  if(!done&&target&&dist(player,target)>40){oval(target.x,target.y,13,13,'#ffffff55',1.5);star(target.x,target.y,9,'white')}
- const walk=target&&dist(player,target)>2&&!done
+ const walk=target&&dist(player,target)>2&&!done&&waits[tool]<=now
+ if(now<palEnd){
  oval(pal.x,pal.y+13,15,5,'#53283944')
  at(pal.x,pal.y-3+Math.sin(now*6)*1.5,Math.sin(now*4)*.07,1,()=>hero(5,40))
+ }
  const size=[73,76,76,82,70][tool]
  oval(player.x,player.y+19,27,8,'#592e384d')
  if(walk)at(player.x,player.y,angle,1,()=>{
   for(let i=-1;i<=1;i++){let u=(now*3+i*.28)%1;line(i*(21-6*u),-49+u*11,i*(17-6*u),-43+u*11,'#fffbe9ee',3)}
  })
  at(player.x,player.y-14-(walk?Math.abs(Math.sin(now*11))*3:0),walk?Math.sin(angle)*.1:0,1,()=>hero(tool,size))
+ for(const d of items)if(d.inside&&d.k!==4){
+  const x=clamp(d.x+30,27,393),y=Math.max(96,d.y-29)
+  rect(x-23,y-14,46,24,10,ink);text('あと'+Math.ceil(d.hp/strength[tool]),x,y+3,13,cream)
+ }
+ if(waits[tool]>now&&!done){
+  const y=Math.max(98,player.y-61)
+  rect(player.x-34,y-16,68,25,12,'#aa2744',2)
+  text((tool===3&&blocked?'つまり':'満杯')+' '+Math.ceil(waits[tool]-now)+'秒',player.x,y+1,13,'white')
+ }
  for(const f of fx){const r=f.age*90;star(f.x+Math.cos(f.a)*r,f.y+Math.sin(f.a)*r,10*(1-f.age*2),f.a>3?'#fff':'#ffdf34')}
  if(!done&&combo>1&&now-lastHit<.8){
   const x=clamp(player.x,65,355),y=Math.max(99,player.y-64)
@@ -302,6 +418,7 @@ function draw(){
   const x=items[4].x,y=items[4].y+32+Math.sin(now*5)*4
   at(x,y,.3,1,()=>{rect(-8,0,30,26,10,cream,2);rect(-7,-15,9,28,5,cream,2);rect(-12,18,34,10,5,'#25cab9',2)})
  }
+ if(cut&&!done)splash()
  if(done)for(let i=0;i<20;i++)star(30+(i*79)%360,106+(i*113)%330,6+5*Math.cos(i+now*7),'#fffbd6')
 }
 let last=0
@@ -315,11 +432,7 @@ function frame(ms){
  }
  requestAnimationFrame(frame)
 }
-const buddy=document.createElement('div')
-buddy.id='buddy'
-buddy.innerHTML='<canvas width="104" height="104"></canvas><span></span>'
-room.before(buddy)
-c=buddy.firstChild.getContext('2d');at(52,52,0,1,()=>hero(5,102))
+
 start(unlock)
 new ResizeObserver(()=>requestAnimationFrame(resize)).observe(room)
 requestAnimationFrame(frame)

@@ -69,6 +69,17 @@ nav button{color:#163855}
  #room{grid-row:2/4}
 }
 @media(max-height:400px){dialog{padding:8px}dialog p{margin:4px}}
+
+.tools{gap:4px}
+.tools button{position:relative;overflow:hidden;border-color:var(--accent);font-size:clamp(9px,2.6vw,13px)}
+.tools button[hidden]{display:none}
+.tools button[aria-pressed=false]{background:color-mix(in srgb,var(--accent) 14%,white)}
+.tools small{display:block;margin:3px 3px 0;border-radius:8px;font-size:11px;background:linear-gradient(to right,#ff996a var(--fill),#fff9 0)}
+.tools button:disabled{opacity:.88}
+.tools button:disabled small{background:#a72946;color:white}
+.tools button:disabled canvas{filter:grayscale(.85);opacity:.65}
+@media(max-width:365px){.tools{gap:2px}.tools button{font-size:8.5px}.tools small{font-size:9px;margin:2px 0}}
+@media(max-height:360px) and (orientation:landscape){.tools canvas{height:28px}}
 </style>
 <main>
 <header><h1>おそうじ<em>ヒーロー</em></h1><nav><button id="menu">おへや</button><button id="audio">音 OFF</button></nav></header>
@@ -79,5 +90,5 @@ nav button{color:#163855}
 </footer>
 </main>
 <dialog><img id="victory" src="./park.webp" alt="おそうじヒーローとポコ" hidden><h2></h2><p></p><div id="choices"></div><button id="back">もどる</button><button id="next" class="gold"></button></dialog>
-<script type="module" src="game.js?v=team2"></script>
+<script type="module" src="game.js?v=pass3"></script>
 </html>
