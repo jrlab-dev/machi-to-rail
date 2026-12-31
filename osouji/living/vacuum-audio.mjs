@@ -127,6 +127,10 @@ export function cue(type,n=0){
   tone(265,87,.29,.15,.1,'triangle');click(.24)
   puff(840,270,.26,.43,.16);break
  case 'ready':click();tone(636,867,.17,.066,.066);break
+ case 'poco':
+  puff(1080,3600,.114,.19)
+  tone(740,1230,.11,.049,.018,'triangle',.01)
+  break
  case 'toy':case 'echo':{
   const f=type==='toy'?630:Math.min(1450,n*1.84)
   const d=type==='toy'?.095:.072

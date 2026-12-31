@@ -1,7 +1,7 @@
-import * as fx from './vacuum-audio.mjs?v=dust1'
-import {scatter} from './dust.mjs'
+import * as fx from './vacuum-audio.mjs?v=poco1'
+import {scatter} from './dust.mjs?v=poco1'
 import {cordless,robot} from './duo.mjs'
-import {hamster,titan,portrait} from './friends.mjs'
+import {hamster,titan,portrait} from './friends.mjs?v=poco1'
 import {T,kit,scene,legs,covers,model,shadow} from './room.mjs'
 const $=s=>document.querySelector(s),stage=$('#stage'),dlg=$('dialog')
 const V=T.Vector3,pi=Math.PI,clamp=T.MathUtils.clamp
@@ -103,7 +103,8 @@ const rigs=machines.map(({tone,cap,name,tag},i)=>{
 const pal=hamster(),boss=titan()
 let palEnd=0,callReady=0,stuck=-10,reply=-1
 const echoes=[],palPos=new V(),toy=$('#toy'),bossKey=document.createElement('button')
-const smallPic=portrait(renderer,pal.root,.256,.268,.06)
+const smallPic='./poco.svg',intake=new V()
+let collected=0,nextChirp=0
 const bossPic=portrait(renderer,boss.cart,.436,.61,-.46)
 toy.querySelector('img').src=smallPic
 $('#secret').src=bossPic
@@ -129,8 +130,10 @@ toy.onclick=()=>{
    palPos.x+=dx;break
   }
  }
+ collected=0;nextChirp=elapsed+.35
+ showHero()
  palEnd=elapsed+8;callReady=elapsed+14
- advice=selected===2?'ポコを すいこまないで！':'ポコが 音をまねするよ！'
+ advice=selected===2?'ポコを すいこまないで！':'ポコも いっしょに すうよ！'
  until=elapsed+2;fx.cue('toy');echoLater(635)
 }
 function follow(dt){
@@ -146,6 +149,21 @@ function follow(dt){
   if(free(x,palPos.z)&&!under(covers[0],x,palPos.z,.09))palPos.x=x
   if(free(palPos.x,z)&&!under(covers[0],palPos.x,z,.09))palPos.z=z
  }
+}
+function finishRoom(){
+ finished=true;dialogAt=elapsed+1.05;route.length=0;fx.cue('clear')
+}
+function assist(){
+ if(elapsed>=palEnd||finished)return
+ const angle=.27*Math.sin(elapsed*4)
+ intake.set(palPos.x+.16*Math.sin(angle),0,palPos.z+.16*Math.cos(angle))
+ const n=dust.sweep(intake,.237,100,Infinity,elapsed,true)
+ if(!n)return
+ collected+=n
+ if(elapsed>=nextChirp){
+  nextChirp=elapsed+.24;fx.cue('poco')
+ }
+ if(!dust.left)finishRoom()
 }
 function animatePal(){
  const dt=elapsed-stuck,active=elapsed<palEnd,spit=dt<1.1
@@ -212,6 +230,25 @@ function autoAim(){
 function echoLater(hz){
  if(elapsed<palEnd&&echoes.length<4)echoes.push({time:elapsed+.235,hz,play:fx.isOn()})
 }
+function showHero(i){
+ const solo=i===undefined,flash=$('#flash'),label=flash.querySelector('b')
+ flash.classList.toggle('solo',solo)
+ flash.querySelector('img').src=solo?smallPic:rigs[i].button.firstChild.src
+ flash.querySelector('.buddy').hidden=solo||elapsed>=palEnd
+ label.textContent=solo?'ポコ':machines[i].name
+ if(solo||elapsed<palEnd){
+  const sub=document.createElement('span')
+  sub.textContent=solo?'ハムスター掃除機':'＋ ポコ'
+  label.prepend(sub)
+ }
+ flash.style.setProperty('--hue',solo?'#ff7812':['#047d80','#e94b31','#181728','#6940cc','#0076bb'][i])
+ flash.getAnimations().forEach(a=>a.cancel())
+ const stay='translateX(0) skewX(-9deg)'
+ const frames=matchMedia('(prefers-reduced-motion:reduce)').matches?
+  [{transform:stay},{transform:stay}]:
+  [{transform:'translateX(-110%) skewX(-9deg)'},{transform:stay,offset:.17},{transform:stay,offset:.78},{transform:'translateX(110%) skewX(-9deg)'}]
+ flash.animate(frames,{duration:solo?1020:720})
+}
 function choose(i,silent=false){
  if(rigs[i].ready>elapsed||finished)return
  route.length=0;selected=i
@@ -220,20 +257,15 @@ function choose(i,silent=false){
   button.setAttribute('aria-pressed',String(i===j))
  })
  if(!silent){
-  const flash=$('#flash')
-  flash.querySelector('img').src=rigs[i].button.firstChild.src
-  flash.querySelector('b').textContent=machines[i].name
-  flash.style.background=['#047d80','#e94b31','#181728','#6940cc','#0076bb'][i]
-  flash.getAnimations().forEach(a=>a.cancel())
-  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
-   flash.animate([{transform:'translateX(-110%) skewX(-9deg)'},{transform:'translateX(0) skewX(-9deg)',offset:.22},{transform:'translateX(0) skewX(-9deg)',offset:.67},{transform:'translateX(110%) skewX(-9deg)'}],{duration:670})
+  showHero(i)
   fx.cue('switch',i);echoLater(310+i*110)}
  if(i===2){advice='業務用！ ポコの近くは 気をつけて';until=elapsed+3}
  else until=0
 }
 function restart(){
  fx.stop()
- palEnd=callReady=0;stuck=-10;reply=-1;echoes.length=0
+ $('#flash').getAnimations().forEach(a=>a.cancel())
+ collected=0;palEnd=callReady=0;stuck=-10;reply=-1;echoes.length=0
  lastSound=-1;heading=trailAt=0;trail.length=0
  dlg.close();elapsed=0;finished=false;until=0;route.length=0;keys.clear();pointId=null
  pos.set(0,0,1.81);body.set(.49,0,2.65)
@@ -353,6 +385,7 @@ function detour(goal){
 const push=new V(),lastPos=new V()
 function step(dt){
  follow(dt)
+ assist()
  const rig=rigs[selected],spec=machines[selected]
  const dx=keys.has('ArrowRight')-keys.has('ArrowLeft'),dz=keys.has('ArrowDown')-keys.has('ArrowUp')
  const stride=spec.speed*dt
@@ -408,7 +441,7 @@ function step(dt){
   const sound=Math.floor(Math.random()*3)
   fx.cue(['crumb','fluff','leaf'][sound]);echoLater([530,389,640][sound])
  }
- if(!dust.left){finished=true;dialogAt=elapsed+1.05;route.length=0;fx.cue('clear')}
+ if(!dust.left)finishRoom()
  else if(rig.load===spec.cap){rig.ready=elapsed+spec.rest;fx.cue('full')}
 }
 const sparkle=new T.Group()
@@ -447,7 +480,7 @@ function paint(dt){
   c.m.material.opacity+=(amount-c.m.material.opacity)*(1-Math.exp(-dt*13))
   c.fade=c.m.material.opacity;c.m.material.depthWrite=c.fade>.95
  }
- dust.draw(pos,elapsed)
+ dust.draw(elapsed)
  while(trail.length&&elapsed-trail[0].t>.41)trail.shift()
  sparkle.children.forEach((s,i)=>{
   const a=trail[i];s.visible=!!a
@@ -476,6 +509,8 @@ function paint(dt){
   tip='あと '+dust.left+' 粒　'+(Math.hypot(dx,dz)<.49?'少し はなれて もう一度！':Math.abs(dx)>Math.abs(dz)?dx>0?'右へ →':'← 左へ':dz>0?'下へ ↓':'上へ ↑')
  }
  if(elapsed<until)tip=advice
+ if(elapsed<palEnd&&selected!==2)tip='ポコも おそうじ中！　'+collected+'粒'
+ else if(collected&&elapsed>=palEnd&&elapsed<palEnd+1.8&&elapsed-stuck>5)tip='ポコが '+collected+'粒 すったよ！'
  if(rigs[selected].ready>elapsed)tip='いっぱい！ ほかの掃除機に かえよう'
  if(selected===2&&elapsed-stuck<5)tip='ポコが つまった！ あと'+Math.ceil(5-elapsed+stuck)+'秒'
  if(finished)tip='すみずみまで ピカピカ！'

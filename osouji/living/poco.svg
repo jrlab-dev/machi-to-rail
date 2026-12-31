@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 228">
+<defs>
+ <linearGradient id="coat" x2="0" y2="1"><stop stop-color="#ffce59"/><stop offset=".6" stop-color="#ff9427"/><stop offset="1" stop-color="#ed5316"/></linearGradient>
+ <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#70bbda"/></linearGradient>
+ <path id="star" d="M0-19Q2-2 15 0Q2 2 0 19Q-2 2-15 0Q-2-2 0-19" fill="#ffef63" stroke="#fff" stroke-width="3"/>
+</defs>
+<g transform="rotate(-8 120 118)" stroke="#542336" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+ <rect x="47" y="121" width="147" height="64" rx="26" fill="url(#coat)"/>
+ <g fill="#38405b">
+  <circle cx="54" cy="165" r="25"/><circle cx="186" cy="165" r="25"/>
+  <g fill="#ffc136"><circle cx="54" cy="165" r="14"/><circle cx="186" cy="165" r="14"/></g>
+ </g>
+ <rect x="95" y="147" width="50" height="40" rx="12" fill="url(#steel)"/>
+ <path d="M99 163h42m-42 9h42" stroke-width="3"/>
+ <g fill="url(#coat)">
+  <circle cx="54" cy="47" r="31"/><circle cx="186" cy="47" r="31"/>
+  <g fill="#ff897a" stroke="none"><circle cx="54" cy="47" r="19"/><circle cx="186" cy="47" r="19"/></g>
+  <path d="M41 79Q56 22 120 22T199 79C230 142 179 151 120 151S10 142 41 79Z"/>
+ </g>
+ <path fill="#fff4d5" stroke="none" d="M104 52Q120 13 136 52L144 93Q190 69 204 108Q206 148 120 148T36 108Q50 69 96 93Z"/>
+ <g fill="#392034" stroke="none">
+  <ellipse cx="81" cy="82" rx="10" ry="14"/><ellipse cx="159" cy="82" rx="10" ry="14"/>
+  <g fill="white"><circle cx="78" cy="77" r="4"/><circle cx="156" cy="77" r="4"/></g>
+  <g fill="#ff9183"><ellipse cx="64" cy="107" rx="14" ry="7"/><ellipse cx="176" cy="107" rx="14" ry="7"/></g>
+  <path d="M111 91Q120 83 129 91Q120 105 111 91"/>
+ </g>
+ <path d="M103 106Q120 99 137 106Q135 132 120 132T103 106" fill="#fb626d" stroke-width="4"/>
+ <path d="M111 104v10h18v-10" fill="white" stroke-width="3"/>
+ <path d="M65 51q10-11 26-14" stroke="#fff3ac" stroke-width="7"/>
+ <g fill="#fff1d2"><ellipse cx="78" cy="147" rx="17" ry="14"/><ellipse cx="162" cy="147" rx="17" ry="14"/></g>
+ <path d="M62 182Q64 175 78 175H162Q176 175 178 182L190 205H50Z" fill="url(#coat)"/>
+ <rect x="48" y="196" width="144" height="17" rx="7" fill="#24324d"/>
+ <path d="M63 204h114" stroke="#7cffff"/>
+</g>
+<use href="#star" x="218" y="46"/><use href="#star" x="23" y="137"/>
+</svg>

@@ -40,24 +40,24 @@ export function scatter(free){
   }
   grains.instanceMatrix.needsUpdate=true
  }
- function sweep(p,r,power,room,time){
+ function sweep(p,r,power,room,time,helper=false){
   let taken=0
   for(let j=live.length-1;j>=0;j--){
    const d=live[j],dist=(p.x-d.x)**2+(p.z-d.z)**2
-   if(dist>(r+.07)**2)d.inside=false
-   if(dist>r*r||d.inside)continue
+   if(!helper&&dist>(r+.07)**2)d.inside=false
+   if(dist>r*r||(!helper&&d.inside))continue
    if(!d.loose&&d.rank>=power){d.inside=d.loose=true;continue}
-   d.start=time;flying.push(d)
+   d.target=p;d.start=time;flying.push(d)
    live[j]=live[live.length-1];live.pop()
    if(++taken>=room)break
   }
   return taken
  }
- function draw(p,time){
+ function draw(time){
   if(!flying.length)return
   for(let i=flying.length-1;i>=0;i--){
    const d=flying[i],t=Math.min(1,(time-d.start)/(.155+d.size*2.4)),u=t*t
-   const dx=p.x-d.x,dz=p.z-d.z,bend=.16*Math.sin(Math.PI*t)*(d.id%2?1:-1)
+   const dx=d.target.x-d.x,dz=d.target.z-d.z,bend=.16*Math.sin(Math.PI*t)*(d.id%2?1:-1)
    place(d,d.x+dx*u+dz*bend,.02+.11*Math.sin(t*Math.PI),d.z+dz*u-dx*bend,1-u)
    if(t===1){flying[i]=flying[flying.length-1];flying.pop()}
   }

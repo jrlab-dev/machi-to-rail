@@ -10,6 +10,9 @@ export function hamster(){
  const orange='#fc7317',apricot='#ff9935',milk='#fff0cb',ink='#341d2c',pink='#ff8474'
  base.box(orange,.32,.117,.297,0,.11,0,.056,0,0,0,5)
  base.box('#ffbe43',.321,.029,.25,0,.13,0,.012)
+ base.box(ink,.265,.045,.103,0,.034,.195,.016)
+ base.box(orange,.247,.036,.102,0,.062,.184,.014)
+ base.box('#97ffff',.212,.013,.014,0,.031,.246,.005)
  base.ball(apricot,0,.185,.003,.125,.114,.104)
  base.ball(milk,0,.172,.065,.089,.091,.061)
  base.ball('#fff3dc',0,.174,-.138,.052)
