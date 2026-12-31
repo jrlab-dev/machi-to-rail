@@ -66,12 +66,7 @@ dialog p{font-size:14px;margin:6px 0 16px}
 #again{background:#344458}
 @keyframes arrival{from{transform:translateY(-36px) scale(.5);opacity:.15}70%{transform:scale(1.13)}to{transform:none}}
 @media(prefers-reduced-motion:reduce){#secret{animation:none}}
-@media(max-aspect-ratio:6/5){
- .trio button{padding:5px 3px;gap:1px;font-size:12px;display:grid;justify-items:center;text-align:center}
- .trio small{font-size:10px}
- .trio b{width:100%}
- .trio svg,.trio #black img{width:32px;height:30px}
-}
+
 @media(max-width:435px){header .row{gap:4px}header button{font-size:11px;padding:4px 6px}h1{font-size:clamp(15px,4.7vw,21px)}#toy img{width:26px}}
 @media(max-width:355px){#toy{flex-direction:column;font-size:9px;gap:0}header button{font-size:10px}}
 @media(max-height:485px){dialog{padding:6px}dialog section{padding:2px}dialog strong{font-size:21px}dialog p{margin:5px;font-size:12px}#secret{height:27dvh}header button{font-size:11px;padding:4px 6px}header .row{gap:4px}#tools.trio button{min-height:34px}#black img{width:30px}}
@@ -80,22 +75,55 @@ dialog p{font-size:14px;margin:6px 0 16px}
 .dialog-audio{position:absolute;right:10px;top:10px;font-size:11px;padding:3px 8px;min-height:30px}
 @media(max-width:365px){#sound{padding:4px;font-size:10px}}
 @media(max-height:485px){.dialog-audio{top:4px;right:5px}}
+#view{padding:3px 10px;min-height:33px;background:#22565a;color:white;font-size:12px}
+#score{font-size:13px;font-variant-numeric:tabular-nums}
+#stage{overflow:hidden}
+#flash{position:absolute;top:27%;left:-5%;width:110%;transform:translateX(-110%);pointer-events:none;display:flex;align-items:center;justify-content:center;gap:12px;font-size:clamp(23px,6vw,46px);font-style:italic;color:white;text-shadow:2px 3px #0005;border-block:4px solid #ffdc62;z-index:1}
+#flash img{width:min(23vw,21dvh,130px);filter:drop-shadow(2px 4px 0 #0004)}
+#tools img,#tools #black img{width:44px}
+#tools button{min-width:0}
+@media(max-aspect-ratio:6/5){
+ footer{padding-inline:6px}
+ #tools{gap:4px}
+ #tools button{padding:4px 0;gap:0;font-size:clamp(10px,2.95vw,15px);display:grid;justify-items:center;text-align:center;letter-spacing:-.04em}
+ #tools small{font-size:clamp(9px,2.5vw,12px);white-space:nowrap}
+ #tools b{width:100%}
+ #tools img,#tools #black img{width:clamp(32px,10vw,52px)}
+}
+@media(min-aspect-ratio:6/5){
+ body{grid-template-rows:auto auto;align-content:center}
+ #stage{height:100dvh}
+ header,footer{align-self:center}
+ #tools{gap:clamp(3px,1vh,10px)}
+ #tools button{padding:3px 8px}
+ #tools img,#tools #black img{width:clamp(28px,6vh,56px)}
+ #score{font-size:11px}
+ header small{font-size:10px}
+}
+@media(min-aspect-ratio:6/5) and (max-height:465px){
+ #tools button{min-height:32px;padding:1px 6px}
+ #tools small{display:inline;margin-left:6px;font-size:10px}
+ header button{min-height:31px}
+ header .row+div{margin-top:3px!important}
+ header,footer{padding-block:1px}
+ #hint{font-size:11px}
+}
 </style>
 <header>
 <div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ポコ</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
-<div class="row" style="margin-top:10px"><small>01　朝のリビング</small><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
+<div class="row" style="margin-top:10px"><button id="view">全体</button><small>リビング</small><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
 </header>
-<main id="stage"><div id="load">リビングを準備中…</div></main>
+<main id="stage"><div id="flash"><img alt=""><b></b></div><div id="load">リビングを準備中…</div></main>
 <footer><div id="hint" role="status">床をなぞって おそうじしよう</div><div class="row" id="tools"></div></footer>
 <dialog><button data-sound class="dialog-audio">音を出す</button>
-<small>18 / 18　リビング クリア！</small>
-<section><b>隠しボス 出現</b><img alt="黒いボス掃除機" id="secret"><strong>クロガネ</strong></section>
-<p>業務用の すごい吸引力。<br>ポコまで すいこむから 気をつけて！</p>
-<button id="challenge">ボスで あそぶ</button>
+<small>3600 / 3600　リビング クリア！</small>
+<section><b>すみずみまで</b><img alt="黒いボス掃除機" id="secret"><strong>ピカピカ！</strong></section>
+<p>クロガネは すごい吸引力。<br>ポコまで すいこむから 気をつけて！</p>
+<button id="challenge">クロガネで遊ぶ</button>
 <button id="again">もういちど</button></dialog>
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
-import './vacuum-audio.mjs'
-import('./living.mjs?v=audio1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import './vacuum-audio.mjs?v=dust1'
+import('./living.mjs?v=dust1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

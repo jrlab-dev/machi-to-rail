@@ -33,7 +33,7 @@ function engine(){
   const state=on?[i,under,load].join('/'):'off'
   if(!force&&state===last)return
   last=state
-  const [rpm,high,mid,top,level]=[[142,568,810,2560,.7],[202,814,1210,3380,.68],[87,354,590,1850,1.03]][i]
+  const [rpm,high,mid,top,level]=[[142,568,810,2560,.7],[202,814,1210,3380,.68],[87,354,590,1850,1.03],[247,982,1420,3800,.56],[126,478,708,2080,.5]][i]
   const rate=(under?1.09:1)*(1-.075*load)
   const glide=on?(spin?.065:.09):.16
   if(on&&!spin){

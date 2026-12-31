@@ -1,6 +1,8 @@
-import * as fx from './vacuum-audio.mjs'
+import * as fx from './vacuum-audio.mjs?v=dust1'
+import {scatter} from './dust.mjs'
+import {cordless,robot} from './duo.mjs'
 import {hamster,titan,portrait} from './friends.mjs'
-import {T,kit,scene,legs,covers,model,shadow,rnd} from './room.mjs'
+import {T,kit,scene,legs,covers,model,shadow} from './room.mjs'
 const $=s=>document.querySelector(s),stage=$('#stage'),dlg=$('dialog')
 const V=T.Vector3,pi=Math.PI,clamp=T.MathUtils.clamp
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
@@ -18,6 +20,18 @@ frameBox.style.cssText='position:absolute;pointer-events:none;border:3px solid #
 const caption=document.createElement('span')
 caption.style.cssText='background:#16453eee;color:#fffbea;font-size:11px;border-radius:5px;padding:3px 7px;position:absolute;top:4px;left:4px'
 frameBox.append(caption);stage.append(frameBox)
+let wide=false,pitch=1.13
+$('#view').onclick=()=>{
+ wide=!wide;$('#view').textContent=wide?'拡大':'全体';resize()
+}
+function track(){
+ const rangeX=Math.max(0,3.04-camera.right)
+ const rangeZ=Math.max(0,3.23-camera.top/Math.sin(pitch))
+ const x=wide?0:clamp(pos.x*.72,-rangeX,rangeX)
+ const z=wide?0:clamp(pos.z*.81,-rangeZ,rangeZ),y=wide?.65:0
+ camera.position.set(x,y+Math.sin(pitch)*16,z+Math.cos(pitch)*16)
+ camera.lookAt(x,y,z);camera.updateMatrixWorld()
+}
 let inset=0,mainH=0
 function resize(){
  const w=stage.clientWidth,h=stage.clientHeight
@@ -25,19 +39,19 @@ function resize(){
  renderer.setPixelRatio(Math.min(devicePixelRatio,2,1600/Math.max(w,h)))
  renderer.setSize(w,h,false)
  const extra=h-w*1.095
- inset=extra>108?Math.round(Math.min(extra-9,w*.41)):0
+ inset=wide&&extra>108?Math.round(Math.min(extra-9,w*.41)):0
  // Reserve a separate floor view when a tall phone has enough space.
  mainH=h-(inset?inset+8:0)
- const pitch=.876,viewH=Math.max(6.4*Math.sin(pitch)+2.95*Math.cos(pitch)+.4,6.54*mainH/w)
+ pitch=wide?.99:1.14
+ const viewH=wide?Math.max(6.62,6.46*mainH/w):Math.min(5.82,Math.max(3.8,4.02*mainH/w))
  camera.top=viewH/2;camera.bottom=-viewH/2;camera.right=viewH*w/mainH/2;camera.left=-camera.right
- camera.position.set(0,1.35+Math.sin(pitch)*16,Math.cos(pitch)*16)
- camera.lookAt(0,1.35,0);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+ camera.updateProjectionMatrix();track()
  renderer.shadowMap.needsUpdate=true
 }
 const white='#fff4db',dark='#1b2b39',silver='#a7c2c7'
 const machines=[
- {name:'紙パック',tag:'たっぷり入る',tone:'#087f80',cap:10,width:.32,speed:3.8,rest:3},
- {name:'サイクロン',tag:'吸う力が強い',tone:'#ea4b31',cap:6,width:.39,speed:3.24,rest:3.8}
+ {name:'紙パック',tag:'たっぷり入る',tone:'#087f80',power:80,cap:1200,width:.32,speed:3.8,rest:3},
+ {name:'サイクロン',tag:'吸う力が強い',tone:'#ea4b31',power:91,cap:850,width:.39,speed:3.24,rest:3.8}
 ]
 const pos=new V(),body=new V(),route=[],keys=new Set()
 let selected=0,elapsed=0,finished=false,dialogAt=0,pointId=null,advice='',until=0
@@ -81,24 +95,31 @@ const rigs=machines.map(({tone,cap,name,tag},i)=>{
  for(let s of [-1,1])h.box(dark,.051,.046,.096,s*(w/2-.044),.119,.042,.016)
  const head=model(h,.22,.31);head.castShadow=false
  const button=document.createElement('button')
- button.innerHTML='<svg viewBox="0 0 64 58" aria-hidden="true"><path d="M34 22C36 -5 3 0 10 36" stroke="#29414a" stroke-width="5" fill="none"/><path d="M10 26v16" stroke="#98a3ab" stroke-width="5"/><rect x="0" y="41" rx="3" width="24" height="9" fill="'+tone+'"/><rect x="21" y="15" width="39" height="35" rx="14" fill="'+tone+'"/><rect x="28" y="10" rx="6" width="25" height="15" fill="'+(i?'#40545d':'#fff')+'" stroke="'+tone+'" stroke-width="3"/><circle cx="47" cy="42" r="12" fill="#203443"/><circle cx="47" cy="42" r="7" fill="#bdc7c7"/><circle cx="47" cy="42" r="4" fill="'+tone+'"/></svg><b>'+name+'<small>'+tag+'</small><meter min="0" max="'+cap+'" value="0"></meter></b>'
+ button.innerHTML='<img alt=""><b>'+name+'<small>'+tag+'</small><meter min="0" max="'+cap+'" value="0"></meter></b>'
+ button.firstChild.src=portrait(renderer,cart,.27,.406,-.71)
  button.onclick=()=>choose(i);$('#tools').append(button)
  return {button,cart,head,load:0,ready:0}
 })
 const pal=hamster(),boss=titan()
-let unlocked=false,palEnd=0,callReady=0,stuck=-10,reply=-1
+let palEnd=0,callReady=0,stuck=-10,reply=-1
 const echoes=[],palPos=new V(),toy=$('#toy'),bossKey=document.createElement('button')
 const smallPic=portrait(renderer,pal.root,.256,.268,.06)
 const bossPic=portrait(renderer,boss.cart,.436,.61,-.46)
 toy.querySelector('img').src=smallPic
 $('#secret').src=bossPic
-bossKey.hidden=true;bossKey.id='black'
-bossKey.innerHTML='<img alt=""><b>クロガネ<small></small><meter min="0" max="16" value="0"></meter></b>'
-bossKey.querySelector('img').src=bossPic
-bossKey.onclick=()=>choose(2)
-$('#tools').append(bossKey)
-machines.push({name:'クロガネ',tag:'業務用',cap:16,width:.63,speed:2.54,rest:4})
-rigs.push({...boss,button:bossKey,load:0,ready:0})
+machines.push(
+ {name:'クロガネ',tag:'業務用',power:100,cap:1800,width:.59,speed:2.54,rest:4},
+ {name:'スティック',tag:'超速・小型',power:76,cap:620,width:.29,speed:5.6,rest:3},
+ {name:'ロボ',tag:'自動そうじ',power:80,cap:750,width:.34,speed:1.94,rest:3})
+bossKey.id='black'
+for(const unit of [boss,cordless(),robot()]){
+ const i=rigs.length,button=i===2?bossKey:document.createElement('button')
+ const {name,cap}=machines[i]
+ button.innerHTML='<img alt=""><b>'+name+'<small></small><meter min="0" max="'+cap+'" value="0"></meter></b>'
+ button.firstChild.src=i===2?bossPic:portrait(renderer,unit.head,i===3?.56:.15,i===3?.61:.38,i===3?1.03:.2)
+ button.onclick=()=>choose(i);$('#tools').append(button)
+ rigs.push({...unit,button,load:0,ready:0})
+}
 toy.onclick=()=>{
  if(finished||elapsed<callReady)return
  const origin=under(covers[0],pos.x,pos.z,.09)?body:pos
@@ -177,67 +198,60 @@ function tube(){
  }
  a.needsUpdate=b.needsUpdate=true;hose.frustumCulled=false
 }
-const piles=[]
-function add(x,z,kind,area){
- const k=kit()
- if(kind===0){
-  for(let i=0;i<9;i++){
-   let a=rnd()*6.28,d=.145*rnd(),r=.027+rnd()*.031
-   k.box(i%2?'#aa4b0d':'#e69428',r*1.7,r,r*1.3,Math.cos(a)*d,r*.53,Math.sin(a)*d,r*.28,.15,a,.2)
-  }
- }else if(kind===1){
-  for(let i=0;i<10;i++){
-   const a=rnd()*6.28,d=.109*rnd()
-   k.ball(['#968989','#716e70','#b1a8a2'][i%3],Math.sin(a)*d,.047+(.11-d)*.46,Math.cos(a)*d,.075,.06,.067)
-  }
- }else{
-  for(let i=0;i<4;i++)k.ball(i%2?'#879f32':'#628231',rnd()*.22-.11,.027,rnd()*.18-.09,.044,.021,.115,.07,i*1.2)
+let lastSound=-1,heading=0,trailAt=0
+const trail=[]
+function autoAim(){
+ const next=dust.closest(pos,true)
+ if(next&&Math.hypot(pos.x-next.x,pos.z-next.z)>.05)aim(next.x,next.z)
+ else{
+  // Leave the suction radius before returning for a second pass.
+  const p=nodes.find(p=>p.distanceTo(pos)>.85&&p.distanceTo(pos)<1.1&&clear(pos,p))
+  if(p)aim(p.x,p.z)
  }
- const m=model(k);m.castShadow=false;m.position.set(x,.01,z)
- piles.push({m,x,z,kind,area,shadow:shadow(x,z,.48,.38,.47)})
 }
-;[[-2.28,2.38,1],[-1.58,1.79,0],[-.79,2.24,0],[1.42,2.32,0],[2.25,1.5,2],[-2.36,.72,2],[-1.71,-.17,0],[1.95,.08,0],[2.34,-1.4,1],[1.46,-1.03,2],[-1.1,-.99,0],[-.23,1.16,0]].forEach(a=>add(...a,'floor'))
-;[[-1.37,-1.92,1],[-.64,-2.23,0],[.1,-1.96,1]].forEach(a=>add(...a,'sofa'))
-;[[-.29,.14,0],[.25,-.12,1],[.61,.29,0]].forEach(a=>add(...a,'table'))
-
 function echoLater(hz){
  if(elapsed<palEnd&&echoes.length<4)echoes.push({time:elapsed+.235,hz,play:fx.isOn()})
 }
 function choose(i,silent=false){
- if(rigs[i].ready>elapsed||finished||i===2&&!unlocked)return
- selected=i
+ if(rigs[i].ready>elapsed||finished)return
+ route.length=0;selected=i
  rigs.forEach(({cart,head,button},j)=>{
-  head.visible=cart.visible=i===j
+  head.visible=i===j;if(cart)cart.visible=i===j
   button.setAttribute('aria-pressed',String(i===j))
  })
- if(!silent){fx.cue('switch',i);echoLater(310+i*110)}
+ if(!silent){
+  const flash=$('#flash')
+  flash.querySelector('img').src=rigs[i].button.firstChild.src
+  flash.querySelector('b').textContent=machines[i].name
+  flash.style.background=['#047d80','#e94b31','#181728','#6940cc','#0076bb'][i]
+  flash.getAnimations().forEach(a=>a.cancel())
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
+   flash.animate([{transform:'translateX(-110%) skewX(-9deg)'},{transform:'translateX(0) skewX(-9deg)',offset:.22},{transform:'translateX(0) skewX(-9deg)',offset:.67},{transform:'translateX(110%) skewX(-9deg)'}],{duration:670})
+  fx.cue('switch',i);echoLater(310+i*110)}
  if(i===2){advice='業務用！ ポコの近くは 気をつけて';until=elapsed+3}
  else until=0
 }
 function restart(){
  fx.stop()
  palEnd=callReady=0;stuck=-10;reply=-1;echoes.length=0
- bossKey.hidden=!unlocked
- $('#tools').classList.toggle('trio',unlocked)
+ lastSound=-1;heading=trailAt=0;trail.length=0
  dlg.close();elapsed=0;finished=false;until=0;route.length=0;keys.clear();pointId=null
  pos.set(0,0,1.81);body.set(.49,0,2.65)
  for(const r of rigs){r.ready=r.load=0;r.head.rotation.y=0}
- for(const d of piles){
-  d.inside=false;d.left=d.kind===1?2:1;d.hit=-1
-  d.m.visible=d.shadow.visible=true;d.m.position.set(d.x,.01,d.z);d.m.scale.setScalar(1)
- }
+ dust.reset()
  choose(0,true)
- $('#score').textContent='0 / '+piles.length;$('#fill').style.width='0%'
+ $('#score').textContent='0 / '+dust.total;$('#fill').style.width='0%'
  for(const c of covers)c.m.material.opacity=1
 }
 $('#reset').onclick=()=>{if(!finished)restart()}
 $('#again').onclick=restart
 $('#challenge').onclick=()=>{restart();choose(2)}
 dlg.oncancel=e=>e.preventDefault()
-const blocks=[...legs.map(b=>({...b,r:b.r+.15})),{x:-2.55,z:-1.73,r:.61}]
+const blocks=[...legs.map(b=>({...b,r:b.r+.11})),{x:-2.55,z:-1.73,r:.61}]
 function free(x,z){
  return Math.abs(x)<=2.735&&z<=3.005&&z>=-2.89&&!(x>1.18&&z< -2.29)&&!blocks.some(b=>(x-b.x)**2+(z-b.z)**2<b.r*b.r)
 }
+const dust=scatter(free)
 function clear(a,b){
  const n=Math.ceil(a.distanceTo(b)/.055)
  for(let j=1;j<=n;j++)if(!free(a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n))return false
@@ -285,7 +299,14 @@ function pointer(e){
  const r=canvas.getBoundingClientRect()
  if(e.clientY>r.top+mainH&&inset)return
  ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/mainH},camera)
- const v=ray.ray.intersectPlane(plane,new V());aim(v.x,v.z)
+ const v=ray.ray.intersectPlane(plane,new V())
+ if(!wide){
+  if(e.clientX-r.left<r.width*.08)v.x=-2.71
+  if(r.right-e.clientX<r.width*.08)v.x=2.71
+  if(e.clientY-r.top<mainH*.08)v.z=-2.87
+  if(r.top+mainH-e.clientY<mainH*.08)v.z=2.98
+ }
+ aim(v.x,v.z)
 }
 canvas.onpointerdown=e=>{
  if(!e.isPrimary||finished)return
@@ -296,7 +317,7 @@ canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>pointI
 window.onkeydown=e=>{
  if(finished)return
  if(e.key.startsWith('Arrow')){keys.add(e.key);route.length=0;e.preventDefault()}
- if(['1','2','3'].includes(e.key))choose(+e.key-1)
+ if(['1','2','3','4','5'].includes(e.key))choose(+e.key-1)
 }
 window.onkeyup=e=>keys.delete(e.key)
 window.onblur=()=>{keys.clear();pointId=null;route.length=0}
@@ -336,7 +357,12 @@ function step(dt){
  const dx=keys.has('ArrowRight')-keys.has('ArrowLeft'),dz=keys.has('ArrowDown')-keys.has('ArrowUp')
  const stride=spec.speed*dt
  lastPos.copy(pos)
- if(!finished){
+ for(const r of rigs)if(r.ready&&r.ready<=elapsed){
+  r.ready=r.load=0
+  if(!finished)fx.cue('ready')
+ }
+ if(!finished&&rig.ready<=elapsed){
+  if(selected===4&&!route.length&&!pointId&&!dx&&!dz)autoAim()
   if(dx||dz){
    const d=stride/Math.hypot(dx,dz)
    if(free(pos.x+d*dx,pos.z))pos.x+=d*dx
@@ -348,7 +374,7 @@ function step(dt){
   }
  }
  const moving=pos.distanceToSquared(lastPos)>1e-8
- if(moving)travelled=true
+ if(moving){travelled=true;heading=Math.atan2(lastPos.x-pos.x,lastPos.z-pos.z)}
  const sep=body.distanceTo(pos)
  if(moving||sep>1.46||sep<.64){
   let best=Infinity
@@ -369,39 +395,51 @@ function step(dt){
    if(cartFree(body.x,z))body.z=z
   }
  }
- for(const d of piles){
-  if(!d.left||finished)continue
-  const distance=Math.hypot(d.x-pos.x,d.z-pos.z)
-  if(distance>spec.width+.13)d.inside=false
-  if(d.inside||distance>spec.width||rig.ready>elapsed)continue
-  d.inside=true
-  d.left=Math.max(0,d.left-(selected?2:1))
-  if(d.left){
-   d.m.scale.setScalar(.69);advice='わたぼこりは もうひと往復！';until=elapsed+1.35;fx.cue('brush');echoLater(235)
-  }else{
-   d.hit=elapsed;rig.load++;fx.cue(['crumb','fluff','leaf'][d.kind]);echoLater([530,389,640][d.kind])
-   if(rig.load===spec.cap){rig.ready=elapsed+spec.rest;fx.cue('full')}
-  }
+ if(!moving||finished)return
+ const taken=dust.sweep(pos,spec.width,spec.power,spec.cap-rig.load,elapsed)
+ if(!taken)return
+ rig.load+=taken
+ if(elapsed>=trailAt){
+  trailAt=elapsed+.042
+  trail.push({x:pos.x,z:pos.z,t:elapsed,w:spec.width})
  }
- if(!finished&&piles.every(d=>!d.left)){finished=true;dialogAt=elapsed+1.05;route.length=0;fx.cue('clear')}
+ if(elapsed-lastSound>.18){
+  lastSound=elapsed
+  const sound=Math.floor(Math.random()*3)
+  fx.cue(['crumb','fluff','leaf'][sound]);echoLater([530,389,640][sound])
+ }
+ if(!dust.left){finished=true;dialogAt=elapsed+1.05;route.length=0;fx.cue('clear')}
+ else if(rig.load===spec.cap){rig.ready=elapsed+spec.rest;fx.cue('full')}
 }
 const sparkle=new T.Group()
 scene.add(sparkle)
 const glint=new T.MeshBasicMaterial({color:0xfff8b1})
-for(let i=0;i<20;i++)sparkle.add(new T.Mesh(new T.OctahedronGeometry(.045),glint))
+const star=new T.OctahedronGeometry(.054)
+for(let i=0;i<12;i++){
+ const flare=new T.Group()
+ for(const angle of [0,pi/2]){
+  const beam=new T.Mesh(star,glint)
+  beam.scale.set(.23,.22,1);beam.rotation.y=angle;flare.add(beam)
+ }
+ sparkle.add(flare)
+}
 const targetRing=new T.Mesh(new T.RingGeometry(.117,.146,40),new T.MeshBasicMaterial({color:0xffffe1,side:T.DoubleSide}))
 scene.add(targetRing);targetRing.rotation.x=-pi/2
 function paint(dt){
- animatePal()
+ track();animatePal()
  const {head,cart}=rigs[selected]
- head.position.copy(pos);cart.position.copy(body)
+ head.position.copy(pos);if(cart)cart.position.copy(body)
  headShadow.position.set(pos.x,.007,pos.z);cartShadow.position.set(body.x,.007,body.z)
- const angle=Math.atan2(body.x-pos.x,body.z-pos.z)
- head.rotation.y=angle;cart.rotation.y=angle;headShadow.rotation.z=angle
+ const angle=cart?Math.atan2(body.x-pos.x,body.z-pos.z):heading
+ head.rotation.y=angle;if(cart)cart.rotation.y=angle;headShadow.rotation.z=angle
  lamp.position.set(pos.x-.224*Math.sin(angle),.124,pos.z-.224*Math.cos(angle))
  lamp.intensity=rigs[selected].ready>elapsed?0:.22
- tube()
- targetRing.visible=route.length>0
+ hose.visible=cartShadow.visible=!!cart
+ if(cart)tube()
+ if(selected===3)rigs[3].wand.rotation.x=covers.some(c=>under(c,pos.x,pos.z,.3))?1.52:.61
+ const guide=!route.length&&dust.left>0&&dust.left<100?dust.closest(pos):null
+ targetRing.visible=selected!==4&&(route.length>0||!!guide)
+ if(guide)targetRing.position.set(guide.x,.016,guide.z)
  if(route.length){targetRing.position.copy(route.at(-1));targetRing.position.y=.012}
  for(const c of covers){
   const focus=under(c,pos.x,pos.z,.31)||route.length&&under(c,route.at(-1).x,route.at(-1).z,.02)
@@ -409,49 +447,47 @@ function paint(dt){
   c.m.material.opacity+=(amount-c.m.material.opacity)*(1-Math.exp(-dt*13))
   c.fade=c.m.material.opacity;c.m.material.depthWrite=c.fade>.95
  }
- let count=0
- for(const d of piles)if(d.hit>=0){
-  const age=elapsed-d.hit,t=Math.min(1,age/.18)
-  d.m.visible=d.shadow.visible=t<1
-  if(t<1){
-   d.m.position.set(d.x+(pos.x-d.x)*t,.02+.105*Math.sin(t*pi),d.z+(pos.z-d.z)*t)
-   d.m.scale.setScalar(1-t)
-  }
-  if(age<.49)for(let i=0;i<5&&count<20;i++){
-   const s=sparkle.children[count++]
-   s.position.set(d.x+age*Math.cos(i*2.51),.09+age*.95,d.z+age*Math.sin(i*2.51))
-   s.scale.set(1,1.92,1).multiplyScalar(Math.sin(age/.49*pi))
-  }
- }
- sparkle.children.forEach((s,i)=>s.visible=i<count)
- const remaining=piles.filter(d=>d.left)
- const score=(piles.length-remaining.length)+' / '+piles.length
- if($('#score').textContent!==score){$('#score').textContent=score;$('#fill').style.width=(1-remaining.length/piles.length)*100+'%'}
+ dust.draw(pos,elapsed)
+ while(trail.length&&elapsed-trail[0].t>.41)trail.shift()
+ sparkle.children.forEach((s,i)=>{
+  const a=trail[i];s.visible=!!a
+  if(!a)return
+  const t=(elapsed-a.t)/.41
+  s.position.set(a.x+.69*a.w*Math.cos(a.t*48),.034+t*.1,a.z+.69*a.w*Math.sin(a.t*48))
+  s.scale.setScalar(Math.sin(t*pi));s.rotation.y=t*.67
+ })
+ const score=(dust.total-dust.left)+' / '+dust.total
+ if($('#score').textContent!==score){$('#score').textContent=score;$('#fill').style.width=(1-dust.left/dust.total)*100+'%'}
  rigs.forEach((r,i)=>{
   const time=Math.ceil(r.ready-elapsed)
-  if(r.ready&&time<=0){r.ready=0;r.load=0;if(!finished)fx.cue('ready')}
-  const tag=time>0?(i===2&&elapsed-stuck<5?'つまり ':'満杯 ')+time+'秒':machines[i].tag+'　'+r.load+'/'+machines[i].cap
+  // Show cooldown on every tool, including those waiting off the floor.
+  const tag=time>0?(i===2&&elapsed-stuck<5?'つまり ':'満杯 ')+time+'秒':machines[i].tag
+  const meter=r.button.querySelector("meter")
+  if(meter.value!==r.load)meter.value=r.load
   r.button.disabled=time>0
   if(r.button.querySelector('small').textContent!==tag){
-   r.button.querySelector('small').textContent=tag;r.button.querySelector('meter').value=r.load
+   r.button.querySelector('small').textContent=tag;
   }
  })
- let tip='床をなぞって おそうじしよう'
- if(remaining.length<piles.length)tip='ソファや テーブルの下も のぞいてみよう'
- if(remaining.length&&remaining.every(d=>d.area!=='floor'))tip=remaining.some(d=>d.area==='sofa')?'ソファの下に まだあるよ':'テーブルの下に まだあるよ'
+ let tip=dust.left===dust.total?'床をなぞって すいこもう！':'のこった粒は 往復でピカピカ！'
+ if(selected===4)tip='ロボが 自分でおそうじ中！'
+ else if(guide){
+  const dx=guide.x-pos.x,dz=guide.z-pos.z
+  tip='あと '+dust.left+' 粒　'+(Math.hypot(dx,dz)<.49?'少し はなれて もう一度！':Math.abs(dx)>Math.abs(dz)?dx>0?'右へ →':'← 左へ':dz>0?'下へ ↓':'上へ ↑')
+ }
  if(elapsed<until)tip=advice
- if(rigs[selected].ready>elapsed)tip='いっぱい！ もう一台に かえよう'
+ if(rigs[selected].ready>elapsed)tip='いっぱい！ ほかの掃除機に かえよう'
  if(selected===2&&elapsed-stuck<5)tip='ポコが つまった！ あと'+Math.ceil(5-elapsed+stuck)+'秒'
  if(finished)tip='すみずみまで ピカピカ！'
  if($('#hint').textContent!==tip)$('#hint').textContent=tip
  if(finished&&elapsed>=dialogAt&&!dlg.open){
-  unlocked=true;dlg.showModal();fx.cue('boss')
+  dlg.showModal()
  }
  const w=stage.clientWidth,h=stage.clientHeight
  renderer.setViewport(0,h-mainH,w,mainH)
  renderer.render(scene,camera)
  const zone=covers.findIndex(c=>under(c,pos.x,pos.z,.22))
- if(inset||zone!==-1&&!finished){
+ if(inset||wide&&zone!==-1&&!finished){
   const iw=inset?Math.round(w*.94):Math.round(Math.min(w*.49,h*.69))
   const ih=inset||Math.round(iw*.5),left=inset?Math.round((w-iw)/2):7
   const bottom=inset?0:5
