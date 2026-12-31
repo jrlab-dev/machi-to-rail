@@ -79,8 +79,6 @@ dialog p{font-size:14px;margin:6px 0 16px}
 #view{padding:3px 10px;min-height:33px;background:#22565a;color:white;font-size:12px}
 #score{font-size:13px;font-variant-numeric:tabular-nums}
 #stage{overflow:hidden}
-#flash{position:absolute;top:27%;left:-5%;width:110%;transform:translateX(-110%);pointer-events:none;display:flex;align-items:center;justify-content:center;gap:12px;font-size:clamp(23px,6vw,46px);font-style:italic;color:white;text-shadow:2px 3px #0005;border-block:4px solid #ffdc62;z-index:1}
-#flash img{width:min(23vw,21dvh,130px);filter:drop-shadow(2px 4px 0 #0004)}
 #tools img,#tools #black img{width:44px}
 #tools button{min-width:0}
 @media(max-aspect-ratio:6/5){
@@ -109,32 +107,29 @@ dialog p{font-size:14px;margin:6px 0 16px}
  header,footer{padding-block:1px}
  #hint{font-size:11px}
 }
-#flash{background-color:var(--hue);background-image:repeating-conic-gradient(from 8deg at 32% 50%,#fff2 0deg 5deg,transparent 6deg 14deg),linear-gradient(115deg,#ffea7a50,transparent 50%,#310d3944);box-shadow:0 4px 0 #48162f,0 -4px 0 #48162f}
-#flash b{letter-spacing:.04em;font-weight:1000;text-shadow:2px 3px 0 #512035;-webkit-text-stroke:3px #512035;paint-order:stroke fill}
-#flash b span{display:block;font-size:.46em;color:#fff8b5}
-#flash.solo img:first-child{width:min(39vw,35dvh,206px);margin-block:-3%;transform:skewX(9deg);filter:drop-shadow(2px 3px white) drop-shadow(-2px -2px white) drop-shadow(0 5px #4b2035)}
-#flash .buddy{width:min(17vw,16dvh,98px);margin-left:-9%;align-self:flex-end;transform:skewX(9deg)}
-#flash.solo b{font-size:1.63em}
 
-#flash{top:32%;height:min(35vw,35dvh,218px);gap:1vw;isolation:isolate;box-shadow:0 5px #201733,0 -5px #211734,0 12px 20px #1d10395c;background-image:repeating-conic-gradient(from 7deg at 31% 53%,#fff3 0deg 4deg,transparent 4.5deg 12deg),linear-gradient(111deg,#ffed782e 32%,#130a4099 70%);}
-#flash::before,#flash::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(154deg,transparent 20%,#fff8 20.3% 21%,transparent 21.3% 75%,#fff6 75.2% 76%,transparent 76.3%),linear-gradient(176deg,transparent 49%,#fff4 50%,transparent 51%);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
-#flash::after{background:radial-gradient(#fff4 1.1px, transparent 1.7px) 0 0/7px 7px;mask-image:linear-gradient(to left,black,transparent 60%)}
 
-#flash{top:29%;height:min(47vw,40dvh,272px);gap:0}
-#flash canvas{position:relative;width:min(63vw,62dvh,392px);height:auto;margin-inline:-5%;filter:drop-shadow(0 2px 1px white) drop-shadow(1px 5px 2px #1006228f)}
-#flash b,#flash em{position:relative;white-space:nowrap;font-size:min(6.5vw,7dvh,48px);letter-spacing:-.05em;line-height:1.2;-webkit-text-stroke:3px #18112c;text-shadow:1px 4px #171031,2px 6px var(--hue)}
-#flash b span{font-size:.55em;letter-spacing:.02em;color:#ffef73;margin:0 0 .28em}
-#flash em{paint-order:stroke fill;position:absolute;left:58%;opacity:0;color:#fffa80;font-weight:1000}
-#flash i{position:absolute;width:min(70vw,69dvh,430px);aspect-ratio:1;left:0;opacity:0;background:radial-gradient(circle,transparent 45%,white 47%,#ffdc54 49%,transparent 51%)}
-#flash .buddy{margin:0;position:absolute;left:42%;bottom:-12%;width:min(16vw,17dvh,102px);filter:drop-shadow(1px 2px white) drop-shadow(-1px -1px white)}
-#flash[data-id="2"] b span{font-size:.45em;letter-spacing:-.02em}
-#flash[data-id="2"]{border-color:#ff4334}
 #toy{white-space:nowrap}
 @media(max-width:405px){#toy{flex-direction:column;font-size:9px;gap:0}header .row{gap:3px}header button{padding-inline:4px}h1{font-size:clamp(12px,4.3vw,17px)}}
-@media(min-aspect-ratio:6/5){#flash canvas{margin-inline:-2%}#flash b,#flash em{font-size:min(4.6vw,7dvh,45px)}#flash .buddy{left:45%}#flash i{left:14%}#toy{font-size:11px}header .row{gap:4px}header button{padding-inline:6px}}
+#flash{position:absolute;inset:0;isolation:isolate;overflow:hidden;pointer-events:none;z-index:1;transform:translateX(-110%);color:white}
+#flash>*{position:absolute}
+#flash .field{inset:0;z-index:-2}
+#flash::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(#13032475 1.1px,transparent 1.4px) 0 0/6px 6px;mask-image:radial-gradient(transparent 28%,black 95%)}
+#flash .figure{filter:drop-shadow(2px 2px 0 white) drop-shadow(-2px -2px 0 var(--rim)) drop-shadow(0 6px 0 #080420cc)}
+#flash b,#flash em{font-family:"Hiragino Kaku Gothic StdN","Hiragino Sans","Yu Gothic",sans-serif;font-weight:1000;white-space:nowrap;line-height:1.05;letter-spacing:-.075em;font-style:normal;text-align:center;paint-order:stroke fill;-webkit-text-stroke:.145em #100824;text-shadow:0 .11em #100824,.045em .155em var(--hue),.065em .18em #100824;isolation:isolate}
+#flash b::before,#flash em::before{content:"";position:absolute;z-index:-1;inset:13% -14% -19%;background:linear-gradient(176deg,#090721 45%,#1e0c39 46% 57%,#090721 58%);clip-path:polygon(0 18%,27% 9%,17% 5%,100% 0,89% 21%,96% 18%,89% 68%,100% 65%,77% 86%,93% 88%,1% 100%,16% 78%,4% 83%,10% 33%)}
+#flash b::after{content:"";position:absolute;z-index:-2;inset:10% -20% -24%;background:var(--rim);clip-path:polygon(0 28%,100% 0,85% 22%,92% 67%,100% 80%,0 100%,18% 69%)}
+#flash b span{display:table;margin:0 auto .25em;padding:.12em .72em .16em;background:#ffeb4e;color:#150a26;letter-spacing:.04em;line-height:1.18;font-size:.42em;text-shadow:none;-webkit-text-stroke:.025em;clip-path:polygon(6% 0,100% 0,94% 100%,0 100%)}
+#flash b strong{display:block;font-weight:inherit;color:#ffe336}
+#flash em{color:#ffeb4e}
+#flash[data-id="2"] b span{font-size:.36em;letter-spacing:0}
+#flash[data-id="1"] b strong,#flash[data-id="4"] b strong,#flash[data-id="5"] b strong{color:white}
+#flash .figure.crop{mask-image:radial-gradient(ellipse closest-side,#000 78%,transparent 100%)}
+#flash .figure.zoom{mask-image:linear-gradient(to right,transparent,#000 9% 91%,transparent)}
+#flash .streak{inset:0;background:linear-gradient(115deg,transparent 42%,#fff6 46%,white 48% 49%,#fff8 50%,transparent 54%);opacity:0;pointer-events:none}
+#flash .buddy{filter:drop-shadow(1px 2px white) drop-shadow(0 3px #111)}
+@media(min-aspect-ratio:6/5){#toy{font-size:11px}header .row{gap:4px}header button{padding-inline:6px}}
 
-#flash b{line-height:1.24}
-#flash b span{-webkit-text-stroke:2px #18112c;text-shadow:1px 2px #171031}
 .machine{white-space:nowrap}
 @media(max-aspect-ratio:6/5){
  #tools .machine{display:grid;align-content:center;min-height:2.3em;line-height:1.15}
@@ -157,7 +152,7 @@ dialog #challenge,dialog #again{font-size:14px;padding-inline:9px}
 <div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ハムちゃん</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
 <div class="row" style="margin-top:10px"><button id="view">全体</button><small>リビング</small><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
 </header>
-<main id="stage"><div id="flash" aria-hidden="true"><canvas></canvas><i></i><em>変身！</em><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">リビングを準備中…</div></main>
+<main id="stage"><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">リビングを準備中…</div></main>
 <footer><div id="hint" role="status">床をなぞって おそうじしよう</div><div class="row" id="tools"></div></footer>
 <dialog><button data-sound class="dialog-audio">音を出す</button>
 <small>3600 / 3600　リビング クリア！</small>
@@ -167,7 +162,7 @@ dialog #challenge,dialog #again{font-size:14px;padding-inline:9px}
 <button id="again">もういちど</button></dialog>
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
-import './vacuum-audio.mjs?v=calls6'
-import('./living.mjs?v=faces3').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import './vacuum-audio.mjs?v=rush1'
+import('./living.mjs?v=rush1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

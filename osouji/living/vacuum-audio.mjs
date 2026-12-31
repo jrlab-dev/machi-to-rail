@@ -1,6 +1,7 @@
 // Airflow and rotor run on the audio clock. Game events supply the load and the nozzle position.
 let ctx,bus,gate,noise,motor,enabled=false,away=false
-const active=new Set()
+const active=new Set(),impacts=new Set()
+let inCut=false
 const buttons=document.querySelectorAll('[data-sound]')
 const isOn=()=>enabled&&!away
 export {isOn}
@@ -72,8 +73,9 @@ function strike(source,amp,at,dur,peak,attack){
  const g=amp.gain
  g.setValueAtTime(0,at);g.linearRampToValueAtTime(peak,at+attack)
  g.exponentialRampToValueAtTime(.00005,at+dur)
+ if(inCut)impacts.add(source)
  active.add(source)
- source.onended=()=>{active.delete(source);source.disconnect();amp.disconnect()}
+ source.onended=()=>{active.delete(source);impacts.delete(source);source.disconnect();amp.disconnect()}
  source.start(at,source.buffer?Math.random():0);source.stop(at+dur+.015)
 }
 function tone(a,b,d,level,delay=0,wave='sine',attack=.007){
@@ -138,7 +140,22 @@ function assemble(){
 export function cue(type,n=0){
  if(!isOn()||!ctx)return
  if(['crumb','fluff','leaf','brush','echo','jam'].includes(type))motor.duck()
+ if(type==='switch'||type==='toy'){
+  for(const source of impacts)source.stop()
+  impacts.clear()
+ }
+ inCut=['switch','toy','strike','land'].includes(type)
  switch(type){
+ case 'strike':
+  puff(3900,340,.17,.52,0,.86)
+  tone(n===5?340:194,54,.27,.24,0,'triangle',.003)
+  break
+ case 'land':
+  puff(1580,94,.31,.44,0,.72)
+  tone(n===2?122:168,n===2?36:56,.32,.22,0,'sine',.003)
+  click(.045)
+  if(n===5)tone(1290,2220,.144,.068,.056,'triangle')
+  break
  case 'switch':
   announce(n)
   click();click(.068)
@@ -198,6 +215,7 @@ export function cue(type,n=0){
   break
  case 'boss':turbine();break
  }
+ inCut=false
 }
 export function stop(){
  if(!ctx)return

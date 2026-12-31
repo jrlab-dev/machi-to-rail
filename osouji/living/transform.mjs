@@ -1,5 +1,7 @@
+import {effects} from './impact.mjs?v=rush1'
+import {cue} from './vacuum-audio.mjs?v=rush1'
 import {T,scene} from './room.mjs'
-import {suit,pose} from './hero-models.mjs?v=faces3'
+import {suit,pose} from './hero-models.mjs?v=rush1'
 const pi=Math.PI
 // Build the final display from the very same geometry as the playable cleaner.
 function appliance(id,rig,pal){
@@ -147,7 +149,9 @@ function appliance(id,rig,pal){
  return {root,dock}
 }
 export function transformation(renderer,flash,rigs,pal){
- const machines=[]
+ const machines=[],fx=effects(flash)
+ const center=new T.Vector3(),focus=new T.Vector3(0,1.86,0)
+ let previous=0
 
  const panel=flash.querySelector('canvas'),ctx=panel.getContext('2d'),figures=[]
  const space=new T.Scene(),camera=new T.OrthographicCamera(-2.23,2.23,2.23,-2.23,.1,20)
@@ -170,21 +174,23 @@ export function transformation(renderer,flash,rigs,pal){
   space.add(actor.root,unit.root)
   flash.dataset.id=id
   flash.querySelector('.buddy').hidden=!pair
-  flash.style.setProperty('--hue',['#144ece','#fc2723','#240c26','#508398','#ffa515','#ff7416'][id])
+  previous=0
   const label=flash.querySelector('b'),sub=document.createElement('span')
-  label.innerHTML=name.replace(/^(パワー|ブラック|スティック)/,'$1<br>')+'！'
+  const parts=['パワー','','ブラック','スティック','',''][id]
+  const second=document.createElement('strong')
+  second.textContent=name.slice(parts.length)+'！'
+  label.replaceChildren(parts,second)
   sub.textContent=['青い力持ち','赤い竜巻','掃除のプロフェッショナル','白いスピードスター','全自動の相棒','小さな助っ人'][id]
   label.prepend(sub)
   reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
   const duration=reduced?1400:1820
-  const stay='translateX(0)'
-  sequence=flash.animate(reduced?[{transform:stay},{transform:stay}]:
-   [{transform:'translateX(-110%)'},{transform:stay,offset:.086},{transform:stay,offset:.92},{transform:'translateX(110%)'}],{duration})
-  if(!reduced){
-   label.animate([{opacity:0,transform:'translateX(100%)'},{opacity:0,transform:'translateX(100%)',offset:.22},{opacity:1,transform:'scale(1.14)',offset:.37},{transform:'none',offset:.47},{transform:'none'}],{duration})
-   flash.querySelector('em').animate([{opacity:0},{opacity:1,offset:.11},{opacity:1,offset:.2},{opacity:0,offset:.28},{opacity:0}],{duration})
-   flash.querySelector('i').animate([{transform:'scale(0)',opacity:0,offset:.59},{transform:'scale(.6)',opacity:.95,offset:.72},{transform:'scale(1.13)',opacity:0,offset:.81},{opacity:0}],{duration})
-  }
+  fx.setup(id)
+  const transform='translateX(0)'
+  const cut=(offset,a,b,c,d)=>({offset,transform,clipPath:'polygon(0 '+a+'%,100% '+b+'%,100% '+c+'%,0 '+d+'%)'})
+  sequence=flash.animate(reduced?[{transform},{transform}]:[
+   cut(0,68,31,31,68),cut(.055,34,6,62,90),cut(.16,30,3,68,95),
+   cut(.236,0,0,100,100),cut(.90,0,0,100,100),cut(.968,45,17,46,74),cut(1,66,31,31,66)
+  ],{duration})
   if(!reduced&&new URLSearchParams(location.search).has('slow')){
    for(const a of flash.getAnimations({subtree:true}))a.playbackRate=.4
   }
@@ -195,17 +201,31 @@ export function transformation(renderer,flash,rigs,pal){
   if(sequence.playState==='finished'||sequence.playState==='idle'){stop();return}
   const t=(sequence.currentTime??performance.now()-start)/(reduced?1400:1820)
   const {root}=actor
+  const close=fx.draw(t,reduced)
+  if(!reduced){
+   if(previous<.206&&t>=.206&&t<.38)cue('strike',actor.id)
+   if(previous<.739&&t>=.739&&t<.9)cue('land',actor.id)
+  }
+  previous=t
   const fold=reduced?Number(t>=.5):Math.max(0,Math.min(1,(t-.37)/.39))
   root.visible=fold<1
   if(root.visible){
-   const entrance=reduced?1:smooth(t/.175)
-   const scale=.78+.22*entrance
-   root.rotation.y=reduced?0:-.78*(1-entrance)+.32*(Math.min(t,.37)-.21)
-   root.position.y=1.86*(1-scale)
-   root.scale.setScalar(scale)
-   pose(actor,reduced?.25:Math.min(t,.37),0)
+   const entrance=reduced?1:smooth(t/.14)
+   root.rotation.y=reduced?0:-.28*(1-entrance)+.32*(Math.min(t,.37)-.21)
+   root.position.y=0
+   root.scale.setScalar(1)
+   pose(actor,reduced?.25:Math.min(.37,.20+t*.45),0)
   }
   unit.dock(actor,fold)
+  center.copy(focus)
+  if(close>0){
+   actor.head.g.getWorldPosition(center)
+   center.lerp(focus,1-close)
+  }
+  camera.position.set(center.x,center.y+.67,center.z+8)
+  const zoom=[2.45,2.45,2.16,2.15,1.97,1.98][actor.id]
+  camera.zoom=1+close*(zoom-1)+(reduced?0:.075*Math.max(0,1-Math.abs(t-.764)/.105))
+  camera.updateProjectionMatrix()
   const source=renderer.domElement
   const size=Math.min(608,source.height,source.width)
   if(panel.width!==size)panel.width=panel.height=size
@@ -217,7 +237,7 @@ export function transformation(renderer,flash,rigs,pal){
    ctx.drawImage(source,0,source.height-size,size,size,0,0,size,size)
   }
   if(reduced)return
-  const burst=Math.max(0,.55-Math.abs(t-.724)/.083,.28-Math.abs(t-.404)/.07)
+  const burst=Math.max(0,.72-Math.abs(t-.724)/.083,.26-Math.abs(t-.404)/.07)
   if(burst>0){
    ctx.save()
    ctx.translate(size/2,size/2)

@@ -1,5 +1,5 @@
-import {transformation} from './transform.mjs?v=faces3'
-import * as fx from './vacuum-audio.mjs?v=calls6'
+import {transformation} from './transform.mjs?v=rush1'
+import * as fx from './vacuum-audio.mjs?v=rush1'
 import {scatter} from './dust.mjs?v=poco1'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
@@ -328,14 +328,15 @@ function pointer(e){
 }
 canvas.onpointerdown=e=>{
  if(!e.isPrimary||finished)return
+ changeSuit.stop()
  pointId=e.pointerId;canvas.setPointerCapture(pointId);pointer(e)
 }
 canvas.onpointermove=e=>{if(e.pointerId===pointId&&!finished)pointer(e)}
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>pointId=null
 window.onkeydown=e=>{
  if(finished)return
- if(e.key.startsWith('Arrow')){keys.add(e.key);route.length=0;e.preventDefault()}
- if(['1','2','3','4','5'].includes(e.key))choose(+e.key-1)
+ if(e.key.startsWith('Arrow')){changeSuit.stop();keys.add(e.key);route.length=0;e.preventDefault()}
+ if(!e.repeat&&['1','2','3','4','5'].includes(e.key))choose(+e.key-1)
 }
 window.onkeyup=e=>keys.delete(e.key)
 window.onblur=()=>{keys.clear();pointId=null;route.length=0}
