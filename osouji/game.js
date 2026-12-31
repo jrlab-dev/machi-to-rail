@@ -13,6 +13,16 @@ function face(x,y){
  c.beginPath();c.arc(x,y+1,3,.2,2.94);c.lineWidth=1.6;c.strokeStyle=ink;c.stroke()
 }
 const names=['スティック','紙パック','サイクロン','業務用','ロボ'],colors=['#20dacc','#ff7557','#aa7aff','#ffad25','#64b6ff','#ff808e']
+const team=new Image()
+team.src='./team.webp'
+const ready=team.decode().catch(()=>{})
+function hero(i,size){
+ if(!team.naturalWidth)return vac(i)
+ c.imageSmoothingQuality='high'
+ const cell=team.naturalWidth/3
+ const sy=i>=3?cell:0
+ c.drawImage(team,i%3*cell,sy,cell,cell,-size/2,-size/2,size,size)
+}
 function vac(i,t=0){
  const col=colors[i],shell=ramp(-15,-16,23,30,'white',col,col,'#172950'),steel=ramp(-5,0,10,0,'#668caa','white','#5483a3')
  oval(2,9,22,17,'#59372645')
@@ -103,9 +113,10 @@ function beep(f,d=.09){
  o.connect(g);g.connect(ac.destination);o.start();o.stop(t+d)
 }
 $('#audio').onclick=()=>{try{ac??=new AudioContext();ac.resume();sound=!sound;$('#audio').textContent=sound?'音 ON':'音 OFF';beep(550)}catch{}}
+await ready
 const buttons=names.map((name,i)=>{
  const b=document.createElement('button'),icon=document.createElement('canvas')
- icon.width=144;icon.height=116;c=icon.getContext('2d');at(72,56,.22,1.88,()=>vac(i))
+ icon.width=144;icon.height=116;c=icon.getContext('2d');at(72,58,0,1,()=>hero(i,115))
  b.append(icon,name);$('.tools').append(b);b.onclick=()=>select(i);return b
 })
 function hint(msg,d=2){advice=msg;until=now+d}
@@ -136,7 +147,7 @@ function start(n){
   return {x,y,k,j,life:1}
  })
  total=items.length
- buddy.lastChild.textContent=['ぼくは ポコ！ うしろを ついていくよ','ふくろが いっぱいなら もう１回 おしてね','毛が いっぱいでも パワーが おちないよ','ゆっくりだけど ひろく すいこむよ','パンくずは ロボに おまかせ！','ほしの つみきは タップで おかたづけ','ぼくも パンくずを すいこめるよ！','どろには きいろの そうじきだよ','そうじきは いつでも かえられるよ','さいごの おへや！ いっしょに がんばろう'][n]
+ buddy.lastChild.textContent=['ぼくは ポコ！ うしろを ついていくよ','ふくろが いっぱいなら もう１回 おしてね','毛が いっぱいでも パワーが おちないよ','ゆっくりだけど ひろく すいこむよ','パンくずは ロボに おまかせ！','ほしの つみきは タップで おかたづけ','ぼくも パンくずを すいこめるよ！','どろには あおの そうじきだよ','そうじきは いつでも かえられるよ','さいごの おへや！ いっしょに がんばろう'][n]
  $('#stage').textContent=(n+1)+' / '+levels.length+'　'+title
  buttons.forEach((b,i)=>{b.disabled=i>n;b.title=b.disabled?(i+1)+'面から':''})
  select(n>0&&n<5?n-1:lesson);resize();status()
@@ -166,6 +177,7 @@ function collect(d){
  }
 }
 function popup(win){
+ $('#victory').hidden=!win
  keys.clear();pointer=null;target=null;$('#choices').replaceChildren()
  $('h2').textContent=win?(level===9?'ぜんぶ ピカピカ！':'ピカピカ！'):'おへやを えらぼう'
  $('dialog p').textContent=win?'★　★　★　 '+levels[level][0]+' クリア！':''
@@ -272,14 +284,18 @@ function draw(){
  c.globalAlpha=1
  for(const d of items)dirt(d)
  if(!done&&target&&dist(player,target)>40){oval(target.x,target.y,13,13,'#ffffff55',1.5);star(target.x,target.y,9,'white')}
- at(pal.x,pal.y+Math.sin(now*6)*2,Math.sin(now*4)*.17,.76,()=>vac(5))
- at(player.x,player.y,angle,1.14,()=>{
-  if(!done)for(let i=-1;i<=1;i++){let u=(now*3+i*.28)%1;line(i*(18-6*u),-38+u*11,i*(16-6*u),-34+u*11,'#fffbe9cc',2)}
-  vac(tool,now)
+ const walk=target&&dist(player,target)>2&&!done
+ oval(pal.x,pal.y+13,15,5,'#53283944')
+ at(pal.x,pal.y-3+Math.sin(now*6)*1.5,Math.sin(now*4)*.07,1,()=>hero(5,40))
+ const size=[73,76,76,82,70][tool]
+ oval(player.x,player.y+19,27,8,'#592e384d')
+ if(walk)at(player.x,player.y,angle,1,()=>{
+  for(let i=-1;i<=1;i++){let u=(now*3+i*.28)%1;line(i*(21-6*u),-49+u*11,i*(17-6*u),-43+u*11,'#fffbe9ee',3)}
  })
+ at(player.x,player.y-14-(walk?Math.abs(Math.sin(now*11))*3:0),walk?Math.sin(angle)*.1:0,1,()=>hero(tool,size))
  for(const f of fx){const r=f.age*90;star(f.x+Math.cos(f.a)*r,f.y+Math.sin(f.a)*r,10*(1-f.age*2),f.a>3?'#fff':'#ffdf34')}
  if(!done&&combo>1&&now-lastHit<.8){
-  const x=clamp(player.x,65,355),y=Math.max(99,player.y-52)
+  const x=clamp(player.x,65,355),y=Math.max(99,player.y-64)
   rect(x-44,y-16,88,24,12,ink);text(combo+' れんぞく',x,y+1,14,gold)
  }
  if(!done&&level===0&&items.length===total&&!target){
@@ -303,7 +319,7 @@ const buddy=document.createElement('div')
 buddy.id='buddy'
 buddy.innerHTML='<canvas width="104" height="104"></canvas><span></span>'
 room.before(buddy)
-c=buddy.firstChild.getContext('2d');at(52,53,-.18,2,()=>vac(5))
+c=buddy.firstChild.getContext('2d');at(52,52,0,1,()=>hero(5,102))
 start(unlock)
 new ResizeObserver(()=>requestAnimationFrame(resize)).observe(room)
 requestAnimationFrame(frame)
