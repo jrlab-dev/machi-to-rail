@@ -194,8 +194,8 @@ export function transformation(renderer,flash){
   flash.querySelector('.buddy').hidden=!pair
   flash.style.setProperty('--hue',['#469995','#fc2723','#240c26','#164eda','#ffa515','#ff7416'][id])
   const label=flash.querySelector('b'),sub=document.createElement('span')
-  label.textContent=['パック！','サイクロン！','プロ！','スティック！','ロボ！','ハムちゃん！'][id]
-  sub.textContent=['白の紙パック','赤のヒーロー','業務用 クロガネ','青のヒーロー','自動そうじ','おもちゃ掃除機'][id]
+  label.textContent=['パック！','サイクロン！','クロガネ！','スティック！','ロボまる！','ハムちゃん！'][id]
+  sub.textContent=['白い力持ち','赤い竜巻','掃除のプロフェッショナル','青いスピードスター','全自動の相棒','小さな助っ人'][id]
   label.prepend(sub)
   reduced=matchMedia('(prefers-reduced-motion:reduce)').matches
   const duration=reduced?890:1490

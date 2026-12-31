@@ -126,6 +126,7 @@ dialog p{font-size:14px;margin:6px 0 16px}
 #flash em{paint-order:stroke fill;position:absolute;left:58%;opacity:0;color:#fffa80;font-weight:1000}
 #flash i{position:absolute;width:min(70vw,69dvh,430px);aspect-ratio:1;left:0;opacity:0;background:radial-gradient(circle,transparent 45%,white 47%,#ffdc54 49%,transparent 51%)}
 #flash .buddy{margin:0;position:absolute;left:42%;bottom:-12%;width:min(16vw,17dvh,102px);filter:drop-shadow(1px 2px white) drop-shadow(-1px -1px white)}
+#flash[data-id="2"] b span{font-size:.45em;letter-spacing:-.02em}
 #flash[data-id="2"]{border-color:#ff4334}
 #toy{white-space:nowrap}
 @media(max-width:405px){#toy{flex-direction:column;font-size:9px;gap:0}header .row{gap:3px}header button{padding-inline:4px}h1{font-size:clamp(12px,4.3vw,17px)}}
@@ -146,6 +147,6 @@ dialog p{font-size:14px;margin:6px 0 16px}
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
 import './vacuum-audio.mjs?v=suit1'
-import('./living.mjs?v=suit1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import('./living.mjs?v=suit2').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

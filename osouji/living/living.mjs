@@ -1,4 +1,4 @@
-import {transformation} from './transform.mjs'
+import {transformation} from './transform.mjs?v=suit2'
 import * as fx from './vacuum-audio.mjs?v=suit1'
 import {scatter} from './dust.mjs?v=poco1'
 import {cordless,robot} from './duo.mjs'
