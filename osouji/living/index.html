@@ -118,29 +118,34 @@ dialog p{font-size:14px;margin:6px 0 16px}
 #flash{top:32%;height:min(35vw,35dvh,218px);gap:1vw;isolation:isolate;box-shadow:0 5px #201733,0 -5px #211734,0 12px 20px #1d10395c;background-image:repeating-conic-gradient(from 7deg at 31% 53%,#fff3 0deg 4deg,transparent 4.5deg 12deg),linear-gradient(111deg,#ffed782e 32%,#130a4099 70%);}
 #flash::before,#flash::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(154deg,transparent 20%,#fff8 20.3% 21%,transparent 21.3% 75%,#fff6 75.2% 76%,transparent 76.3%),linear-gradient(176deg,transparent 49%,#fff4 50%,transparent 51%);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
 #flash::after{background:radial-gradient(#fff4 1.1px, transparent 1.7px) 0 0/7px 7px;mask-image:linear-gradient(to left,black,transparent 60%)}
-#flash img:first-child,#flash.solo img:first-child{width:min(49vw,50dvh,305px);margin:0;transform:skewX(9deg);filter:drop-shadow(2px 3px white) drop-shadow(-2px -2px white) drop-shadow(0 5px #25182e)}
-#flash b{position:relative;white-space:nowrap;font-size:min(7vw,9dvh,52px);letter-spacing:-.04em;line-height:1.2;-webkit-text-stroke:4px #18112c;text-shadow:1px 4px #171031,2px 6px var(--hue)}
-#flash b span{font-size:.52em;letter-spacing:.03em;color:#ffef73;margin:0 0 .28em}
-#flash .buddy{margin:0;position:absolute;left:42%;bottom:-9%;width:min(16vw,17dvh,102px);filter:drop-shadow(1px 2px white) drop-shadow(-1px -1px white)}
-#flash.solo b{font-size:min(10vw,11dvh,66px)}
-#flash[data-id="2"]{border-color:#ff4334;background-image:repeating-conic-gradient(from 6deg at 30% 50%,#fa17274a 0deg 4deg,transparent 5deg 13deg),linear-gradient(110deg,#10091e,#a01832 36%,#161124 68%)}
-@media(min-aspect-ratio:6/5){#flash{gap:2vw}#flash b{font-size:min(5vw,8dvh,52px)}#flash .buddy{left:44%}}
+
+#flash{top:29%;height:min(47vw,40dvh,272px);gap:0}
+#flash canvas{position:relative;width:min(63vw,62dvh,392px);height:auto;margin-inline:-5%;filter:drop-shadow(0 2px 1px white) drop-shadow(1px 5px 2px #1006228f)}
+#flash b,#flash em{position:relative;white-space:nowrap;font-size:min(6.5vw,7dvh,48px);letter-spacing:-.05em;line-height:1.2;-webkit-text-stroke:3px #18112c;text-shadow:1px 4px #171031,2px 6px var(--hue)}
+#flash b span{font-size:.55em;letter-spacing:.02em;color:#ffef73;margin:0 0 .28em}
+#flash em{paint-order:stroke fill;position:absolute;left:58%;opacity:0;color:#fffa80;font-weight:1000}
+#flash i{position:absolute;width:min(70vw,69dvh,430px);aspect-ratio:1;left:0;opacity:0;background:radial-gradient(circle,transparent 45%,white 47%,#ffdc54 49%,transparent 51%)}
+#flash .buddy{margin:0;position:absolute;left:42%;bottom:-12%;width:min(16vw,17dvh,102px);filter:drop-shadow(1px 2px white) drop-shadow(-1px -1px white)}
+#flash[data-id="2"]{border-color:#ff4334}
+#toy{white-space:nowrap}
+@media(max-width:405px){#toy{flex-direction:column;font-size:9px;gap:0}header .row{gap:3px}header button{padding-inline:4px}h1{font-size:clamp(12px,4.3vw,17px)}}
+@media(min-aspect-ratio:6/5){#flash canvas{margin-inline:-2%}#flash b,#flash em{font-size:min(4.6vw,7dvh,45px)}#flash .buddy{left:45%}#flash i{left:14%}#toy{font-size:11px}header .row{gap:4px}header button{padding-inline:6px}}
 </style>
 <header>
-<div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ポコ</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
+<div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ハムちゃん</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
 <div class="row" style="margin-top:10px"><button id="view">全体</button><small>リビング</small><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
 </header>
-<main id="stage"><div id="flash" aria-hidden="true"><img alt=""><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">リビングを準備中…</div></main>
+<main id="stage"><div id="flash" aria-hidden="true"><canvas></canvas><i></i><em>変身！</em><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">リビングを準備中…</div></main>
 <footer><div id="hint" role="status">床をなぞって おそうじしよう</div><div class="row" id="tools"></div></footer>
 <dialog><button data-sound class="dialog-audio">音を出す</button>
 <small>3600 / 3600　リビング クリア！</small>
 <section><b>すみずみまで</b><img alt="黒いボス掃除機" id="secret"><strong>ピカピカ！</strong></section>
-<p>クロガネは すごい吸引力。<br>ポコまで すいこむから 気をつけて！</p>
+<p>クロガネは すごい吸引力。<br>ハムちゃんまで すいこむから 気をつけて！</p>
 <button id="challenge">クロガネで遊ぶ</button>
 <button id="again">もういちど</button></dialog>
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
-import './vacuum-audio.mjs?v=heroes1'
-import('./living.mjs?v=heroes1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import './vacuum-audio.mjs?v=suit1'
+import('./living.mjs?v=suit1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

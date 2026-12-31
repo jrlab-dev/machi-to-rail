@@ -1,4 +1,5 @@
-import * as fx from './vacuum-audio.mjs?v=heroes1'
+import {transformation} from './transform.mjs'
+import * as fx from './vacuum-audio.mjs?v=suit1'
 import {scatter} from './dust.mjs?v=poco1'
 import {cordless,robot} from './duo.mjs'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
@@ -133,7 +134,7 @@ toy.onclick=()=>{
  collected=0;nextChirp=elapsed+.35
  showHero()
  palEnd=elapsed+8;callReady=elapsed+14
- advice=selected===2?'ポコを すいこまないで！':'ポコも いっしょに すうよ！'
+ advice=selected===2?'ハムちゃんを すいこまないで！':'ハムちゃんも いっしょに すうよ！'
  until=elapsed+2;fx.cue('toy');echoLater(635)
 }
 function follow(dt){
@@ -173,7 +174,7 @@ function animatePal(){
   if(active&&!finished){reply=elapsed;if(e.play)fx.cue('echo',e.hz)}
  }
  toy.disabled=finished||elapsed<callReady
- const label=active?Math.ceil(palEnd-elapsed)+'秒':toy.disabled&&!finished?'あと'+Math.ceil(callReady-elapsed):'ポコ'
+ const label=active?Math.ceil(palEnd-elapsed)+'秒':toy.disabled&&!finished?'あと'+Math.ceil(callReady-elapsed):'ハムちゃん'
  if(toy.lastChild.textContent!==label)toy.lastChild.textContent=label
  if(!pal.root.visible)return
  const echo=elapsed-reply<.33
@@ -230,34 +231,9 @@ function autoAim(){
 function echoLater(hz){
  if(elapsed<palEnd&&echoes.length<4)echoes.push({time:elapsed+.235,hz,play:fx.isOn()})
 }
-const portraits=['bear','red','boss','rabbit','bot'].map(id=>{
- const img=new Image()
- img.src='./hero-'+id+'.svg'
- return img
-})
+const changeSuit=transformation(renderer,$('#flash'))
 function showHero(i){
- const solo=i===undefined,flash=$('#flash'),label=flash.querySelector('b'),art=flash.firstChild
- const pair=!solo&&elapsed<palEnd
- flash.getAnimations({subtree:true}).forEach(a=>a.cancel())
- flash.classList.toggle('solo',solo)
- flash.dataset.id=solo?'poco':i
- art.src=solo?smallPic:portraits[i].src
- flash.querySelector('.buddy').hidden=!pair
- label.textContent=solo?'ポコ':machines[i].name
- const sub=document.createElement('span')
- sub.textContent=solo?'ハムスター掃除機':['怪力ベア','旋風レッド','最強の業務用','電光うさ忍','空飛ぶロボ丸'][i]+(pair?' ＋ ポコ':'')
- label.prepend(sub)
- flash.style.setProperty('--hue',solo?'#ff7812':['#008c80','#f7351a','#310f22','#782ac7','#007cdc'][i])
- const stay='translateX(0) skewX(-9deg)',duration=i===2?1110:970
- if(matchMedia('(prefers-reduced-motion:reduce)').matches){
-  flash.animate([{transform:stay},{transform:stay}],{duration})
-  return
- }
- flash.animate([{transform:'translateX(-110%) skewX(-9deg)'},{transform:stay,offset:.14},{transform:stay,offset:.82},{transform:'translateX(110%) skewX(-9deg)'}],{duration})
- const pose='skewX(9deg) ',entry=solo?'translateY(30%) scale(.5)':[
-  'translateX(-40%) rotate(-20deg)','rotate(-115deg) scale(.3)','translateY(-32%) scale(1.7)','translate(-60%,25%) rotate(-22deg)','translateY(48%) scale(.45)'][i]
- art.animate([{transform:pose+entry,opacity:0,offset:.05},{transform:pose+'scale(1.12)',opacity:1,offset:.23},{transform:pose+'scale(.98)',offset:.33},{transform:pose+'scale(1.05)'}],{duration})
- label.animate([{transform:'translateX(130%)',opacity:0,offset:.1},{transform:'translateX(-6%) scale(1.09)',opacity:1,offset:.26},{transform:'none',offset:.35},{transform:'none'}],{duration})
+ changeSuit.show(i??5,i!==undefined&&elapsed<palEnd)
 }
 function choose(i,silent=false){
  if(rigs[i].ready>elapsed||finished)return
@@ -269,12 +245,12 @@ function choose(i,silent=false){
  if(!silent){
   showHero(i)
   fx.cue('switch',i);echoLater(310+i*110)}
- if(i===2){advice='業務用！ ポコの近くは 気をつけて';until=elapsed+3}
+ if(i===2){advice='業務用！ ハムちゃんの近くは 気をつけて';until=elapsed+3}
  else until=0
 }
 function restart(){
  fx.stop()
- $('#flash').getAnimations({subtree:true}).forEach(a=>a.cancel())
+ changeSuit.stop()
  collected=0;palEnd=callReady=0;stuck=-10;reply=-1;echoes.length=0
  lastSound=-1;heading=trailAt=0;trail.length=0
  dlg.close();elapsed=0;finished=false;until=0;route.length=0;keys.clear();pointId=null
@@ -519,15 +495,16 @@ function paint(dt){
   tip='あと '+dust.left+' 粒　'+(Math.hypot(dx,dz)<.49?'少し はなれて もう一度！':Math.abs(dx)>Math.abs(dz)?dx>0?'右へ →':'← 左へ':dz>0?'下へ ↓':'上へ ↑')
  }
  if(elapsed<until)tip=advice
- if(elapsed<palEnd&&selected!==2)tip='ポコも おそうじ中！　'+collected+'粒'
- else if(collected&&elapsed>=palEnd&&elapsed<palEnd+1.8&&elapsed-stuck>5)tip='ポコが '+collected+'粒 すったよ！'
+ if(elapsed<palEnd&&selected!==2)tip='ハムちゃんも おそうじ中！　'+collected+'粒'
+ else if(collected&&elapsed>=palEnd&&elapsed<palEnd+1.8&&elapsed-stuck>5)tip='ハムちゃんが '+collected+'粒 すったよ！'
  if(rigs[selected].ready>elapsed)tip='いっぱい！ ほかの掃除機に かえよう'
- if(selected===2&&elapsed-stuck<5)tip='ポコが つまった！ あと'+Math.ceil(5-elapsed+stuck)+'秒'
+ if(selected===2&&elapsed-stuck<5)tip='ハムちゃんが つまった！ あと'+Math.ceil(5-elapsed+stuck)+'秒'
  if(finished)tip='すみずみまで ピカピカ！'
  if($('#hint').textContent!==tip)$('#hint').textContent=tip
  if(finished&&elapsed>=dialogAt&&!dlg.open){
   dlg.showModal()
  }
+ changeSuit.render()
  const w=stage.clientWidth,h=stage.clientHeight
  renderer.setViewport(0,h-mainH,w,mainH)
  renderer.render(scene,camera)

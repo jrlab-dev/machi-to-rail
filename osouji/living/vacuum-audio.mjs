@@ -96,13 +96,18 @@ function turbine(){
  for(let i=0;i<3;i++)tone(150,64,.25,.115,.19+i*.16)
 }
 export function drive(...args){if(ctx)motor.drive(...args)}
+function assemble(){
+ click(.32);click(.52);click(.69)
+ puff(420,2500,.32,.21,.38)
+ tone(158,60,.21,.13,.82,'sine',.005)
+}
 export function cue(type,n=0){
  if(!isOn()||!ctx)return
  if(['crumb','fluff','leaf','brush','echo','jam'].includes(type))motor.duck()
  switch(type){
  case 'switch':
   click();click(.068)
-  // Impact lands with the portrait.
+  if(n!==undefined)assemble()
   puff(2350,310,.17,.31,.145)
   tone([169,218,118,340,270][n],68,.18,.12,.19,'sine',.004)
   if(n===3)puff(900,4050,.23,.28,.08)
@@ -137,6 +142,7 @@ export function cue(type,n=0){
   tone(740,1230,.11,.049,.018,'triangle',.01)
   break
  case 'toy':case 'echo':{
+  if(type==='toy')assemble()
   const f=type==='toy'?630:Math.min(1450,n*1.84)
   const d=type==='toy'?.095:.072
   tone(f,f*1.44,d,.079,0,'triangle',.013)
@@ -190,7 +196,7 @@ for(const b of buttons)b.onclick=()=>{
   enabled=!enabled;away=document.hidden
   if(enabled)ctx.resume().catch(fail)
   gateAudio();update()
-  if(enabled)cue('switch',0)
+  if(enabled)click()
  }catch{fail()}
 }
 window.addEventListener('pointerdown',()=>{
