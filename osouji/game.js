@@ -15,8 +15,21 @@ function face(x,y){
 const names=['スティック','紙パック','サイクロン','業務用','ロボ'],colors=['#20dacc','#ff7557','#aa7aff','#ffad25','#64b6ff','#ff808e']
 const team=new Image()
 team.src='./team.webp'
-const ready=team.decode().catch(()=>{})
+const plush=new Image()
+plush.src='./poco.webp'
+const ready=Promise.all([plush,team].map(img=>img.decode().catch(()=>{})))
 function hero(i,size){
+ if(i===5){
+  if(plush.naturalWidth){c.imageSmoothingQuality='high';c.drawImage(plush,-size/2,-size/2,size,size)}
+  else{
+   at(0,0,0,size/50,()=>{
+    for(const x of [-14,14])oval(x,-14,8,8,'#cd8257',1)
+    oval(0,0,21,20,'#faac63',2);oval(0,5,19,13,cream);face(0,0)
+    for(const x of [-5,5])oval(x,16,6,4,'#f43a87',1)
+   })
+  }
+  return
+ }
  if(!team.naturalWidth)return vac(i)
  c.imageSmoothingQuality='high'
  const cell=team.naturalWidth/3
@@ -93,7 +106,7 @@ const levels=[
  ['リビング',0,1,'パンくずは ひとなぞり！','000000'],
  ['たたみのへや',1,1,'のこったら はなれて もう１かい！','110011010'],
  ['ふわふわ絨毯',2,0,'スティックは すばやく おうふく！','220020200'],
- ['どろんこ玄関',3,2,'ポコを よぶと ８びょう ついてくるよ','30300030'],
+ ['どろんこ玄関',3,2,'ポコを よんで おとを まねっこ！','30300030'],
  ['ひろいホール',0,4,'ロボは パンくずを じどうで すうよ','000000000000'],
  ['おもちゃのへや',0,0,'つみきは タップで おかたづけ！','400040004004'],
  ['ねこのおへや',2,3,'業務用は つみきも すうよ！','224020422024'],
@@ -107,7 +120,7 @@ const capacity=[4,8,4,10,5],rest=[2.5,3,4,4.5,3]
 const strength=[1,2,3,5,1],radius=[39,42,43,60,36]
 const shades=['#009d99','#f16b15','#d81538','#1664dc','#efa500','#ea4a91']
 const labels=['スティック','紙パック','サイクロン','業務用','ロボ','ポコ']
-const traits=['はやさ いちばん！','たっぷり ８こ！','つよい すいこみ！','つみきに ちゅうい！','パンくず おまかせ！','８びょう いっしょ！']
+const traits=['はやさ いちばん！','たっぷり ８こ！','つよい すいこみ！','つみきに ちゅうい！','パンくず おまかせ！','ものまね ハムスター']
 let tanks,waits,palEnd,callAgain,cut,blocked,accident,newFriend,bursts
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -115,7 +128,32 @@ const key='osouji.hero.v1',dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(x,l,h)
 let unlock=0
 try{unlock=clamp(parseInt(localStorage.getItem(key))||0,0,levels.length-1)}catch{}
 let level,items,total,tool,player,pal,target,charge,fx,done,now=0,advice='',until=0,angle=0,ac,sound=false,keys=new Set(),pointer=null,combo=0,lastHit=-5
+// Replay only synthesized game cues. The game clock pauses with the room menu.
+const replies=[]
+let replyAt=-1,word=''
+function imitate(){
+ if(now>=palEnd){replies.length=0;return}
+ if(!replies.length||replies[0].at>now||cut)return
+ const {f,d,audible}=replies.shift()
+ replyAt=now
+ word=f<100?'ぷきゅっ':f<350?'きゅっ':f<650?'ピッ！':'ピュイ！'
+ if(!sound||!ac||!audible)return
+ const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime
+ const pitch=Math.min(1520,Math.max(540,f*1.82)),len=Math.min(.2,d*.72+.06)
+ o.type='triangle'
+ o.frequency.setValueAtTime(pitch,t)
+ o.frequency.exponentialRampToValueAtTime(pitch*1.35,t+len*.58)
+ o.frequency.exponentialRampToValueAtTime(pitch*.94,t+len)
+ g.gain.setValueAtTime(.0001,t)
+ g.gain.linearRampToValueAtTime(.036,t+.009)
+ g.gain.exponentialRampToValueAtTime(.0001,t+len)
+ o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+len)
+}
 function beep(f,d=.09){
+ if(now<palEnd&&!cut){
+  const at=Math.max(now+.23,(replies.at(-1)?.at??-1)+.115)
+  if(at<palEnd&&replies.length<4)replies.push({at,f,d,audible:sound})
+ }
  if(!sound||!ac)return
  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime
  o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*1.35,t+d)
@@ -140,8 +178,8 @@ function entrance(i){
 function select(i,initial=false){
  if(done||buttons[i].hidden||buttons[i].disabled||waits[i]>now||(i===5&&callAgain>now))return
  if(i===5){
-  palEnd=now+8+(reduced.matches?.23:.63);callAgain=palEnd+6;pal={x:player.x,y:player.y}
-  entrance(5);hint('ポコが ついてくるよ！');return
+  palEnd=now+8+(reduced.matches?.23:.63);callAgain=palEnd+6;pal={x:player.x+(player.x>210?-52:52),y:player.y}
+  entrance(5);hint('ポコが ８びょう まねっこ！');return
  }
  if(tool===i&&!initial)return
  tool=i;target=null;until=0
@@ -159,7 +197,7 @@ function resize(){
 }
 function start(n){
  dlg.close();level=n;done=false;target=null;charge=100;tanks=capacity.map(()=>0);waits=capacity.map(()=>0)
- palEnd=callAgain=0;cut=accident=newFriend=null;blocked=false;bursts=[];pointer=null;keys.clear();fx=[];combo=0;angle=0;lastHit=-5
+ replies.length=0;replyAt=-1;palEnd=callAgain=0;cut=accident=newFriend=null;blocked=false;bursts=[];pointer=null;keys.clear();fx=[];combo=0;angle=0;lastHit=-5
  trail.length=0;player={x:210,y:377};pal={x:260,y:413}
  const [title,type,lesson,,pattern]=levels[n]
  let counts=[0,0,0,0,0]
@@ -390,16 +428,28 @@ function draw(){
  }
  if(!done&&target&&dist(player,target)>40){oval(target.x,target.y,13,13,'#ffffff55',1.5);star(target.x,target.y,9,'white')}
  const walk=target&&dist(player,target)>2&&!done&&waits[tool]<=now
- if(now<palEnd){
- oval(pal.x,pal.y+13,15,5,'#53283944')
- at(pal.x,pal.y-3+Math.sin(now*6)*1.5,Math.sin(now*4)*.07,1,()=>hero(5,40))
- }
+
  const size=[73,76,76,82,70][tool]
  oval(player.x,player.y+19,27,8,'#592e384d')
  if(walk)at(player.x,player.y,angle,1,()=>{
   for(let i=-1;i<=1;i++){let u=(now*3+i*.28)%1;line(i*(21-6*u),-49+u*11,i*(17-6*u),-43+u*11,'#fffbe9ee',3)}
  })
  at(player.x,player.y-14-(walk?Math.abs(Math.sin(now*11))*3:0),walk?Math.sin(angle)*.1:0,1,()=>hero(tool,size))
+ if(now<palEnd){
+  const age=now-replyAt,talking=age<.38
+  const hop=reduced.matches?0:talking?Math.abs(Math.sin(age*17))*8:Math.sin(now*6)*1.6
+  const tilt=reduced.matches?0:talking?Math.sin(age*26)*.19:Math.sin(now*4)*.06
+  const away=pal.x>210?-1:1
+  const x=clamp(pal.x+(dist(pal,player)<32?away*31:0),31,389)
+  oval(x,pal.y+14,18,5,'#53283944')
+  at(x,pal.y-7-hop,tilt,1,()=>hero(5,56))
+  if(talking&&!done){
+   const bx=clamp(x+away*15,49,371),by=Math.max(81,pal.y-61)
+   rect(bx-37,by-14,74,27,13,'#fff9e4',2)
+   text(word,bx,by+5,15,'#a91e59')
+   star(bx+away*34,by-10,8,gold)
+  }
+ }
  for(const d of items)if(d.inside&&d.k!==4){
   const x=clamp(d.x+30,27,393),y=Math.max(96,d.y-29)
   rect(x-23,y-14,46,24,10,ink);text('あと'+Math.ceil(d.hp/strength[tool]),x,y+3,13,cream)
@@ -427,6 +477,7 @@ function frame(ms){
  if(!dlg.open){
   now+=dt
   for(let n=Math.ceil(dt*90);n>0;n--)step(dt/Math.ceil(dt*90))
+  imitate()
   fx=fx.filter(f=>(f.age+=dt)<.5)
   draw();status()
  }
