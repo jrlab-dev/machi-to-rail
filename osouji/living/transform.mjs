@@ -1,5 +1,5 @@
 import {T,scene} from './room.mjs'
-import {suit,pose} from './hero-models.mjs?v=dock2'
+import {suit,pose} from './hero-models.mjs?v=faces3'
 const pi=Math.PI
 // Build the final display from the very same geometry as the playable cleaner.
 function appliance(id,rig,pal){

@@ -36,9 +36,10 @@ const mats={
   outgoingLight+=vec3(.1)*win+vec3(.05)*rim+vec3(.03)*slit;`),
  soft:finish('soft',{roughness:.66,metalness:0},`
   outgoingLight=mix(outgoingLight,diffuseColor.rgb,.34)+diffuseColor.rgb*vec3(.26,.1,.05)*rim;`),
- hair:finish('hair',{roughness:.44,metalness:.02},`
-  float sheen=smoothstep(.2,.42,rv.y)*(1.-smoothstep(.5,.78,rv.y));
-  outgoingLight+=vec3(.15,.085,.055)*sheen+vec3(.13,.09,.07)*win+diffuseColor.rgb*rim;`),
+ hair:finish('hair',{roughness:.72,metalness:0},`
+  float sheen=smoothstep(.1,.45,rv.y)*(1.-smoothstep(.5,.9,rv.y));
+  outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.2,.55);
+  outgoingLight+=vec3(.09,.047,.05)*sheen+vec3(.045,.022,.022)*win+diffuseColor.rgb*.6*rim;`),
  glass:finish('glass',{roughness:.08,metalness:0,transparent:true,depthWrite:false,opacity:.2},`
   outgoingLight=mix(outgoingLight,vec3(.94,.97,1.),.6);
   diffuseColor.a=clamp(.05+.34*win+.2*slit+.35*rim,0.,.6);`),
@@ -251,13 +252,13 @@ function hose(k,pts,r,n){
 
 // Joints measured from the illustration. arms: shoulder, elbow, wrist, hand. legs: hip, knee, ankle, foot x.
 const cast=[
- {c:'#0b3df0',d:'#0726a0',light:'#d9f0ff',head:[.30,2.64,.06],tilt:-.09,x:.24,chest:1.68,belt:[1.29,.47,.40,.135],
+ {c:'#0b3df0',d:'#0726a0',light:'#d9f0ff',head:[.30,2.64,.06],tilt:-.22,x:.24,chest:1.68,belt:[1.29,.47,.40,.135],
   arm:.145,fist:.43,leg:.185,foot:[.38,.46],lift:[1.2,.6],
   arms:[[[-.28,1.88,.02],[-.33,2.2,.2],[-.57,2.6,.32],[-.72,2.86,.36]],[[.77,1.88,.02],[.9,1.46,.1],[1.05,1.66,.32],[1.14,1.84,.36]]],
   legs:[[[-.03,1.06,0],[-.34,.8,.08],[-.63,.45,.02],-.72],[[.48,1.05,0],[.71,.77,.08],[.83,.43,.02],.88]],
   wheels:[[-.5,1.17,.14,.27],[.82,1.15,.1,.22]],
   hose:[[-.1,1.9,-.42],[-.5,2.06,-.36],[-.93,1.93,-.3],[-1.08,1.54,-.26],[-.93,1.2,-.2],[-.55,1.1,-.12]]},
- {c:'#ea0c1c',d:'#8c0511',light:'#ffe3da',head:[.22,2.71,.06],tilt:.02,x:.22,chest:1.7,belt:[1.27,.49,.41,.135],
+ {c:'#ea0c1c',d:'#8c0511',light:'#ffe3da',head:[.22,2.71,.06],tilt:.01,x:.22,chest:1.7,belt:[1.27,.49,.41,.135],
   arm:.158,fist:.46,leg:.195,foot:[.42,.48],lift:[1.2,.7],
   arms:[[[-.3,2.0,.02],[-.64,2.32,.2],[-.95,2.72,.32],[-1.05,2.94,.36]],[[.74,1.98,.02],[.85,1.58,.1],[1.09,1.84,.3],[1.19,2.1,.34]]],
   legs:[[[-.1,1.02,0],[-.49,.82,.08],[-.86,.47,.02],-.97],[[.47,1.02,0],[.62,.8,.08],[.75,.45,.02],.80]],
@@ -587,8 +588,60 @@ function waist(hero){
  return o
 }
 
-function childFace(hero,g,b){
- const girl=hero.id===0,flat=b.k('flat'),tone=girl?'#ffd3b4':'#ffc9a2',brown=girl?'#3f241b':'#33211c'
+// Reuse the illustrated expressions on the curved skin. The hair and ears
+// remain separate volumes and the head can still turn through a full circle.
+const portraits=await new T.TextureLoader().loadAsync(new URL('./squad.webp',import.meta.url).href).catch(()=>null)
+if(portraits)portraits.colorSpace=T.SRGBColorSpace
+function portraitSkin(g,b,girl){
+ const f=form(.593,.625,.543,{p:.9,q:.94,w:t=>1+.04*bell(t+.46,.28)})
+ const geo=f.geo(96,72),pos=geo.attributes.position
+ const uv=[],colors=[],blend=[]
+ const roll=girl?.22:-.01,cs=Math.cos(roll),sn=Math.sin(roll)
+ const cx=girl?296:794,cy=girl?158:139
+ const peach=new T.Color('#ffcbab'),shadow=new T.Color('#a35044')
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+  const a=x*cs+y*sn,d=x*sn-y*cs
+  // Compensate for the slight downward view of the orthographic camera.
+  const u=cx+(a-.0026*z)*116,vv=cy+(.9905*d+.0814*z)*116
+  uv.push(u/1536,1-vv/1024)
+  // Fade into the modeled jaw before the illustration reaches the raised arm.
+  const jaw=Math.hypot(x/.54,Math.min(0,y+.12)/.435)
+  const guard=girl?ramp((y+.40+.31*x)/.1+1.0):1
+  const weight=guard*ramp((1.01-jaw)/.14)*ramp((z-.04)/.16)*ramp((.545-.1*ramp((-y-.095)/.165)-Math.abs(x))/.060)*ramp((y+.545)/.085)*ramp((.49-y)/.12)
+  blend.push(weight)
+  const tone=peach.clone().lerp(shadow,.52*ramp((Math.abs(x)-.43)/.19)+.68*ramp((-y-.32)/.31)+.47*ramp((y-.09)/.32))
+  colors.push(tone.r,tone.g,tone.b)
+  if(z>0){
+   const nose=.05*bell(u-(girl?294:798),5)*bell(vv-(girl?174:156),5)
+   const cheek=.016*bell(Math.abs(x)-.37,.14)*bell(y+.19,.14)
+   pos.setZ(i,z+(nose+cheek)*weight)
+  }
+ }
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.setAttribute('artWeight',new T.Float32BufferAttribute(blend,1))
+ geo.computeVertexNormals()
+ const mat=new T.MeshBasicMaterial({vertexColors:true,map:portraits})
+ mat.onBeforeCompile=s=>{
+  s.vertexShader='attribute float artWeight; varying float vInk;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vInk=artWeight;')
+  s.fragmentShader='varying float vInk;\n'+s.fragmentShader.replace('#include <map_fragment>','').replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec4 painted=texture2D(map,vMapUv);
+   diffuseColor.rgb=mix(diffuseColor.rgb,painted.rgb,vInk*painted.a);`)
+ }
+ g.add(new T.Mesh(geo,mat))
+ const k=b.k('soft')
+ for(const side of [-1,1]){
+  k.ball('#ffbf98',side*.57,-.301,.112,.126,.172,.093,0,0,-side*.28)
+  k.ball('#cd6545',side*.575,-.292,.15,.083,.117,.066,0,0,-side*.28)
+  k.ball('#ffad80',side*.561,-.331,.184,.047,.062,.037,0,0,-side*.48)
+  k.ball('#ffa982',side*.584,-.363,.17,.055,.062,.038)
+ }
+}
+// Keep the previous modeled expressions if the texture is unavailable.
+function fallbackFace(g,b,girl){
+ const flat=b.k('flat'),tone=girl?'#ffd3b4':'#ffc9a2',brown=girl?'#3f241b':'#33211c'
  const f=form(.6,.6,.55,{p:.93,q:.96,w:t=>1+.075*bell(t+.34,.4)})
  const art={p:[],c:[],x:[]},y=girl?-.03:-.06,w=.138,h=girl?.165:.151,slant=girl?.02:.07
  // Warm shadow under the fringe, round the sockets, jaw and sides; blush melts into it.
@@ -637,39 +690,82 @@ function childFace(hero,g,b){
  const paint=solid(art.p,art.x)
  paint.setAttribute('color',new T.Float32BufferAttribute(art.c,3))
  g.add(new T.Mesh(paint,mats.flat))
+}
+function childFace(hero,g,b){
+ const girl=hero.id===0
+ if(portraits)portraitSkin(g,b,girl)
+ else fallbackFace(g,b,girl)
  // A fitted cap first, then separate locks over it.
  const scalp=form(.65,.66,.6),k=b.k('hair'),on=(x,y,l=.03)=>v(x,y,scalp.surf(x,y)+l)
  k.add(shell(.65,.66,.62,s=>s>0?1.78-.9*s**1.3:1.78-.75*s),girl?'#2e1a13':'#1a1110',0,0,0)
- const shades=girl?['#301b14','#3b2219','#281610']:['#1e1513','#281c19','#160f0e']
+ const shades=girl?['#2d1714','#371d19','#25120f']:['#231413','#2d1b19','#1b0f0e']
+ // Hair-only lock: slim buried root, soft belly, fine grooves running along its length.
+ const lock=(k,color,pts,w,h,n=12,_=0,sharp=1)=>{
+  const curve=new T.CatmullRomCurve3(pts),p=[],x=[],m=20
+  n=Math.max(n,12)
+  for(let i=0;i<=n;i++){
+   const s=i/n,o=curve.getPoint(s),t=curve.getTangent(s)
+   const r=s<.4?.08+.92*Math.sin(s/.4*pi/2):Math.max(.015,Math.cos((s-.4)/.6*pi/2)**sharp)
+   const e=o.clone().normalize().multiplyScalar(1.5).add(v(0,0,.5))
+   e.addScaledVector(t,-e.dot(t)).normalize()
+   const q=t.clone().cross(e)
+   for(let j=0;j<m;j++){
+    const a=j/m*2*pi,g=1+.033*Math.cos(6*a+.65*s)+.02*Math.cos(3*a+s)
+    p.push(...o.clone().addScaledVector(q,Math.cos(a)*w*r*g).addScaledVector(e,Math.sin(a)*h*r*g).toArray())
+    if(i<n){const c=i*m+j,d=i*m+(j+1)%m;x.push(c,c+m,d,d,c+m,d+m)}
+   }
+  }
+  k.add(solid(p,x),color,0,0,0)
+ }
+ const crown=(x,z)=>v(x,.67*Math.sqrt(Math.max(0,1-(x/.65)**2-(z/.62)**2)),z)
+ for(const a of [-1,1]){
+  // Combed strands over the cap knit the roots together.
+  for(let n=0;n<5;n++){
+   const z=.24-n*.15
+   lock(k,shades[n%3],[crown(a*.01-.05,z),crown(a*.3,z*.95),crown(a*.5,z*.7),crown(a*.6,z*.35)],.115,.035)
+  }
+  if(girl){
+   // Cheek-framing side hair, in front of the ears.
+   lock(k,shades[1],[v(a*.46,.42,.3),v(a*.61,.12,.26),v(a*.6,-.16,.27),v(a*.455,-.42,.31)],.085,.045)
+   lock(k,shades[2],[v(a*.5,.4,.2),v(a*.64,.08,.15),v(a*.65,-.22,.16),v(a*.54,-.56,.22)],.06,.04)
+  }else for(const [z,y] of [[.16,-.22],[.03,.0],[-.13,-.24]])
+   lock(k,shades[z>0?1:2],[v(a*.46,.45,z),v(a*.63,.24,z),v(a*.68,.06,z),v(a*(z>.1?.61:.7),y,z+.02)],.135,.055)
+ }
  const fringe=girl?[
-  [-.02,.63,-.24,.44,-.34,.13,.115],[.02,.64,-.11,.42,-.17,.11,.1],[.05,.64,.02,.42,-.02,.10,.09],
-  [.07,.64,.15,.44,.13,.14,.095],[.08,.63,.29,.44,.33,.13,.11],[-.06,.62,-.44,.4,-.5,.02,.12],[.12,.62,.45,.4,.5,.02,.12],
-  [-.3,.52,-.6,.16,-.54,-.36,.085],[.32,.52,.6,.16,.54,-.36,.085],[-.4,.46,-.62,.02,-.6,-.52,.06],[.4,.46,.62,.02,.6,-.52,.06]
+  [-.16,.62,-.39,.5,-.54,.35,.1],[-.14,.63,-.28,.53,-.38,.41,.09],[-.12,.63,-.14,.5,-.12,.33,.09],[-.1,.63,-.02,.47,.065,.164,.116],
+  [-.08,.63,.12,.5,.17,.31,.1],[-.06,.63,.28,.52,.36,.34,.1],[-.2,.6,-.51,.37,-.59,.02,.09],[-.02,.62,.48,.42,.59,.02,.1]
  ]:[
-  [-.05,.62,-.34,.5,-.54,.2,.12],[0,.64,-.2,.47,-.36,.27,.115],[.04,.64,-.04,.44,-.1,.09,.11],[.05,.64,.1,.46,.04,.17,.09],
-  [.1,.63,.26,.49,.2,.28,.11],[.14,.6,.45,.46,.54,.2,.12],[-.42,.44,-.64,.1,-.58,-.26,.08],[.44,.44,.64,.1,.58,-.26,.08]
+  [.1,.63,-.3,.54,-.58,.18,.15],[.13,.63,-.16,.52,-.42,.29,.138],[.15,.63,-.013,.46,-.126,.104,.159],[.17,.63,.13,.45,.02,.2,.12],
+  [.18,.62,.35,.48,.4,.26,.13],[.2,.6,.47,.4,.57,.14,.12],[-.42,.44,-.64,.1,-.58,-.26,.08],[.44,.44,.64,.1,.58,-.26,.08]
  ]
  fringe.forEach((p,n)=>lock(k,shades[n%3],[on(p[0],p[1]),on(p[2],p[3],.05),on(p[4],p[5],.035+.01*(n%2))],p[6],.045,9,8,girl?.75:1.15))
  if(girl){
   for(const a of [-1,1]){
    for(let n=0;n<10;n++){
-    const u=n/9,z=-.1+.13*Math.sin(n*2.4)
-    lock(k,shades[n%3],[v(a*.57,.42,-.08),v(a*(.88-.12*u),.68-.24*u,z),v(a*(1.23-.38*u),.42-.2*u,z*1.3),
-     v(a*(1.32-.48*u),-.02-.12*u,z*1.2),v(a*(1.17-.4*u+.09*Math.sin(n*2.4)),-.38-.16*Math.sin(pi*u),z)],.135,.11,13,8,1.05)
+    // Inner to outer strands; the raised side hangs lower in head space.
+    const u=n/9,z=-.1+.13*Math.sin(n*2.4),drop=a<0?-.3:0
+    lock(k,n%4===1?'#40231e':shades[n%3],[v(a*.57,.42,-.08),v(a*(.8+.12*u),.5+.22*u+drop*.2,z),v(a*(.95+.4*u),.24+.24*u+drop*.5,z*1.3),
+     v(a*(.98+.46*u),-.08+.14*u+drop*.8,z*1.2),v(a*(.9+.44*u),-.38+.1*u+.05*Math.sin(n*2.4)+drop,z)],.15,.11,13,8,.8)
    }
    const y=b.k('paint')
    for(const [q,w,z,r] of [[.6,.53,.1,.085],[.66,.40,.13,.09],[.60,.27,.1,.08],[.7,.48,-.08,.085],[.68,.3,-.06,.08]])y.ball(gold,a*q,w,z,r,r,r,0,0,0,16)
   }
  }else{
-  const tips=[[-.86,-.04],[-.93,.24],[-.83,.52],[-.58,.8],[-.2,1.0],[.2,.97],[.54,.83],[.82,.58],[.95,.27],[.9,-.05],[.76,-.34],[-.74,-.32]]
-  tips.forEach(([x,y],n)=>{
-   const w=n>9?.1:.16,z=n>9?-.16:.06*Math.sin(n*2.1),s=x<.1?-.1:.1,l=n%2?.94:1.04
-   lock(k,shades[n%3],[v(x*.34,y*.34+.06,z+.14),v(x*.7+y*s,y*.7+.1-x*s,z+.12),v(x*l-y*s*.6,y*l+x*s*.6,z)],w,.085,11,8,1.25)
-   if(n<10)lock(k,shades[(n+1)%3],[v(x*.3,y*.3,-.3),v(x*.66-y*.1,y*.66+x*.1,-.34),v(x*.9-y*.2,y*.9+x*.2,-.36)],w,.1,8,8,1.2)
+  // Middle and tip of each silhouette lock, traced from the illustration.
+  const tips=[[-.68,.08,-.95,-.06],[-.69,.34,-.94,.28],[-.6,.55,-.87,.54],[-.42,.72,-.76,.84],[-.14,.8,-.46,.98],[.34,.74,.66,.7],
+   [.57,.55,.95,.38],[.69,.28,.95,.0],[.67,.04,.8,-.26],[.62,-.1,.59,-.46],[-.64,-.04,-.73,-.3]]
+  tips.forEach(([x,y,p,q],n)=>{
+   const low=n>7,w=low?.12:.18,z=low?-.16:.05*Math.sin(n*2.1)
+   // Each arc leaves the part, rides over the cap, then bows out to its tip.
+   const root=crown(.12+x*.25,z*.5+.08),side=v(x,y,z+.06)
+   lock(k,shades[n%3],[root,mid(root,side,.5).setLength(.71),side,v((x+p)/2,(y+q)/2+(low?0:.025),z+.04),v(p,q,z)],w,.075,16,8,1.4)
+   if(!low)lock(k,shades[(n+1)%3],[crown(x*.4,-.3),v(x*.92,y*.92,-.34),v(p*.86,q*.86,-.38)],w,.1,12,8,1.2)
   })
+  lock(k,shades[0],[v(.16,.46,.28),v(.17,.77,.21),v(.09,.95,.17),v(-.11,1.04,.16)],.125,.063,16,8,1.15)
+  lock(k,shades[1],[v(.14,.57,.32),v(.02,.74,.33),v(-.31,.82,.27),v(-.53,.99,.16)],.12,.05,16,8,1.18)
   // Upper layer sweeping off the crown.
-  for(const [x,y,s,t,q,w] of [[-.1,.58,-.42,.68,-.72,.4],[-.02,.62,-.24,.82,-.5,.68],[.08,.62,.02,.88,-.06,.86],[.14,.6,.36,.8,.5,.7],[.2,.56,.5,.64,.77,.36]])
-   lock(k,shades[1],[v(x,y,.26),v(s,t,.3),v(q,w,.2)],.115,.055,10,8,1.2)
+  for(const [s,t,q,w] of [[-.34,.64,-.82,.36],[-.24,.76,-.7,.72],[-.06,.8,-.42,.94],[.42,.66,.8,.4]])
+   lock(k,t>.7?'#3a2320':shades[1],[v(.15,.6,.24),v(s*.5+.07,t/2+.36,.3),v(s,t,.28),v(q,w,.18)],.15,.05,16,8,1.4)
  }
 }
 function bossFace(hero,g,b){

@@ -23,16 +23,21 @@ figure:first-child{width:min(46vw,21dvh)}
 figure:last-child{width:min(96vw,45dvh,calc(79dvh - 180px))}
 }
 @media(max-height:510px){section{width:min(96dvh,calc(200dvh - 312px))}small{display:none}body{gap:3px}h1{font-size:18px}button,a{padding:6px 12px}}
+@media(max-aspect-ratio:4/5){
+ .closeup figure{width:min(92vw,calc(50dvh - 128px))}
+}
+.closeup canvas{border-radius:16px;background:#ffffff0a}.closeup figcaption{padding-top:3px}
+@media(min-aspect-ratio:4/5){.closeup section{gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <h1>おそうじヒーロー</h1>
 <section><figure><div></div><figcaption>お手本のイラスト</figcaption></figure>
 <figure><canvas></canvas><figcaption>3D　左右にスワイプ</figcaption></figure></section>
 <nav><button>‹ 前へ</button><button>正面</button><button>次へ ›</button></nav>
-<a href="./?v=dock2">リビングで遊ぶ</a>
+<a href="./?v=faces3">リビングで遊ぶ</a>
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
 import {T,scene} from './room.mjs'
-import {suit,pose} from './hero-models.mjs?v=dock2'
+import {suit,pose} from './hero-models.mjs?v=faces3'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
 const camera=new T.OrthographicCamera(-2.23,2.23,2.23,-2.23,.1,20)
@@ -43,16 +48,35 @@ key.position.set(3,5,4);edge.position.set(-2,3,-3)
 space.add(key,edge,new T.HemisphereLight(0xfffaff,0xe1b29a,1.37))
 const names=['パワーフィルター','サイクロン','ブラックホール','スティックコードレス','オートロボ','ハムちゃん']
 const actors=[]
-let id=0,actor,x,angle
-function draw(){renderer.render(space,camera)}
+const face=new URLSearchParams(location.search).get('face')
+const count=face?2:6
+if(face){
+ document.body.classList.add('closeup')
+ camera.zoom=2.23/1.1
+ camera.updateProjectionMatrix()
+}
+let id=face==="red"?1:0,actor,x,angle
+function draw(){
+ if(face){
+  const center=actor.head.g.getWorldPosition(new T.Vector3())
+  camera.position.copy(center).add(new T.Vector3(0,.67,8))
+  camera.lookAt(center)
+ }
+ renderer.render(space,camera)
+}
 function show(step){
  if(actor)space.remove(actor.root)
- id=(id+step+6)%6
+ id=(id+step+count)%count
  actor=actors[id]??=suit(id)
  pose(actor,.25,0);actor.root.rotation.y=0
  space.add(actor.root)
- document.querySelector('h1').textContent=(id+1)+' / 6　'+names[id]
- document.querySelector('div').style.backgroundPosition=(id%3)*50+'% '+(id<3?0:100)+'%'
+ document.querySelector('h1').textContent=(id+1)+' / '+count+'　'+names[id]
+ const picture=document.querySelector('div').style
+ if(face){
+  const size=2.2*116
+  picture.backgroundSize=153600/size+'% '+102400/size+'%'
+  picture.backgroundPosition=((id?794:296)-size/2)*100/(1536-size)+'% '+((id?139:158)-size/2)*100/(1024-size)+'%'
+ }else picture.backgroundPosition=(id%3)*50+'% '+(id<3?0:100)+'%'
  document.body.style.setProperty('--tint',['#275bb3','#a52f4a','#742e50','#456a93','#936421','#b55221'][id])
  draw()
 }
