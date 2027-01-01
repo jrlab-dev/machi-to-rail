@@ -1,6 +1,7 @@
 // Each board is a separate, shareable URL. Only construct the chosen floor.
 export const rooms=[
  {id:'simple',name:'シンプル',count:30,sand:0,tip:'床をなぞろう！ 軽いゴミは一度でOK',detail:'広い板の間で、掃除機の動かし方を練習。'},
+ {id:'tea',name:'お茶の間',count:36,sand:0,tip:'横になぞって 座卓の下は「家具の下」！',detail:'おやつの食べこぼし。白で座卓の下まで吸おう。'},
  {id:'tatami',name:'畳',count:55,sand:0,tip:'畳の目にそって 左右になぞろう！',detail:'横に吸うとよく取れるよ。座卓の下は白かロボ。'},
  {id:'carpet',name:'絨毯',count:68,sand:0,tip:'毛がからむよ！ 同じ道を行ったり来たり',detail:'ふわふわの毛を往復で。黒なら一度で吸えるよ。'},
  {id:'shoes',name:'土足',count:85,sand:24,tip:'くつの跡は 赤か黒で吸い取ろう！',detail:'玄関に砂の足跡がいっぱい。左右の電源を使おう。'},
@@ -8,7 +9,7 @@ export const rooms=[
 ]
 export const room=rooms.find(r=>r.id===new URLSearchParams(location.search).get('stage'))||rooms.at(-1)
 export const number=rooms.indexOf(room)+1
-export const simple=room.id==='simple',tatami=room.id==='tatami',carpet=room.id==='carpet',shoes=room.id==='shoes'
+export const simple=room.id==='simple',tatami=room.id==='tatami'||room.id==='tea',carpet=room.id==='carpet',shoes=room.id==='shoes'
 export function surface(c){
  let seed=73
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)

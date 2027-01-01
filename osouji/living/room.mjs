@@ -1,4 +1,4 @@
-import {surface,tatami,carpet,shoes,simple} from './rooms.mjs?v=rooms1'
+import {surface,tatami,carpet,shoes,simple} from './rooms.mjs?v=balance1'
 import * as T from 'three'
 import {kit} from '../../play/arcade-kit.mjs'
 import {studio} from '../../play/arcade-look.mjs'

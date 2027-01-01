@@ -1,4 +1,4 @@
-import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=rooms1'
+import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=balance1'
 import {T,scene,rnd} from './room.mjs'
 
 // Logical cells only control density. Contact and flight are per grain.
@@ -27,6 +27,12 @@ export function scatter(free,underFurniture){
    }
    const kind=Math.floor(rnd()*palette.length),size=.012+rnd()**2*.021
    if(simple){x*=.75;z=z*.63+.33}
+   if(room.id==='tea'){
+    // Short trails along the weave, one between the table legs.
+    x=(col-2.5+(rnd()-.5)*.96)*(row===2?.15:.8)
+    z=[-2.23,-1.56,-.53,.57,1.49,2.33][row]+(rnd()-.5)*.72
+    if(!free(x,z)){x*=.72;z=Math.max(z,-2.22)}
+   }
    const type=n<room.sand?1:underFurniture(x,z)?2:0
    const pile=type===1?piles[col%piles.length]:null
    if(shoes&&pile){

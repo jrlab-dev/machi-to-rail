@@ -202,7 +202,8 @@ dialog[data-lost] #again{background:#077e74}
 #choices span{color:#465e5b;font-size:12px;line-height:1.4;font-weight:600}
 #choices .simple,#choices .living{background:repeating-linear-gradient(#e5b17c 0 7px,#d49a62 7px 8px,#f7d196 8px 15px,#d59d66 15px 16px)}
 #choices .living:before{content:"";display:block;margin:7px;width:40px;height:16px;border-radius:6px;background:#42afaa;border-bottom:5px solid #1f737d;box-shadow:0 18px 0 -4px #9c5b34}
-#choices .tatami{background:repeating-linear-gradient(90deg,#226258 0 3px,transparent 3px 25px),repeating-linear-gradient(#adb96a 0 1px,#d1d787 1px 3px)}
+#choices .tea:before{content:"";display:block;margin:14px 8px;background:#965131;border-radius:5px;height:23px;box-shadow:0 3px #512f22}
+#choices .tea,#choices .tatami{background:repeating-linear-gradient(90deg,#226258 0 3px,transparent 3px 25px),repeating-linear-gradient(#adb96a 0 1px,#d1d787 1px 3px)}
 #choices .carpet{background:repeating-linear-gradient(45deg,#a33250 0 6px,#c0515f 6px 9px);border:5px double #efbe7a}
 #choices .shoes{background:repeating-conic-gradient(#96b4bc 0 25%,#e1eff2 0 50%) 0 / 26px 26px}
 #note{font-size:12px}
@@ -260,7 +261,7 @@ body.intro #toy.recommend{background:#ffcb56;box-shadow:0 0 0 2px #e48418}
  <div class="course">本編</div><nav></nav>
  <div id="note">各ステージ 90秒 ・ 選ぶと最初から</div>
 </dialog>
-<script type="importmap">{"imports":{"./room.mjs":"./room.mjs?v=rooms1","three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
+<script type="importmap">{"imports":{"./room.mjs":"./room.mjs?v=balance1","three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
 import './vacuum-audio.mjs?v=ham3'
 const start=new URL(location.href)
@@ -269,6 +270,6 @@ if(!start.searchParams.has('stage')){
  start.searchParams.set('lesson','1')
  history.replaceState(null,'',start)
 }
-import('./living.mjs?v=step1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import('./living.mjs?v=balance1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

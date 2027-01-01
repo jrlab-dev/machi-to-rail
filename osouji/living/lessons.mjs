@@ -9,6 +9,10 @@ export const lessons=[
  ['コードレス','白に変身！ 右はしまで ひとっ走り！'],
  ['おまかせ','オートロボに ハートをまかせよう！']
 ]
+const hills={2:[[-1.05,.64],[1.05,.64]],5:[[-.8,.48]],6:[[-1.07,.92],[.66,.1]]}
+export function nearbyHill(n,x,z){
+ return hills[n]?.find(([u,v])=>Math.hypot(x-u,z-v)<.45)
+}
 export function pattern(n){
  let seed=873+n
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -32,7 +36,7 @@ export function pattern(n){
  }
  switch(n){
   case 1:line([[0,1.48],[0,-.65]],100,.16);break
-  case 2:mound(-1.05,.64,80);mound(1.05,.64,80);break
+  case 2:for(const p of hills[n])mound(...p,80);break
   case 3:line([[0,1.55],[-1.1,.85],[.95,.17],[-.97,-.57]],72);break
   case 4:{
    const star=Array.from({length:11},(_,j)=>{
@@ -41,8 +45,8 @@ export function pattern(n){
    })
    line(star,28,.115);break
   }
-  case 5:mound(-.8,.48,144,true);break
-  case 6:line([[0,1.58],[-1.07,.92],[.66,.1]],88);mound(-1.07,.92,100,true);mound(.66,.1,100,true);break
+  case 5:mound(...hills[n][0],144,true);break
+  case 6:line([[0,1.58],...hills[n]],88);for(const p of hills[n])mound(...p,100,true);break
   case 7:line([[-.98,1.18],[1.99,1.18],[1.99,-.44],[-.75,-.44]],145,.12);break
   case 8:{
    const heart=Array.from({length:65},(_,j)=>{

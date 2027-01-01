@@ -1,10 +1,10 @@
-import {lessons,pattern} from './lessons.mjs?v=step1'
+import {lessons,pattern,nearbyHill} from './lessons.mjs?v=balance1'
 import {helperPath} from './ham-route.mjs?v=ham3'
-import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=rooms1'
+import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=balance1'
 import {reach,connect,outlets} from './power.mjs?v=plug1'
 import {transformation} from './transform.mjs?v=ham3'
 import * as fx from './vacuum-audio.mjs?v=ham3'
-import {scatter} from './dust.mjs?v=step1'
+import {scatter} from './dust.mjs?v=balance1'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
 import {T,kit,scene,legs,covers,model,shadow} from './room.mjs'
@@ -18,7 +18,7 @@ function address(r,step=0){
  const url=new URL(location.href)
  if(step)url.searchParams.set('lesson',step)
  else url.searchParams.delete('lesson')
- url.searchParams.set('v','step1');url.searchParams.set('stage',r.id)
+ url.searchParams.set('v','balance1');url.searchParams.set('stage',r.id)
  if(fx.muted())url.searchParams.set('sound','0')
  else url.searchParams.delete('sound')
  return url.href
@@ -387,7 +387,7 @@ function showLesson(){
  $('#sand').hidden=lesson!==5&&lesson!==6
  toy.hidden=lesson<4
  for(const [i,r] of rigs.entries()){
-  r.button.hidden=i===2||i===3&&lesson<7||i===4&&lesson<8
+  r.button.hidden=i===2||i===1&&lesson<5||i===3&&lesson<7||i===4&&lesson<8
   r.button.classList.toggle('recommend',i===({5:1,6:1,7:3,8:4})[lesson])
  }
  toy.classList.toggle('recommend',lesson===4)
@@ -409,6 +409,7 @@ function restart(){
  pos.set(0,0,1.81);body.set(.49,0,2.65)
  for(const r of rigs){r.ready=r.load=0;r.head.rotation.y=0;if(r.cell){r.cell.level=1;r.cell.empty=false}}
  if(lesson)showLesson()
+ else bossKey.hidden=simple||tatami
  dust.reset(lesson?pattern(lesson):null)
  choose(0,true)
  $('#score').textContent='0 / '+dust.total;$('#fill').style.width='0%'
@@ -458,9 +459,9 @@ function result(){
  dlg.querySelector('strong').textContent=lost?'時間切れ！':'ピカピカ！'
  $('#next').hidden=$('#secret').hidden=$('#challenge').hidden=lost
  dlg.querySelector('p').textContent=lost?(dust.remaining[1]?(shoes?'足あとを押して赤か黒で吸おう！':'重い砂を押すと赤か黒が砂へ向かうよ！'):dust.remaining[2]?'家具の下を押して、白かロボで吸おう！':room.tip):room.name+' クリア！'
+ if(bossKey.hidden)$('#secret').hidden=$('#challenge').hidden=true
  if(lesson&&!lost){
-  $('#secret').hidden=$('#challenge').hidden=true
-  dlg.querySelector('p').textContent='8面クリア！ 本編で黒のブラックホールも使えるよ'
+  dlg.querySelector('p').textContent='8面クリア！ 本編の絨毯でブラックホール登場！'
  }
  if(lesson&&lost)dlg.querySelector('p').textContent=lessons[lesson-1][1]
  dlg.showModal()
@@ -530,6 +531,8 @@ function blocked(target){
  }else notice='ここはコードレスで行こう！'
 }
 function aim(x,z){
+ const hill=lesson&&selected<2&&nearbyHill(lesson,x,z)
+ if(hill)[x,z]=hill
  running=true;pending=null;notice=''
  let to=new V(clamp(x,-2.71,2.71),0,clamp(z,-2.87,2.98))
  route.length=0
@@ -628,6 +631,7 @@ function step(dt){
  if(lesson)width+=.09
  if(tatami)power=Math.abs(pos.x-lastPos.x)>=Math.abs(pos.z-lastPos.z)?Math.min(100,power+30):Math.round(power*.48)
  if(carpet&&selected!==2)power=Math.round(power*.54)
+ if(!lesson&&dust.left<=100&&selected>=3){power=100;width=Math.max(width,.55)}
  const taken=dust.sweep(pos,width,power,spec.cap-rig.load,elapsed,selected)
  if(!taken)return
  rig.load+=taken
@@ -679,7 +683,7 @@ function paint(dt){
  if(guide)targetRing.position.set(guide.x,.016,guide.z)
  if(route.length){targetRing.position.copy(route.at(-1));targetRing.position.y=.012}
  for(const c of covers){
-  const focus=elapsed<palEnd&&under(c,palPos.x,palPos.z,.21)||under(c,pos.x,pos.z,.31)||route.length&&under(c,route.at(-1).x,route.at(-1).z,.02)
+  const focus=room.id==='tea'&&dust.remaining[2]>0||elapsed<palEnd&&under(c,palPos.x,palPos.z,.21)||under(c,pos.x,pos.z,.31)||route.length&&under(c,route.at(-1).x,route.at(-1).z,.02)
   const amount=focus&&!finished?(helperRing.visible&&under(c,palPos.x,palPos.z,.21)?.055:.16):1
   c.m.material.opacity+=(amount-c.m.material.opacity)*(1-Math.exp(-dt*13))
   c.fade=c.m.material.opacity;c.m.material.depthWrite=c.fade>.95
