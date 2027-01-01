@@ -1,20 +1,22 @@
+import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=rooms1'
 import {T,scene,rnd} from './room.mjs'
 
 // Logical cells only control density. Contact and flight are per grain.
 export function scatter(free,underFurniture){
- const remaining=[0,0,0],piles=[[-1.86,1.5],[1.87,1.76],[1.85,-1.36]]
+ const tracks=[[-1.87,2.36],[-1.36,1.61],[-1.73,.86],[1.2,.28],[1.72,1.05],[1.41,1.91]]
+ const remaining=[0,0,0],piles=shoes?tracks:[[-1.86,1.5],[1.87,1.76],[1.85,-1.36]]
  const accepts=(tool,type)=>!type||(type===1?tool===1||tool===2:tool===3||tool===4)
- const total=3600,all=[],flying=[],live=[]
+ const total=36*room.count,all=[],flying=[],live=[]
  const grains=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
   new T.MeshLambertMaterial(),total)
  grains.instanceMatrix.setUsage(T.DynamicDrawUsage)
  grains.frustumCulled=false;grains.receiveShadow=true;scene.add(grains)
  const v=new T.Object3D(),color=new T.Color()
- const palette=['#743313','#a8410c','#e88719','#fff2c0','#654531','#65702b','#4b4147','#998782']
+ const palette=carpet?['#fff9ed','#edc48c','#a6e9ec','#fff5b5','#fbe9df','#f0cf92'] :['#743313','#a8410c','#e88719','#fff2c0','#654531','#65702b','#4b4147','#998782']
  for(let row=0;row<6;row++)for(let col=0;col<6;col++){
   const x0=(col-3)*.91,z0=(row-3)*.97+.04
   const spots=Array.from({length:4},()=>[rnd(),rnd()])
-  for(let n=0;n<100;n++){
+  for(let n=0;n<room.count;n++){
    let x,z
    for(let tries=0;;tries++){
     const [a,b]=spots[n%4],cluster=n<44&&tries<4
@@ -24,13 +26,21 @@ export function scatter(free,underFurniture){
     if(tries>2000)throw Error('床の配置を確認してください')
    }
    const kind=Math.floor(rnd()*palette.length),size=.012+rnd()**2*.021
-   const type=n<10?1:underFurniture(x,z)?2:0
-   if(type===1){
+   if(simple){x*=.75;z=z*.63+.33}
+   const type=n<room.sand?1:underFurniture(x,z)?2:0
+   const pile=type===1?piles[col%piles.length]:null
+   if(shoes&&pile){
+    // Six shoe soles. Form the heel and tread from removable sand grains.
+    const k=row*24+n,j=Math.floor(k/12),a=col%2?.22:-.22
+    const w=[.084,.119,.128,.125,.081,.097,.135,.162,.161,.151,.123,.073][j]
+    const u=((k%12)/11-.5)*2*w+(rnd()-.5)*.014,v=(j-5.5)*.048+(j<4?-.037:0)+(j>=6?Math.abs(u)*.14:0)
+    x=pile[0]+u*Math.cos(a)-v*Math.sin(a);z=pile[1]+u*Math.sin(a)+v*Math.cos(a)
+   }else if(type===1){
     const [cx,cz]=piles[col%3],a=all.length*2.4,r=.32*Math.sqrt((row*20+Math.floor(col/3)*10+n+.5)/120)
     x=cx+Math.cos(a)*r;z=cz+Math.sin(a)*r
    }
-   grains.setColorAt(all.length,color.set(type===1?['#211431','#514164','#935037'][n%3]:type===2?'#a2eaff':palette[kind]))
-   all.push({x,z,pile:type===1?piles[col%3]:null,id:all.length,type,rank:n*37%100,size:type===1?.036:type===2?.026:size,angle:rnd()*6.28,aspect:kind===5?2.15:.72+rnd()*.7})
+   grains.setColorAt(all.length,color.set(shoes&&pile?['#6c3219','#723920','#472416'][n%3]:type===1?['#211431','#514164','#935037'][n%3]:type===2?'#a2eaff':palette[kind]))
+   all.push({x,z,pile,id:all.length,type,rank:n*37%100,size:shoes&&pile?.024:type===1?.036:type===2?.026:size,angle:rnd()*6.28,aspect:shoes&&pile?.92:carpet?2.35:kind===5?2.15:.72+rnd()*.7})
   }
  }
  function place(d,x,y,z,scale){

@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <link rel="preload" href="./squad.webp" as="image" crossorigin="anonymous">
-<title>おそうじヒーロー ｜ 1　朝のリビング</title>
+<title>おそうじヒーロー ｜ ステージ選択</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{color:#173f3e;background:#f3ebd9;font:700 16px system-ui,sans-serif}
@@ -188,23 +188,49 @@ dialog[data-lost] #again{background:#077e74}
 #tools .suction{font-variant-numeric:tabular-nums;font-weight:800;color:#164aa1}
 #tools .suction.steady{color:#ae3022}
 #tools .suction.clogged{color:#923305;background:#ffe1a6;border-radius:6px}
+#selectRoom{background:#155455;color:white;font-weight:900;white-space:nowrap}
+#practice{font-size:12px;flex:1.4;text-align:center}
+#choices{width:min(94vw,414px);background:#fff8e9;color:#153d40;padding:16px;border:0;box-shadow:0 12px 60px #151e283d}
+#choices h2{font-size:20px;letter-spacing:-.04em;margin:0 auto 0 4px}
+#cancel{font-size:13px;min-height:36px}
+#choices nav{display:grid;gap:8px;margin:14px 0}
+#choices a{display:grid;grid-template-columns:54px 1fr;align-items:center;text-align:left;column-gap:12px;text-decoration:none;color:inherit;background:white;padding:8px;border:2px solid #eee3cd;border-radius:17px}
+#choices [aria-current]{border-color:#078274;background:#ebfff5}
+#choices a:hover{border-color:#ee9a36}
+#choices i{width:54px;height:54px;border-radius:11px;grid-row:span 2;box-shadow:inset 0 0 0 1px #0001}
+#choices b{font-size:16px}
+#choices span{color:#465e5b;font-size:12px;line-height:1.4;font-weight:600}
+#choices .simple,#choices .living{background:repeating-linear-gradient(#e5b17c 0 7px,#d49a62 7px 8px,#f7d196 8px 15px,#d59d66 15px 16px)}
+#choices .living:before{content:"";display:block;margin:7px;width:40px;height:16px;border-radius:6px;background:#42afaa;border-bottom:5px solid #1f737d;box-shadow:0 18px 0 -4px #9c5b34}
+#choices .tatami{background:repeating-linear-gradient(90deg,#226258 0 3px,transparent 3px 25px),repeating-linear-gradient(#adb96a 0 1px,#d1d787 1px 3px)}
+#choices .carpet{background:repeating-linear-gradient(45deg,#a33250 0 6px,#c0515f 6px 9px);border:5px double #efbe7a}
+#choices .shoes{background:repeating-conic-gradient(#96b4bc 0 25%,#e1eff2 0 50%) 0 / 26px 26px}
+#note{font-size:12px}
+#next{display:block;margin:8px auto;background:#ffcc59;color:#372909;min-width:80%}
+@media(max-height:500px){#choices{width:min(96vw,690px);padding:10px}#choices nav{grid-template-columns:1fr 1fr;gap:3px;margin:4px 0}#choices a{padding:3px;column-gap:4px}#choices span{font-size:10px}#choices b{font-size:13px}#next{min-height:28px;margin:3px auto}#secret{height:20dvh}}
+@media(min-aspect-ratio:6/5){.goals{gap:3px}.goals button{font-size:10px}#selectRoom{flex:1.22}#practice{font-size:10px}}
 </style>
 <header>
 <div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ハムちゃん</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
 <div class="row" style="margin-top:10px"><button id="view">全体</button><b id="clock" role="timer">90秒</b><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
-<div class="row goals"><button id="sand">重い砂 <b></b></button><button id="low">家具の下 <b></b></button></div>
+<div class="row goals"><button id="selectRoom" aria-haspopup="dialog">ステージ ▾</button><span id="practice" hidden>床をなぞって練習！</span><button id="sand">重い砂 <b></b></button><button id="low">家具の下 <b></b></button></div>
 </header>
-<main id="stage"><div id="power"><button aria-label="左のコンセント">◀ 左</button><button id="lead" aria-live="off"></button><button aria-label="右のコンセント">右 ▶</button></div><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">リビングを準備中…</div></main>
+<main id="stage"><div id="power"><button aria-label="左のコンセント">◀ 左</button><button id="lead" aria-live="off"></button><button aria-label="右のコンセント">右 ▶</button></div><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">お部屋を準備中…</div></main>
 <footer><div id="hint" role="status">床をなぞって おそうじしよう</div><div class="row" id="tools"></div></footer>
 <dialog><button data-sound class="dialog-audio">音を出す</button>
 <small>3600 / 3600　リビング クリア！</small>
 <section><b>すみずみまで</b><img alt="黒いボス掃除機" id="secret"><strong>ピカピカ！</strong></section>
 <p>ブラックホールは すごい吸引力。<br>ハムちゃんまで すいこむから 気をつけて！</p>
-<button id="challenge">ブラックホールで遊ぶ</button>
+<button id="next"></button><button id="challenge">黒で遊ぶ</button>
 <button id="again">もういちど</button></dialog>
-<script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
+<dialog id="choices" aria-labelledby="chooseTitle">
+ <div class="row"><h2 id="chooseTitle">ステージを選ぼう</h2><button id="cancel">戻る</button></div>
+ <nav></nav>
+ <div id="note">各ステージ 90秒 ・ 選ぶと最初から</div>
+</dialog>
+<script type="importmap">{"imports":{"./room.mjs":"./room.mjs?v=rooms1","three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
 import './vacuum-audio.mjs?v=rush1'
-import('./living.mjs?v=suction1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import('./living.mjs?v=rooms1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

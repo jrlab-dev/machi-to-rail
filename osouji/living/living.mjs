@@ -1,11 +1,52 @@
+import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=rooms1'
 import {reach,connect,outlets} from './power.mjs?v=plug1'
 import {transformation} from './transform.mjs?v=rush1'
 import * as fx from './vacuum-audio.mjs?v=rush1'
-import {scatter} from './dust.mjs?v=plug1'
+import {scatter} from './dust.mjs?v=rooms1'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
 import {T,kit,scene,legs,covers,model,shadow} from './room.mjs'
 const $=s=>document.querySelector(s),stage=$('#stage'),dlg=$('dialog')
+const menu=$('#choices'),selector=$('#selectRoom')
+document.title='おそうじヒーロー ｜ '+number+'　'+room.name
+selector.textContent=number+' '+room.name+' ▾'
+function address(r){
+ const url=new URL(location.href)
+ url.searchParams.set('v','rooms1');url.searchParams.set('stage',r.id)
+ if(fx.isOn())url.searchParams.set('sound','1')
+ else url.searchParams.delete('sound')
+ return url.href
+}
+for(const [index,r] of rooms.entries()){
+ const link=document.createElement('a')
+ link.href=address(r)
+ link.onclick=()=>{link.href=address(r)}
+ link.innerHTML='<i class="'+r.id+'"></i><b>'+ (index+1)+'　'+r.name+'</b><span>'+r.detail+'</span>'
+ if(r===room)link.setAttribute('aria-current','page')
+ menu.querySelector('nav').append(link)
+}
+if(new URLSearchParams(location.search).get('sound')==='1'){
+ const resume=e=>{
+  window.removeEventListener('pointerdown',resume,true)
+  window.removeEventListener('keydown',resume,true)
+  if(!e.target.closest('[data-sound]')&&!fx.isOn())$('#sound').click()
+ }
+ for(const event of ['pointerdown','keydown'])window.addEventListener(event,resume,true)
+}
+selector.onclick=()=>{
+ if(finished)return
+ changeSuit.stop();fx.stop();keys.clear();pointId=null
+ menu.showModal()
+}
+$('#cancel').onclick=()=>menu.close()
+menu.onclose=()=>{last=0}
+$('#practice').hidden=!simple
+$('#sand').hidden=!room.sand
+$('#low').hidden=simple
+if(shoes)$('#sand').firstChild.nodeValue='足あと '
+const next=rooms[number]||rooms[0]
+$('#next').textContent='次へ　'+next.name+' ▶'
+$('#next').onclick=()=>location.assign(address(next))
 const V=T.Vector3,pi=Math.PI,clamp=T.MathUtils.clamp
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
 renderer.shadowMap.enabled=true
@@ -13,7 +54,7 @@ renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
 const canvas=renderer.domElement
 stage.appendChild(canvas)
-canvas.setAttribute('aria-label','リビングの床をなぞって掃除する')
+canvas.setAttribute('aria-label',room.name+'の床をなぞって掃除する')
 const camera=new T.OrthographicCamera(-4,4,4,-4,.1,80)
 const plane=new T.Plane(new V(0,1,0),0),ray=new T.Raycaster()
 const low=new T.PerspectiveCamera(38,2,.04,14)
@@ -341,8 +382,8 @@ function result(){
  dlg.querySelector('small').textContent=(dust.total-dust.left)+' / '+dust.total
  dlg.querySelector('section b').textContent=lost?'あと '+dust.left+'粒':'残り '+Math.ceil(seconds)+'秒'
  dlg.querySelector('strong').textContent=lost?'時間切れ！':'ピカピカ！'
- $('#secret').hidden=$('#challenge').hidden=lost
- dlg.querySelector('p').textContent=lost?(dust.remaining[1]?'重い砂を押すと、赤か黒が砂へ向かうよ！':dust.remaining[2]?'家具の下を押して、白かロボで吸おう！':'広い床は青、最後の粒はロボにおまかせ！'):'リビング クリア！ 黒はハムちゃんも吸うから気をつけて！'
+ $('#next').hidden=$('#secret').hidden=$('#challenge').hidden=lost
+ dlg.querySelector('p').textContent=lost?(dust.remaining[1]?(shoes?'足あとを押して赤か黒で吸おう！':'重い砂を押すと赤か黒が砂へ向かうよ！'):dust.remaining[2]?'家具の下を押して、白かロボで吸おう！':room.tip):room.name+' クリア！'
  dlg.showModal()
 }
 function clear(a,b,test=canMove){
@@ -462,13 +503,14 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{if(e.pointerId===pointId&&!finished)pointer(e)}
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>pointId=null
 window.onkeydown=e=>{
- if(finished)return
+ if(finished||menu.open)return
  if(e.key.startsWith('Arrow')){changeSuit.stop();running=true;keys.add(e.key);route.length=0;e.preventDefault()}
  if(!e.repeat&&['1','2','3','4','5'].includes(e.key))choose(+e.key-1)
 }
 window.onkeyup=e=>keys.delete(e.key)
 window.onblur=()=>{keys.clear();pointId=null;route.length=0}
 function under(c,x,z,margin=0){
+ if(!c)return false
  return Math.abs(x-c.x)<c.w+margin&&Math.abs(z-c.z)<c.d+margin
 }
 const lastPos=new V()
@@ -502,7 +544,10 @@ function step(dt){
  if(moving){travelled=true;heading=Math.atan2(lastPos.x-pos.x,lastPos.z-pos.z)}
  if(!moving||finished)return
  batteries(dt)
- const {power,width}=suction(selected)
+ let {power,width}=suction(selected)
+ if(simple)power=100
+ if(tatami)power=Math.abs(pos.x-lastPos.x)>=Math.abs(pos.z-lastPos.z)?Math.min(100,power+30):Math.round(power*.48)
+ if(carpet&&selected!==2)power=Math.round(power*.54)
  const taken=dust.sweep(pos,width,power,spec.cap-rig.load,elapsed,selected)
  if(!taken)return
  rig.load+=taken
@@ -621,10 +666,13 @@ function paint(dt){
     tip=near.type===1?'重い砂は 赤か黒で吸おう！':'家具の下は 白かロボで吸おう！'
   }
  }
+ if(room.id!=='living'&&!running)tip=room.tip
  if(!rigs[selected].ready&&(pending||notice&&elapsed<noticeUntil))tip=notice
  if(rigs[selected].cell?.empty)tip='別の掃除機を動かそう！ 25%で復活'
  else if(rigs[selected].cell?.level<=.2&&available(selected))tip='電池あと少し！ 交代して充電しよう'
  else if(travelled&&rigs.some((r,i)=>i!==selected&&r.cell?.empty)&&available(selected))tip='おそうじしながら充電中！ 25%で復活'
+ if(shoes)tip=tip.replaceAll('重い砂','足あと')
+ if(simple&&tip==='のこった粒は 往復でピカピカ！')tip='「全体」を押すと すみまで見えるよ'
  if(finished)tip=lost?'時間切れ！':'すみずみまで ピカピカ！'
  if($('#hint').textContent!==tip)$('#hint').textContent=tip
  if(finished&&elapsed>=dialogAt&&!dlg.open){
@@ -639,7 +687,7 @@ function paint(dt){
   const iw=inset?Math.round(w*.94):Math.round(Math.min(w*.49,h*.69))
   const ih=inset||Math.round(iw*.5),left=inset?Math.round((w-iw)/2):7
   const bottom=inset?0:5
-  const label=zone===0?'ソファの下':zone===1?'テーブルの下':'床の目線'
+  const label=zone===0?(shoes?'ベンチの下':tatami?'座卓の下':'ソファの下'):zone===1?'テーブルの下':'床の目線'
   if(caption.textContent!==label)caption.textContent=label
   if(frameBox.style.width!==iw+6+'px'||frameBox.style.bottom!==bottom-3+'px'||frameBox.style.height!==ih+6+'px'){
    Object.assign(frameBox.style,{left:left-3+'px',bottom:bottom-3+'px',width:iw+6+'px',height:ih+6+'px'})
@@ -648,7 +696,7 @@ function paint(dt){
   const x=pos.x,z=pos.z
   low.aspect=iw/ih;low.fov=zone===0?26:34;low.updateProjectionMatrix()
   const dir=x>1.67?-1:x< -1.67?1:body.x>x?-1:1
-  const eyeZ=zone===0?Math.min(-.9,z+1.25):Math.min(z+1.18,3.14)
+  const eyeZ=zone===0&&!tatami?Math.min(-.9,z+1.25):Math.min(z+1.18,3.14)
   // Pick a clear sight line past the legs, body and plant.
   let best=-Infinity
   for(const offset of [dir*.67,dir*1.15,-dir*.67,-dir*1.15,0]){
@@ -701,7 +749,7 @@ function advance(delta){
 }
 function frame(ms){
  const delta=last?Math.max(0,(ms-last)/1000):0,dt=Math.min(.085,delta);last=ms
- if(!dlg.open){
+ if(!dlg.open&&!menu.open){
   advance(delta)
   const rig=rigs[selected]
   fx.drive(selected,!finished&&available(selected)&&travelled,covers.some(c=>under(c,pos.x,pos.z)),selected===1?0:rig.load/machines[selected].cap)

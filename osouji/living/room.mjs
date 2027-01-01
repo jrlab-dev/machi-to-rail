@@ -1,3 +1,4 @@
+import {surface,tatami,carpet,shoes,simple} from './rooms.mjs?v=rooms1'
 import * as T from 'three'
 import {kit} from '../../play/arcade-kit.mjs'
 import {studio} from '../../play/arcade-look.mjs'
@@ -38,7 +39,7 @@ export function shadow(x,z,w,d,a=.4){
  const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false,opacity:a}))
  m.rotation.x=-pi/2;m.position.set(x,.006,z);scene.add(m);return m
 }
-const oak=tex(1536,1536,c=>{
+const oak=tex(1536,1536,tatami||carpet||shoes?surface:c=>{
  c.fillStyle='#a77248';c.fillRect(0,0,1536,1536)
  for(let j=0;j<24;j++){
   let x=-rnd()*480,y=j*64
@@ -96,6 +97,12 @@ const garden=tex(896,384,c=>{
 let sky=new T.Mesh(new T.PlaneGeometry(3.16,1.5),new T.MeshBasicMaterial({map:garden}))
 sky.position.set(-.62,1.92,-3.164);scene.add(sky)
 const trim=kit()
+if(tatami){
+ for(let i=0;i<13;i++)trim.box(wood,.036,1.56,.078,-2.2+i*.263,1.92,-3.1)
+ for(let i=0;i<7;i++)trim.box(wood,3.2,.035,.08,-.62,1.14+i*.26,-3.1)
+ trim.box('#fff2c6',3.22,.99,.02,-.62,1.62,-3.13)
+ trim.box(wood,3.5,.1,.22,-.62,1.1,-3.02)
+}else{
 for(let x of [-2.22,-1.17,-.10,.98])trim.box(ivory,.065,1.57,.11,x,1.91,-3.11)
 for(let y of [1.14,2.25,2.69])trim.box(ivory,3.28,.064,.12,-.62,y,-3.10)
 trim.box(honey,3.52,.1,.28,-.62,1.115,-3.03)
@@ -108,6 +115,7 @@ for(let s of [-1,1]){
   trim.ring(wood,.058,.012,x-.04*s,2.74,-2.98,0,pi/2)
  }
  trim.box('#d7863c',.72,.093,.24,-.62+s*1.64,1.57,-2.98,.043)
+}
 }
 trim.tube(wood,.338,.338,.1,2.02,2.24,-3.08,pi/2,0,0,36)
 trim.tube(ivory,.303,.303,.11,2.02,2.24,-3.07,pi/2,0,0,36)
@@ -160,6 +168,23 @@ function cover(k,x,z,w,d){
  m.material.transparent=true
  covers.push({m,x,z,w,d})
 }
+if(shoes){
+ const bench=kit()
+ feet(-.58,-2.43,.95,.29,.56,.06)
+ shadow(-.58,-2.43,3.9,1.54,.5)
+ bench.box('#6c422a',3,.115,.88,-.58,.57,-2.43,.05)
+ for(let j=0;j<4;j++)bench.box('#d59556',3,.07,.2,-.58,.655,-2.77+j*.22,.025)
+ for(let i=0;i<3;i++)for(let j=0;j<2;j++){
+  const x=-1.76+i*.93+j*.31,col=['#df4333','#2366a4','#ebb329'][i]
+  bench.box(ivory,.256,.074,.603,x,.739,-2.41,.036)
+  bench.box(col,.25,.17,.55,x,.828,-2.42,.08)
+  bench.ball(col,x,.906,-2.57,.125,.115,.14)
+  bench.ball('#2d3140',x,.992,-2.57,.08,.035,.09)
+  for(let k=0;k<3;k++)bench.box(ivory,.19,.021,.025,x,.92,-2.417+k*.05,.009)
+ }
+ cover(bench,-.58,-2.43,1.5,.44)
+}
+if(!simple&&!tatami&&!shoes){
 const sx=-.59,sz=-2.03
 feet(sx,sz,1.33,.418,.31,.074)
 shadow(sx,sz,4.65,2.13,.55)
@@ -176,6 +201,25 @@ for(const i of [-1,1]){
  sofa.ball(ivory,sx+i*.896,.996,sz+.157,.047,.047,.02)
 }
 cover(sofa,sx,sz,1.64,.63)
+}
+if(tatami){
+ const tea=kit()
+ feet(0,-.62,.87,.4,.49,.065);shadow(0,-.62,3.4,2,.38)
+ tea.box('#582b21',2.15,.145,1.13,0,.49,-.62,.069)
+ tea.box('#934328',2.17,.071,1.14,0,.578,-.62,.032)
+ tea.tube('#361c19',.38,.36,.035,-.16,.636,-.61)
+ tea.ball('#195455',-.18,.793,-.64,.214,.177,.2)
+ tea.tube('#fbb65d',.126,.157,.035,-.18,.948,-.64)
+ tea.ball('#184444',-.18,.986,-.64,.047)
+ tea.ring('#181e24',.194,.025,-.18,.962,-.64)
+ tea.tube('#195455',.047,.081,.26,-.41,.85,-.64,0,0,.93)
+ for(let j of [-1,1]){
+  tea.tube('#efe6c9',.107,.074,.14,.53,.688,-.62+j*.19)
+  tea.tube('#7a8f29',.092,.092,.01,.53,.762,-.62+j*.19)
+ }
+ cover(tea,0,-.62,1.09,.57)
+}
+if(!simple&&!tatami&&!carpet&&!shoes){
 const tx=.21,tz=.04
 feet(tx,tz,.826,.412,.661,.064)
 shadow(tx,tz,3.03,1.81,.29)
@@ -192,3 +236,5 @@ table.tube('#ffbf34',.116,.091,.178,.746,.909,-.02)
 table.tube('#633118',.097,.097,.012,.746,.997,-.02)
 table.ring('#ffb836',.065,.019,.863,.92,-.02)
 cover(table,tx,tz,1.11,.624)
+
+}
