@@ -112,10 +112,10 @@ export function drive(...args){if(ctx)motor.drive(...args)}
 const calls=new Map()
 let voiceBus,speaker,sequence=0
 function prepareCalls(decoder=ctx){
- for(const [index,name] of ['filter','cyclone','hole','stick','robo','ham',...(decoder===ctx?['care-stick','care-robo']:[])].entries()){
+ for(const [index,name] of ['filter','cyclone','hole','stick','robo','ham',...(decoder===ctx?['care-stick','care-robo','bin-voices']:[])].entries()){
   if(calls.has(index))continue
   const path=new URL((index<6?'./call-':'./')+name+'.mp3',import.meta.url)
-  if(index>=2)path.searchParams.set('v',index===4||index===7?'voice2':'voice3')
+  if(index>=2&&index<8)path.searchParams.set('v',index===4||index===7?'voice2':'voice3')
   calls.set(index,fetch(path).then(response=>{
    if(!response.ok)throw Error('voice')
    return response.arrayBuffer()
@@ -137,11 +137,12 @@ const reports={
  empty:[[6,0,2.18],[7,0,.8]],
  charging:[[6,3.52,1.19],[7,3.73,.98]],
  ready:[[6,5.25,.65],[7,5.9,1.34]],
- bin:[[6,8.6,1.34],[6,8.6,1.34]]
+ // Filter, cyclone, black hole, stick, robot. Stick keeps its original clip.
+ bin:[[8,0,1.85],[8,1.9,1.85],[8,3.8,1.85],[6,8.6,1.34],[8,5.7,1.85]]
 }
 export function report(event,id){
  if(!ctx||!isOn())return
- announce(...reports[event][Number(id===4)],.06)
+ announce(...reports[event][event==='bin'?id:Number(id===4)],.06)
 }
 async function announce(index,offset=0,duration,delay=.38){
  silenceCall()
