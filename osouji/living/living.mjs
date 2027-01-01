@@ -2,8 +2,8 @@ import {lessons,pattern,nearbyHill} from './lessons.mjs?v=join1'
 import {helperPath} from './ham-route.mjs?v=ham3'
 import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=balance1'
 import {reach,connect,outlets} from './power.mjs?v=plug1'
-import {transformation} from './transform.mjs?v=care1'
-import * as fx from './vacuum-audio.mjs?v=care1'
+import {transformation} from './transform.mjs?v=voice2'
+import * as fx from './vacuum-audio.mjs?v=voice2'
 import {scatter} from './dust.mjs?v=join1'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
@@ -18,7 +18,7 @@ function address(r,step=0){
  const url=new URL(location.href)
  if(step)url.searchParams.set('lesson',step)
  else url.searchParams.delete('lesson')
- url.searchParams.set('v','care1');url.searchParams.set('stage',r.id)
+ url.searchParams.set('v','voice2');url.searchParams.set('stage',r.id)
  if(fx.muted())url.searchParams.set('sound','0')
  else url.searchParams.delete('sound')
  return url.href
