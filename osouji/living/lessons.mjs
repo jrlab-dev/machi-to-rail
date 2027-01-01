@@ -56,5 +56,11 @@ export function pattern(n){
    line(heart,9,.14);break
   }
  }
+ for(const d of grains){
+  if(n===5)d.hero=1
+  if(n===4&&d.z<.48)d.hero=5
+  if(n===7&&d.x>1.74)d.hero=3
+  if(n===8&&d.z<.35)d.hero=4
+ }
  return grains
 }

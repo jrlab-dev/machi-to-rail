@@ -1,10 +1,10 @@
-import {lessons,pattern,nearbyHill} from './lessons.mjs?v=balance1'
+import {lessons,pattern,nearbyHill} from './lessons.mjs?v=join1'
 import {helperPath} from './ham-route.mjs?v=ham3'
 import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=balance1'
 import {reach,connect,outlets} from './power.mjs?v=plug1'
 import {transformation} from './transform.mjs?v=ham3'
 import * as fx from './vacuum-audio.mjs?v=ham3'
-import {scatter} from './dust.mjs?v=balance1'
+import {scatter} from './dust.mjs?v=join1'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
 import {T,kit,scene,legs,covers,model,shadow} from './room.mjs'
@@ -18,7 +18,7 @@ function address(r,step=0){
  const url=new URL(location.href)
  if(step)url.searchParams.set('lesson',step)
  else url.searchParams.delete('lesson')
- url.searchParams.set('v','balance1');url.searchParams.set('stage',r.id)
+ url.searchParams.set('v','join1');url.searchParams.set('stage',r.id)
  if(fx.muted())url.searchParams.set('sound','0')
  else url.searchParams.delete('sound')
  return url.href
@@ -191,7 +191,7 @@ function seek(){
 }
 let hunting=false
 toy.onclick=()=>{
- if(finished||toy.hidden||elapsed<callReady)return
+ if(finished||preparing(5)||toy.hidden||elapsed<callReady)return
  planPal??=helperPath(palFree)
  palRoute=[];nextPlan=0;palAngle=0;hunting=false
  palPos.copy(pos)
@@ -254,8 +254,8 @@ function animatePal(){
   const e=echoes.shift()
   if(active&&!finished){reply=elapsed;if(e.play)fx.cue('echo',e.hz)}
  }
- toy.disabled=finished||elapsed<callReady
- const label=active?Math.ceil(palEnd-elapsed)+'秒':toy.disabled&&!finished?'あと'+Math.ceil(callReady-elapsed):'ハムちゃん'
+ toy.disabled=finished||preparing(5)||elapsed<callReady
+ const label=preparing(5)?'準備中':active?Math.ceil(palEnd-elapsed)+'秒':toy.disabled&&!finished?'あと'+Math.ceil(callReady-elapsed):'ハムちゃん'
  if(toy.lastChild.textContent!==label)toy.lastChild.textContent=label
  const tucked=active&&!finished&&covers.some(c=>under(c,palPos.x,palPos.z,.21))
  helperRing.visible=tucked
@@ -333,8 +333,50 @@ function suction(i){
  const fill=rigs[0].load/spec.cap
  return {power:Math.round(spec.power-60*fill*fill),width:spec.width-fill*(.12+.08*fill)}
 }
+const arrival=$('#arrival')
+const missions={
+ 5:['金色の星','ハムちゃん'],1:['重い砂','サイクロン'],3:['右の水色の粒','スティックコードレス'],
+ 4:['ピンクのハート','オートロボ'],2:['黒い毛玉','ブラックホール']
+}
+let recruit,wait=0
+function preparing(i){return recruit===i&&wait>0}
+function introduce(){
+ for(const button of [toy,$('#sand'),...rigs.map(r=>r.button)])button.classList.remove('incoming','invite')
+ recruit=carpet?2:({4:5,5:1,7:3,8:4})[lesson]
+ arrival.hidden=true
+ wait=recruit==null?0:2
+ if(!wait)return
+ const button=recruit===5?toy:rigs[recruit].button
+ button.classList.add('incoming')
+ arrival.querySelector('b').textContent=missions[recruit][1]
+ arrival.style.setProperty('--face',recruit%3*50+'% '+(recruit>=3?100:0)+'%')
+}
+function welcome(dt){
+ if(!wait||finished||document.hidden||$('#flash').getAnimations().length)return
+ wait=Math.max(0,wait-dt)
+ if(wait>1.45)return
+ const button=recruit===5?toy:rigs[recruit].button
+ button.classList.remove('incoming')
+ arrival.hidden=!wait
+ arrival.style.setProperty('--progress',1-wait/1.45)
+ if(!wait)fx.cue('ready')
+}
+function invite(tip){
+ if(recruit==null)return tip
+ const ham=recruit===5,button=ham?toy:rigs[recruit].button
+ const [target,name]=missions[recruit]
+ const needed=recruit===1?dust.remaining[1]:dust.special
+ const prompt=!finished&&needed&&!wait&&(ham?elapsed>=callReady:selected!==recruit&&available(recruit))
+ button.classList.toggle('invite',!!prompt)
+ if(recruit===1)$('#sand').classList.toggle('invite',!!prompt)
+ if(wait)return target+'を すえるのは だれかな？'
+ if(prompt)return target+'は '+name+'！ タッチ！'
+ if(needed&&recruit===2&&selected===2&&!rigs[2].ready)return '左の 黒い毛玉を すいこもう！'
+ if(needed&&recruit===3&&selected===3&&available(3))return '右はしの 水色の粒を なぞろう！'
+ return tip
+}
 function available(i){
- return !rigs[i].button.hidden&&rigs[i].ready<=elapsed&&!rigs[i].cell?.empty
+ return !preparing(i)&&!rigs[i].button.hidden&&rigs[i].ready<=elapsed&&!rigs[i].cell?.empty
 }
 function percent(cell){
  if(!cell.level)return 0
@@ -388,9 +430,7 @@ function showLesson(){
  toy.hidden=lesson<4
  for(const [i,r] of rigs.entries()){
   r.button.hidden=i===2||i===1&&lesson<5||i===3&&lesson<7||i===4&&lesson<8
-  r.button.classList.toggle('recommend',i===({5:1,6:1,7:3,8:4})[lesson])
  }
- toy.classList.toggle('recommend',lesson===4)
  for(const a of $('#steps').children){
   if(+a.textContent===lesson)a.setAttribute('aria-current','step')
   else a.removeAttribute('aria-current')
@@ -410,6 +450,7 @@ function restart(){
  for(const r of rigs){r.ready=r.load=0;r.head.rotation.y=0;if(r.cell){r.cell.level=1;r.cell.empty=false}}
  if(lesson)showLesson()
  else bossKey.hidden=simple||tatami
+ introduce()
  dust.reset(lesson?pattern(lesson):null)
  choose(0,true)
  $('#score').textContent='0 / '+dust.total;$('#fill').style.width='0%'
@@ -444,7 +485,8 @@ function updateGoals(){
  clock.classList.toggle('urgent',seconds<=10)
  goals.forEach((button,k)=>{
   const n=dust.remaining[k+1],label=button.querySelector('b'),value=n?String(n):'✓'
-  if(label.textContent!==value){label.textContent=value;button.disabled=!n}
+  if(label.textContent!==value)label.textContent=value
+  button.disabled=!n||k===0&&preparing(1)
  })
 }
 function result(){
@@ -705,7 +747,7 @@ function paint(dt){
   const cell=r.cell,charging=cell&&i!==selected&&cell.level<1&&travelled&&!finished
   const battery=cell?(charging?'⚡︎':'')+percent(cell)+'%':''
   const strength=i<2?suction(i).power:0
-  const tag=time>0?(i===2&&elapsed-stuck<5?'つまり ':'満杯 ')+time+'秒':i<2?'吸引 '+strength:battery||machines[i].tag
+  const tag=preparing(i)?'準備中':time>0?(i===2&&elapsed-stuck<5?'つまり ':'満杯 ')+time+'秒':i<2?'吸引 '+strength:battery||machines[i].tag
   const meter=r.button.querySelector("meter")
   if(meter.value!==r.load)meter.value=r.load
   r.button.disabled=!available(i)
@@ -718,7 +760,7 @@ function paint(dt){
   if(cell){
    const label=r.button.querySelector('small')
    if(time<=0&&label.textContent!==tag)label.style.setProperty('--charge',percent(cell)+'%')
-   label.classList.toggle('battery',time<=0)
+   label.classList.toggle('battery',time<=0&&!preparing(i))
    label.classList.toggle('low',cell.level<=.2)
    label.classList.toggle('charging',!!charging)
    const message=machines[i].name+' 電池'+percent(cell)+'% '+(time>0?tag:cell.empty?'25%で復帰':charging?'充電中':machines[i].tag)
@@ -766,6 +808,7 @@ function paint(dt){
  if(simple&&!lesson&&tip==='のこった粒は 往復でピカピカ！')tip='「全体」を押すと すみまで見えるよ'
  if(elapsed<palEnd&&selected!==2&&covers.some(c=>under(c,palPos.x,palPos.z)))
   tip='ハムちゃんが すきまそうじ中！ '+collected+'粒'
+ tip=invite(tip)
  if(finished)tip=lost?'時間切れ！':'すみずみまで ピカピカ！'
  if($('#hint').textContent!==tip)$('#hint').textContent=tip
  if(finished&&elapsed>=dialogAt&&!dlg.open){
@@ -827,6 +870,7 @@ let last=0,travelled=false
 document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden)fx.stop()})
 function advance(delta){
  travelled=false
+ welcome(delta)
  if(!running||document.hidden||$('#flash').getAnimations().length)return
  if(finished){elapsed+=delta;return}
  const before=Math.ceil(seconds),span=Math.min(seconds,delta),dt=Math.min(.085,span)

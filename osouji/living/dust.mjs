@@ -4,6 +4,7 @@ import {T,scene,rnd} from './room.mjs'
 // Logical cells only control density. Contact and flight are per grain.
 export function scatter(free,underFurniture){
  const tracks=[[-1.87,2.36],[-1.36,1.61],[-1.73,.86],[1.2,.28],[1.72,1.05],[1.41,1.91]]
+ let special=0
  const remaining=[0,0,0],piles=shoes?tracks:[[-1.86,1.5],[1.87,1.76],[1.85,-1.36]]
  const accepts=(tool,type)=>!type||(type===1?tool===1||tool===2:tool===3||tool===4||tool===5)
  const total=36*room.count,all=[],flying=[],live=[]
@@ -45,8 +46,14 @@ export function scatter(free,underFurniture){
     const [cx,cz]=piles[col%3],a=all.length*2.4,r=.32*Math.sqrt((row*20+Math.floor(col/3)*10+n+.5)/120)
     x=cx+Math.cos(a)*r;z=cz+Math.sin(a)*r
    }
-   grains.setColorAt(all.length,color.set(shoes&&pile?['#6c3219','#723920','#472416'][n%3]:type===1?['#211431','#514164','#935037'][n%3]:type===2?'#a2eaff':palette[kind]))
-   all.push({x,z,pile,id:all.length,type,rank:n*37%100,size:shoes&&pile?.024:type===1?.036:type===2?.026:size,angle:rnd()*6.28,aspect:shoes&&pile?.92:carpet?2.35:kind===5?2.15:.72+rnd()*.7})
+   // A matted clump on the open strip nearest the left outlet.
+   const hero=carpet&&row===4&&col===1?2:null
+   if(hero===2){
+    const a=n*2.4,r=.29*Math.sqrt(n/room.count)
+    x=-1.16+Math.sin(a)*r;z=.62+Math.cos(a)*r
+   }
+   grains.setColorAt(all.length,color.set(hero===2?['#1c102c','#090912','#52267e'][n%3]:shoes&&pile?['#6c3219','#723920','#472416'][n%3]:type===1?['#211431','#514164','#935037'][n%3]:type===2?'#a2eaff':palette[kind]))
+   all.push({x,z,pile,hero,id:all.length,type,rank:hero===2?0:n*37%100,size:hero===2?.041:shoes&&pile?.024:type===1?.036:type===2?.026:size,angle:rnd()*6.28,aspect:shoes&&pile?.92:carpet?2.35:kind===5?2.15:.72+rnd()*.7})
   }
  }
  function place(d,x,y,z,scale){
@@ -59,16 +66,17 @@ export function scatter(free,underFurniture){
   if(pattern){
    all.length=0
    grains.count=pattern.length
-   for(const {x,z,pile} of pattern){
+   for(const {x,z,pile,hero} of pattern){
     const id=all.length
-    grains.setColorAt(id,color.set(pile?['#3b2633','#72381f','#241830'][id%3]:palette[id%palette.length]))
-    all.push({x,z,pile,id,type:pile?1:0,rank:0,size:pile?.034:.024+(id%7)*.002,angle:id*2.4,aspect:id%4===0?1.5:1})
+    grains.setColorAt(id,color.set(hero===5?'#ffbe04':hero===3?'#00d9ff':hero===4?'#ff2674':pile?['#3b2633','#72381f','#241830'][id%3]:palette[id%palette.length]))
+    all.push({x,z,pile,hero,id,type:pile?1:0,rank:0,size:pile?.034:.024+(id%7)*.002,angle:id*2.4,aspect:id%4===0?1.5:1})
    }
    grains.instanceColor.needsUpdate=true
   }
   live.length=flying.length=0
-  remaining.fill(0)
+  remaining.fill(0);special=0
   for(const d of all){
+   if(d.hero!=null)special++
    remaining[d.type]++
    d.inside=d.loose=false;live.push(d)
    place(d,d.x,d.size*.68,d.z,1)
@@ -82,8 +90,9 @@ export function scatter(free,underFurniture){
    const d=live[j],dist=(p.x-d.x)**2+(p.z-d.z)**2
    if(!helper&&dist>(r+.07)**2)d.inside=false
    if(dist>r*r||(!helper&&d.inside))continue
-   if(!accepts(tool,d.type))continue
+   if(!accepts(tool,d.type)||d.hero!=null&&d.hero!==tool)continue
    if(!d.type&&!d.loose&&d.rank>=power){d.inside=d.loose=true;continue}
+   if(d.hero!=null)special--
    remaining[d.type]--
    d.target=p;d.start=time;flying.push(d)
    live[j]=live[live.length-1];live.pop()
@@ -104,7 +113,7 @@ export function scatter(free,underFurniture){
  function closest(p,outside=false,tool=null,type=null,filter=null){
   let best=Infinity,target
   for(const d of live){
-   if(type!==null&&d.type!==type||tool!==null&&!accepts(tool,d.type))continue
+   if(type!==null&&d.type!==type||tool!==null&&(!accepts(tool,d.type)||d.hero!=null&&d.hero!==tool))continue
    if(filter&&!filter(d))continue
    if(outside&&d.inside)continue
    const dist=(d.x-p.x)**2+(d.z-p.z)**2
@@ -113,5 +122,5 @@ export function scatter(free,underFurniture){
   return target
  }
  function release(){for(const d of live)d.inside=false}
- return {remaining,accepts,release,reset,sweep,draw,closest,get total(){return all.length},get left(){return live.length}}
+ return {get special(){return special},remaining,accepts,release,reset,sweep,draw,closest,get total(){return all.length},get left(){return live.length}}
 }

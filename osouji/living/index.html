@@ -223,8 +223,16 @@ dialog[data-lost] #again{background:#077e74}
 @media(prefers-reduced-motion:reduce){#success{animation:none}}
 body.intro #practice{color:#155455;font-size:13px;font-weight:900}
 body.intro #selectRoom{background:#12695e}
-body.intro #tools .recommend{box-shadow:0 0 0 3px #ffae19,0 4px 0 #e48b00}
-body.intro #toy.recommend{background:#ffcb56;box-shadow:0 0 0 2px #e48418}
+#arrival{pointer-events:none;position:absolute;top:12%;left:50%;transform:translateX(-50%) rotate(-3deg);z-index:3;display:flex;align-items:center;gap:9px;background:linear-gradient(120deg,#126c73,#112642 80%);border:3px solid #ffe474;box-shadow:0 4px 0 #18223f55;border-radius:48px 14px 14px 48px;color:#ffdb59;font-size:12px;white-space:nowrap;padding:4px 16px 4px 4px;animation:arrive .24s ease-out}
+#arrival i{width:clamp(58px,10vh,92px);aspect-ratio:1;background:#fff8e0 url(./squad.webp) var(--face)/300% 200% no-repeat;border-radius:50%;border:2px solid white}
+#arrival b{display:block;font-size:clamp(15px,4.3vw,22px);color:white}
+#arrival span{display:block;margin-top:5px;border-radius:8px;background:#0005;height:6px;overflow:hidden}
+#arrival span:after{content:"";display:block;height:100%;background:#ffdb59;transform-origin:left;transform:scaleX(var(--progress,0))}
+#tools .incoming,#toy.incoming{visibility:hidden}
+#tools button.invite,#toy.invite,#sand.invite{background:#fff5b0;color:#53340c;outline:3px solid #ffae00;animation:beacon .76s ease-in-out infinite alternate}
+@keyframes arrive{from{opacity:0;transform:translateX(-80%) rotate(-9deg)}}
+@keyframes beacon{from{box-shadow:0 0 4px #ffc02c}to{box-shadow:0 0 14px 5px #ffb300}}
+@media(prefers-reduced-motion:reduce){#arrival,#tools button.invite,#toy.invite,#sand.invite{animation:none}}
 @media(max-height:680px){
  #choices{padding:10px}
  #choices nav{gap:3px}
@@ -247,7 +255,7 @@ body.intro #toy.recommend{background:#ffcb56;box-shadow:0 0 0 2px #e48418}
 <div class="row" style="margin-top:10px"><button id="view">全体</button><b id="clock" role="timer">90秒</b><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
 <div class="row goals"><button id="selectRoom" aria-haspopup="dialog">ステージ ▾</button><span id="practice" hidden>床をなぞって練習！</span><button id="sand">重い砂 <b></b></button><button id="low">家具の下 <b></b></button></div>
 </header>
-<main id="stage"><div id="success" hidden role="status"><b>ピカピカ！</b><span></span></div><div id="power"><button aria-label="左のコンセント">◀ 左</button><button id="lead" aria-live="off"></button><button aria-label="右のコンセント">右 ▶</button></div><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">お部屋を準備中…</div></main>
+<main id="stage"><aside id="arrival" hidden role="status"><i></i><div>★ おたすけ参上！<b></b><span></span></div></aside><div id="success" hidden role="status"><b>ピカピカ！</b><span></span></div><div id="power"><button aria-label="左のコンセント">◀ 左</button><button id="lead" aria-live="off"></button><button aria-label="右のコンセント">右 ▶</button></div><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">お部屋を準備中…</div></main>
 <footer><div id="hint" role="status">床をなぞって おそうじしよう</div><div class="row" id="tools"></div></footer>
 <dialog><button data-sound class="dialog-audio">音を出す</button>
 <small>3600 / 3600　リビング クリア！</small>
@@ -270,6 +278,6 @@ if(!start.searchParams.has('stage')){
  start.searchParams.set('lesson','1')
  history.replaceState(null,'',start)
 }
-import('./living.mjs?v=balance1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import('./living.mjs?v=join1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>
