@@ -112,9 +112,9 @@ export function drive(...args){if(ctx)motor.drive(...args)}
 const calls=new Map()
 let voiceBus,speaker,sequence=0
 function prepareCalls(decoder=ctx){
- for(const [index,name] of ['filter','cyclone','hole','stick','robo','ham'].entries()){
+ for(const [index,name] of ['filter','cyclone','hole','stick','robo','ham',...(decoder===ctx?['care-stick','care-robo']:[])].entries()){
   if(calls.has(index))continue
-  const path=new URL('./call-'+name+'.mp3',import.meta.url)
+  const path=new URL((index<6?'./call-':'./')+name+'.mp3',import.meta.url)
   calls.set(index,fetch(path).then(response=>{
    if(!response.ok)throw Error('voice')
    return response.arrayBuffer()
@@ -131,10 +131,21 @@ function silenceCall(){
  if(speaker){speaker.stop();speaker=null}
  mix(bus.gain,1.14,ctx.currentTime,.03)
 }
-async function announce(index){
+// One voice at a time. Changing form always interrupts an earlier report.
+const reports={
+ empty:[[6,0,2.18],[7,0,.8]],
+ charging:[[6,3.52,1.19],[7,3.73,.98]],
+ ready:[[6,5.25,.65],[7,5.9,1.34]],
+ bin:[[6,8.6,1.34],[6,8.6,1.34]]
+}
+export function report(event,id){
+ if(!ctx||!isOn())return
+ announce(...reports[event][Number(id===4)],.06)
+}
+async function announce(index,offset=0,duration,delay=.38){
  silenceCall()
  if(!calls.has(index))prepareCalls()
- const ticket=sequence,when=ctx.currentTime+.38
+ const ticket=sequence,when=ctx.currentTime+delay
  const clip=await calls.get(index)
  if(!clip||ticket!==sequence||!isOn())return
  const at=Math.max(ctx.currentTime,when)
@@ -143,8 +154,8 @@ async function announce(index){
  speaker=source
  source.onended=()=>{if(speaker===source)speaker=null;source.disconnect()}
  bus.gain.setTargetAtTime(.31,Math.max(0,at-.015),.024)
- bus.gain.setTargetAtTime(1.14,at+clip.duration-.055,.066)
- source.start(at)
+ bus.gain.setTargetAtTime(1.14,at+(duration??clip.duration)-.055,.066)
+ source.start(at,offset,duration??clip.duration)
 }
 function assemble(){
  click(.32);click(.52);click(.69)

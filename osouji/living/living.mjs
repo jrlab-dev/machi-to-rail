@@ -2,8 +2,8 @@ import {lessons,pattern,nearbyHill} from './lessons.mjs?v=join1'
 import {helperPath} from './ham-route.mjs?v=ham3'
 import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=balance1'
 import {reach,connect,outlets} from './power.mjs?v=plug1'
-import {transformation} from './transform.mjs?v=fast1'
-import * as fx from './vacuum-audio.mjs?v=ham3'
+import {transformation} from './transform.mjs?v=care1'
+import * as fx from './vacuum-audio.mjs?v=care1'
 import {scatter} from './dust.mjs?v=join1'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
@@ -18,7 +18,7 @@ function address(r,step=0){
  const url=new URL(location.href)
  if(step)url.searchParams.set('lesson',step)
  else url.searchParams.delete('lesson')
- url.searchParams.set('v','bin1');url.searchParams.set('stage',r.id)
+ url.searchParams.set('v','care1');url.searchParams.set('stage',r.id)
  if(fx.muted())url.searchParams.set('sound','0')
  else url.searchParams.delete('sound')
  return url.href
@@ -366,7 +366,7 @@ function invite(tip){
  const ham=recruit===5,button=ham?toy:rigs[recruit].button
  const [target,name]=missions[recruit]
  const needed=recruit===1?dust.remaining[1]:dust.special
- const prompt=!finished&&needed&&!wait&&(ham?elapsed>=callReady:selected!==recruit&&available(recruit))
+ const prompt=!finished&&!rigs[selected].cell?.empty&&needed&&!wait&&(ham?elapsed>=callReady:selected!==recruit&&available(recruit))
  button.classList.toggle('invite',!!prompt)
  if(recruit===1)$('#sand').classList.toggle('invite',!!prompt)
  if(wait)return target+'を すえるのは だれかな？'
@@ -391,20 +391,29 @@ function batteries(dt){
    cell.level=Math.max(0,old-dt/spec.runtime)
    if(cell.level<1e-8){
     cell.level=0;cell.empty=true;route.length=0
-    if(dust.left)fx.cue('full')
+    if(dust.left){fx.cue('full');fx.report('empty',i)}
    }else if(old>.2&&cell.level<=.2)fx.cue('ready')
   }else if(cell.level<1){
+   if(cell.empty&&!cell.level)fx.report('charging',i)
    cell.level=Math.min(1,cell.level+dt/spec.chargeTime)
    if(cell.level>1-1e-8)cell.level=1
    if(cell.empty&&cell.level>=.25-1e-8){
     cell.level=Math.max(.25,cell.level);cell.empty=false
-    if(dust.left)fx.cue('ready')
+    if(dust.left&&available(i)){
+     recovered=i;recoveredUntil=elapsed+1.3
+     fx.cue('ready');fx.report('ready',i)
+    }
    }
   }
  }
 }
 const binStatus=$('#binStatus'),binTitle=binStatus.querySelector('b'),binTime=$('#binTime span')
-let emptiedUntil=0,swap=-1
+const worker=binStatus.querySelector('i'),instruction=binStatus.querySelector('small')
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let emptiedUntil=0,swap=-1,recovered=-1,recoveredUntil=0
+function chargeSeconds(i){
+ return Math.max(1,Math.ceil((.25-rigs[i].cell.level)*machines[i].chargeTime-1e-7))
+}
 function almostFull(i){
  const r=rigs[i],cap=machines[i].cap
  return !finished&&!r.ready&&!r.cell?.empty&&r.load>=cap*.8&&r.load+dust.left>cap
@@ -412,29 +421,45 @@ function almostFull(i){
 function binMessage(tip){
  const r=rigs[selected],spec=machines[selected],left=r.ready-elapsed
  const full=!finished&&left>0&&r.load===spec.cap
- const done=!finished&&!r.ready&&!r.cell?.empty&&elapsed<emptiedUntil
+ const empty=!finished&&r.cell?.empty
+ const blocked=full||empty
+ const charging=finished?-1:empty?selected:rigs.findIndex(m=>m.cell?.empty)
+ const back=!finished&&elapsed<recoveredUntil&&available(recovered)
+ const done=!finished&&!blocked&&charging<0&&(back||elapsed<emptiedUntil)
  let next=-1
- if(full){
+ if(blocked){
   // Recommend only a ready machine that can collect something on this board.
   const tools=dust.remaining[1]?[1,2,3,4,0]:dust.remaining[2]?[3,4,0,1,2]:[0,1,4,3,2]
   next=tools.find(i=>available(i)&&!(i===2&&elapsed<palEnd)&&(dust.remaining[0]>dust.special||dust.remaining[1]&&dust.accepts(i,1)||dust.remaining[2]&&dust.accepts(i,2)||dust.special&&recruit===i))??-1
+  if(empty&&next<0)next=tools.find(available)??-1
  }
  if(next!==swap){
   rigs[swap]?.button.classList.remove('swap')
   rigs[next]?.button.classList.add('swap')
   swap=next
  }
- binStatus.hidden=!(full||done)
- if(full||done){
+ const battery=!full&&(charging>=0||done&&back)
+ binStatus.hidden=!(full||battery||done)
+ if(!binStatus.hidden){
+  const id=battery?(done?recovered:charging):selected
+  const name=id===3?'コードレス':'オートロボ'
+  const title=done?(battery?name+' 25%で復活！':'ゴミすて完了！'):full?'ゴミがいっぱい！':empty?'電池切れ！':name+(travelled?' 充電中':' 充電待ち')
+  const detail=full?'ゴミすて中　あと':empty?'交代して動かそう':travelled?'使えるまで あと':'動かすと充電！'
   binStatus.classList.toggle('done',done)
-  const title=full?'ゴミがいっぱい！':'ゴミすて完了！'
+  binStatus.classList.toggle('charge',battery)
+  binStatus.classList.toggle('away',battery&&!empty)
   if(binTitle.textContent!==title)binTitle.textContent=title
- }
- if(full){
-  const sec=Math.ceil(left)+'秒'
-  if(binTime.textContent!==sec)binTime.textContent=sec
-  binStatus.style.setProperty('--left',Math.ceil(100*left/spec.rest)+'%')
-  return next<0?'ゴミすて中　あと'+sec:machines[next].name+'に 交代できるよ！'
+  if(instruction.textContent!==detail)instruction.textContent=detail
+  const progress=battery?Math.min(1,rigs[id].cell.level*4):full?1-left/spec.rest:1
+  const frame=reducedMotion.matches?3:battery?Math.min(7,Math.floor(progress*8)):Math.floor(progress*16)%8
+  worker.style.backgroundPosition=frame*100/7+'% '+(battery?id+2:id)*100/6+'%'
+  if(!done){
+   const sec=(full?Math.ceil(left):chargeSeconds(id))+'秒'
+   if(binTime.textContent!==sec)binTime.textContent=sec
+   binStatus.style.setProperty('--left',Math.ceil(100*(1-progress))+'%')
+   if(empty)return (next<0?'ほかの掃除機':machines[next].name)+'を動かすと充電！'
+   if(full)return next<0?'ゴミすて中　あと'+sec:machines[next].name+'に 交代できるよ！'
+  }
  }
  if(almostFull(selected)&&!pending&&!(notice&&elapsed<noticeUntil)&&elapsed>=until&&!r.button.classList.contains('invite')&&!(r.cell?.level<=.2))
   return 'もうすぐ いっぱい！　交代のじゅんび！'
@@ -442,7 +467,7 @@ function binMessage(tip){
 }
 function choose(i,silent=false){
  if(!available(i)||finished)return
- emptiedUntil=0
+ emptiedUntil=recoveredUntil=0
  if(i!==selected)dust.release()
  if(i===4)running=true
  route.length=0;selected=i;pending=null;notice=""
@@ -596,7 +621,7 @@ function powerDisplay(){
  panel.classList.toggle('mobile',selected>=3)
  const cell=rigs[selected].cell
  panel.classList.toggle('warn',cell?cell.level<=.2:left<.28||!!pending)
- const text=cell?(cell.empty?'電池切れ！ 交代しよう':'電池 '+percent(cell)+'% ・ あと '+Math.ceil(cell.level*machines[selected].runtime)+'秒'):pending?(side?'◀ 左にさす':'右にさす ▶'):'コード あと '+left.toFixed(1)+'m'
+ const text=cell?(cell.empty?'電池 0% ・ 交代しよう':'電池 '+percent(cell)+'% ・ あと '+Math.ceil(cell.level*machines[selected].runtime)+'秒'):pending?(side?'◀ 左にさす':'右にさす ▶'):'コード あと '+left.toFixed(1)+'m'
  out.disabled=!pending
  if(out.textContent!==text)out.textContent=text
  switches.forEach((b,k)=>{
@@ -732,7 +757,7 @@ function step(dt){
   until=elapsed+3
  }
  if(!dust.left)finishRoom()
- else if(rig.load===spec.cap){rig.ready=elapsed+spec.rest;fx.cue('full')}
+ else if(rig.load===spec.cap){rig.ready=elapsed+spec.rest;fx.cue('full');if(!rig.cell?.empty)fx.report('bin',selected)}
 }
 const sparkle=new T.Group()
 scene.add(sparkle)
@@ -786,7 +811,7 @@ function paint(dt){
   const time=Math.ceil(r.ready-elapsed)
   // Show cooldown on every tool, including those waiting off the floor.
   const cell=r.cell,charging=cell&&i!==selected&&cell.level<1&&travelled&&!finished
-  const battery=cell?(charging?'⚡︎':'')+percent(cell)+'%':''
+  const battery=cell?.empty?'復帰'+chargeSeconds(i)+'秒':cell?(charging?'⚡︎':'')+percent(cell)+'%':''
   const strength=i<2?suction(i).power:0
   const tag=preparing(i)?'準備中':time>0?(i===2&&elapsed-stuck<5?'つまり ':'満杯 ')+time+'秒':i<2?'吸引 '+strength:battery||machines[i].tag
   const meter=r.button.querySelector("meter")
@@ -806,7 +831,8 @@ function paint(dt){
    label.classList.toggle('battery',time<=0&&!preparing(i))
    label.classList.toggle('low',cell.level<=.2)
    label.classList.toggle('charging',!!charging)
-   const message=machines[i].name+' 電池'+percent(cell)+'% '+(time>0?tag:cell.empty?'25%で復帰':charging?'充電中':machines[i].tag)
+   label.classList.toggle('waiting',cell.empty)
+   const message=machines[i].name+' 電池'+percent(cell)+'% '+(time>0?tag:cell.empty?'他の掃除機であと'+chargeSeconds(i)+'秒おそうじすると復帰':charging?'充電中':machines[i].tag)
    if(r.button.getAttribute('aria-label')!==message)r.button.setAttribute('aria-label',message)
   }
   const shown=almostFull(i)&&i===2?'ゴミ '+Math.floor(100*r.load/machines[i].cap)+'%':tag
