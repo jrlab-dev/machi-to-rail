@@ -1,8 +1,9 @@
+import {helperPath} from './ham-route.mjs?v=ham3'
 import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=rooms1'
 import {reach,connect,outlets} from './power.mjs?v=plug1'
-import {transformation} from './transform.mjs?v=audio2'
-import * as fx from './vacuum-audio.mjs?v=audio2'
-import {scatter} from './dust.mjs?v=rooms1'
+import {transformation} from './transform.mjs?v=ham3'
+import * as fx from './vacuum-audio.mjs?v=ham3'
+import {scatter} from './dust.mjs?v=ham3'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
 import {T,kit,scene,legs,covers,model,shadow} from './room.mjs'
@@ -12,7 +13,7 @@ document.title='おそうじヒーロー ｜ '+number+'　'+room.name
 selector.textContent=number+' '+room.name+' ▾'
 function address(r){
  const url=new URL(location.href)
- url.searchParams.set('v','audio2');url.searchParams.set('stage',r.id)
+ url.searchParams.set('v','ham3');url.searchParams.set('stage',r.id)
  if(fx.muted())url.searchParams.set('sound','0')
  else url.searchParams.delete('sound')
  return url.href
@@ -157,14 +158,34 @@ for(const unit of [boss,cordless(),robot()]){
  const cell=machines[i].runtime?{level:1,empty:false}:null
  rigs.push({...unit,button,cell,load:0,ready:0})
 }
+// A smaller clearance than the full-sized nozzles, including the gap behind the sofa.
+function palFree(x,z){
+ return Math.abs(x)<2.79&&z<3.02&&z> -2.94&&!(x>1.26&&z< -2.37)&&
+  !blocks.some(b=>(x-b.x)**2+(z-b.z)**2<(b.r-.11)**2)
+}
+let planPal,palRoute=[],nextPlan=0,palAngle=0
+function seek(){
+ const far=pos.distanceTo(palPos)>2.12
+ const nearby=d=>(pos.x-d.x)**2+(pos.z-d.z)**2<3.36
+ const edge=d=>d.loose||Math.abs(d.x)>2.47||Math.abs(d.z)>2.6||
+  legs.some(l=>(l.x-d.x)**2+(l.z-d.z)**2<.25)
+ const target=!far&&(dust.closest(palPos,false,5,2,nearby)||
+  dust.closest(palPos,false,5,0,d=>nearby(d)&&edge(d))||
+  dust.closest(palPos,false,5,0,nearby))
+ const goal=target||pos
+ palRoute=planPal(palPos,{x:goal.x,z:goal.z})
+ nextPlan=elapsed+(target?.21:.1)
+ return !!target
+}
+let hunting=false
 toy.onclick=()=>{
  if(finished||elapsed<callReady)return
- const origin=under(covers[0],pos.x,pos.z,.09)?body:pos
- palPos.copy(origin)
- for(const dx of [-.74,.74,-.59,.59]){
-  if(free(origin.x+dx,origin.z)&&!under(covers[0],origin.x+dx,origin.z,.09)&&Math.hypot(origin.x+dx-body.x,origin.z-body.z)>.48){
-   palPos.x+=dx;break
-  }
+ planPal??=helperPath(palFree)
+ palRoute=[];nextPlan=0;palAngle=0;hunting=false
+ palPos.copy(pos)
+ for(let j=0;j<12;j++){
+  const x=pos.x-.78*Math.cos(j*pi/6),z=pos.z+.78*Math.sin(j*pi/6)
+  if(palFree(x,z)&&Math.hypot(x-body.x,z-body.z)>.48){palPos.set(x,0,z);break}
  }
  collected=0;nextChirp=elapsed+.35
  running=true;showHero()
@@ -179,20 +200,24 @@ function follow(dt){
   stuck=elapsed;rigs[2].ready=elapsed+5;palEnd=elapsed;callReady=elapsed+6
   route.length=echoes.length=0;fx.cue('jam');return
  }
- if(distance>.81){
-  const f=Math.min(dt*3.5,distance-.81)/distance
-  const x=palPos.x+(pos.x-palPos.x)*f,z=palPos.z+(pos.z-palPos.z)*f
-  if(free(x,palPos.z)&&!under(covers[0],x,palPos.z,.09))palPos.x=x
-  if(free(palPos.x,z)&&!under(covers[0],palPos.x,z,.09))palPos.z=z
+ if(elapsed>=nextPlan)hunting=seek()
+ if(!palRoute.length||(!hunting&&distance<.76))return
+ const target=palRoute[0],dx=target.x-palPos.x,dz=target.z-palPos.z
+ const gap=Math.hypot(dx,dz),stride=dt*(distance>2?5.8:2.85)
+ if(gap>1e-6){
+  const angle=Math.atan2(dx,dz)-palAngle
+  palAngle+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*22))
  }
+ if(gap<=stride){palPos.set(target.x,0,target.z);palRoute.shift()}
+ else{palPos.x+=dx*stride/gap;palPos.z+=dz*stride/gap}
 }
 function finishRoom(){
  finished=true;dialogAt=elapsed+1.05;route.length=0;fx.cue('clear')
 }
 function assist(){
  if(elapsed>=palEnd||finished)return
- const angle=.27*Math.sin(elapsed*4)
- intake.set(palPos.x+.16*Math.sin(angle),0,palPos.z+.16*Math.cos(angle))
+ const angle=palAngle
+ intake.set(palPos.x+.1*Math.sin(angle),0,palPos.z+.1*Math.cos(angle))
  const n=dust.sweep(intake,.237,100,Infinity,elapsed,5)
  if(!n)return
  collected+=n
@@ -201,6 +226,11 @@ function assist(){
  }
  if(!dust.left)finishRoom()
 }
+const helperRing=new T.Mesh(new T.RingGeometry(.19,.22,36),new T.MeshBasicMaterial({
+ color:0xffbe27,transparent:true,depthTest:false,depthWrite:false
+}))
+helperRing.rotation.x=-pi/2;helperRing.renderOrder=10;scene.add(helperRing)
+const projected=new V()
 function animatePal(){
  const dt=elapsed-stuck,active=elapsed<palEnd,spit=dt<1.1
  pal.root.visible=pal.shade.visible=!finished&&(active||spit)
@@ -211,14 +241,23 @@ function animatePal(){
  toy.disabled=finished||elapsed<callReady
  const label=active?Math.ceil(palEnd-elapsed)+'秒':toy.disabled&&!finished?'あと'+Math.ceil(callReady-elapsed):'ハムちゃん'
  if(toy.lastChild.textContent!==label)toy.lastChild.textContent=label
+ const tucked=active&&!finished&&covers.some(c=>under(c,palPos.x,palPos.z,.21))
+ helperRing.visible=tucked
+ if(tucked){
+  helperRing.position.copy(palPos);helperRing.position.y=.03
+  helperRing.scale.setScalar(1+.055*Math.cos(elapsed*9))
+ }
+ const atTop=active&&!finished&&projected.copy(palPos).project(camera).y>1-126/mainH
+ panel.style.top=atTop?Math.max(0,mainH-48)+'px':''
  if(!pal.root.visible)return
  const echo=elapsed-reply<.33
  const t=spit?Math.sin(dt/1.1*pi):0
  pal.root.position.copy(palPos).lerp(pos,t)
  pal.shade.position.copy(pal.root.position);pal.shade.position.y=.009
- pal.root.position.y=spit?.26*Math.sin(t*pi):echo?.067*Math.abs(Math.sin((elapsed-reply)*20)):0
- pal.root.scale.setScalar(.79*(1-.93*t))
- pal.root.rotation.y=.27*Math.sin(elapsed*4)
+ const lowGap=under(covers[0],palPos.x,palPos.z,.21)&&!shoes&&!tatami
+ pal.root.position.y=spit?.26*Math.sin(t*pi):echo&&!lowGap?.067*Math.abs(Math.sin((elapsed-reply)*20)):0
+ pal.root.scale.setScalar((lowGap?.48:.73)*(1-.93*t))
+ pal.root.rotation.y=palAngle
  pal.head.rotation.z=(echo?.26:.07)*Math.sin(elapsed*(echo?28:6))
 }
 const cartShadow=shadow(0,0,1.02,1.17,.56),headShadow=shadow(0,0,.81,.48,.62)
@@ -591,8 +630,8 @@ function paint(dt){
  if(guide)targetRing.position.set(guide.x,.016,guide.z)
  if(route.length){targetRing.position.copy(route.at(-1));targetRing.position.y=.012}
  for(const c of covers){
-  const focus=under(c,pos.x,pos.z,.31)||route.length&&under(c,route.at(-1).x,route.at(-1).z,.02)
-  const amount=focus&&!finished?.16:1
+  const focus=elapsed<palEnd&&under(c,palPos.x,palPos.z,.21)||under(c,pos.x,pos.z,.31)||route.length&&under(c,route.at(-1).x,route.at(-1).z,.02)
+  const amount=focus&&!finished?(helperRing.visible&&under(c,palPos.x,palPos.z,.21)?.055:.16):1
   c.m.material.opacity+=(amount-c.m.material.opacity)*(1-Math.exp(-dt*13))
   c.fade=c.m.material.opacity;c.m.material.depthWrite=c.fade>.95
  }
@@ -665,6 +704,8 @@ function paint(dt){
  else if(travelled&&rigs.some((r,i)=>i!==selected&&r.cell?.empty)&&available(selected))tip='おそうじしながら充電中！ 25%で復活'
  if(shoes)tip=tip.replaceAll('重い砂','足あと')
  if(simple&&tip==='のこった粒は 往復でピカピカ！')tip='「全体」を押すと すみまで見えるよ'
+ if(elapsed<palEnd&&selected!==2&&covers.some(c=>under(c,palPos.x,palPos.z)))
+  tip='ハムちゃんが すきまそうじ中！ '+collected+'粒'
  if(finished)tip=lost?'時間切れ！':'すみずみまで ピカピカ！'
  if($('#hint').textContent!==tip)$('#hint').textContent=tip
  if(finished&&elapsed>=dialogAt&&!dlg.open){
@@ -715,6 +756,7 @@ function paint(dt){
   renderer.setScissor(left,bottom,iw,ih);renderer.setScissorTest(true);renderer.setViewport(left,bottom,iw,ih)
   for(const c of covers){c.m.material.opacity=1;c.m.material.depthWrite=true}
   scene.background=new T.Color('#f7eace')
+  helperRing.visible=false
   renderer.render(scene,low)
   scene.background=null
   for(const c of covers){c.m.material.opacity=c.fade;c.m.material.depthWrite=c.fade>.95}
@@ -744,7 +786,7 @@ function frame(ms){
  if(!dlg.open&&!menu.open){
   advance(delta)
   const rig=rigs[selected]
-  fx.drive(selected,!finished&&available(selected)&&travelled,covers.some(c=>under(c,pos.x,pos.z)),selected===1?0:rig.load/machines[selected].cap)
+  fx.drive(selected,!finished&&available(selected),covers.some(c=>under(c,pos.x,pos.z)),selected===1?0:rig.load/machines[selected].cap,travelled,!finished&&elapsed<palEnd)
   paint(dt)
  }
  requestAnimationFrame(frame)

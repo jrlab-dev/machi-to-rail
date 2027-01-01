@@ -30,14 +30,20 @@ function engine(){
  const wobble=ctx.createOscillator()
  wobble.frequency.value=4.8
  const mod=gain(rotors[2].frequency,6);wobble.connect(mod);wobble.start()
+ // A small, higher motor follows the helper, independent of the main fan.
+ const tiny=gain(bed,0),wheel=ctx.createOscillator()
+ wheel.frequency.value=674;wheel.connect(gain(tiny,.018));wheel.start()
+ hiss.connect(filter(gain(tiny,.14),'bandpass',2210,1.2))
  let last='',spin=false
- function drive(i,running,under,load,force=false){
+ function drive(i,running,under,load,moving=false,helper=false,force=false){
   const t=ctx.currentTime,on=isOn()&&running
-  const state=on?[i,under,load].join('/'):'off'
+  const toy=isOn()&&helper
+  const state=[on?i:-1,on&&under,on&&load,on&&moving,toy].join('/')
   if(!force&&state===last)return
   last=state
+  mix(tiny.gain,toy?1:0,t,.04)
   const [rpm,high,mid,top,level]=[[142,568,810,2560,.7],[202,814,1210,3380,.68],[87,354,590,1850,1.03],[247,982,1420,3800,.56],[126,478,708,2080,.5]][i]
-  const rate=(under?1.09:1)*(1-.075*load)
+  const rate=(under?1.09:1)*(1-.075*load)*(moving?1:.93)
   const glide=on?(spin?.065:.09):.16
   if(on&&!spin){
    puff(410,1360,.18,.32)
@@ -49,7 +55,7 @@ function engine(){
   mix(exhaust.frequency,top*rate,t,glide)
   mix(whine.gain,i===2?.064:.024,t,.04)
   mix(rumble.gain,i===2?.11:.067,t,.04)
-  mix(power.gain,on?level*(under?.87:1):0,t,on?.041:.082)
+  mix(power.gain,on?level*(under?.87:1)*(moving?1:.64):0,t,on?.041:.082)
  }
  function duck(){
   const t=ctx.currentTime
@@ -228,7 +234,7 @@ export function cue(type,n=0){
 export function stop(){
  if(!ctx)return
  silenceCall()
- motor.drive(0,false,false,0,true)
+ motor.drive(0,false,false,0,false,false,true)
  for(const node of active)node.stop()
  active.clear()
 }

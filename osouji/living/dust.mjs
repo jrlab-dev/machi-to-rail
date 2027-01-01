@@ -5,7 +5,7 @@ import {T,scene,rnd} from './room.mjs'
 export function scatter(free,underFurniture){
  const tracks=[[-1.87,2.36],[-1.36,1.61],[-1.73,.86],[1.2,.28],[1.72,1.05],[1.41,1.91]]
  const remaining=[0,0,0],piles=shoes?tracks:[[-1.86,1.5],[1.87,1.76],[1.85,-1.36]]
- const accepts=(tool,type)=>!type||(type===1?tool===1||tool===2:tool===3||tool===4)
+ const accepts=(tool,type)=>!type||(type===1?tool===1||tool===2:tool===3||tool===4||tool===5)
  const total=36*room.count,all=[],flying=[],live=[]
  const grains=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
   new T.MeshLambertMaterial(),total)
