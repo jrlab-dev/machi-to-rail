@@ -300,13 +300,13 @@ body.intro #selectRoom{background:#12695e}
 </dialog>
 <script type="importmap">{"imports":{"./room.mjs":"./room.mjs?v=balance1","three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
-import './vacuum-audio.mjs?v=voice2'
+import './vacuum-audio.mjs?v=voice3'
 const start=new URL(location.href)
 if(!start.searchParams.has('stage')){
  start.searchParams.set('stage','simple')
  start.searchParams.set('lesson','1')
  history.replaceState(null,'',start)
 }
-import('./living.mjs?v=voice2').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import('./living.mjs?v=voice3').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>

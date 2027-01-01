@@ -115,7 +115,7 @@ function prepareCalls(decoder=ctx){
  for(const [index,name] of ['filter','cyclone','hole','stick','robo','ham',...(decoder===ctx?['care-stick','care-robo']:[])].entries()){
   if(calls.has(index))continue
   const path=new URL((index<6?'./call-':'./')+name+'.mp3',import.meta.url)
-  if([2,4,5,7].includes(index))path.searchParams.set('v','voice2')
+  if(index>=2)path.searchParams.set('v',index===4||index===7?'voice2':'voice3')
   calls.set(index,fetch(path).then(response=>{
    if(!response.ok)throw Error('voice')
    return response.arrayBuffer()

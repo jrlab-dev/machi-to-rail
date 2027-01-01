@@ -1,5 +1,5 @@
 import {effects} from './impact.mjs?v=rush1'
-import {cue} from './vacuum-audio.mjs?v=voice2'
+import {cue} from './vacuum-audio.mjs?v=voice3'
 import {T,scene} from './room.mjs'
 import {buildSuit,pose} from './hero-models.mjs?v=fast1'
 const pi=Math.PI
