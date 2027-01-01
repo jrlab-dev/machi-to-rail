@@ -238,6 +238,13 @@ const changeSuit=transformation(renderer,$('#flash'),rigs,pal)
 function showHero(i){
  changeSuit.show(i??5,machines[i]?.name??'ハムちゃん',i!==undefined&&elapsed<palEnd)
 }
+// The filter loses airflow as it fills. At half capacity it matches the cyclone.
+function suction(i){
+ const spec=machines[i]
+ if(i!==0)return spec
+ const fill=rigs[0].load/spec.cap
+ return {power:Math.round(spec.power-60*fill*fill),width:spec.width-fill*(.12+.08*fill)}
+}
 function available(i){
  return rigs[i].ready<=elapsed&&!rigs[i].cell?.empty
 }
@@ -280,6 +287,7 @@ function choose(i,silent=false){
   showHero(i)
   fx.cue('switch',i);echoLater(310+i*110)}
  if(i===2){advice='業務用！ ハムちゃんの近くは 気をつけて';until=elapsed+3}
+ else if(i===1){advice='サイクロンは 吸う力がずっと同じ！';until=elapsed+2.5}
  else until=0
 }
 function restart(){
@@ -494,17 +502,22 @@ function step(dt){
  if(moving){travelled=true;heading=Math.atan2(lastPos.x-pos.x,lastPos.z-pos.z)}
  if(!moving||finished)return
  batteries(dt)
- const taken=dust.sweep(pos,spec.width,spec.power,spec.cap-rig.load,elapsed,selected)
+ const {power,width}=suction(selected)
+ const taken=dust.sweep(pos,width,power,spec.cap-rig.load,elapsed,selected)
  if(!taken)return
  rig.load+=taken
  if(elapsed>=trailAt){
   trailAt=elapsed+.042
-  trail.push({x:pos.x,z:pos.z,t:elapsed,w:spec.width})
+  trail.push({x:pos.x,z:pos.z,t:elapsed,w:width})
  }
  if(elapsed-lastSound>.18){
   lastSound=elapsed
   const sound=Math.floor(Math.random()*3)
   fx.cue(['crumb','fluff','leaf'][sound]);echoLater([530,389,640][sound])
+ }
+ if(selected===0&&rig.load-taken<=spec.cap/2&&rig.load>spec.cap/2){
+  advice='吸う力が落ちたよ！ 赤のサイクロンに交代？'
+  until=elapsed+3
  }
  if(!dust.left)finishRoom()
  else if(rig.load===spec.cap){rig.ready=elapsed+spec.rest;fx.cue('full')}
@@ -562,10 +575,17 @@ function paint(dt){
   // Show cooldown on every tool, including those waiting off the floor.
   const cell=r.cell,charging=cell&&i!==selected&&cell.level<1&&travelled&&!finished
   const battery=cell?(charging?'⚡︎':'')+percent(cell)+'%':''
-  const tag=time>0?(i===2&&elapsed-stuck<5?'つまり ':'満杯 ')+time+'秒':battery||machines[i].tag
+  const strength=i<2?suction(i).power:0
+  const tag=time>0?(i===2&&elapsed-stuck<5?'つまり ':'満杯 ')+time+'秒':i<2?'吸引 '+strength:battery||machines[i].tag
   const meter=r.button.querySelector("meter")
   if(meter.value!==r.load)meter.value=r.load
   r.button.disabled=!available(i)
+  if(i<2){
+   const label=r.button.querySelector('small')
+   label.classList.toggle('suction',time<=0)
+   label.classList.toggle('steady',i===1)
+   label.classList.toggle('clogged',time<=0&&strength<machines[1].power)
+  }
   if(cell){
    const label=r.button.querySelector('small')
    if(time<=0&&label.textContent!==tag)label.style.setProperty('--charge',percent(cell)+'%')
@@ -590,7 +610,7 @@ function paint(dt){
  else if(collected&&elapsed>=palEnd&&elapsed<palEnd+1.8&&elapsed-stuck>5)tip='ハムちゃんが '+collected+'粒 すったよ！'
  if(rigs[selected].ready>elapsed)tip='いっぱい！ ほかの掃除機に かえよう'
  if(selected===2&&elapsed-stuck<5)tip='ハムちゃんが つまった！ あと'+Math.ceil(5-elapsed+stuck)+'秒'
- if(!running)tip=selected<3?'コードが届かないときは 左右で差し替え！':'床をなぞってスタート！'
+ if(!running)tip=selected===0?'青は最初が強い！ 赤は吸う力がずっと同じ':selected===1?'赤は吸う力が一定！ 重い砂も吸えるよ':selected<3?'コードが届かないときは 左右で差し替え！':'床をなぞってスタート！'
  else if(rigs[selected].ready===0&&selected===3&&dust.remaining[2])tip='水色の粒をねらって 家具の下をなぞろう！'
  else if(!rigs[selected].ready&&elapsed>=until){
   const need=dust.remaining[1]?'砂は赤か黒！「重い砂」を押そう':'家具の下は白かロボ！「家具の下」を押そう'
@@ -684,7 +704,7 @@ function frame(ms){
  if(!dlg.open){
   advance(delta)
   const rig=rigs[selected]
-  fx.drive(selected,!finished&&available(selected)&&travelled,covers.some(c=>under(c,pos.x,pos.z)),rig.load/machines[selected].cap)
+  fx.drive(selected,!finished&&available(selected)&&travelled,covers.some(c=>under(c,pos.x,pos.z)),selected===1?0:rig.load/machines[selected].cap)
   paint(dt)
  }
  requestAnimationFrame(frame)

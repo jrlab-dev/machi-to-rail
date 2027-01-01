@@ -185,6 +185,9 @@ dialog[data-lost] #again{background:#077e74}
 #tools small.battery.charging{color:#0056ae}
 #tools button:disabled:has(.battery){filter:none;opacity:1;background:#eedfd0}
 @media(min-aspect-ratio:6/5) and (max-height:550px){#tools .battery::before{display:none!important}}
+#tools .suction{font-variant-numeric:tabular-nums;font-weight:800;color:#164aa1}
+#tools .suction.steady{color:#ae3022}
+#tools .suction.clogged{color:#923305;background:#ffe1a6;border-radius:6px}
 </style>
 <header>
 <div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ハムちゃん</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
@@ -202,6 +205,6 @@ dialog[data-lost] #again{background:#077e74}
 <script type="importmap">{"imports":{"three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
 import './vacuum-audio.mjs?v=rush1'
-import('./living.mjs?v=cell1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import('./living.mjs?v=suction1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>
