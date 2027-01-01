@@ -1,9 +1,10 @@
+import {lessons,pattern} from './lessons.mjs?v=step1'
 import {helperPath} from './ham-route.mjs?v=ham3'
 import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=rooms1'
 import {reach,connect,outlets} from './power.mjs?v=plug1'
 import {transformation} from './transform.mjs?v=ham3'
 import * as fx from './vacuum-audio.mjs?v=ham3'
-import {scatter} from './dust.mjs?v=ham3'
+import {scatter} from './dust.mjs?v=step1'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
 import {T,kit,scene,legs,covers,model,shadow} from './room.mjs'
@@ -11,19 +12,30 @@ const $=s=>document.querySelector(s),stage=$('#stage'),dlg=$('dialog')
 const menu=$('#choices'),selector=$('#selectRoom')
 document.title='おそうじヒーロー ｜ '+number+'　'+room.name
 selector.textContent=number+' '+room.name+' ▾'
-function address(r){
+const requested=Number(new URL(location.href).searchParams.get('lesson'))
+let lesson=simple&&Number.isInteger(requested)&&lessons[requested-1]?requested:0
+function address(r,step=0){
  const url=new URL(location.href)
- url.searchParams.set('v','ham3');url.searchParams.set('stage',r.id)
+ if(step)url.searchParams.set('lesson',step)
+ else url.searchParams.delete('lesson')
+ url.searchParams.set('v','step1');url.searchParams.set('stage',r.id)
  if(fx.muted())url.searchParams.set('sound','0')
  else url.searchParams.delete('sound')
  return url.href
+}
+for(const [i,[name]] of lessons.entries()){
+ const a=document.createElement('a')
+ a.textContent=i+1;a.setAttribute('aria-label',(i+1)+'面 '+name)
+ a.href=address(rooms[0],i+1)
+ a.onclick=()=>{a.href=address(rooms[0],i+1)}
+ $('#steps').append(a)
 }
 for(const [index,r] of rooms.entries()){
  const link=document.createElement('a')
  link.href=address(r)
  link.onclick=()=>{link.href=address(r)}
  link.innerHTML='<i class="'+r.id+'"></i><b>'+ (index+1)+'　'+r.name+'</b><span>'+r.detail+'</span>'
- if(r===room)link.setAttribute('aria-current','page')
+ if(!lesson&&r===room)link.setAttribute('aria-current','page')
  menu.querySelector('nav').append(link)
 }
 selector.onclick=()=>{
@@ -37,7 +49,7 @@ $('#practice').hidden=!simple
 $('#sand').hidden=!room.sand
 $('#low').hidden=simple
 if(shoes)$('#sand').firstChild.nodeValue='足あと '
-const next=rooms[number]||rooms[0]
+const next=lesson?rooms[0]:rooms[number]||rooms[0]
 $('#next').textContent='次へ　'+next.name+' ▶'
 $('#next').onclick=()=>location.assign(address(next))
 const V=T.Vector3,pi=Math.PI,clamp=T.MathUtils.clamp
@@ -63,8 +75,8 @@ $('#view').onclick=()=>{
 function track(){
  const rangeX=Math.max(0,3.04-camera.right)
  const rangeZ=Math.max(0,3.23-camera.top/Math.sin(pitch))
- const x=wide?0:clamp(pos.x*.72,-rangeX,rangeX)
- const z=wide?0:clamp(pos.z*.81,-rangeZ,rangeZ),y=wide?.65:0
+ const x=wide||lesson?0:clamp(pos.x*.72,-rangeX,rangeX)
+ const z=wide?0:lesson?.55:clamp(pos.z*.81,-rangeZ,rangeZ),y=wide?.65:0
  camera.position.set(x,y+Math.sin(pitch)*16,z+Math.cos(pitch)*16)
  camera.lookAt(x,y,z);camera.updateMatrixWorld()
 }
@@ -79,7 +91,7 @@ function resize(){
  // Reserve a separate floor view when a tall phone has enough space.
  mainH=h-(inset?inset+8:0)
  pitch=wide?.99:1.14
- const viewH=wide?Math.max(6.62,6.46*mainH/w):Math.min(5.82,Math.max(3.8,4.02*mainH/w))
+ const viewH=wide?Math.max(6.62,6.46*mainH/w):lesson?Math.max(3.88,(lesson===7?4.92:3.86)*mainH/w):Math.min(5.82,Math.max(3.8,4.02*mainH/w))
  camera.top=viewH/2;camera.bottom=-viewH/2;camera.right=viewH*w/mainH/2;camera.left=-camera.right
  camera.updateProjectionMatrix();track()
  renderer.shadowMap.needsUpdate=true
@@ -165,8 +177,8 @@ function palFree(x,z){
 }
 let planPal,palRoute=[],nextPlan=0,palAngle=0
 function seek(){
- const far=pos.distanceTo(palPos)>2.12
- const nearby=d=>(pos.x-d.x)**2+(pos.z-d.z)**2<3.36
+ const far=pos.distanceTo(palPos)>(lesson===4?2.86:2.12)
+ const nearby=d=>(pos.x-d.x)**2+(pos.z-d.z)**2<(lesson===4?7:3.36)
  const edge=d=>d.loose||Math.abs(d.x)>2.47||Math.abs(d.z)>2.6||
   legs.some(l=>(l.x-d.x)**2+(l.z-d.z)**2<.25)
  const target=!far&&(dust.closest(palPos,false,5,2,nearby)||
@@ -179,7 +191,7 @@ function seek(){
 }
 let hunting=false
 toy.onclick=()=>{
- if(finished||elapsed<callReady)return
+ if(finished||toy.hidden||elapsed<callReady)return
  planPal??=helperPath(palFree)
  palRoute=[];nextPlan=0;palAngle=0;hunting=false
  palPos.copy(pos)
@@ -213,6 +225,10 @@ function follow(dt){
 }
 function finishRoom(){
  finished=true;dialogAt=elapsed+1.05;route.length=0;fx.cue('clear')
+ if(lesson&&lesson<lessons.length){
+  $('#success span').textContent='つぎは '+(lesson+1)+'面　'+lessons[lesson][0]
+  $('#success').hidden=false
+ }
 }
 function assist(){
  if(elapsed>=palEnd||finished)return
@@ -318,7 +334,7 @@ function suction(i){
  return {power:Math.round(spec.power-60*fill*fill),width:spec.width-fill*(.12+.08*fill)}
 }
 function available(i){
- return rigs[i].ready<=elapsed&&!rigs[i].cell?.empty
+ return !rigs[i].button.hidden&&rigs[i].ready<=elapsed&&!rigs[i].cell?.empty
 }
 function percent(cell){
  if(!cell.level)return 0
@@ -362,6 +378,27 @@ function choose(i,silent=false){
  else if(i===1){advice='サイクロンは 吸う力がずっと同じ！';until=elapsed+2.5}
  else until=0
 }
+function showLesson(){
+ const [title]=lessons[lesson-1]
+ document.body.classList.add('intro')
+ document.title='おそうじヒーロー ｜ '+lesson+'面 '+title
+ selector.textContent=lesson+' / 8 面 ▾'
+ $('#practice').textContent=title
+ $('#sand').hidden=lesson!==5&&lesson!==6
+ toy.hidden=lesson<4
+ for(const [i,r] of rigs.entries()){
+  r.button.hidden=i===2||i===3&&lesson<7||i===4&&lesson<8
+  r.button.classList.toggle('recommend',i===({5:1,6:1,7:3,8:4})[lesson])
+ }
+ toy.classList.toggle('recommend',lesson===4)
+ for(const a of $('#steps').children){
+  if(+a.textContent===lesson)a.setAttribute('aria-current','step')
+  else a.removeAttribute('aria-current')
+ }
+ $('#success').hidden=true
+ history.replaceState(null,'',address(rooms[0],lesson))
+ resize()
+}
 function restart(){
  fx.stop()
  changeSuit.stop()
@@ -371,7 +408,8 @@ function restart(){
  dlg.close();elapsed=0;finished=false;until=0;route.length=0;keys.clear();pointId=null
  pos.set(0,0,1.81);body.set(.49,0,2.65)
  for(const r of rigs){r.ready=r.load=0;r.head.rotation.y=0;if(r.cell){r.cell.level=1;r.cell.empty=false}}
- dust.reset()
+ if(lesson)showLesson()
+ dust.reset(lesson?pattern(lesson):null)
  choose(0,true)
  $('#score').textContent='0 / '+dust.total;$('#fill').style.width='0%'
  for(const c of covers)c.m.material.opacity=1
@@ -409,12 +447,22 @@ function updateGoals(){
  })
 }
 function result(){
+ if(lesson&&!lost&&lesson<lessons.length){
+  lesson++
+  restart()
+  return
+ }
  dlg.toggleAttribute('data-lost',lost)
  dlg.querySelector('small').textContent=(dust.total-dust.left)+' / '+dust.total
  dlg.querySelector('section b').textContent=lost?'あと '+dust.left+'粒':'残り '+Math.ceil(seconds)+'秒'
  dlg.querySelector('strong').textContent=lost?'時間切れ！':'ピカピカ！'
  $('#next').hidden=$('#secret').hidden=$('#challenge').hidden=lost
  dlg.querySelector('p').textContent=lost?(dust.remaining[1]?(shoes?'足あとを押して赤か黒で吸おう！':'重い砂を押すと赤か黒が砂へ向かうよ！'):dust.remaining[2]?'家具の下を押して、白かロボで吸おう！':room.tip):room.name+' クリア！'
+ if(lesson&&!lost){
+  $('#secret').hidden=$('#challenge').hidden=true
+  dlg.querySelector('p').textContent='8面クリア！ 本編で黒のブラックホールも使えるよ'
+ }
+ if(lesson&&lost)dlg.querySelector('p').textContent=lessons[lesson-1][1]
  dlg.showModal()
 }
 function clear(a,b,test=canMove){
@@ -518,7 +566,7 @@ function pointer(e){
   const socket=outlets.findIndex(p=>Math.hypot(v.x-p.x,v.z-p.z+.12)<.31)
   if(socket>=0){pointId=null;plug(socket);return}
  }
- if(!wide){
+ if(!wide&&!lesson){
   if(e.clientX-r.left<r.width*.08)v.x=-2.71
   if(r.right-e.clientX<r.width*.08)v.x=2.71
   if(e.clientY-r.top<mainH*.08)v.z=-2.87
@@ -577,6 +625,7 @@ function step(dt){
  batteries(dt)
  let {power,width}=suction(selected)
  if(simple)power=100
+ if(lesson)width+=.09
  if(tatami)power=Math.abs(pos.x-lastPos.x)>=Math.abs(pos.z-lastPos.z)?Math.min(100,power+30):Math.round(power*.48)
  if(carpet&&selected!==2)power=Math.round(power*.54)
  const taken=dust.sweep(pos,width,power,spec.cap-rig.load,elapsed,selected)
@@ -625,7 +674,7 @@ function paint(dt){
  if(cart)tube()
  if(selected===3)rigs[3].wand.rotation.x=covers.some(c=>under(c,pos.x,pos.z,.3))?1.52:.61
  updateGoals()
- const guide=!route.length&&dust.left>0&&dust.left<100?dust.closest(pos,false,selected):null
+ const guide=!route.length&&dust.left>0&&dust.left<(lesson?24:100)?dust.closest(pos,false,selected):null
  targetRing.visible=selected!==4&&(route.length>0||!!guide)
  if(guide)targetRing.position.set(guide.x,.016,guide.z)
  if(route.length){targetRing.position.copy(route.at(-1));targetRing.position.y=.012}
@@ -698,12 +747,19 @@ function paint(dt){
   }
  }
  if(room.id!=='living'&&!running)tip=room.tip
+ if(lesson&&!finished&&!rigs[selected].ready&&elapsed>=palEnd&&selected!==4){
+  tip=lessons[lesson-1][1]
+  if(lesson===4&&elapsed<callReady)tip='星の残りも吸い取ろう！'
+  if(lesson===5&&selected===1)tip='砂の山を なぞろう！'
+  if(lesson===7&&selected===3)tip='白はコードなし！ 右はしまで行けるよ'
+  if(dust.left<24&&guide)tip='白い輪のところを タッチ！'
+ }
  if(!rigs[selected].ready&&(pending||notice&&elapsed<noticeUntil))tip=notice
  if(rigs[selected].cell?.empty)tip='別の掃除機を動かそう！ 25%で復活'
  else if(rigs[selected].cell?.level<=.2&&available(selected))tip='電池あと少し！ 交代して充電しよう'
  else if(travelled&&rigs.some((r,i)=>i!==selected&&r.cell?.empty)&&available(selected))tip='おそうじしながら充電中！ 25%で復活'
  if(shoes)tip=tip.replaceAll('重い砂','足あと')
- if(simple&&tip==='のこった粒は 往復でピカピカ！')tip='「全体」を押すと すみまで見えるよ'
+ if(simple&&!lesson&&tip==='のこった粒は 往復でピカピカ！')tip='「全体」を押すと すみまで見えるよ'
  if(elapsed<palEnd&&selected!==2&&covers.some(c=>under(c,palPos.x,palPos.z)))
   tip='ハムちゃんが すきまそうじ中！ '+collected+'粒'
  if(finished)tip=lost?'時間切れ！':'すみずみまで ピカピカ！'

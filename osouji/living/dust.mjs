@@ -49,7 +49,17 @@ export function scatter(free,underFurniture){
   v.scale.set(r*d.aspect,r*.72,r*.87);v.updateMatrix()
   grains.setMatrixAt(d.id,v.matrix)
  }
- function reset(){
+ function reset(pattern){
+  if(pattern){
+   all.length=0
+   grains.count=pattern.length
+   for(const {x,z,pile} of pattern){
+    const id=all.length
+    grains.setColorAt(id,color.set(pile?['#3b2633','#72381f','#241830'][id%3]:palette[id%palette.length]))
+    all.push({x,z,pile,id,type:pile?1:0,rank:0,size:pile?.034:.024+(id%7)*.002,angle:id*2.4,aspect:id%4===0?1.5:1})
+   }
+   grains.instanceColor.needsUpdate=true
+  }
   live.length=flying.length=0
   remaining.fill(0)
   for(const d of all){
@@ -97,5 +107,5 @@ export function scatter(free,underFurniture){
   return target
  }
  function release(){for(const d of live)d.inside=false}
- return {remaining,accepts,release,reset,sweep,draw,closest,total,get left(){return live.length}}
+ return {remaining,accepts,release,reset,sweep,draw,closest,get total(){return all.length},get left(){return live.length}}
 }

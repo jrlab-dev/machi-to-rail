@@ -209,13 +209,44 @@ dialog[data-lost] #again{background:#077e74}
 #next{display:block;margin:8px auto;background:#ffcc59;color:#372909;min-width:80%}
 @media(max-height:500px){#choices{width:min(96vw,690px);padding:10px}#choices nav{grid-template-columns:1fr 1fr;gap:3px;margin:4px 0}#choices a{padding:3px;column-gap:4px}#choices span{font-size:10px}#choices b{font-size:13px}#next{min-height:28px;margin:3px auto}#secret{height:20dvh}}
 @media(min-aspect-ratio:6/5){.goals{gap:3px}.goals button{font-size:10px}#selectRoom{flex:1.22}#practice{font-size:10px}}
+#steps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+#steps a{display:block;min-width:0;padding:0;border:0;background:#dbeee9;border-radius:11px;text-align:center;line-height:36px;font-size:15px;text-decoration:none;color:#13473f}
+#steps a[aria-current],#steps a:hover{background:#11685d;color:white}
+.course{margin:11px 0 5px;text-align:left;font-size:13px}
+#choices nav{margin:4px 0 8px}
+#choices{max-height:94dvh}
+#success{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%) rotate(-4deg);z-index:3;white-space:nowrap;pointer-events:none;text-align:center;color:#fff8d1;animation:win .28s ease-out}
+#success b{display:block;font-size:clamp(32px,10vw,64px);letter-spacing:.03em;color:#ffe35e;-webkit-text-stroke:.16em #163844;paint-order:stroke fill;text-shadow:0 .14em #123344,0 .2em #ff8835}
+#success span{display:inline-block;border-radius:30px;background:#123844;color:white;padding:7px 17px;font-size:15px;margin-top:14px}
+@keyframes win{from{transform:translate(-50%,-50%) scale(.6) rotate(-12deg)}75%{transform:translate(-50%,-50%) scale(1.09) rotate(-3deg)}}
+@media(prefers-reduced-motion:reduce){#success{animation:none}}
+body.intro #practice{color:#155455;font-size:13px;font-weight:900}
+body.intro #selectRoom{background:#12695e}
+body.intro #tools .recommend{box-shadow:0 0 0 3px #ffae19,0 4px 0 #e48b00}
+body.intro #toy.recommend{background:#ffcb56;box-shadow:0 0 0 2px #e48418}
+@media(max-height:680px){
+ #choices{padding:10px}
+ #choices nav{gap:3px}
+ #choices nav a{grid-template-columns:40px 1fr;padding:4px;column-gap:7px}
+ #choices nav i{width:40px;height:40px;overflow:hidden}
+ #choices nav span{font-size:10px}
+ #choices nav b{font-size:13px}
+ .course{margin:5px 0 3px}
+}
+@media(max-height:400px){
+ .course,#note{display:none}
+ #steps{margin:4px 0}
+ #steps a{line-height:30px}
+ #choices nav a{padding:2px}
+ #choices nav{margin-bottom:0}
+}
 </style>
 <header>
 <div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ハムちゃん</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
 <div class="row" style="margin-top:10px"><button id="view">全体</button><b id="clock" role="timer">90秒</b><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
 <div class="row goals"><button id="selectRoom" aria-haspopup="dialog">ステージ ▾</button><span id="practice" hidden>床をなぞって練習！</span><button id="sand">重い砂 <b></b></button><button id="low">家具の下 <b></b></button></div>
 </header>
-<main id="stage"><div id="power"><button aria-label="左のコンセント">◀ 左</button><button id="lead" aria-live="off"></button><button aria-label="右のコンセント">右 ▶</button></div><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">お部屋を準備中…</div></main>
+<main id="stage"><div id="success" hidden role="status"><b>ピカピカ！</b><span></span></div><div id="power"><button aria-label="左のコンセント">◀ 左</button><button id="lead" aria-live="off"></button><button aria-label="右のコンセント">右 ▶</button></div><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">お部屋を準備中…</div></main>
 <footer><div id="hint" role="status">床をなぞって おそうじしよう</div><div class="row" id="tools"></div></footer>
 <dialog><button data-sound class="dialog-audio">音を出す</button>
 <small>3600 / 3600　リビング クリア！</small>
@@ -225,12 +256,19 @@ dialog[data-lost] #again{background:#077e74}
 <button id="again">もういちど</button></dialog>
 <dialog id="choices" aria-labelledby="chooseTitle">
  <div class="row"><h2 id="chooseTitle">ステージを選ぼう</h2><button id="cancel">戻る</button></div>
- <nav></nav>
+ <div class="course">はじめの8面</div><div id="steps"></div>
+ <div class="course">本編</div><nav></nav>
  <div id="note">各ステージ 90秒 ・ 選ぶと最初から</div>
 </dialog>
 <script type="importmap">{"imports":{"./room.mjs":"./room.mjs?v=rooms1","three":"../../play/vendor/three.module.min.js?v=r169-min"}}</script>
 <script type="module">
 import './vacuum-audio.mjs?v=ham3'
-import('./living.mjs?v=ham3').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+const start=new URL(location.href)
+if(!start.searchParams.has('stage')){
+ start.searchParams.set('stage','simple')
+ start.searchParams.set('lesson','1')
+ history.replaceState(null,'',start)
+}
+import('./living.mjs?v=step1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>
