@@ -5,6 +5,8 @@ let inCut=false
 const buttons=document.querySelectorAll('[data-sound]')
 const isOn=()=>enabled&&!away
 export {isOn}
+let silent=new URLSearchParams(location.search).get('sound')==='0'
+export const muted=()=>silent
 const mix=(param,v,t,s)=>{param.cancelScheduledValues(t);param.setTargetAtTime(v,t,s)}
 function gain(to,level=1){
  const g=ctx.createGain();g.gain.value=level;g.connect(to);return g
@@ -58,6 +60,7 @@ function engine(){
 }
 function setup(){
  ctx=new AudioContext()
+ ctx.onstatechange=update
  gate=gain(ctx.destination,0)
  const limiter=ctx.createDynamicsCompressor()
  limiter.threshold.value=-14;limiter.knee.value=8;limiter.ratio.value=6
@@ -102,15 +105,20 @@ export function drive(...args){if(ctx)motor.drive(...args)}
 // Keep the current transformation in control even while a clip is loading.
 const calls=new Map()
 let voiceBus,speaker,sequence=0
-function prepareCalls(){
+function prepareCalls(decoder=ctx){
  for(const [index,name] of ['filter','cyclone','hole','stick','robo','ham'].entries()){
   if(calls.has(index))continue
   const path=new URL('./call-'+name+'.mp3',import.meta.url)
   calls.set(index,fetch(path).then(response=>{
    if(!response.ok)throw Error('voice')
    return response.arrayBuffer()
-  }).then(data=>ctx.decodeAudioData(data)).catch(()=>{calls.delete(index);return null}))
+  }).then(data=>decoder.decodeAudioData(data)).catch(()=>{calls.delete(index);return null}))
  }
+}
+// Decode before the first 3D cut-in can occupy the main thread.
+// The offline decoder does not open an output device.
+if(!silent&&typeof OfflineAudioContext==='function'){
+ try{prepareCalls(new OfflineAudioContext(1,1,44100))}catch{/* Retry on the first gesture. */}
 }
 function silenceCall(){
  sequence++
@@ -122,7 +130,7 @@ async function announce(index){
  if(!calls.has(index))prepareCalls()
  const ticket=sequence,when=ctx.currentTime+.38
  const clip=await calls.get(index)
- if(!clip||ticket!==sequence||!isOn()||ctx.currentTime>when+.25)return
+ if(!clip||ticket!==sequence||!isOn())return
  const at=Math.max(ctx.currentTime,when)
  const source=ctx.createBufferSource()
  source.buffer=clip;source.connect(voiceBus)
@@ -230,33 +238,50 @@ function gateAudio(){
  mix(gate.gain,isOn()?1:0,ctx.currentTime,.006)
 }
 function update(){
+ const playing=enabled&&ctx?.state==='running'
  for(const b of buttons){
-  b.textContent=enabled?'音 ON':'音を出す'
-  b.setAttribute('aria-pressed',String(enabled))
-  b.setAttribute('aria-label',enabled?'音を消す':'音を出す（AI生成音声）')
+  b.textContent=playing?'音 ON':enabled?'音を再開':silent?'音 OFF':'音を出す'
+  b.setAttribute('aria-pressed',String(playing))
+  b.setAttribute('aria-label',playing?'音を消す':'音を出す（AI生成音声）')
  }
 }
 function lost(){away=true;gateAudio()}
-function back(){away=document.hidden;gateAudio()}
+function back(){away=document.hidden;gateAudio();if(!away)wake()}
 window.addEventListener('blur',lost)
 window.addEventListener('focus',back)
 window.addEventListener('pagehide',lost)
 window.addEventListener('pageshow',back)
 document.addEventListener('visibilitychange',()=>document.hidden?lost():back())
-function fail(){enabled=false;gateAudio();update();for(const b of buttons)b.textContent='音を再試行'}
-for(const b of buttons)b.onclick=()=>{
+function wake(){
+ if(!enabled||document.hidden||!ctx)return
+ if(away){away=false;gateAudio()}
+ if(ctx.state!=='running')ctx.resume().then(update,update)
+}
+function start(){
  try{
   if(!ctx)setup()
-  enabled=!enabled;away=document.hidden
-  if(enabled)ctx.resume().catch(fail)
-  gateAudio();update()
-  if(enabled){prepareCalls();click()}
- }catch{fail()}
-}
-window.addEventListener('pointerdown',()=>{
- if(enabled&&ctx&&!document.hidden){
-  if(away)back()
-  if(ctx.state!=='running')ctx.resume().catch(fail)
+  enabled=true;silent=false;away=document.hidden
+  wake();gateAudio();update()
+  prepareCalls();cue('ready')
+ }catch{
+  enabled=false;update()
+  for(const b of buttons)b.textContent='音を再試行'
  }
-},{capture:true})
+}
+for(const b of buttons)b.onclick=()=>{
+ if(!enabled||ctx?.state!=='running'){start();return}
+ enabled=false;silent=true;gateAudio();update()
+}
+// Start on a real play gesture. Mobile browsers may unlock on release.
+function interact(e){
+ if(document.hidden||e.target.closest?.('[data-sound]'))return
+ if(enabled){wake();return}
+ if(silent||document.querySelector('dialog[open]'))return
+ const play=e.type==='keydown'?/^(Arrow(Up|Down|Left|Right)|[1-5])$/.test(e.key):
+  e.target.closest?.('#stage > canvas,#tools button,#toy,#sand,#low,#power button')
+ if(play)start()
+}
+for(const event of ['pointerdown','pointerup','touchend','keydown','click']){
+ window.addEventListener(event,interact,{capture:true,passive:true})
+}
 update()

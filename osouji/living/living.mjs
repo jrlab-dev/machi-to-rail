@@ -1,7 +1,7 @@
 import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=rooms1'
 import {reach,connect,outlets} from './power.mjs?v=plug1'
-import {transformation} from './transform.mjs?v=rush1'
-import * as fx from './vacuum-audio.mjs?v=rush1'
+import {transformation} from './transform.mjs?v=audio2'
+import * as fx from './vacuum-audio.mjs?v=audio2'
 import {scatter} from './dust.mjs?v=rooms1'
 import {cordless,robot} from './duo.mjs?v=suit3'
 import {hamster,titan,portrait} from './friends.mjs?v=poco1'
@@ -12,8 +12,8 @@ document.title='おそうじヒーロー ｜ '+number+'　'+room.name
 selector.textContent=number+' '+room.name+' ▾'
 function address(r){
  const url=new URL(location.href)
- url.searchParams.set('v','rooms1');url.searchParams.set('stage',r.id)
- if(fx.isOn())url.searchParams.set('sound','1')
+ url.searchParams.set('v','audio2');url.searchParams.set('stage',r.id)
+ if(fx.muted())url.searchParams.set('sound','0')
  else url.searchParams.delete('sound')
  return url.href
 }
@@ -24,14 +24,6 @@ for(const [index,r] of rooms.entries()){
  link.innerHTML='<i class="'+r.id+'"></i><b>'+ (index+1)+'　'+r.name+'</b><span>'+r.detail+'</span>'
  if(r===room)link.setAttribute('aria-current','page')
  menu.querySelector('nav').append(link)
-}
-if(new URLSearchParams(location.search).get('sound')==='1'){
- const resume=e=>{
-  window.removeEventListener('pointerdown',resume,true)
-  window.removeEventListener('keydown',resume,true)
-  if(!e.target.closest('[data-sound]')&&!fx.isOn())$('#sound').click()
- }
- for(const event of ['pointerdown','keydown'])window.addEventListener(event,resume,true)
 }
 selector.onclick=()=>{
  if(finished)return
