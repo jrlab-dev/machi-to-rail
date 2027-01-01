@@ -12,9 +12,20 @@ export function bindCab(lever,reset){
  let timer,held=null;
  function release(){
    held=null;clearTimeout(timer);
-   timer=setTimeout(()=>{if(held===null)reset()},100);
+   timer=setTimeout(()=>{if(held===null){reset();brake.value=String(Math.max(0,-Number(lever.value)))}},100);
  }
- lever.addEventListener('pointerdown',e=>{held=e.pointerId;clearTimeout(timer)});
+ function hold(e){held=e.pointerId;clearTimeout(timer)}
+ lever.addEventListener('pointerdown',hold);
+ // The brake on a two-handle desk uses the same traction interlock and release timer.
+ const brake=document.createElement('input');
+ brake.type='range';brake.min='0';brake.max='4';brake.value='0';
+ brake.className='cab-brake';brake.setAttribute('aria-label','ブレーキ。下に引いて制動');
+ lever.parentElement.append(brake);
+ brake.addEventListener('pointerdown',e=>{brake.max=String(-Number(lever.min));hold(e)});
+ brake.oninput=()=>{lever.value=String(-Number(brake.value));lever.dispatchEvent(new Event('input'))};
+ brake.onblur=release;
+ lever.addEventListener('input',()=>{brake.value=String(Math.max(0,-Number(lever.value)))});
+
  for(const e of ['pointerup','pointercancel'])window.addEventListener(e,e=>{if(held===e.pointerId)release()},true);
  for(const e of ['blur','keyup'])lever.addEventListener(e,release);
  window.addEventListener('keyup',e=>{if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code))release()});
