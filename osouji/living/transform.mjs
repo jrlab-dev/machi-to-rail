@@ -1,7 +1,7 @@
 import {effects} from './impact.mjs?v=rush1'
 import {cue} from './vacuum-audio.mjs?v=ham3'
 import {T,scene} from './room.mjs'
-import {suit,pose} from './hero-models.mjs?v=rush1'
+import {buildSuit,pose} from './hero-models.mjs?v=fast1'
 const pi=Math.PI
 // Build the final display from the very same geometry as the playable cleaner.
 function appliance(id,rig,pal){
@@ -167,10 +167,59 @@ export function transformation(renderer,flash,rigs,pal){
   if(actor)space.remove(actor.root,unit.root)
   actor=sequence=null
  }
+ // Retain partially built figures if a tap or a new lesson interrupts the queue.
+ const jobs=[],ready=new Set(),samples=[],seen=new Set()
+ let queue=[]
+ function build(id){
+  if(figures[id])return true
+  const step=(jobs[id]??=buildSuit(id)).next()
+  if(!step.done)return false
+  figures[id]=step.value
+  machines[id]=appliance(id,rigs[id],pal)
+  jobs[id]=null
+  return true
+ }
+ function prepare(ids){
+  queue=[...new Set(ids)].filter(i=>!ready.has(i))
+ }
+ function warm(){
+  if(!queue.length||sequence||document.hidden)return
+  const id=queue[0]
+  if(ready.has(id)){queue.shift();return}
+  if(!figures[id]){
+   const until=performance.now()+3
+   while(!build(id)&&performance.now()<until){}
+   return
+  }
+  // On the first figure WebKit may compile each material synchronously.
+  // Draw one representative mesh at a time before uploading the complete rig.
+  const a=figures[id].root,b=machines[id].root
+  if(!samples.length&&!ready.size){
+   for(const root of [a,b])root.traverse(m=>{
+    if(!m.isMesh||seen.has(m.material))return
+    seen.add(m.material)
+    const sample=new T.Mesh(m.geometry,m.material)
+    sample.frustumCulled=false;samples.push(sample)
+   })
+  }
+  const sample=samples.pop()
+  if(sample)space.add(sample)
+  else space.add(a,b)
+  renderer.setScissor(0,0,4,4);renderer.setScissorTest(true)
+  renderer.setViewport(0,0,4,4)
+  renderer.render(space,camera)
+  renderer.setScissorTest(false)
+  if(sample){space.remove(sample);return}
+  space.remove(a,b)
+  ready.add(id);queue.shift()
+ }
  function show(id,name,pair){
   stop()
-  actor=figures[id]??=suit(id)
-  unit=machines[id]??=appliance(id,rigs[id],pal)
+  while(!build(id)){}
+  samples.length=0
+  ready.add(id)
+  actor=figures[id]
+  unit=machines[id]
   space.add(actor.root,unit.root)
   flash.dataset.id=id
   flash.querySelector('.buddy').hidden=!pair
@@ -232,11 +281,13 @@ export function transformation(renderer,flash,rigs,pal){
   const side=size/renderer.getPixelRatio()
   ctx.clearRect(0,0,size,size)
   if(root.visible||unit.root.visible){
+   renderer.setScissor(0,0,side,side);renderer.setScissorTest(true)
    renderer.setViewport(0,0,side,side)
    renderer.render(space,camera)
+   renderer.setScissorTest(false)
    ctx.drawImage(source,0,source.height-size,size,size,0,0,size,size)
   }
-  if(reduced)return
+  if(reduced)return true
   const burst=Math.max(0,.72-Math.abs(t-.724)/.083,.26-Math.abs(t-.404)/.07)
   if(burst>0){
    ctx.save()
@@ -261,6 +312,8 @@ export function transformation(renderer,flash,rigs,pal){
    ctx.moveTo(x,0);ctx.lineTo(x-size*.32,size);ctx.lineTo(-size,size);ctx.lineTo(-size,0);ctx.fill()
    ctx.restore()
   }
+  // The impact background is opaque during this part of the clip.
+  return t>.25&&t<.88
  }
- return {render,show,stop}
+ return {render,show,stop,prepare,warm}
 }

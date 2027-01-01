@@ -881,25 +881,38 @@ function stick(hero){
  b.into(o.g)
  return o
 }
-export function suit(id){
+// Build the same joints in the same order, with pauses between parts.
+export function* buildSuit(id){
  const root=new T.Group(),rig=new T.Group(),hero={metal:steel,...cast[id],id,rig,folds:[],fan:null}
  root.add(rig)
  const {x}=hero
- const chest=torso(hero),belt=waist(hero)
- const legs=[0,1].map(j=>leg(hero,j)),arms=[0,1].map(j=>arm(hero,j))
+ const chest=torso(hero)
+ yield
+ const belt=waist(hero),legs=[],arms=[]
+ yield
+ for(let j=0;j<2;j++){legs.push(leg(hero,j));yield}
+ for(let j=0;j<2;j++){arms.push(arm(hero,j));yield}
  const wheels=hero.wheels.map((p,j)=>wheel(hero,p,j?1:-1))
  const pipe=joint(hero,rig,v(x,1.7),v(0,.1,0),.4,[0,.8,0],[0,.6]),b=bag()
  const run=pts=>hose(b.k('rubber'),pts.map(p=>[p[0]-x,p[1]-1.7,p[2]]),id===3?.08:id>3?.115:id===2?.12:.095,28)
  run(hero.hose)
  if(id===2)run([[.7,2.6,-.4],[1.15,2.98,-.42],[1.6,2.86,-.36],[1.68,2.4,-.3],[1.4,2.04,-.24]])
  b.into(pipe.g)
+ yield
  const head=joint(hero,rig,v(...hero.head),v((x-hero.head[0])*.8,-.75,0),.52,[.2,0,0],[.25,.95],[0,0,hero.tilt]),face=bag()
  ;[childFace,childFace,bossFace,whiteFace,yellowFace,hamsterFace][id](hero,head.g,face)
  face.into(head.g)
+ yield
  const pole=id===3?stick(hero):null
  const actor={root,rig,id,head,chest,belt,wheels,pipe,nozzle:hero.nozzle,face:head.g,arms,legs,folds:hero.folds,fan:hero.fan,pole,lift:hero.lift}
  pose(actor,.36,0)
  return actor
+}
+export function suit(id){
+ const work=buildSuit(id)
+ let part
+ do{part=work.next()}while(!part.done)
+ return part.value
 }
 // Absolute pose: hop in, dip, strike the illustrated stance, then fold each joint home.
 export function pose(actor,t,collapse=0){

@@ -2,7 +2,7 @@ import {lessons,pattern,nearbyHill} from './lessons.mjs?v=join1'
 import {helperPath} from './ham-route.mjs?v=ham3'
 import {room,rooms,number,simple,tatami,carpet,shoes} from './rooms.mjs?v=balance1'
 import {reach,connect,outlets} from './power.mjs?v=plug1'
-import {transformation} from './transform.mjs?v=ham3'
+import {transformation} from './transform.mjs?v=fast1'
 import * as fx from './vacuum-audio.mjs?v=ham3'
 import {scatter} from './dust.mjs?v=join1'
 import {cordless,robot} from './duo.mjs?v=suit3'
@@ -18,7 +18,7 @@ function address(r,step=0){
  const url=new URL(location.href)
  if(step)url.searchParams.set('lesson',step)
  else url.searchParams.delete('lesson')
- url.searchParams.set('v','join1');url.searchParams.set('stage',r.id)
+ url.searchParams.set('v','fast1');url.searchParams.set('stage',r.id)
  if(fx.muted())url.searchParams.set('sound','0')
  else url.searchParams.delete('sound')
  return url.href
@@ -451,6 +451,8 @@ function restart(){
  if(lesson)showLesson()
  else bossKey.hidden=simple||tatami
  introduce()
+ const priority=recruit??(room.sand||lesson===6?1:tatami?3:0)
+ changeSuit.prepare([priority,1,0,5,3,4,2].filter(i=>!(i===5?toy:rigs[i].button).hidden))
  dust.reset(lesson?pattern(lesson):null)
  choose(0,true)
  $('#score').textContent='0 / '+dust.total;$('#fill').style.width='0%'
@@ -814,7 +816,7 @@ function paint(dt){
  if(finished&&elapsed>=dialogAt&&!dlg.open){
   result()
  }
- changeSuit.render()
+ if(changeSuit.render())return
  const w=stage.clientWidth,h=stage.clientHeight
  renderer.setViewport(0,h-mainH,w,mainH)
  renderer.render(scene,camera)
@@ -888,6 +890,7 @@ function advance(delta){
 function frame(ms){
  const delta=last?Math.max(0,(ms-last)/1000):0,dt=Math.min(.085,delta);last=ms
  if(!dlg.open&&!menu.open){
+  if(!running||finished||(!travelled&&!route.length&&!pointId))changeSuit.warm()
   advance(delta)
   const rig=rigs[selected]
   fx.drive(selected,!finished&&available(selected),covers.some(c=>under(c,pos.x,pos.z)),selected===1?0:rig.load/machines[selected].cap,travelled,!finished&&elapsed<palEnd)
