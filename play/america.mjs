@@ -1,3 +1,4 @@
+import {bindAmericaView} from './america-controls.mjs';
 import {landmarks} from './america-places.mjs';
 import {createWheelRide} from './wheel-ride.mjs';
 import * as T from './vendor/three.module.js';
@@ -81,7 +82,7 @@ function photo(){
   a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
  },'image/webp',.94);
 }
-const keys=new Set(),drag=new Map();
+const keys=new Set();
 function button(text,fn,parent=bar,cls=''){
  let b=document.createElement('button');b.textContent=text;b.className=cls;b.onclick=fn;parent.append(b);return b;
 }
@@ -89,6 +90,7 @@ function say(s){if(hint.textContent!==s)hint.textContent=s}
 const name=s=>stations[s][0];
 let gondola=null,shot=null;
 function base(next){
+ controls.reset();
  if(gondola){gondola.dispose();gondola=null}
  shot=null;cam.fov=43;cam.updateProjectionMatrix();
  dialog.close();mode=next;bar.replaceChildren();keys.clear();pause=false;speed=1;view=0;orbit=0;zoom=1;pitch=.95;target=-1;
@@ -170,13 +172,13 @@ function scenery(s){
   }
   const [eye,aim,fov,label]=views[index];
   shot=[new T.Vector3(...eye),new T.Vector3(...aim),fov];
-  shot.gate=bridge&&index!==1;orbit=pitch=0;zoom=1;next.textContent=label;
+  shot.gate=bridge&&index!==1;controls.reset();orbit=pitch=0;zoom=1;next.textContent=label;
  },bar,'gold');
 }
 function tour(s){
  if(s===10){
   sceneView(s,'ミシシッピ川の外輪船',[0,0,0],[0,0,1],72);
-  shot.ship=true;button('反対を見る',()=>orbit+=PI);return;
+  shot.ship=true;button('反対を見る',()=>controls.reverse());return;
  }
  const [x,y,z,label,,eye,aim]=landmarks[s];
  const absolute=([a,b,c])=>[x+a,y+b,z+c];
@@ -188,7 +190,7 @@ function tour(s){
   const viewButton=button('女神に近づく',()=>{
    const full=shot===initial;
    shot=full?[new T.Vector3(1494,58,715),new T.Vector3(1489,59,686),44]:initial;
-   orbit=pitch=0;zoom=1;viewButton.textContent=full?'全身を見る':'女神に近づく';
+   controls.reset();orbit=pitch=0;zoom=1;viewButton.textContent=full?'全身を見る':'女神に近づく';
   },bar,'gold');
  }
  button('ホーム',()=>platform(s));
@@ -207,7 +209,7 @@ function lounge(s){
 function wheelRide(){
  base('wheel');station=8;pitch=0;title.textContent='ラスベガスの観覧車';
  gondola=createWheelRide(tick.wheel);
- button('降りる',()=>visit(8),bar,'gold');button('反対を見る',()=>orbit+=PI);button('写真',photo);button('全景',overview);
+ button('降りる',()=>visit(8),bar,'gold');button('反対を見る',()=>controls.reverse());button('写真',photo);button('全景',overview);
 }
 function menu(s){
  station=s;choices.replaceChildren();$('h2').textContent=name(s);
@@ -244,8 +246,8 @@ function ride(i,s,sign,goal=-1){
  Object.assign(f,{idx:j,s:f.r.marks[j],sign,wait:1.8,v:0});
  title.textContent=f.r.id+'　'+f.r.name;
  const stop=button('一時停止',()=>{pause=!pause;stop.textContent=pause?'発車':'一時停止'},bar,'gold');
- const change=button('視点：追跡',()=>{view=(view+1)%(i===4?2:6);change.textContent='視点：'+['追跡','上空','運転席','左の窓','右の窓','先頭車'][view];orbit=0});
- if(i!==4)button('先頭車',()=>{orbit=view===5&&orbit===0?(focus.r.id==='G'?1.44:-1.44):0;view=5;change.textContent='視点：先頭車'});
+ const change=button('視点：追跡',()=>{view=(view+1)%(i===4?2:6);change.textContent='視点：'+['追跡','上空','運転席','左の窓','右の窓','先頭車'][view];orbit=0;controls.reset()});
+ if(i!==4)button('先頭車',()=>{orbit=view===5&&orbit===0?(focus.r.id==='G'?1.44:-1.44):0;view=5;controls.reset();change.textContent='視点：先頭車'});
  const rate=button('1倍',()=>{speed=speed===1?2:speed===2?4:1;rate.textContent=speed+'倍'});
  button('次の駅へ',()=>{focus.wait=0;const held=pause;pause=false;focus.s=focus.r.marks[focus.idx+focus.sign];advance(focus,0);if(mode==='train')pause=held});
  button('乗換',()=>menu(f.r.stops[f.idx]));button('写真',photo);button('全景',overview);
@@ -303,7 +305,7 @@ function fly(isHeli,s,takeoff=false){
   stations.forEach(([t],j)=>{if(isHeli||j===0||j===6)button(t,()=>{air.approach=false;air.landed=0;air.auto=j;air.moving=true;toggle.textContent='停止';dialog.close()},choices)});
   dialog.showModal();
  });
- button('視点',()=>view=(view+1)%3);button('写真',photo);button('全景',overview);
+ button('視点',()=>{view=(view+1)%3;controls.reset()});button('写真',photo);button('全景',overview);
 }
 function flight(dt){
  const p=air;
@@ -407,7 +409,7 @@ function camera(){
    eye=eye.clone().sub(aim).multiplyScalar(pull).add(aim);
   }
   cam.fov=min(95,(fov+(aspect<1?9:0))*zoom);cam.near=.065;cam.updateProjectionMatrix();
-  cam.position.copy(eye);cam.lookAt(aim);cam.rotateY(orbit);cam.rotateX(pitch);
+  cam.position.copy(eye);cam.lookAt(controls.sight(eye,aim));
  }else if(mode==='map'||mode==='town'){
   const d=(mode==='map'?max(1560,2120/aspect):max(station===0||station===6?175:station===5?354:station===8?288:249,148/aspect))*zoom;
   cam.position.copy(center).add(new T.Vector3(d*cos(pitch)*sin(orbit),d*sin(pitch),d*cos(pitch)*cos(orbit)));
@@ -415,6 +417,7 @@ function camera(){
   cam.lookAt(center);
  }else{
   const train=mode==='train',obj=train?focus.cars[view===2||view===5||focus.r.id==='K'?0:Math.floor(focus.cars.length/2)]:air.obj,p=obj.position,yaw=obj.rotation.y,look=p.clone();
+  const inside=view===2||train&&view!==5&&(view>=3||focus.r.id==='K'&&p.y<7);
   if(train&&view===5){
    const metro=focus.r.id==='K',d=metro?10.9:15.4*max(1,.68/aspect);
    const a=yaw+(metro?clamp(orbit+.55,-.62,.62):orbit+(focus.r.id==='G'?-.72:.72));
@@ -427,33 +430,43 @@ function camera(){
    const l=metro?min(d,end+6):d;
    cam.position.copy(p).add(new T.Vector3(-sin(a)*l,3.45,-cos(a)*l));
    look.y+=1.78;
+   controls.adjust(cam.position,look,false);
+   if(!metro)cam.position.y=max(cam.position.y,ground(cam.position.x,cam.position.z)+1.5);
   }else if(train&&view>=3){
    const sign=view===3?-1:1;
    cam.position.copy(p).add(new T.Vector3(cos(yaw)*1.6*sign,2.18,-sin(yaw)*1.6*sign));
    look.add(new T.Vector3(cos(yaw)*20*sign-sin(yaw)*4,1.15,-sin(yaw)*20*sign-cos(yaw)*4));
-  }else if(view===2||(train&&focus.r.id==='K'&&p.y<7)){
+  }else if(inside){
    cam.position.copy(p).add(new T.Vector3(-sin(yaw)*(train?5.1:17),train?2.64:3,-cos(yaw)*(train?5.1:17)));
    look.add(new T.Vector3(-sin(yaw)*32,train?2.55+sin(obj.rotation.x)*30:-5,-cos(yaw)*32));
   }else{
    const d=(train?(view?107:26):(view?208:56))*max(1,.78/aspect);
-   let a=yaw+orbit+(train?.74:0);
-   let length=d,rise=d*(view?1.1:train?.45:.39);
+   let a=yaw+(train?.74:0);
+   let rise=d*(view?1.1:train?.45:.39);
+   // Adjust the desired shot before applying the local building and terrain limits.
+   look.y+=train?2:0;
+   cam.position.copy(p).add(new T.Vector3(sin(a)*d,rise,cos(a)*d));
+   controls.adjust(cam.position,look,false);
+   a=Math.atan2(cam.position.x-p.x,cam.position.z-p.z);
+   const desired=hypot(cam.position.x-p.x,cam.position.z-p.z);
+   rise=cam.position.y-p.y;
+   let length=desired;
    // Keep the viewing ray out of nearby buildings. Close in before lifting the camera.
    for(let step=1;step<=24;step++){
-    let l=d*step/24,x=p.x+sin(a)*l,z=p.z+cos(a)*l;
+    let l=desired*step/24,x=p.x+sin(a)*l,z=p.z+cos(a)*l;
     const block=obstruction(x,z);
-    if(block>ground(x,z)&&block>p.y+rise*l/d-1){
+    if(block>ground(x,z)&&block>p.y+rise*l/desired-1){
      length=max(5,l-3.5);break;
     }
    }
-   rise*=Math.sqrt(length/d);
+   rise*=Math.sqrt(length/desired);
    cam.position.copy(p).add(new T.Vector3(sin(a)*length,rise,cos(a)*length));
    for(let i=1;i<=12;i++){
     const t=i/12;
     cam.position.y=max(cam.position.y,p.y+(ground(p.x+(cam.position.x-p.x)*t,p.z+(cam.position.z-p.z)*t)+3-p.y)/t);
    }
-   look.y+=train?2:0;
   }
+  if(inside)controls.adjust(cam.position,look,true);
   cam.lookAt(look);cam.rotateZ(train?0:-air.bank*.25);
   drawRadar(p,yaw);
  }
@@ -501,21 +514,11 @@ function place(){
   if(!b.hidden){b.style.left=left+'px';b.style.top=v+'px';boxes.push([left,v,w])}
  });
 }
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag.set(e.pointerId,[e.clientX,e.clientY])};
-canvas.onpointermove=e=>{
- const old=drag.get(e.pointerId);if(!old)return;
- let x=e.clientX,y=e.clientY;
- if(drag.size===2){
-  const v=[...drag.values()].find(a=>a!==old);
-  zoomBy(hypot(old[0]-v[0],old[1]-v[1])/max(1,hypot(x-v[0],y-v[1])));
- }else{
-  orbit-=(x-old[0])*.009;
-  pitch=mode==='spot'||mode==='wheel'?clamp(pitch+(y-old[1])*.006,-1.28,1.28):clamp(pitch+(y-old[1])*.006,.22,1.55);
- }
- drag.set(e.pointerId,[x,y]);
-};
-canvas.onlostpointercapture=e=>drag.delete(e.pointerId);
-canvas.onwheel=e=>zoomBy(Math.exp(clamp(e.deltaY*.001,-.4,.4)));
+const controls=bindAmericaView(canvas,{
+ isOrbit:()=>mode==='map'||mode==='town',
+ rotate(dx,dy){orbit+=dx;pitch=clamp(pitch+dy,.13,1.49)},
+ zoom:zoomBy
+});
 for(const b of document.querySelectorAll('[data-key]')){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};
  b.onlostpointercapture=()=>keys.delete(b.dataset.key);
