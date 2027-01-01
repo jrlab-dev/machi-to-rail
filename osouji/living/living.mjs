@@ -18,7 +18,7 @@ function address(r,step=0){
  const url=new URL(location.href)
  if(step)url.searchParams.set('lesson',step)
  else url.searchParams.delete('lesson')
- url.searchParams.set('v','fast1');url.searchParams.set('stage',r.id)
+ url.searchParams.set('v','bin1');url.searchParams.set('stage',r.id)
  if(fx.muted())url.searchParams.set('sound','0')
  else url.searchParams.delete('sound')
  return url.href
@@ -403,8 +403,46 @@ function batteries(dt){
   }
  }
 }
+const binStatus=$('#binStatus'),binTitle=binStatus.querySelector('b'),binTime=$('#binTime span')
+let emptiedUntil=0,swap=-1
+function almostFull(i){
+ const r=rigs[i],cap=machines[i].cap
+ return !finished&&!r.ready&&!r.cell?.empty&&r.load>=cap*.8&&r.load+dust.left>cap
+}
+function binMessage(tip){
+ const r=rigs[selected],spec=machines[selected],left=r.ready-elapsed
+ const full=!finished&&left>0&&r.load===spec.cap
+ const done=!finished&&!r.ready&&!r.cell?.empty&&elapsed<emptiedUntil
+ let next=-1
+ if(full){
+  // Recommend only a ready machine that can collect something on this board.
+  const tools=dust.remaining[1]?[1,2,3,4,0]:dust.remaining[2]?[3,4,0,1,2]:[0,1,4,3,2]
+  next=tools.find(i=>available(i)&&!(i===2&&elapsed<palEnd)&&(dust.remaining[0]>dust.special||dust.remaining[1]&&dust.accepts(i,1)||dust.remaining[2]&&dust.accepts(i,2)||dust.special&&recruit===i))??-1
+ }
+ if(next!==swap){
+  rigs[swap]?.button.classList.remove('swap')
+  rigs[next]?.button.classList.add('swap')
+  swap=next
+ }
+ binStatus.hidden=!(full||done)
+ if(full||done){
+  binStatus.classList.toggle('done',done)
+  const title=full?'ゴミがいっぱい！':'ゴミすて完了！'
+  if(binTitle.textContent!==title)binTitle.textContent=title
+ }
+ if(full){
+  const sec=Math.ceil(left)+'秒'
+  if(binTime.textContent!==sec)binTime.textContent=sec
+  binStatus.style.setProperty('--left',Math.ceil(100*left/spec.rest)+'%')
+  return next<0?'ゴミすて中　あと'+sec:machines[next].name+'に 交代できるよ！'
+ }
+ if(almostFull(selected)&&!pending&&!(notice&&elapsed<noticeUntil)&&elapsed>=until&&!r.button.classList.contains('invite')&&!(r.cell?.level<=.2))
+  return 'もうすぐ いっぱい！　交代のじゅんび！'
+ return tip
+}
 function choose(i,silent=false){
  if(!available(i)||finished)return
+ emptiedUntil=0
  if(i!==selected)dust.release()
  if(i===4)running=true
  route.length=0;selected=i;pending=null;notice=""
@@ -648,6 +686,7 @@ function step(dt){
  const stride=spec.speed*dt
  lastPos.copy(pos)
  for(const r of rigs)if(r.ready&&r.ready<=elapsed){
+  if(r===rig&&r.load===spec.cap)emptiedUntil=elapsed+1.15
   r.ready=r.load=0
   if(!finished)fx.cue('ready')
  }
@@ -753,6 +792,8 @@ function paint(dt){
   const meter=r.button.querySelector("meter")
   if(meter.value!==r.load)meter.value=r.load
   r.button.disabled=!available(i)
+  r.button.classList.toggle('nearly',almostFull(i))
+  r.button.classList.toggle('emptying',!finished&&time>0&&r.load===machines[i].cap)
   if(i<2){
    const label=r.button.querySelector('small')
    label.classList.toggle('suction',time<=0)
@@ -768,8 +809,9 @@ function paint(dt){
    const message=machines[i].name+' 電池'+percent(cell)+'% '+(time>0?tag:cell.empty?'25%で復帰':charging?'充電中':machines[i].tag)
    if(r.button.getAttribute('aria-label')!==message)r.button.setAttribute('aria-label',message)
   }
-  if(r.button.querySelector('small').textContent!==tag){
-   r.button.querySelector('small').textContent=tag;
+  const shown=almostFull(i)&&i===2?'ゴミ '+Math.floor(100*r.load/machines[i].cap)+'%':tag
+  if(r.button.querySelector('small').textContent!==shown){
+   r.button.querySelector('small').textContent=shown;
   }
  })
  let tip=dust.left===dust.total?'床をなぞって すいこもう！':'のこった粒は 往復でピカピカ！'
@@ -810,7 +852,7 @@ function paint(dt){
  if(simple&&!lesson&&tip==='のこった粒は 往復でピカピカ！')tip='「全体」を押すと すみまで見えるよ'
  if(elapsed<palEnd&&selected!==2&&covers.some(c=>under(c,palPos.x,palPos.z)))
   tip='ハムちゃんが すきまそうじ中！ '+collected+'粒'
- tip=invite(tip)
+ tip=binMessage(invite(tip))
  if(finished)tip=lost?'時間切れ！':'すみずみまで ピカピカ！'
  if($('#hint').textContent!==tip)$('#hint').textContent=tip
  if(finished&&elapsed>=dialogAt&&!dlg.open){

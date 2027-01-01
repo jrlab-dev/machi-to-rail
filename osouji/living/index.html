@@ -249,13 +249,32 @@ body.intro #selectRoom{background:#12695e}
  #choices nav a{padding:2px}
  #choices nav{margin-bottom:0}
 }
+#binStatus{position:absolute;left:50%;transform:translateX(-50%);top:max(49px,16%);z-index:1;pointer-events:none;display:flex;gap:11px;align-items:center;background:#112f3df5;color:white;border:3px solid #ffbb36;border-radius:20px;padding:10px 14px;box-shadow:0 4px 0 #08181e55,0 8px 18px #16132d33;white-space:nowrap;font-size:clamp(14px,3.9vw,18px);line-height:1.35}
+#binStatus svg{width:32px;height:36px;color:#ffcf57}
+#binStatus b{display:block;color:#ffda6a;font-size:1.22em}
+#binTime{display:grid;place-items:center;position:relative;background:conic-gradient(#ffd35a var(--left),#45606b 0);width:3.2em;aspect-ratio:1;border-radius:50%;font-size:1.1em;font-variant-numeric:tabular-nums}
+#binTime span{display:grid;place-items:center;background:#112f3d;width:81%;height:81%;border-radius:50%}
+#binStatus.done{background:#006455;border-color:#acffe8;padding:7px 14px}
+#binStatus.done b{color:white;font-size:1.05em}
+#binStatus.done :is(svg,#binTime,small){display:none}
+#tools button.emptying:disabled{opacity:1;filter:none;color:#402909;background:#ffe2ab;border-color:#dc660c;box-shadow:0 3px #ad4e09}
+#tools button.emptying small,#tools button.nearly small{color:#a53610;font-weight:900}
+#tools button.nearly{background:#fff0cc;color:#402909;border-color:#f09415;box-shadow:0 3px #f09415}
+#tools button:is(.nearly,.emptying) meter{accent-color:#ed7216}
+#tools button:is(.nearly,.emptying) meter::-webkit-meter-optimum-value{background:#ed7216}
+#tools button.swap{color:#382911;outline:3px solid #ffb100;background:#fff5ad;animation:beacon .76s ease-in-out infinite alternate}
+@media(prefers-reduced-motion:reduce){#tools button.swap{animation:none}}
+@media(max-height:430px){#binStatus{top:41px;font-size:12px;padding:5px 9px;gap:6px}#binStatus svg{width:25px}}
 </style>
 <header>
 <div class="row"><h1>おそうじ<span>ヒーロー</span></h1><button id="toy"><img alt=""><span>ハムちゃん</span></button><button id="sound" data-sound>音を出す</button><button id="reset">やり直す</button></div>
 <div class="row" style="margin-top:10px"><button id="view">全体</button><b id="clock" role="timer">90秒</b><div id="progress"><div id="fill"></div></div><b id="score"></b></div>
 <div class="row goals"><button id="selectRoom" aria-haspopup="dialog">ステージ ▾</button><span id="practice" hidden>床をなぞって練習！</span><button id="sand">重い砂 <b></b></button><button id="low">家具の下 <b></b></button></div>
 </header>
-<main id="stage"><aside id="arrival" hidden role="status"><i></i><div>★ おたすけ参上！<b></b><span></span></div></aside><div id="success" hidden role="status"><b>ピカピカ！</b><span></span></div><div id="power"><button aria-label="左のコンセント">◀ 左</button><button id="lead" aria-live="off"></button><button aria-label="右のコンセント">右 ▶</button></div><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">お部屋を準備中…</div></main>
+<main id="stage"><div id="binStatus" hidden role="status">
+<svg viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l2 19q0 2 3 2h12q3 0 3-2l2-19M13 16v11m6-11v11"/><path transform="rotate(-10 16 7)" d="M2 8h28M11 8V3h10v5"/></svg>
+<div><b></b><small>ゴミすて中　あと</small></div><div id="binTime" aria-hidden="true"><span></span></div>
+</div><aside id="arrival" hidden role="status"><i></i><div>★ おたすけ参上！<b></b><span></span></div></aside><div id="success" hidden role="status"><b>ピカピカ！</b><span></span></div><div id="power"><button aria-label="左のコンセント">◀ 左</button><button id="lead" aria-live="off"></button><button aria-label="右のコンセント">右 ▶</button></div><div id="flash" aria-hidden="true"><canvas class="figure"></canvas><canvas class="field"></canvas><em>変身！</em><i class="streak"></i><img class="buddy" src="./poco.svg" alt="" hidden><b></b></div><div id="load">お部屋を準備中…</div></main>
 <footer><div id="hint" role="status">床をなぞって おそうじしよう</div><div class="row" id="tools"></div></footer>
 <dialog><button data-sound class="dialog-audio">音を出す</button>
 <small>3600 / 3600　リビング クリア！</small>
@@ -278,6 +297,6 @@ if(!start.searchParams.has('stage')){
  start.searchParams.set('lesson','1')
  history.replaceState(null,'',start)
 }
-import('./living.mjs?v=fast1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
+import('./living.mjs?v=bin1').catch(e=>{document.querySelector('#load').textContent='3Dの読み込みに失敗しました。ページを再読み込みしてください。';console.error(e)})
 </script>
 </html>
