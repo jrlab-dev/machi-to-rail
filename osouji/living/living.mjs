@@ -112,8 +112,8 @@ toy.querySelector('img').src=smallPic
 $('#secret').src=bossPic
 machines.push(
  {name:'ブラックホール',tag:'床＋砂',power:100,cap:1100,width:.64,speed:2.5,rest:6},
- {name:'スティックコードレス',tag:'家具下・速',power:58,cap:720,width:.35,speed:5.6,rest:3},
- {name:'オートロボ',tag:'家具下・自動',power:72,cap:750,width:.34,speed:1.8,rest:3})
+ {name:'スティックコードレス',tag:'家具下・速',runtime:12,chargeTime:8,power:58,cap:720,width:.35,speed:5.6,rest:3},
+ {name:'オートロボ',tag:'家具下・自動',runtime:22,chargeTime:12,power:72,cap:750,width:.34,speed:1.8,rest:3})
 bossKey.id='black'
 for(const unit of [boss,cordless(),robot()]){
  const i=rigs.length,button=i===2?bossKey:document.createElement('button')
@@ -121,7 +121,8 @@ for(const unit of [boss,cordless(),robot()]){
  button.innerHTML='<img alt=""><b><span class="machine">'+name.replace(/^(パワー|ブラック|スティック)/,'$1<br>')+'</span><small></small><meter min="0" max="'+cap+'" value="0"></meter></b>'
  button.firstChild.src=i===2?bossPic:portrait(renderer,unit.head,i===3?.56:.15,i===3?.61:.38,i===3?1.03:.2)
  button.onclick=()=>choose(i);$('#tools').append(button)
- rigs.push({...unit,button,load:0,ready:0})
+ const cell=machines[i].runtime?{level:1,empty:false}:null
+ rigs.push({...unit,button,cell,load:0,ready:0})
 }
 toy.onclick=()=>{
  if(finished||elapsed<callReady)return
@@ -237,8 +238,36 @@ const changeSuit=transformation(renderer,$('#flash'),rigs,pal)
 function showHero(i){
  changeSuit.show(i??5,machines[i]?.name??'ハムちゃん',i!==undefined&&elapsed<palEnd)
 }
+function available(i){
+ return rigs[i].ready<=elapsed&&!rigs[i].cell?.empty
+}
+function percent(cell){
+ if(!cell.level)return 0
+ return cell.level===1?100:Math.max(1,Math.floor(cell.level*100))
+}
+// Only motor-on time counts. The two batteries can charge independently.
+function batteries(dt){
+ for(let i=3;i<=4;i++){
+  const {cell}=rigs[i],spec=machines[i]
+  if(i===selected){
+   const old=cell.level
+   cell.level=Math.max(0,old-dt/spec.runtime)
+   if(cell.level<1e-8){
+    cell.level=0;cell.empty=true;route.length=0
+    if(dust.left)fx.cue('full')
+   }else if(old>.2&&cell.level<=.2)fx.cue('ready')
+  }else if(cell.level<1){
+   cell.level=Math.min(1,cell.level+dt/spec.chargeTime)
+   if(cell.level>1-1e-8)cell.level=1
+   if(cell.empty&&cell.level>=.25-1e-8){
+    cell.level=Math.max(.25,cell.level);cell.empty=false
+    if(dust.left)fx.cue('ready')
+   }
+  }
+ }
+}
 function choose(i,silent=false){
- if(rigs[i].ready>elapsed||finished)return
+ if(!available(i)||finished)return
  if(i!==selected)dust.release()
  if(i===4)running=true
  route.length=0;selected=i;pending=null;notice=""
@@ -261,7 +290,7 @@ function restart(){
  side=0;running=lost=false;seconds=limit;last=0
  dlg.close();elapsed=0;finished=false;until=0;route.length=0;keys.clear();pointId=null
  pos.set(0,0,1.81);body.set(.49,0,2.65)
- for(const r of rigs){r.ready=r.load=0;r.head.rotation.y=0}
+ for(const r of rigs){r.ready=r.load=0;r.head.rotation.y=0;if(r.cell){r.cell.level=1;r.cell.empty=false}}
  dust.reset()
  choose(0,true)
  $('#score').textContent='0 / '+dust.total;$('#fill').style.width='0%'
@@ -282,8 +311,8 @@ goals.forEach((button,k)=>{
  button.onclick=()=>{
   if(finished||!dust.remaining[k+1])return
   const choices=k?[3,4]:[1,2]
-  const tool=[selected,...choices].find(i=>choices.includes(i)&&rigs[i].ready<=elapsed)
-  if(tool===undefined){advice='どちらも満杯！ 先に床をそうじしよう';until=elapsed+2;return}
+  const tool=[selected,...choices].find(i=>choices.includes(i)&&available(i))
+  if(tool===undefined){advice=k&&choices.some(i=>rigs[i].cell.empty)?'ほかの掃除機を動かして 充電しよう！':'どちらも満杯！ 先に床をそうじしよう';until=elapsed+2;return}
   if(tool!==selected)choose(tool)
   const d=(!k&&dust.closest(pos,false,tool,1,d=>reach(probe.set(d.pile[0],0,d.pile[1]),tool,side)))||dust.closest(pos,false,tool,k+1)
   if(d.pile)aim(...d.pile)
@@ -354,8 +383,9 @@ out.onclick=()=>{if(pending)plug(1-side)}
 function powerDisplay(){
  const left=connect(pos,body,selected,side)
  panel.classList.toggle('mobile',selected>=3)
- panel.classList.toggle('warn',left<.28||!!pending)
- const text=selected>=3?'コードレス ・ 家具の下もOK':pending?(side?'◀ 左にさす':'右にさす ▶'):'コード あと '+left.toFixed(1)+'m'
+ const cell=rigs[selected].cell
+ panel.classList.toggle('warn',cell?cell.level<=.2:left<.28||!!pending)
+ const text=cell?(cell.empty?'電池切れ！ 交代しよう':'電池 '+percent(cell)+'% ・ あと '+Math.ceil(cell.level*machines[selected].runtime)+'秒'):pending?(side?'◀ 左にさす':'右にさす ▶'):'コード あと '+left.toFixed(1)+'m'
  out.disabled=!pending
  if(out.textContent!==text)out.textContent=text
  switches.forEach((b,k)=>{
@@ -445,7 +475,7 @@ function step(dt){
   r.ready=r.load=0
   if(!finished)fx.cue('ready')
  }
- if(!finished&&rig.ready<=elapsed){
+ if(!finished&&available(selected)){
   if(selected===4&&!route.length&&!pointId&&!dx&&!dz)autoAim()
   if(dx||dz){
    const d=stride/Math.hypot(dx,dz)
@@ -463,6 +493,7 @@ function step(dt){
  const moving=pos.distanceToSquared(lastPos)>1e-8
  if(moving){travelled=true;heading=Math.atan2(lastPos.x-pos.x,lastPos.z-pos.z)}
  if(!moving||finished)return
+ batteries(dt)
  const taken=dust.sweep(pos,spec.width,spec.power,spec.cap-rig.load,elapsed,selected)
  if(!taken)return
  rig.load+=taken
@@ -500,7 +531,7 @@ function paint(dt){
  const angle=cart?Math.atan2(body.x-pos.x,body.z-pos.z):heading
  head.rotation.y=angle;if(cart)cart.rotation.y=angle;headShadow.rotation.z=angle
  lamp.position.set(pos.x-.224*Math.sin(angle),.124,pos.z-.224*Math.cos(angle))
- lamp.intensity=rigs[selected].ready>elapsed?0:.22
+ lamp.intensity=available(selected)?.22:0
  hose.visible=cartShadow.visible=!!cart
  if(cart)tube()
  if(selected===3)rigs[3].wand.rotation.x=covers.some(c=>under(c,pos.x,pos.z,.3))?1.52:.61
@@ -529,10 +560,21 @@ function paint(dt){
  rigs.forEach((r,i)=>{
   const time=Math.ceil(r.ready-elapsed)
   // Show cooldown on every tool, including those waiting off the floor.
-  const tag=time>0?(i===2&&elapsed-stuck<5?'つまり ':'満杯 ')+time+'秒':machines[i].tag
+  const cell=r.cell,charging=cell&&i!==selected&&cell.level<1&&travelled&&!finished
+  const battery=cell?(charging?'⚡︎':'')+percent(cell)+'%':''
+  const tag=time>0?(i===2&&elapsed-stuck<5?'つまり ':'満杯 ')+time+'秒':battery||machines[i].tag
   const meter=r.button.querySelector("meter")
   if(meter.value!==r.load)meter.value=r.load
-  r.button.disabled=time>0
+  r.button.disabled=!available(i)
+  if(cell){
+   const label=r.button.querySelector('small')
+   if(time<=0&&label.textContent!==tag)label.style.setProperty('--charge',percent(cell)+'%')
+   label.classList.toggle('battery',time<=0)
+   label.classList.toggle('low',cell.level<=.2)
+   label.classList.toggle('charging',!!charging)
+   const message=machines[i].name+' 電池'+percent(cell)+'% '+(time>0?tag:cell.empty?'25%で復帰':charging?'充電中':machines[i].tag)
+   if(r.button.getAttribute('aria-label')!==message)r.button.setAttribute('aria-label',message)
+  }
   if(r.button.querySelector('small').textContent!==tag){
    r.button.querySelector('small').textContent=tag;
   }
@@ -560,6 +602,9 @@ function paint(dt){
   }
  }
  if(!rigs[selected].ready&&(pending||notice&&elapsed<noticeUntil))tip=notice
+ if(rigs[selected].cell?.empty)tip='別の掃除機を動かそう！ 25%で復活'
+ else if(rigs[selected].cell?.level<=.2&&available(selected))tip='電池あと少し！ 交代して充電しよう'
+ else if(travelled&&rigs.some((r,i)=>i!==selected&&r.cell?.empty)&&available(selected))tip='おそうじしながら充電中！ 25%で復活'
  if(finished)tip=lost?'時間切れ！':'すみずみまで ピカピカ！'
  if($('#hint').textContent!==tip)$('#hint').textContent=tip
  if(finished&&elapsed>=dialogAt&&!dlg.open){
@@ -639,7 +684,7 @@ function frame(ms){
  if(!dlg.open){
   advance(delta)
   const rig=rigs[selected]
-  fx.drive(selected,!finished&&rig.ready<=elapsed&&travelled,covers.some(c=>under(c,pos.x,pos.z)),rig.load/machines[selected].cap)
+  fx.drive(selected,!finished&&available(selected)&&travelled,covers.some(c=>under(c,pos.x,pos.z)),rig.load/machines[selected].cap)
   paint(dt)
  }
  requestAnimationFrame(frame)
