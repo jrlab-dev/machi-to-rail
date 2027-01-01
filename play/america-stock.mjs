@@ -40,7 +40,13 @@ const layouts=[
 const paint=['#d74119','#0579ae','#228359','#7c368e','#d68921','#9a2d1c','#ffb427','#ac3721','#03638b','#bea72a','#149d96'];
 const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.21,side:T.DoubleSide});
 async function unpack(text){
- const bytes=Uint8Array.from(atob(text),v=>v.charCodeAt(0));
+ let bytes;
+ if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(text);
+ else{
+  const binary=atob(text);
+  bytes=new Uint8Array(binary.length);
+  for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
+ }
  const b=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  const [n,m]=new Uint32Array(b,0,2);
  if(8+n*13+m*4!==b.byteLength)throw Error('車両データの不一致');
@@ -69,7 +75,7 @@ async function unpack(text){
 export async function trains(){
  const {default:data}=await import('./america-models.mjs');
  const raw={},cache=new Map();
- for(const [id,bytes] of Object.entries(data))raw[id]=await unpack(bytes);
+ await Promise.all(Object.entries(data).map(async ([id,bytes])=>{raw[id]=await unpack(bytes)}));
  function geometry(id,line){
   const key=id+line;if(cache.has(key))return cache.get(key);
   const {g,colors}=raw[id],model=new T.BufferGeometry(),stripe=new T.Color(paint[line]);
