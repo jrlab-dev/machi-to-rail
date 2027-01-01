@@ -1,4 +1,4 @@
-import {bindAmericaView} from './america-controls.mjs';
+import {bindAmericaView,labelSlot,cabinFrame} from './america-controls.mjs';
 import {landmarks} from './america-places.mjs';
 import {createWheelRide} from './wheel-ride.mjs';
 import * as T from './vendor/three.module.js';
@@ -91,9 +91,10 @@ const name=s=>stations[s][0];
 let gondola=null,shot=null;
 function base(next){
  controls.reset();
+ clearPad();
  if(gondola){gondola.dispose();gondola=null}
  shot=null;cam.fov=43;cam.updateProjectionMatrix();
- dialog.close();mode=next;bar.replaceChildren();keys.clear();pause=false;speed=1;view=0;orbit=0;zoom=1;pitch=.95;target=-1;
+ dialog.close();mode=next;bar.replaceChildren();pause=false;speed=1;view=0;orbit=0;zoom=1;pitch=.95;target=-1;
  plane.visible=heli.visible=false;$('#pad').hidden=next!=='air';radar.hidden=!['train','air'].includes(next);
  $('#trips').hidden=next!=='map';labels=next==='map';tags.hidden=!labels;
 }
@@ -101,10 +102,30 @@ function overview(){
  base('map');title.textContent='アメリカ大陸の旅';center.set(800,0,809);pitch=.90;
  say('街の名前を押して出発　・　ドラッグで回転');
  button('列車に乗る',()=>menu(0),bar,'gold');button('飛行機',()=>fly(false,0));button('ヘリ',()=>fly(true,9));
- button('写真',photo);button('＋',()=>zoomBy(.73));button('−',()=>zoomBy(1.37));
+ button('写真',photo);
  const b=button('地名を隠す',()=>{labels=!labels;tags.hidden=!labels;$('#trips').hidden=!labels;b.textContent=labels?'地名を隠す':'地名を出す'});
 }
-function zoomBy(f){zoom=clamp(zoom*f,.14,1.65)}
+const orbitMode=()=>mode==='map'||mode==='town';
+const riding=()=>mode==='train'||mode==='air';
+function insideVehicle(){
+ return view===2||mode==='train'&&view!==5&&(view>=3||focus.r.id==='K'&&focus.cars[0].position.y<7);
+}
+function currentSeat(){
+ return riding()&&insideVehicle()?cabinFrame(mode==='train'?'train':air.isHeli?'heli':'plane',cam.aspect):null;
+}
+function zoomBy(f){
+ if(riding())controls.zoomBy(f,currentSeat());
+ else zoom=clamp(zoom*f,.14,1.65);
+}
+function resetView(){
+ controls.reset();zoom=1;orbit=0;pitch=mode==='map'?.90:0;
+ if(mode==='town')townAngles(station);
+}
+const zoomIn=$('#zoom-in'),zoomOut=$('#zoom-out');
+zoomIn.onclick=()=>zoomBy(1/1.25);
+zoomOut.onclick=()=>zoomBy(1.25);
+$('#reset-view').onclick=resetView;
+
 const cityScenes={
  5:['摩天楼','manhattan',
   ['マンハッタンの摩天楼',[1450,117,874],[1332,87,656],44],
@@ -127,10 +148,14 @@ function cityScene(s,index=2){
  for(let i=2;i<views.length;i++)if(i!==index)button(i===2?'パノラマ':views[i][0],()=>cityScene(s,i),bar,'gold');
  if(s===8)button('観覧車に乗る',wheelRide);
 }
+function townAngles(s){
+ if(s===17){pitch=.71;orbit=-.82;return}
+ pitch=[.48,.49,.44,.41,.42,.37,.48,.43,.37,.69,.45,.46][s]||.58;
+ orbit=[-.32,-.75,.28,.25,-.7,.71,.44,.36,-.62,-.79,.32,.11][s]??.38;
+}
 function visit(s){
- base('town');station=s;const [,x,z]=stations[s];const focal=[[260,13,601],[213,20,421],[550,62,390],[815,16,555],[1112,36,475],[1407,35,675],[1242,13,804],[320,19,917],[517,29,738],[728,39,865],[1022,18,959],[1226,18,1100]];
- center.set(...focal[s]||[x,heights[s],z]);pitch=[.48,.49,.44,.41,.42,.37,.48,.43,.37,.46,.45,.46][s]||.58;
- orbit=[-.32,-.75,.28,.25,-.7,.71,.44,.36,-.62,.4,.32,.11][s]??.38;
+ base('town');station=s;const [,x,z]=stations[s];const focal=[[260,13,601],[213,20,421],[550,62,390],[815,16,555],[1112,36,475],[1407,35,675],[1242,13,804],[320,19,917],[517,29,738],[720,48,875],[1022,18,959],[1226,18,1100]];
+ center.set(...(focal[s]||[x,heights[s]+6,z]));townAngles(s);
  title.textContent=name(s);say('ドラッグで見回す　・　駅から乗り換え');
  if(s===0||s===6)button('搭乗ロビー',()=>lounge(s),bar,'gold');
  if(landmarks[s])button(landmarks[s][3],()=>tour(s),bar,'gold');
@@ -139,7 +164,7 @@ function visit(s){
  if(s===10)button('川下り',()=>tour(s),bar,'gold');
  if(s===8)button('観覧車に乗る',wheelRide,bar,'gold');
  button('ホーム',()=>platform(s));button('乗り換え',()=>menu(s),bar,'gold');button('ヘリ',()=>fly(true,s));if(s===0||s===6)button('飛行機',()=>fly(false,s));
- button('写真',photo);button('＋',()=>zoomBy(.77));button('−',()=>zoomBy(1.3));button('全景',overview);
+ button('写真',photo);button('全景',overview);
 }
 function sceneView(s,label,eye,aim,fov=61){
  base('spot');station=s;title.textContent=label;
@@ -212,10 +237,19 @@ function wheelRide(){
  button('降りる',()=>visit(8),bar,'gold');button('反対を見る',()=>controls.reverse());button('写真',photo);button('全景',overview);
 }
 function menu(s){
- station=s;choices.replaceChildren();$('h2').textContent=name(s);
+ releaseInput();
+ choices.replaceChildren();$('h2').textContent=name(s);
  const text=t=>{let p=document.createElement('p');p.textContent=t;choices.append(p)};
  button('街を見る',()=>visit(s),choices,'gold');button('ホームを見る',()=>platform(s),choices);button('ヘリで飛ぶ',()=>fly(true,s),choices);
  if(s===0||s===6)button('飛行機で飛ぶ',()=>fly(false,s),choices);
+ if(mode==='train'&&target>=0&&s===station&&focus.wait>0){
+  const [id,,to]=itinerary(s,target)[0],i=routes.findIndex(r=>r.id===id),seq=routes[i].stops;
+  if(id!==focus.r.id||Math.sign(seq.indexOf(to)-seq.indexOf(s))!==focus.sign){
+   const card=document.createElement('div');card.className='connection';choices.prepend(card);
+   const note=document.createElement('p');note.textContent=to===target?name(to)+'へ乗り換え':name(target)+'へ　次の乗り換えは'+name(to);card.append(note);
+   button(id+'　'+routes[i].name+'に乗る',()=>ride(i,s,Math.sign(seq.indexOf(to)-seq.indexOf(s)),target),card,'gold');
+  }
+ }
  text('この駅から出発');
  for(const [i,r] of routes.entries()){
   const j=r.stops.indexOf(s);if(j<0)continue;
@@ -229,12 +263,13 @@ function menu(s){
  for(let i=0;i<stations.length;i++)if(i!==s)select.add(new Option(name(i),i));
  choices.append(select);const plan=document.createElement('div');choices.append(plan);
  function guide(){
+  const card=choices.querySelector('.connection');if(card)card.hidden=+select.value!==target;
   plan.replaceChildren();let legs=itinerary(s,+select.value);
   for(let [id,a,b] of legs){const r=routes.find(r=>r.id===id),p=document.createElement('p');p.textContent=id+' '+r.name+'　'+name(a)+' → '+name(b);plan.append(p)}
   const [id,a,b]=legs[0],i=routes.findIndex(r=>r.id===id),seq=routes[i].stops;
   button(legs.length>1?'最初の列車に乗る':'この列車に乗る',()=>ride(i,a,Math.sign(seq.indexOf(b)-seq.indexOf(a)),+select.value),plan,'gold');
  }
- select.value=s===0?'17':'0';select.onchange=guide;guide();text('ほかの駅へ移動');
+ select.value=mode==='train'&&target>=0&&s!==target?String(target):s===0?'17':'0';select.onchange=guide;guide();text('ほかの駅へ移動');
  stations.forEach(([t],i)=>{if(i!==s)button(t,()=>menu(i),choices)});
  button('全景へ',overview,choices,'gold');
  dialog.showModal();dialog.scrollTop=0;
@@ -267,7 +302,7 @@ function advance(f,dt){
     if(station===target){let goal=target;visit(goal);say('到着！ '+name(goal));return}
     const [id,,to]=itinerary(station,target)[0];
     if(id!==r.id||Math.sign(r.stops.indexOf(to)-j)!==f.sign){
-     const goal=target;menu(station);choices.querySelector('select').value=String(goal);choices.querySelector('select').onchange();
+     menu(station);
     }
    }
   }
@@ -299,13 +334,19 @@ function fly(isHeli,s,takeoff=false){
   Object.assign(air,{x:a,y:h,z:b,yaw:s===0?-PI/2:PI/2,runway:0});
  }
  title.textContent=isHeli?'ヘリコプター':'飛行機';
- const toggle=button(air.moving?'停止':'前進',()=>{air.auto=-1;air.moving=!air.moving;toggle.textContent=air.moving?'停止':'前進'},bar,'gold');
+ const toggle=button(air.moving?'停止':'前進',()=>{
+  air.auto=-1;air.approach=false;air.moving=!air.moving;
+  toggle.textContent=air.moving?'停止':'前進';
+ },bar,'gold');
  button('行き先',()=>{
-  choices.replaceChildren();$('h2').textContent='自動で飛んで着陸';
+  releaseInput();choices.replaceChildren();$('h2').textContent='自動で飛んで着陸';
   stations.forEach(([t],j)=>{if(isHeli||j===0||j===6)button(t,()=>{air.approach=false;air.landed=0;air.auto=j;air.moving=true;toggle.textContent='停止';dialog.close()},choices)});
   dialog.showModal();
  });
- button('視点',()=>{view=(view+1)%3;controls.reset()});button('写真',photo);button('全景',overview);
+ const change=button('視点：追跡',()=>{
+  view=(view+1)%3;controls.reset();
+  change.textContent='視点：'+['追跡','上空','操縦席'][view];
+ });button('写真',photo);button('全景',overview);
 }
 function flight(dt){
  const p=air;
@@ -317,11 +358,11 @@ function flight(dt){
   const climb=clamp((t-1.9)/3.1,0,1);
   p.y=11+140*climb*climb*(3-2*climb);
   p.obj.position.set(p.x,p.y,p.z);p.obj.rotation.set(.23*sin(climb*PI),p.yaw,0,'YXZ');
-  say(t<2.4?'離陸滑走中':'上昇中');
+  say(!p.moving?'一時停止　前進で再開':t<2.4?'離陸滑走中':'上昇中');
   if(climb===1)p.runway=null;
   return;
  }
- if(turn||lift)p.auto=-1;
+ if(turn||lift){p.auto=-1;p.approach=false}
  let v=p.moving?(p.isHeli?32:64):0;
  if(p.auto>=0){
   let [x,baseY,z]=landing(p.auto);
@@ -367,7 +408,7 @@ function flight(dt){
  const safe=best<153&&[1,4,5,7,8].includes(station)?132:floor;
  p.y=clamp(p.y+lift*dt*59,max(safe,floor),540);
  p.obj.position.set(p.x,p.y,p.z);p.obj.rotation.set(lift*.12,p.yaw,-p.bank,'YXZ');
- say(p.auto>=0?'自動飛行 → '+name(p.auto)+'　矢印で手動に戻る':(p.x<=-40||p.x>=1640||p.z<=12||p.z>=1400?'海域の端です。旋回しよう':name(station)+' 付近　｜　左右で旋回・上下で高度'));
+ say(p.auto>=0?'自動飛行 → '+name(p.auto)+'　矢印で手動に戻る':!p.moving?name(station)+' 付近　前進で飛ぶ ・ 左右で旋回':(p.x<=-40||p.x>=1640||p.z<=12||p.z>=1400?'海域の端です。旋回しよう':name(station)+' 付近　｜　左右で旋回・上下で高度'));
 }
 const cab=$('#cab'),windowFrame=$('#pane'),meters=$('#meter');
 function camera(){
@@ -376,9 +417,14 @@ function camera(){
  if(!cab.hidden)meters.textContent=(pause?0:Math.round(focus.v*6.4))+' km/h　 → '+name(focus.r.stops[focus.idx+focus.sign]);
  const near=mode==='map'?Math.max(1,zoom*30):.45;
  if(cam.near!==near){cam.near=near;cam.updateProjectionMatrix()}
- if(mode==='train'&&cam.fov!==43&&!(view===5&&focus.r.id==='K')){cam.fov=43;cam.updateProjectionMatrix()}
+ const seat=currentSeat();
+ if(riding()){
+  const metro=mode==='train'&&focus.r.id==='K';
+  const fov=seat?clamp(seat.fov*controls.zoom,seat.low,seat.high):metro&&view===5?(cam.aspect<.9?89:61):43;
+  if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
+ }
  const aspect=cam.aspect;
-  cam.setViewOffset(innerWidth,innerHeight,0,mode==='map'&&aspect<=.6&&innerHeight>=680?innerHeight*.075:0,innerWidth,innerHeight);
+ cam.setViewOffset(innerWidth,innerHeight,0,mode==='map'&&aspect<=.6&&innerHeight>=680?innerHeight*.075:0,innerWidth,innerHeight);
  scene.fog.near=mode==='map'?8000:650;scene.fog.far=mode==='map'?16000:2350;
  if(mode==='spot'||mode==='wheel'){
   let eye,aim,fov;
@@ -408,16 +454,25 @@ function camera(){
    const pull=min(2.3,1/aspect);
    eye=eye.clone().sub(aim).multiplyScalar(pull).add(aim);
   }
-  cam.fov=min(95,(fov+(aspect<1?9:0))*zoom);cam.near=.065;cam.updateProjectionMatrix();
+  const baseFov=fov+(aspect<1?9:0);
+  zoom=min(zoom,95/baseFov);cam.fov=baseFov*zoom;cam.near=.065;cam.updateProjectionMatrix();
   cam.position.copy(eye);cam.lookAt(controls.sight(eye,aim));
  }else if(mode==='map'||mode==='town'){
   const d=(mode==='map'?max(1560,2120/aspect):max(station===0||station===6?175:station===5?354:station===8?288:249,148/aspect))*zoom;
   cam.position.copy(center).add(new T.Vector3(d*cos(pitch)*sin(orbit),d*sin(pitch),d*cos(pitch)*cos(orbit)));
   cam.position.y=max(cam.position.y,obstruction(cam.position.x,cam.position.z)+14);
+  if(mode==='town'&&(station===9||station===17)){
+   // Avoid looking through the canyon rim after rotating or zooming.
+   for(let i=1;i<=32;i++){
+    const t=i/32;
+    const y=ground(center.x+(cam.position.x-center.x)*t,center.z+(cam.position.z-center.z)*t);
+    cam.position.y=max(cam.position.y,center.y+(y+3-center.y)/t);
+   }
+  }
   cam.lookAt(center);
  }else{
   const train=mode==='train',obj=train?focus.cars[view===2||view===5||focus.r.id==='K'?0:Math.floor(focus.cars.length/2)]:air.obj,p=obj.position,yaw=obj.rotation.y,look=p.clone();
-  const inside=view===2||train&&view!==5&&(view>=3||focus.r.id==='K'&&p.y<7);
+  const inside=!!seat;
   if(train&&view===5){
    const metro=focus.r.id==='K',d=metro?10.9:15.4*max(1,.68/aspect);
    const a=yaw+(metro?clamp(orbit+.55,-.62,.62):orbit+(focus.r.id==='G'?-.72:.72));
@@ -425,7 +480,6 @@ function camera(){
     const lead=metro?2.63:1.1;
     look.x-=sin(yaw)*lead;look.z-=cos(yaw)*lead;
    }
-   if(metro){cam.fov=aspect<.9?89:61;cam.updateProjectionMatrix()}
    const end=focus.sign>0?focus.r.len-focus.s:focus.s;
    const l=metro?min(d,end+6):d;
    cam.position.copy(p).add(new T.Vector3(-sin(a)*l,3.45,-cos(a)*l));
@@ -438,7 +492,7 @@ function camera(){
    look.add(new T.Vector3(cos(yaw)*20*sign-sin(yaw)*4,1.15,-sin(yaw)*20*sign-cos(yaw)*4));
   }else if(inside){
    cam.position.copy(p).add(new T.Vector3(-sin(yaw)*(train?5.1:17),train?2.64:3,-cos(yaw)*(train?5.1:17)));
-   look.add(new T.Vector3(-sin(yaw)*32,train?2.55+sin(obj.rotation.x)*30:-5,-cos(yaw)*32));
+   look.add(new T.Vector3(-sin(yaw)*32,train?2.55+sin(obj.rotation.x)*30:3+15*seat.slope,-cos(yaw)*32));
   }else{
    const d=(train?(view?107:26):(view?208:56))*max(1,.78/aspect);
    let a=yaw+(train?.74:0);
@@ -495,37 +549,71 @@ const links=stations.slice(0,12).map(()=>{
 });
 const anchors=[[.11,0],[.18,-2],[.39,-1],[.5,0],[.69,-1],[.845,-2],[.89,0],[.15,2],[.3,1],[.47,2],[.65,1],[.835,2]];
 const pins=stations.slice(0,12).map(([n],i)=>button(n,()=>visit(i),tags));
+let pinLayout;
 function place(){
+ const key=[innerWidth,innerHeight,zoom,orbit,pitch].join(',');
+ if(key===pinLayout)return;
+ pinLayout=key;
  const boxes=[];
  const spread=cam.aspect<=.6&&innerHeight>=680&&zoom===1&&orbit===0&&pitch===.90;
- tags.classList.toggle('spread',spread);svg.style.display=spread?'block':'none';
+ tags.classList.toggle('spread',spread);svg.style.display='block';
  pins.forEach((b,i)=>{
   const [,x,z]=stations[i],p=new T.Vector3(x,heights[i]+12,z).project(cam);
-  const u=(p.x+1)*innerWidth/2,v=(1-p.y)*innerHeight/2,w=name(i).length*(innerWidth<640?11:13)+21;
+  const u=(p.x+1)*innerWidth/2,v=(1-p.y)*innerHeight/2,w=name(i).length*(innerWidth<=640||innerHeight<=500?11:13)+21;
   if(spread){
    const [ratio,row]=anchors[i],left=innerWidth*ratio,top=row===0?v-30:innerHeight*.425+Math.sign(row)*(innerWidth*.313+(abs(row)-1)*36);
    b.hidden=false;b.style.left=left+'px';b.style.top=top+'px';
-   const [line,dot]=links[i];
+   const [line,dot]=links[i];line.style.display=dot.style.display='';
    for(const [key,value] of Object.entries({x1:left,y1:top,x2:u,y2:v}))line.setAttribute(key,value);
    dot.setAttribute('cx',u);dot.setAttribute('cy',v);return;
   }
-  const left=clamp(u,4+w/2,innerWidth-4-w/2);
-  b.hidden=p.z>1||p.z<0||v<96||v>innerHeight-130||u<0||u>innerWidth||boxes.some(([a,h,l])=>abs(v-h)<33&&abs(left-a)<(w+l)/2);
-  if(!b.hidden){b.style.left=left+'px';b.style.top=v+'px';boxes.push([left,v,w])}
+  const short=innerHeight<=500;
+  const slot=p.z<0||p.z>1?null:labelSlot(u,v,w,innerWidth,innerHeight,boxes);
+  b.hidden=!slot;
+  const [line,dot]=links[i];
+  const leader=slot&&(abs(slot.top-v)>1||abs(slot.left-u)>8);
+  line.style.display=dot.style.display=leader?'':'none';
+  if(slot){
+   const {left,top}=slot;
+   b.style.left=left+'px';b.style.top=top+'px';boxes.push([left,top,w]);
+   if(leader){
+    for(const [key,value] of Object.entries({x1:left,y1:top-(short?13:15),x2:u,y2:v}))line.setAttribute(key,value);
+    dot.setAttribute('cx',u);dot.setAttribute('cy',v);
+   }
+  }
  });
 }
 const controls=bindAmericaView(canvas,{
- isOrbit:()=>mode==='map'||mode==='town',
+ isOrbit:orbitMode,
  rotate(dx,dy){orbit+=dx;pitch=clamp(pitch+dy,.13,1.49)},
  zoom:zoomBy
 });
-for(const b of document.querySelectorAll('[data-key]')){
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)};
- b.onlostpointercapture=()=>keys.delete(b.dataset.key);
+const padButtons=[...document.querySelectorAll('[data-key]')];
+function releaseInput(){clearPad();controls.resetInput()}
+function clearPad(){
+ keys.clear();
+ for(const b of padButtons)b.classList.remove('pressed');
+}
+for(const b of padButtons){
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);b.classList.add('pressed')};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{keys.delete(b.dataset.key);b.classList.remove('pressed')};
  b.oncontextmenu=e=>e.preventDefault();
 }
-onkeydown=e=>{if(mode==='air'&&!dialog.open&&e.key.startsWith('Arrow')){keys.add(e.key);e.preventDefault()}};
-onkeyup=e=>keys.delete(e.key);onblur=()=>keys.clear();
+onkeydown=e=>{
+ if(dialog.open||e.metaKey||e.ctrlKey||e.altKey)return;
+ const steps={ArrowLeft:[14,0],ArrowRight:[-14,0],ArrowUp:[0,14],ArrowDown:[0,-14]};
+ if(Object.hasOwn(steps,e.key)){
+  if(mode==='air')keys.add(e.key);
+  else if(orbitMode()){
+   const [x,y]=steps[e.key];orbit-=x*.0022;pitch=clamp(pitch+y*.0018,.13,1.49);
+  }else controls.nudge(...steps[e.key]);
+ }else if(e.key==='Home')resetView();
+ else if(['+','=','-'].includes(e.key))zoomBy(e.key==='-'?1.1:1/1.1);
+ else return;
+ e.preventDefault();
+};
+onkeyup=e=>keys.delete(e.key);onblur=releaseInput;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseInput()});
 let last=0;
 function frame(now){
  const dt=min(.08,(now-last)/1000);last=now;
@@ -545,9 +633,16 @@ function frame(now){
    const f=focus,stop=name(f.r.stops[f.idx]),next=name(f.r.stops[f.idx+f.sign]);
    say((pause?'一時停止　':f.wait>0?stop+' 停車中　':'')+'次は '+next+(target>=0?'　目的地 '+name(target):''));
   }
-  camera();light.update(cam,time);
+  camera();
+  const z=riding()?controls.zoom:zoom;
+  const seat=currentSeat();
+  const blockedIn=riding()?z<=(seat?max(.65,seat.low/seat.fov):.65):z<=.14;
+  const blockedOut=riding()?z>=(seat?min(1.5,seat.high/seat.fov):1.5):z>=1.65||(!orbitMode()&&cam.fov>=94.999);
+  if(zoomIn.disabled!==blockedIn)zoomIn.disabled=blockedIn;
+  if(zoomOut.disabled!==blockedOut)zoomOut.disabled=blockedOut;
+  light.update(cam,time);
   for(const f of fleet)for(let car of f.cars)car.userData.detail(cam,f.sign*f.s);
-  if(labels){place();$('#trips').hidden=zoom>1.001||zoom<.999;}renderer.render(scene,cam);
+  if(labels){place();$('#trips').hidden=abs(zoom-1)>.001||orbit!==0||pitch!==.90;}renderer.render(scene,cam);
   $('#loading').hidden=true;
  }
  requestAnimationFrame(frame);
