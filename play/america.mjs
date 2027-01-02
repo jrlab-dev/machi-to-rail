@@ -628,7 +628,7 @@ function ufoTick(dt){
  let seen=false;
  for(const store of ['localStorage','sessionStorage'])try{seen||=window[store].getItem('rail-discovered-v1:ufo')==='1'}catch{}
  if(!seen)return;
- import('./ufo.mjs?v=ufo-3').then(api=>{
+ import('./ufo.mjs?v=ufo-4').then(api=>{
   const america={id:'america',rate:'often',area:{x:800,z:706,hx:840,hz:694},high:560,ceiling:420,cruise:62,size:.85};
   const body=car=>[car.position.x,-car.position.z,car.rotation.y+PI/2,car.position.y];
   const go=(id,title)=>({id,title,go(){
