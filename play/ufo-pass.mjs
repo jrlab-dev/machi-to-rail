@@ -1,7 +1,7 @@
 // 軌道に着いたあと、窓の外を一瞬だけ横切るUFO。
 import * as T from 'three';
 import {found,discoveries} from './discoveries.mjs?v=ufo-1';
-import {buildUfo} from './ufo-craft.mjs?v=ufo-1';
+import {buildUfo} from './ufo-craft.mjs?v=ufo-3';
 
 const S=T.MathUtils.smoothstep,mix=T.MathUtils.lerp;
 export const passWait=1.1,passTime=2.3;
@@ -29,7 +29,7 @@ export function createPass(world,view,{host=globalThis,random=Math.random}={}){
    craft.root.position.copy(spot.set(at.x*wide,at.y*half,-depth).applyQuaternion(view.quaternion).add(view.position));
    craft.root.quaternion.copy(view.quaternion).multiply(turn.setFromEuler(tilt.set(.34,0,at.bank)));
    craft.root.scale.setScalar(Math.max(.001,at.size*Math.min(half,wide*1.5)*.062));
-   craft.light(time);
+   craft.light(time,{greet:true,speed:.5,dt});
   },
   dispose(){craft?.dispose();craft=null;done=true;}
  };

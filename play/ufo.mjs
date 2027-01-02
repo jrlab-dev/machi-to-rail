@@ -1,7 +1,7 @@
 // 街にときどき現れるUFO。来ている間だけボタンが出て、乗ると自由に飛べる。
 // 宇宙で見かけた人だけが読む。街の保存データには触れない。
 import * as T from 'three';
-import {buildUfo} from './ufo-craft.mjs?v=ufo-1';
+import {buildUfo} from './ufo-craft.mjs?v=ufo-3';
 
 const clamp=T.MathUtils.clamp,mix=T.MathUtils.lerp,S=T.MathUtils.smoothstep;
 export const warpTimes={out:.17,move:.42,in:.24};
@@ -106,6 +106,45 @@ body.ufo-riding #toast{bottom:126px;top:auto;max-width:calc(100% - 170px)}body.u
 body.ufo-riding>footer{top:calc(68px + env(safe-area-inset-top));bottom:auto;left:10px;right:auto}body.ufo-riding>#hint{bottom:132px}body.ufo-riding>#hint span:empty{display:none}@media(max-width:620px){body.ufo-riding>#hint{bottom:150px}}
 @media(max-height:450px){body.ufo-riding>#hint{bottom:96px}#ufo-worlds{bottom:52px}#ufo-stick{width:92px;height:92px;bottom:8px}#ufo-rise{bottom:58px;height:44px}#ufo-sink{bottom:8px;height:44px}#ufo-leave{bottom:8px;min-height:38px}}`;
 
+// 影・光の柱・残像・火花。乗っている間だけ作る。
+function createEffects(scene){
+ const all=[],add=(geometry,uniforms,fragment,blend,o={})=>{
+  const m=new T.Mesh(geometry,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:blend,uniforms,fragmentShader:fragment,
+   vertexShader:'varying vec2 q;varying vec3 n,v;void main(){q=uv;vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',...o}));
+  m.frustumCulled=false;m.visible=false;scene.add(m);all.push(m);return m;
+ };
+ // 真下の影と、推進器の照り返し。高さが目で分かる。
+ const spot=add(new T.PlaneGeometry(1,1),{a:{value:0},night:{value:0}},`uniform float a,night;varying vec2 q;
+  void main(){float r=length(q-.5)*2.,shade=smoothstep(1.,.45,r)*.42*(1.-night*.6),lit=pow(max(0.,1.-r*1.25),1.7)*mix(.5,.95,night);
+   float k=max(shade,lit);gl_FragColor=vec4(mix(vec3(.02,.05,.07),vec3(.42,1.,.9),lit/max(k,.001)),k*a);}`,T.NormalBlending,{polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+ spot.rotation.x=-Math.PI/2;
+ const pillars=[0,1].map(()=>{const m=add(new T.CylinderGeometry(1,1,1,32,1,true),{a:{value:0}},`uniform float a;varying vec2 q;varying vec3 n,v;
+  void main(){float s=pow(abs(dot(normalize(n),normalize(v))),2.6);gl_FragColor=vec4(mix(vec3(.2,.8,.76),vec3(.55,1.,.93),s),s*a*pow(1.-q.y,2.2)*smoothstep(0.,.04,q.y));}`,T.AdditiveBlending);m.age=9;return m;});
+ const streak=add(new T.CylinderGeometry(1,1,1,12,1,true),{a:{value:0}},`uniform float a;varying vec2 q;varying vec3 n,v;
+  void main(){float s=pow(abs(dot(normalize(n),normalize(v))),1.5);gl_FragColor=vec4(mix(vec3(.3,.95,.88),vec3(1.),s),s*a*(.25+.75*q.y));}`,T.AdditiveBlending);streak.age=9;
+ const n=42,data=new Float32Array(n*3),geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(data,3));
+ const sparks=new T.Points(geometry,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{a:{value:0}},
+  vertexShader:'varying float k;void main(){vec4 p=modelViewMatrix*vec4(position,1.);k=fract(position.x*7.3+position.z*3.1);gl_Position=projectionMatrix*p;gl_PointSize=clamp(420./max(1.,-p.z),2.,26.);}',
+  fragmentShader:'uniform float a;varying float k;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(mix(vec3(.45,1.,.9),vec3(1.,.85,.45),step(.6,k)),pow(max(0.,1.-d),2.)*a);}'}));
+ sparks.age=9;sparks.frustumCulled=false;sparks.visible=false;scene.add(sparks);all.push(sparks);
+ const fly=Array.from({length:n},(_,i)=>{const a=i*2.39996,y=(i%7)/7;return [Math.cos(a)*(6+i%5*2.2),2+y*7,Math.sin(a)*(6+i%5*2.2)];});
+ const way=new T.Vector3(),up=new T.Vector3(0,1,0);
+ return {all,
+  shadow(x,y,z,height,size,night){
+   const a=clamp(1-height/70,0,1);spot.visible=a>.02;if(!spot.visible)return;
+   spot.position.set(x,y+.18,z);spot.scale.setScalar(size*(8.4+height*.07));spot.material.uniforms.a.value=a*a;spot.material.uniforms.night.value=night;
+  },
+  pillar(i,p){const m=pillars[i];m.age=0;m.position.set(p.x,p.y+19,p.z);m.visible=true;},
+  streak(a,b){const l=way.subVectors(b,a).length();if(l<4)return;streak.age=0;streak.visible=true;streak.position.addVectors(a,b).multiplyScalar(.5);streak.quaternion.setFromUnitVectors(up,way.normalize());streak.scale.set(.5,l,.5);},
+  burst(p){sparks.age=0;sparks.visible=true;sparks.position.copy(p);},
+  tick(dt){
+   for(const m of pillars)if(m.visible){m.age+=dt;const q=m.age/.62;m.visible=q<1;m.scale.set(2.6*(1-q)+.1,40,2.6*(1-q)+.1);m.material.uniforms.a.value=(1-q)*.42;}
+   if(streak.visible){streak.age+=dt;const q=(streak.age-.12)/.6;streak.visible=q<1;streak.material.uniforms.a.value=q<0?0:(1-q)**2*.8;streak.scale.x=streak.scale.z=.55*(1-Math.max(0,q))+.03;}
+   if(sparks.visible){sparks.age+=dt;const t=sparks.age,q=t/.95;sparks.visible=q<1;fly.forEach((v,i)=>{const k=(1-Math.exp(-t*3.2))/3.2;data[i*3]=v[0]*k;data[i*3+1]=v[1]*k-3.2*t*t;data[i*3+2]=v[2]*k;});geometry.attributes.position.needsUpdate=true;sparks.material.uniforms.a.value=(1-q)*.95;}
+  },
+  dispose(){for(const m of all){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}};
+}
+
 export function installUfo(ctx){
  const {scene,camera,canvas,renderer,stage}=ctx;
  const style=document.createElement('style');style.textContent=css;document.head.append(style);
@@ -116,7 +155,7 @@ export function installUfo(ctx){
  stage.append(pad);
  const $=id=>pad.querySelector(id),stick=$('#ufo-stick');
 
- let craft=null,rings=[],field=null,area=null,clock=0,warp=null,beside=null,sound=null;
+ let craft=null,fx=null,rings=[],field=null,area=null,clock=0,warp=null,beside=null,sound=null;
  let guest=null,wait=0,here=null,sample=null,settle=[],intro=null,leaping=false,landing=false;
  try{landing=sessionStorage.getItem(arriveKey)==='1';sessionStorage.removeItem(arriveKey);}catch{}
  let high=160,ceiling=130,cruise=36,climb=20,size=1;
@@ -124,6 +163,7 @@ export function installUfo(ctx){
  const look={yaw:0,pitch:.3,far:21},push={x:0,z:0},keys=new Set(),held={up:false,down:false},fingers=new Map();
  let stickId=null,tap=null,pinch=0;
 
+ const night=()=>ctx.dark?.()||0;
  const allowed=()=>!!ctx.place()&&!ctx.blocked();
  const trains=()=>{const v=ctx.trains();return v?[v,v.opposite,...(v.returnTrains||[])].filter(t=>t?.body):[];};
  const bodyOf=t=>t.body;
@@ -136,7 +176,7 @@ export function installUfo(ctx){
  // 一度目の結果はすぐ使う。二度目と低い方を合わせ、通りすがりの飛行機を建物と間違えない。
  function measure(fresh){
   if(ctx.height){field=fieldFrom(ctx.height,area,3,high);return;}
-  const now=scan(renderer,scene,area,[...ctx.hide(),...(craft?[craft.root]:[]),...(guest?[guest.craft.root]:[]),...rings.map(r=>r.mesh)],high);
+  const now=scan(renderer,scene,area,[...ctx.hide(),...(craft?[craft.root]:[]),...(guest?[guest.craft.root]:[]),...rings.map(r=>r.mesh),...(fx?.all||[])],high);
   if(sample&&!fresh)for(let i=0;i<now.data.length;i++)now.data[i]=Math.min(now.data[i],sample.data[i]);
   sample=now;field=heightField(now.data,now.nx,now.nz,area,high);
  }
@@ -160,7 +200,7 @@ export function installUfo(ctx){
  far.onclick=()=>unfold(far.getAttribute('aria-expanded')!=='true');
  async function leap(world){
   if(leaping||!craft||warp)return;
-  leaping=true;unfold(false);ring(0,at);sound?.warp();
+  leaping=true;unfold(false);ring(0,at);fx.pillar(0,at);sound?.warp();
   const veil=document.createElement('div');veil.id='ufo-veil';veil.setAttribute('role','status');veil.textContent=world.title+'へ ワープ中';
   document.body.append(veil);requestAnimationFrame(()=>veil.classList.add('on'));
   await new Promise(done=>setTimeout(done,620));
@@ -197,8 +237,8 @@ export function installUfo(ctx){
   const body=g.craft.root;
   body.position.copy(guestAt.set(x*wide,y*half,-depth).applyQuaternion(camera.quaternion).add(camera.position));
   body.quaternion.copy(camera.quaternion).multiply(tip.setFromEuler(lean.set(.3,0,(g.from[0]-g.to[0])*.55*Math.sin(Math.PI*move))));
-  body.scale.setScalar(Math.max(.001,(1-.96*away)*Math.min(half,wide*1.8)*.054));
-  g.craft.light(g.t);g.x=x;g.y=y;
+  body.scale.setScalar(Math.max(.001,(1-.96*away)*Math.min(half,wide*1.55)*.078));
+  g.craft.light(g.t,{greet:true,speed:Math.sin(Math.PI*move),dark:night(),dt});g.x=x;g.y=y;
   const show=g.t>.5&&g.t<stay-.9;if(call.hidden===show)call.hidden=!show;
  }
  function blip(){const a=ctx.audio();if(a)tone(a,.13);}
@@ -213,6 +253,7 @@ export function installUfo(ctx){
    const mesh=new T.Mesh(new T.RingGeometry(.86,1,48),new T.MeshBasicMaterial({color:'#9dfcec',transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));
    mesh.rotation.x=-Math.PI/2;mesh.visible=false;scene.add(mesh);rings.push({mesh,age:9});
   }
+  fx=createEffects(scene);
   settle=ctx.height?[]:[.4,3];
   // 今見ている場所の近くから飛びはじめる。遠くから見ていた時は電車のそばへ。
   const t=trains()[0],b=t&&bodyOf(t),far=!field.inside(seen.x,seen.z,20)||seen.y>ceiling;
@@ -225,12 +266,12 @@ export function installUfo(ctx){
   at.y=field.at(at.x,at.z,4)+13;speed.set(0,0,0);warp=beside=null;clock=0;clearInput();
   intro=!arrived&&seen.distanceTo(at)<400?{t:0,seen,turned}:null;
   pad.hidden=false;unfold(false);document.body.classList.add('ufo-riding');
-  ring(0,at);audioOn();
+  ring(0,at);if(arrived){fx.pillar(1,at);fx.burst(at);}audioOn();
   ctx.say('タップした場所へワープ。電車なら、となりを飛ぶよ。');
  }
  function stop(back){
   if(!craft)return;
-  craft.dispose();craft=null;rings.forEach(r=>{r.mesh.removeFromParent();r.mesh.geometry.dispose();r.mesh.material.dispose();});rings=[];
+  craft.dispose();craft=null;fx.dispose();fx=null;rings.forEach(r=>{r.mesh.removeFromParent();r.mesh.geometry.dispose();r.mesh.material.dispose();});rings=[];
   field=null;warp=beside=intro=null;settle=[];clearInput();pad.hidden=true;wait=nextVisit(here?.rate||'rare',false);document.body.classList.remove('ufo-riding');
   sound?.stop();sound=null;
   if(back)ctx.rest();
@@ -241,7 +282,7 @@ export function installUfo(ctx){
   const m=8;
   x=clamp(x,area.x-area.hx+m,area.x+area.hx-m);z=clamp(z,area.z-area.hz+m,area.z+area.hz-m);
   warp={t:0,from:at.clone(),to:new T.Vector3(x,y,z),train,landed:false};beside=null;speed.set(0,0,0);
-  ring(0,at);sound?.warp();
+  ring(0,at);fx.pillar(0,at);sound?.warp();
  }
  // 電車の進む向きの横。線路の外側へ、機体の幅だけ離れる。
  function seatBeside(train,side,out=tmp){
@@ -394,7 +435,7 @@ export function installUfo(ctx){
    eye.lerpVectors(warp.from,warp.to,S(t,out*.6,out+move));
    if(t<out+move){full=1-S(t,0,out);tall=1+5*S(t,0,out);}
    else{
-    if(!warp.landed){warp.landed=true;at.copy(warp.to);ring(1,at);}
+    if(!warp.landed){warp.landed=true;at.copy(warp.to);ring(1,at);fx.pillar(1,at);fx.streak(warp.from,at);fx.burst(at);}
     full=S(t,out+move,out+move+back);tall=1+5*(1-full);
    }
    if(t>=out+move+back){at.copy(warp.to);beside=warp.train;warp=null;}
@@ -411,7 +452,10 @@ export function installUfo(ctx){
   const ahead=clamp((speed.x*way.x+speed.z*way.z)/cruise,-1,1),across=clamp((speed.z*way.x-speed.x*way.z)/cruise,-1,1),ease=1-Math.exp(-dt*9);
   body.rotation.order='YXZ';body.rotation.y=-look.yaw;
   body.rotation.x+=(-ahead*.3-body.rotation.x)*ease;body.rotation.z+=(-across*.34-body.rotation.z)*ease;
-  craft.light(clock);sound?.fly(speed.length());
+  craft.light(clock,{speed:speed.length()/cruise,dark:night(),dt});
+  const under=field.at(body.position.x,body.position.z);
+  if(body.visible)fx.shadow(body.position.x,under,body.position.z,body.position.y-under,size*full,night());else fx.shadow(0,0,0,99,1,0);
+  fx.tick(dt);sound?.fly(speed.length());
   // カメラは機体の後ろ上。建物の中へは入れない。
   const c=Math.cos(look.pitch);
   focus.copy(eye);focus.y+=1.6;

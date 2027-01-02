@@ -627,7 +627,7 @@ function ufoTick(dt){
  let seen=false;
  for(const store of ['localStorage','sessionStorage'])try{seen||=window[store].getItem('rail-discovered-v1:ufo')==='1'}catch{}
  if(!seen)return;
- import('./ufo.mjs?v=ufo-2').then(api=>{
+ import('./ufo.mjs?v=ufo-3').then(api=>{
   const america={id:'america',rate:'often',area:{x:800,z:706,hx:840,hz:694},high:560,ceiling:420,cruise:62,size:.85};
   const body=car=>[car.position.x,-car.position.z,car.rotation.y+PI/2,car.position.y];
   const go=(id,title)=>({id,title,go(){
@@ -639,7 +639,7 @@ function ufoTick(dt){
   ufo=api.installUfo({scene,camera:cam,canvas,renderer,stage:document.body,
    say(text){say(text);setTimeout(()=>{if(mode==='ufo'&&hint.textContent===text)say('')},6500)},
    label(text){if(title.textContent!==text)title.textContent=text},
-   town:()=>null,hide:()=>[],height:obstruction,
+   town:()=>null,hide:()=>[],height:obstruction,dark:()=>[0,.35,1][phase],
    // 地下鉄は地上から並べないので外す。
    trains(){const [first,...rest]=fleet.filter(f=>f.r.id!=='K').map(f=>{const cars=f.cars.map(c=>({body:body(c)}));return {body:cars[cars.length>>1].body,cars,speed:f.v}});return {...first,returnTrains:rest}},
    ride(){base('ufo');cam.clearViewOffset();scene.fog.near=650;scene.fog.far=2350;button('写真',photo)},
