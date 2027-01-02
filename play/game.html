@@ -384,7 +384,7 @@ observer.observe(loading,{attributes:true,attributeFilter:['hidden'],childList:t
 <dialog id="town-import-confirm" aria-labelledby="town-import-title"><h2 id="town-import-title">街ファイルを読みこみますか？</h2><p>読みこんだ街は「わたしの街」に保存します。その場所に以前の街がある場合は置きかわります。ほかの街と保存した電車は残ります。</p><p>残したい街は、先に「街をファイルに保存」で保存してください。</p><form method="dialog"><button value="cancel">やめる</button><button value="load" class="primary">わたしの街へ読みこむ</button></form></dialog>
 <dialog id="train-workshop" aria-labelledby="workshop-title">
 <div class="panel-title"><div><small>TRAIN WORKSHOP</small><h2 id="workshop-title">どんな電車をつくる？</h2></div><button id="workshop-close" aria-label="電車づくりを閉じる">×</button></div>
-<div id="workshop-home">
+<div id="workshop-home"><a href="/garage/" id="shared-workshop" style="display:block;padding:10px 15px;margin:6px 0 10px;border-radius:12px;background:#115d58;color:#fff;text-decoration:none;text-align:center">電車工房　日本のりもの旅へ持っていく →</a><script defer src="/garage/connect.js"></script>
 <button type="button" id="garage-open" aria-haspopup="dialog">時計仕掛けの車庫を開く</button>
 <label class="paint-row" id="workshop-prototype-row">見本からつくる<select id="workshop-prototype"><option value="">見本を選ぶ</option></select></label><details id="prototype-gallery" style="margin:6px 0 12px"><summary>写真で見本を選ぶ</summary><div id="prototype-pictures" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-top:8px"></div></details><p class="workshop-intro">見本か型を選んで、好きな色や模様に変えてみよう。</p>
 <div class="train-kind-cards">
