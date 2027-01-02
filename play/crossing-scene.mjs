@@ -4,7 +4,7 @@ import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {readPackedModel} from './packed-model.mjs';
 import {createSky} from './sky.mjs?v=rail-90';
 import {preparePaint} from './train-paint.mjs?v=rail-90';
-import {decoratePaint} from './train-decorated-paint.mjs?v=train-lamps-1';
+import {decoratePaint} from './train-decorated-paint.mjs?v=playfix-1';
 import {isLimitedExpress,hasNamedParts} from './train-types.mjs?v=rail-90';
 import {setTrainWindowLights} from './train-lighting.mjs?v=rail-90';
 import {layout,roadStep} from './crossing-run.mjs?v=depart-1';

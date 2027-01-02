@@ -341,7 +341,8 @@ function gaugeBank(c,p,speed,night,notch,bc,closed){
   circle(-3,-3,5,'#f7f7e7')
   c.restore()
  }
- dial(214,216,201,speed,p.classic?80:p.limit,'km/h',p.classic?8:7)
+ const slow=p.classic&&!p.key.startsWith('limited');
+ dial(214,216,201,speed,slow?80:p.limit,'km/h',slow?8:7)
  dial(792,218,156,bc,600,'kPa',6)
  rect(431,35,187,361,'#091110',15)
  rect(441,48,167,58,closed?'#a4eba7':'#ffb34e',6)
@@ -484,7 +485,7 @@ export function createCockpit(camera){
     if(changed||camera.aspect!==oldAspect||camera.fov!==oldFov){
       const controls=globalThis.document?.getElementById?.('cab-control')||globalThis.document?.getElementById?.('master');
       if(controls){
-        controls.style.setProperty('--grip',Math.min(32,50/camera.aspect)+'%');
+        controls.style.setProperty('--grip',(p.single?Math.min(37.4,58.5/camera.aspect):Math.min(32,50/camera.aspect))+'%');
         controls.style.setProperty('--grip-px',(Math.min(.32,.50/camera.aspect)*controls.parentElement.clientWidth)+'px');
         controls.classList.toggle('twin',!p.single);
       }

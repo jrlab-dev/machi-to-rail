@@ -1,4 +1,4 @@
-import {decoratePaint} from './train-decorated-paint.mjs?v=train-lamps-1';
+import {decoratePaint} from './train-decorated-paint.mjs?v=playfix-1';
 import * as T from 'three';
 import {preparePaint} from './train-paint.mjs?v=rail-90';
 import {setupPreviewOrbit} from './preview-orbit.mjs?v=rail-90';

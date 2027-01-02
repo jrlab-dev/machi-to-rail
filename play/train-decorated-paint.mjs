@@ -17,11 +17,13 @@ export function decoratePaint(model,design){
   clear?.();clear=null;key=next;
   if(next)clear=attachDecorations(model,d);
  }
- update(design);
+ shape?.apply(design);
  const type=model.train;
  const stock=['original','tram','express-short','express-long','express-retro','maglev','limited-classic','limited-stream','limited-aero','limited-panorama','freight'].includes(type);
  finishTrain(model.root,stock?type:'');
  release=stock?trimTrain(model,design):null;
+ // 飾りは仕上げの後に貼る。先に貼ると finishTrain が飾りの描画を上書きする。
+ update(design);
  model.paint={...original,apply(d){original?.apply(d);update(d);},
   dispose(){release?.dispose();clear?.();clear=null;shape?.dispose();original?.dispose();}};
  return model;

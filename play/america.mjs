@@ -313,7 +313,8 @@ function poseTrain(f){
  const marks=f.r.marks,k=f.s<=marks[1]?0:f.s>=marks.at(-2)?marks.length-2:-1;
  let mid=f.s;
  if(k>=0){
-  const lo=k===0?span/2:marks[k],hi=k===marks.length-2?f.r.len-span/2:marks[k+1];
+  const gap=f.r.id==='K'?14:0; // 地下鉄は突き当たりの壁から離して止める
+  const lo=k===0?span/2+gap:marks[k],hi=k===marks.length-2?f.r.len-span/2-gap:marks[k+1];
   mid=lo+(hi-lo)*(f.s-marks[k])/(marks[k+1]-marks[k]);
  }
  const head=mid+f.sign*span/2;
@@ -481,7 +482,7 @@ function camera(){
     look.x-=sin(yaw)*lead;look.z-=cos(yaw)*lead;
    }
    const end=focus.sign>0?focus.r.len-focus.s:focus.s;
-   const l=metro?min(d,end+6):d;
+   const l=metro?min(d,end+13):d;
    cam.position.copy(p).add(new T.Vector3(-sin(a)*l,3.45,-cos(a)*l));
    look.y+=1.78;
    controls.adjust(cam.position,look,false);

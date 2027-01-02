@@ -33,9 +33,29 @@ function readWorks(){
  if(!Array.isArray(list)||list.some(v=>!v||!presets[v.kind]||!sounds[v.sound]||typeof v.name!=='string'))throw Error();
  return list;
 }
+// 街の保存庫を読むだけ。庫がまだ無い端末では作らず、昔の保存場所を読む。
+function savedTrains(){
+ return new Promise(resolve=>{
+  const old=()=>resolve(localStorage),timer=setTimeout(old,3000);
+  const done=value=>{clearTimeout(timer);resolve(value);};
+  try{
+   const opening=indexedDB.open('machi-rail-works');
+   opening.onupgradeneeded=()=>opening.transaction.abort();
+   opening.onerror=e=>{e.preventDefault();done(localStorage);};
+   opening.onsuccess=()=>{
+    const db=opening.result;db.onversionchange=()=>db.close();
+    try{
+     const store=db.transaction('works').objectStore('works'),keys=['revision','rail-train-library-v2','rail-train-library-v1'],rows=keys.map(k=>store.get(k));
+     rows[0].transaction.oncomplete=()=>{db.close();done(rows[0].result===undefined?localStorage:{getItem:k=>rows[keys.indexOf(k)]?.result??null});};
+     rows[0].transaction.onabort=()=>{db.close();done(localStorage);};
+    }catch{db.close();done(localStorage);}
+   };
+  }catch{done(localStorage);}
+ });
+}
 const fleet=['original','tram','limited-classic','express-retro','steam','freight'].map(type=>({type,design:designFor({train:type})}));
 fleet[0].design=normalizeDesign(DESIGN_PRESETS[5]);
-try{fleet.push(...readLibrary(localStorage).filter(v=>!isMonorail(v.type)));}catch{say('ほぞんした でんしゃを よめません');}
+try{fleet.push(...readLibrary(await savedTrains()).filter(v=>!isMonorail(v.type)));}catch{say('ほぞんした でんしゃを よめません');}
 try{
  works=readWorks();prefs=read(prefKey,{});
  const saved=read(recordKey,book);

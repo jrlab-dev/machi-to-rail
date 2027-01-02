@@ -109,7 +109,7 @@ export async function trains(){
   }
   far.add(trim(0,1.88,0,2.63,2.88,9.3,i===4?['#cc5329','#d9ad3a','#225779'][n%3]:i===7?'#552f25':'#ebede6'),
    trim(0,2.24,0,2.7,.91,9.32,'#243f4e'),trim(0,1.43,0,2.75,.58,9.35,paint[i]));
-  if(!n&&!custom)for(let k of [-1,1])car.add(trim(k*.84,1.48,-4.72,.23,.18,.08,'#fff1ad',true));
+  if(!n&&!custom)for(let k of [-1,1])(i===0||i===7?far:car).add(trim(k*.84,1.48,-4.72,.23,.18,.08,'#fff1ad',true));
   if(i===10)far.add(trim(0,.44,0,2.72,1,9.1,'#188a88'));
   car.userData.detail=(camera,distance)=>{
    const close=camera.position.distanceToSquared(car.position)<(i===4?87:225)**2;

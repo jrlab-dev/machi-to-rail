@@ -542,11 +542,21 @@ export function world(scene,aircraft,vehicle){
  // Small air pads on station roofs
  for(let i=1;i<stations.length;i++)if(i!==6){
   let [x,y,z]=landing(i);
-  part(tube,x,y-4,z,15,1,15,iron);
+  part(tube,x,y-4,z,19,1,19,iron);
   for(let dx of [-1.7,1.7])box(x+dx,y-3.4,z,.9,.2,6,ivory);
   box(x,y-3.4,z,4,.2,1,ivory);
   const r=routes.find(r=>r.stops.includes(i)),p=r.at(r.marks[r.stops.indexOf(i)]);
-  for(let k of [-1,1])box(x+k*6*cos(p.yaw),(y-4)/2,z-k*6*sin(p.yaw),1,y-4,1,iron);
+  // 柱は線路とホームを避けた、向かい合わせに近い2か所へ立てる
+  for(const k of [0,PI]){
+   let best;
+   for(const turn of [0,.2,-.2,.4,-.4,.6,-.6,.8,-.8,1,-1,1.2,-1.2])for(const away of [8,7,9]){
+    const a=p.yaw+k+turn,u=x+away*cos(a),v=z-away*sin(a);
+    let score=abs(turn)*.5+abs(away-8)*.3+max(0,3.2-near(u,v))*20;
+    for(const [s,t] of platforms)score+=max(0,4-hypot(s-u,t-v))*12;
+    if(!best||score<best[2])best=[u,v,score];
+   }
+   box(best[0],(y-4)/2,best[1],1,y-4,1,iron);
+  }
  }
  sights(places);
  const wheel=park(places);let previous=0;

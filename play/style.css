@@ -537,7 +537,7 @@ body.customizing #stage #toast{pointer-events:none}
 /* 連絡船の乗り場と航行中の案内 */
 #stage>#ferry-open{position:absolute;bottom:12px;left:10px;z-index:4;padding:7px 13px;min-height:44px;background:#164e59;color:white;border-radius:12px}
 #ferry-open[hidden]{display:none!important}
-#stage:has(>#ferry-open:not([hidden])):not(:has(#cab-control:not([hidden]),#road-controls:not([hidden]))) #toast{bottom:66px;pointer-events:none}
+#stage:has(>#ferry-open:not([hidden])):not(:has(#cab-control:not([hidden]),#road-controls:not([hidden]))) #toast{bottom:66px;height:fit-content;pointer-events:none}
 #ferry-menu{max-width:calc(100% - 16px);border:1px solid #fff8;border-radius:17px;background:#103d4bf5;color:white;text-align:center;padding:14px;box-shadow:0 5px 24px #00233842}
 #ferry-menu strong{display:block;font-size:16px;margin-bottom:7px}
 #ferry-menu button{color:white;background:#2c5967;min-height:44px;margin:3px;padding:7px 12px;border:1px solid #b4d6df80;border-radius:11px;font-size:14px}
@@ -726,6 +726,8 @@ body.on-ferry:not(.customizing) #stage{inset:0!important;position:fixed;z-index:
 #stage:has(#deck-free-controls:not([hidden])) #toast{z-index:9}
 @media(max-width:600px){#stage:has(#deck-free-controls:not([hidden])) #toast{bottom:auto;top:150px}}
 #stage:has(#deck-dest-menu:not([hidden])) #toast{visibility:hidden}
+/* 横向きスマホ：行き先の一覧を画面の中に収める */
+@media(max-height:500px) and (min-width:601px){#deck-free-controls>#deck-dest-menu{grid-template-columns:repeat(auto-fill,minmax(82px,1fr));width:min(376px,calc(100vw - 470px));min-width:190px;max-height:148px;overflow-y:auto}#deck-free-controls #deck-dest-menu button{min-width:0;padding:4px 2px;font-size:13px;touch-action:pan-y}}
 
 #summit-walk{position:absolute;z-index:4;left:10px;bottom:10px;min-height:44px;border-radius:23px;border:2px solid #fff4d5;background:#145747;color:white;font:700 14px/1.25 system-ui,sans-serif;padding:8px 16px;white-space:nowrap;box-shadow:0 2px 10px #18242048}
 #summit-walk::before{content:"▼";color:#ffdb78;margin-right:6px}
@@ -894,7 +896,7 @@ main:has(#cameras [data-camera="ropeway-up"].active) #stage #lakeway-transfer{le
 }
 
 #air-stick i:after{content:"";position:absolute;left:3px;right:3px;bottom:4px;height:15px;border-radius:6px;background:repeating-linear-gradient(0deg,#0008 0 2px,#fff2 2px 4px)}
-#stage #cab-control{left:calc(50% - min(32%,var(--grip)) - 36px);bottom:0;width:72px;height:29%;max-height:175px;padding:0;border:0;background:none;box-shadow:none;display:block}
+#stage #cab-control{left:max(0px,calc(50% - min(38%,var(--grip)) - 44px));bottom:0;width:88px;height:29%;max-height:175px;padding:0;border:0;background:none;box-shadow:none;display:block}
 #stage #cab-control[hidden]{display:none}
 #stage #cab-control span{display:none}
 #stage #cab-control output{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 5px;background:#091718d9;border-radius:4px}
