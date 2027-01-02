@@ -95,7 +95,7 @@ function base(next){
  if(gondola){gondola.dispose();gondola=null}
  shot=null;cam.fov=43;cam.updateProjectionMatrix();
  dialog.close();mode=next;bar.replaceChildren();pause=false;speed=1;view=0;orbit=0;zoom=1;pitch=.95;target=-1;
- plane.visible=heli.visible=false;$('#pad').hidden=next!=='air';radar.hidden=!['train','air'].includes(next);
+ plane.visible=heli.visible=false;$('#pad').hidden=next!=='air';radar.hidden=!['train','air','ufo'].includes(next);
  $('#trips').hidden=next!=='map';labels=next==='map';tags.hidden=!labels;
 }
 function overview(){
@@ -614,6 +614,46 @@ onkeydown=e=>{
 };
 onkeyup=e=>keys.delete(e.key);onblur=releaseInput;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseInput()});
+// 宇宙で見かけた人の旅には、UFOがときどき来る。
+let ufo=null,ufoAsked=false,ufoSound=null;
+function ufoTick(dt){
+ if(ufo){
+  ufo.frame(dt);
+  const s=mode==='ufo'&&ufo.state;if(s)drawRadar({x:s.at[0],z:s.at[2]},-s.yaw);
+  return;
+ }
+ if(ufoAsked)return;
+ ufoAsked=true;
+ let seen=false;
+ for(const store of ['localStorage','sessionStorage'])try{seen||=window[store].getItem('rail-discovered-v1:ufo')==='1'}catch{}
+ if(!seen)return;
+ import('./ufo.mjs?v=ufo-2').then(api=>{
+  const america={id:'america',rate:'often',area:{x:800,z:706,hx:840,hz:694},high:560,ceiling:420,cruise:62,size:.85};
+  const body=car=>[car.position.x,-car.position.z,car.rotation.y+PI/2,car.position.y];
+  const go=(id,title)=>({id,title,go(){
+   const url=new URL('game.html',location.href),now=new URLSearchParams(location.search);
+   for(const k of ['collection','nocount'])if(now.has(k))url.searchParams.set(k,now.get(k));
+   url.searchParams.set('town',id);api.expectUfo();location.href=url.href;return 'leaving';
+  }});
+  const worlds=[go('district','駅のある街'),go('island','未来島')];
+  ufo=api.installUfo({scene,camera:cam,canvas,renderer,stage:document.body,
+   say(text){say(text);setTimeout(()=>{if(mode==='ufo'&&hint.textContent===text)say('')},6500)},
+   label(text){if(title.textContent!==text)title.textContent=text},
+   town:()=>null,hide:()=>[],height:obstruction,
+   // 地下鉄は地上から並べないので外す。
+   trains(){const [first,...rest]=fleet.filter(f=>f.r.id!=='K').map(f=>{const cars=f.cars.map(c=>({body:body(c)}));return {body:cars[cars.length>>1].body,cars,speed:f.v}});return {...first,returnTrains:rest}},
+   ride(){base('ufo');cam.clearViewOffset();scene.fog.near=650;scene.fog.far=2350;button('写真',photo)},
+   rest:overview,place:()=>america,worlds:()=>worlds,
+   blocked:()=>dialog.open||!$('#loading').hidden,watching:()=>mode==='ufo',
+   sight:()=>mode!=='wheel'&&!(mode==='train'&&focus.r.id==='K'),
+   audio(){
+    if(!audible)return null;
+    if(!ufoSound)try{const context=new (window.AudioContext||window.webkitAudioContext)(),output=context.createGain();output.gain.value=.22;output.connect(context.destination);ufoSound={context,output}}catch{return null}
+    if(ufoSound.context.state==='suspended')ufoSound.context.resume().catch(()=>{});
+    return ufoSound.context.state==='running'?ufoSound:null;
+   }});
+ }).catch(()=>{});
+}
 let last=0;
 function frame(now){
  const dt=min(.08,(now-last)/1000);last=now;
@@ -633,7 +673,8 @@ function frame(now){
    const f=focus,stop=name(f.r.stops[f.idx]),next=name(f.r.stops[f.idx+f.sign]);
    say((pause?'一時停止　':f.wait>0?stop+' 停車中　':'')+'次は '+next+(target>=0?'　目的地 '+name(target):''));
   }
-  camera();
+  if(mode!=='ufo')camera();
+  ufoTick(dt);
   const z=riding()?controls.zoom:zoom;
   const seat=currentSeat();
   const blockedIn=riding()?z<=(seat?max(.65,seat.low/seat.fov):.65):z<=.14;
